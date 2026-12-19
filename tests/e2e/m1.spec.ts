@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { test, expect, type Page } from "@playwright/test";
 import { AxeBuilder } from "@axe-core/playwright";
 const button = (page: Page, name: string) =>
@@ -30,6 +31,11 @@ test("home, themes, responsive profile creation, private photo, session recovery
 }) => {
   await page.goto("/");
   await expect(page.locator("h1")).toBeVisible();
+  if (existsSync(".local/hero.png")) {
+    const hero = await page.request.get("/local-art/hero.png");
+    expect(hero.status()).toBe(200);
+    expect(hero.headers()["content-type"]).toBe("image/png");
+  }
   await check(page, "home");
   await page.setViewportSize({ width: 320, height: 720 });
   await page.getByLabel("Appearance").selectOption("dark");
@@ -45,13 +51,11 @@ test("home, themes, responsive profile creation, private photo, session recovery
   await expect(page.getByText("Player profile saved.")).toBeVisible();
   await page.reload();
   await expect(page.getByLabel("Nickname")).toHaveValue("Ace");
-  await page
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "portrait.png",
-      mimeType: "image/png",
-      buffer: await page.locator("h1").screenshot(),
-    });
+  await page.locator("input[type=file]").setInputFiles({
+    name: "portrait.png",
+    mimeType: "image/png",
+    buffer: await page.locator("h1").screenshot(),
+  });
   await button(page, "Upload photo").click();
   await expect(button(page, "Remove")).toBeVisible();
   await check(page, "profile-dark");

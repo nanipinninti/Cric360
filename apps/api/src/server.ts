@@ -28,7 +28,9 @@ const root = resolve("apps/web/dist");
 site.use(express.static(root));
 const art = resolve(".local/hero.png");
 site.get("/local-art/hero.png", (_, res) =>
-  existsSync(art) ? res.sendFile(art) : res.sendStatus(404),
+  existsSync(art)
+    ? res.sendFile("hero.png", { root: resolve(".local") })
+    : res.sendStatus(404),
 );
 const api = createApp(pool);
 site.use((req, res, next) =>
