@@ -26,6 +26,14 @@ Task-ID: CRIC-1'
 reject() { if "$@" >/dev/null 2>&1; then echo "Unexpected success: $1"; exit 1; fi; }
 reject git commit -m unstamped
 reject git commit -m "${stamp/QA-01/CTO-01}"
+mkdir -p config/nested
+echo test > config/nested/.env
+git add -f config/nested/.env
+reject git commit -m "$stamp"
+git reset -q -- config/nested/.env
+token=$(printf 'ghp_%035d' 2)
+reject git commit -m "${stamp/controls/$token}"
+reject git commit -m "$stamp" -m "$token"
 echo test > .env
 git add .env
 reject git commit -m "$stamp"

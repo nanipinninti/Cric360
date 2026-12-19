@@ -4,7 +4,11 @@ from pathlib import Path
 def git(*args, data=None):
     return subprocess.check_output(['git', *args], input=data)
 
+SECRET = '-----BEGIN ([A-Z0-9 ]+ )?PRIVATE KEY-----|gh[pousr]_[a-zA-Z0-9]{30,}|github_pat_[a-zA-Z0-9_]{40,}|AKIA[A-Z0-9]{16}'
+
 def verify(msg):
+    if re.search(SECRET.encode(), msg):
+        sys.exit('Possible secret in commit message')
     trailers = git('interpret-trailers','--parse',data=msg).decode().splitlines()
     def field(key):
         values = [v.strip() for line in trailers for k,_,v in [line.partition(':')] if k.lower()==key.lower()]
@@ -25,11 +29,10 @@ def verify(msg):
         sys.exit('Invalid commit attribution. See docs/COMMITS.md')
 
 def scan(tree):
-    for name in git('ls-tree','-rz','--name-only',tree).split(b'\0'):
+    for name in git('ls-tree','-r','-z','--name-only',tree).split(b'\0'):
         if re.search(rb'(^|/)(\.env[^/]*|\.aws|\.ssh|private|\.codex|\.agents|[^/]*\.(key|pem))(/|$)',name):
             sys.exit('Private path in commit')
-    pattern = '-----BEGIN ([A-Z0-9 ]+ )?PRIVATE KEY-----|gh[pousr]_[a-zA-Z0-9]{30,}|github_pat_[a-zA-Z0-9_]{40,}|AKIA[A-Z0-9]{16}'
-    result = subprocess.run(['git','grep','-qE','-e',pattern,tree,'--'])
+    result = subprocess.run(['git','grep','-qE','-e',SECRET,tree,'--'])
     if result.returncode!=1:
         sys.exit('Possible secret or scan failure')
 

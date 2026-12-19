@@ -22,16 +22,28 @@ test "$(gh api repos/$repo --jq '[.visibility,.default_branch,.permissions.push]
 if ! git rev-parse --git-dir >/dev/null 2>&1; then git init -b main; fi
 test "$(git rev-parse --show-toplevel)" = "$PWD" || die "Unexpected repository"
 if ! git remote get-url origin >/dev/null 2>&1; then git remote add origin "$url"; fi
-test "$(git remote get-url origin)" = "$url" && test "$(git remote get-url --push origin)" = "$url" || die "Unexpected remote"
+check_remote() {
+  test "$(git remote get-url --all origin)" = "$url" &&
+    test "$(git remote get-url --push --all origin)" = "$url" || die "Unexpected remote"
+}
+check_remote
 git config --local user.name "$owner"
 git config --local user.email "$id+$owner@users.noreply.github.com"
 git config --local --replace-all credential.https://github.com.helper ''
 git config --local --add credential.https://github.com.helper '!gh auth git-credential'
 git fetch origin main
-if ! git rev-parse --verify HEAD >/dev/null 2>&1; then
+current=$(git branch --show-current)
+if [[ "$current" == main ]] && git rev-parse --verify HEAD >/dev/null 2>&1; then
+  test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" || die "Sync main before setup"
+fi
+if [[ "$current" == main ]] && ! git cat-file -e origin/main:AGENTS.md 2>/dev/null; then
+  if git show-ref --verify --quiet "refs/heads/$branch"; then
+    die "Existing setup branch. Inspect it before resuming setup"
+  fi
   git switch -c "$branch" origin/main --no-track
 fi
-test "$(git branch --show-current)" = "$branch" || die "Unexpected branch"
+current=$(git branch --show-current)
+[[ "$current" == "$branch" || "$current" == main ]] || die "Unexpected branch"
 git config --local core.hooksPath hooks
 mkdir -p .codex/agents
 for src in team/agents/*.toml; do
@@ -39,6 +51,7 @@ for src in team/agents/*.toml; do
   if test -e "$dest"; then cmp "$src" "$dest" || die "Profile conflict $dest"; else cp "$src" "$dest"; fi
 done
 bash scripts/test.sh
+if [[ "$current" == main ]]; then echo "Already initialized"; exit 0; fi
 if test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"; then
   git diff --cached --quiet || die "Unexpected staged changes"
   git add .gitignore AGENTS.md .github/CODEOWNERS .github/workflows/verify.yml docs/{COMMITS,STATUS,TASKS,DECISIONS}.md SETUP.md hooks/{commit-msg,pre-push} scripts/{setup.sh,check.py,test.sh} team/agents/*.toml
@@ -48,5 +61,6 @@ Agent-Type: Permanent
 Task-ID: CRIC-1'
 fi
 python3 scripts/check.py origin/main HEAD
+check_remote
 git push -u origin "$branch"
 gh pr view "$branch" -R "$repo" || gh pr create -R "$repo" --base main --head "$branch" --title 'CRIC-1 Establish Cric360 operating rules' --body 'Local hook and profile tests passed. Founder review required. Verify Actions, CODEOWNERS, branch protection and fresh session discovery before merging.'

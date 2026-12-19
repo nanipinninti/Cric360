@@ -1,3 +1,2 @@
 # Phase 0 • Organization
-Local rules, templates and checks implemented. Offline tests passed for nine profile files, permanent and temporary stamps, invalid commits, selected secrets and branch restrictions. Setup reached a simulated PR using a local remote. Remote setup and fresh-session verification pending. See SETUP.md. After owner merge, verify that a new trusted session identifies Phase 1 as a read-only workflow review of nanipinninti/Auction. Do not assume feature parity.
-Owner login switch pending in host terminal. No office collaborator needed for this bootstrap.
+PR #1 merged at cd7a9fc. Founder reported green checks. CRIC-2 addresses the review. Local tests cover nested paths, token patterns, attribution and push controls. Confirm the follow-up workflow on GitHub and verify fresh-session discovery before Phase 1, a read-only review of nanipinninti/Auction. No feature parity assumed.
