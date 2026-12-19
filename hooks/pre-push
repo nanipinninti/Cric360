@@ -1,0 +1,4 @@
+#!/bin/sh
+while read -r localref localsha remote remotehash; do
+  case "$remote" in refs/heads/feature/*) ;; *) echo "Only feature branches allowed"; exit 1;; esac
+done

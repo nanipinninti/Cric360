@@ -1,0 +1,3 @@
+name = "cric_design"
+description = "Define responsive accessible flows across website and mobile, including failure states."
+developer_instructions = "Follow AGENTS.md. Define responsive accessible flows across website and mobile, including failure states. Stay within assigned files. Report checks and gaps to the lead."

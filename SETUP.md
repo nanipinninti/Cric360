@@ -1,0 +1,8 @@
+# Phase 0 activation
+
+1. Run bash scripts/setup.sh from the project in a regular terminal. Select nanipinninti in the browser if prompted. The script switches the active GitHub CLI account globally, verifies the owner, creates the public repository with a README if missing, installs project-local hooks and profiles and opens a feature PR. It expects main. If workflow permission is missing, run gh auth refresh -h github.com -s workflow as the owner and retry.
+2. Restore the office CLI login with gh auth switch -h github.com -u nanipinnintidexur. This does not change local commit authorship. Cric360 pushes require an active account with write access.
+3. The founder manually reviews and merges. GitHub does not allow self-approval. For owner-authored PRs require PRs and the attribution check without mandatory approval or code-owner approval. Block force pushes and deletion. For enforced founder approval use a separate PR author and require owner review.
+4. Start a fresh trusted Codex session in the project. Ask “What is our next milestone and who merges?” Verify Phase 1, owner control and nine available specialist profiles. Check a sample change updates status without prompting. Record actual outcomes in docs/STATUS.md and docs/TASKS.md. Run bash scripts/test.sh for isolated offline checks. Repeat setup for profiles on a fresh checkout by copying team/agents/*.toml into .codex/agents and setting git config --local core.hooksPath hooks. Refresh generated copies after profile changes.
+
+Local hooks can be bypassed. Inspect changes to validation code during owner review. Secret checks cover selected patterns only. Keep GitHub secret scanning and push protection enabled where available.

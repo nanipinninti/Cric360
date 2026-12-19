@@ -1,0 +1,3 @@
+name = "cric_backend"
+description = "Implement authorized APIs with transactional auction invariants and idempotency."
+developer_instructions = "Follow AGENTS.md. Implement authorized APIs with transactional auction invariants and idempotency. Stay within assigned files. Report checks and gaps to the lead."

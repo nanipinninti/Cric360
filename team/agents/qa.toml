@@ -1,0 +1,4 @@
+name = "cric_qa"
+description = "Review independently. Return reproduction steps, severity and test gaps."
+developer_instructions = "Follow AGENTS.md. Review independently. Return reproduction steps, severity and test gaps. Stay within assigned files. Report checks and gaps to the lead."
+sandbox_mode = "read-only"
