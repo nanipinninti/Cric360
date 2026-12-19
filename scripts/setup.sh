@@ -31,12 +31,23 @@ git config --local user.name "$owner"
 git config --local user.email "$id+$owner@users.noreply.github.com"
 git config --local --replace-all credential.https://github.com.helper ''
 git config --local --add credential.https://github.com.helper '!gh auth git-credential'
-git fetch origin main
+git fetch origin main:refs/remotes/origin/main
+check_setup_branch() {
+  local remote
+  remote=$(git ls-remote --heads origin "refs/heads/$branch") || die "Cannot inspect setup branch"
+  if [[ -n "$remote" && "${remote%%[[:space:]]*}" != "$(git rev-parse HEAD)" ]]; then
+    die "Setup branch already published. Preserve this checkout and review $branch in a fresh clone before resuming there."
+  fi
+}
 current=$(git branch --show-current)
-if [[ "$current" == main ]] && git rev-parse --verify HEAD >/dev/null 2>&1; then
+if [[ "$current" == main ]]; then
+  if ! git rev-parse --verify HEAD >/dev/null 2>&1; then
+    git switch -c main origin/main
+  fi
   test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" || die "Sync main before setup"
 fi
 if [[ "$current" == main ]] && ! git cat-file -e origin/main:AGENTS.md 2>/dev/null; then
+  check_setup_branch
   if git show-ref --verify --quiet "refs/heads/$branch"; then
     die "Existing setup branch. Inspect it before resuming setup"
   fi
@@ -53,8 +64,9 @@ done
 bash scripts/test.sh
 if [[ "$current" == main ]]; then echo "Already initialized"; exit 0; fi
 if test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"; then
+  check_setup_branch
   git diff --cached --quiet || die "Unexpected staged changes"
-  git add .gitignore AGENTS.md .github/CODEOWNERS .github/workflows/verify.yml docs/{COMMITS,STATUS,TASKS,DECISIONS}.md SETUP.md hooks/{commit-msg,pre-push} scripts/{setup.sh,check.py,test.sh} team/agents/*.toml
+  git add .gitignore AGENTS.md .github/CODEOWNERS .github/workflows/{verify,attribution}.yml docs/{COMMITS,STATUS,TASKS,DECISIONS}.md SETUP.md hooks/{commit-msg,pre-push} scripts/{setup.sh,check.py,test.sh} team/agents/*.toml
   git commit -m '[CTO-01] chore: Establish Cric360 project rules' -m 'Agent-ID: CTO-01
 Agent-Role: CTO
 Agent-Type: Permanent
@@ -62,5 +74,9 @@ Task-ID: CRIC-1'
 fi
 python3 scripts/check.py origin/main HEAD
 check_remote
-git push -u origin "$branch"
+check_setup_branch
+git push -u origin "$branch" || {
+  check_setup_branch
+  die "Push failed. Inspect the error before retrying setup."
+}
 gh pr view "$branch" -R "$repo" || gh pr create -R "$repo" --base main --head "$branch" --title 'CRIC-1 Establish Cric360 operating rules' --body 'Local hook and profile tests passed. Founder review required. Verify Actions, CODEOWNERS, branch protection and fresh session discovery before merging.'

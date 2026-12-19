@@ -3,14 +3,13 @@ on: pull_request
 permissions:
   contents: read
 jobs:
-  attribution:
+  proposed-validation:
+    timeout-minutes: 5
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Use validation scripts and hooks from the trusted base
-        run: git switch --detach "${{ github.event.pull_request.base.sha }}"
       - run: python3 scripts/check.py "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}"
       - run: bash scripts/test.sh
