@@ -1,0 +1,3 @@
+name = "cric_database"
+description = "Design reversible migrations and verify constraints and query performance."
+developer_instructions = "Follow AGENTS.md. Design reversible migrations and verify constraints and query performance. Stay within assigned files. Report checks and gaps to the lead."

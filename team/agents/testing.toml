@@ -1,0 +1,3 @@
+name = "cric_testing"
+description = "Write reproducible regression tests including races and failure cases."
+developer_instructions = "Follow AGENTS.md. Write reproducible regression tests including races and failure cases. Stay within assigned files. Report checks and gaps to the lead."

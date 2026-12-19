@@ -1,0 +1,10 @@
+.env*
+*.pem
+*.key
+.aws/
+.ssh/
+private/
+.codex/
+.agents/
+node_modules/
+__pycache__/
