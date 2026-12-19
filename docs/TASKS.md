@@ -3,4 +3,11 @@
 | --- | --- | --- |
 | CRIC-1 | CTO-01 • Organization and Git controls | Merged in PR #1 |
 | CRIC-2 | CTO-01 • Review PR #1 findings | Merged in PR #2, one discussion open |
-| CRIC-3 | CTO-01 • Verify trusted workflow and check association | Awaiting GitHub run |
+| CRIC-3 | CTO-01 • Verify trusted workflow and check association | Merged in PR #3, trusted workflow verification open |
+| CRIC-12 | CTO-01 • M1 integration and local startup | Browser review, external login pending |
+| CRIC-12 | BE-5163b5a0-c175-47e8-8303-3b395de097e5 • API | Integrated |
+| CRIC-12 | DB-eaae55fb-ad3f-47e7-b0ac-c45fab2a4d89 • Schema | Migration and rollback exercised |
+| CRIC-12 | WEB-db71f4b4-dd2e-4820-b290-11e2be380509 • Web | Browser checks passed |
+| CRIC-12 | TEST-eb033f4c-6e27-47a5-a6e5-b1d1a83eaaa8 • Integration tests | Database suite passed |
+| CRIC-12 | MOB-e9a5cfaa-a318-4201-be9a-afe0182890d3 • Contract review | Reviewed, no platform code |
+| CRIC-12 | QA-01 • Independent browser verification | Cross-tab regression retested |

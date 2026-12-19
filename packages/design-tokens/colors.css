@@ -1,0 +1,26 @@
+:root {
+  color-scheme: light;
+  --bg: #fcfdff;
+  --surface: #fff;
+  --soft: #eff3f8;
+  --ink: #101e31;
+  --dim: #506075;
+  --line: #dbe3ec;
+  --accent: #0754b3;
+  --on: #fff;
+  --success: #00664b;
+  --danger: #aa1b3c;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #090f17;
+  --surface: #111b28;
+  --soft: #192637;
+  --ink: #f5f8fd;
+  --dim: #abbcd0;
+  --line: #283748;
+  --accent: #70cfff;
+  --on: #031729;
+  --success: #74e1bc;
+  --danger: #ff96a5;
+}

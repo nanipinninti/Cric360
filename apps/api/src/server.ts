@@ -1,0 +1,42 @@
+import express from "express";
+import { Pool } from "pg";
+import { resolve } from "node:path";
+import { existsSync } from "node:fs";
+import { createApp } from "./app.js";
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  connectionTimeoutMillis: 5000,
+});
+pool.on("error", () =>
+  console.error("Database connection lost. Verify the local Postgres service."),
+);
+await pool.query("SELECT 1 FROM schema_migrations WHERE version=1");
+const port = process.env.NODE_ENV === "test" ? 5174 : 5173;
+const site = express();
+site.disable("x-powered-by");
+site.use((req, res, next) => {
+  if (
+    !["localhost:" + port, "127.0.0.1:" + port].includes(req.headers.host ?? "")
+  )
+    return res.sendStatus(403);
+  res.set("X-Content-Type-Options", "nosniff");
+  res.set("X-Frame-Options", "DENY");
+  res.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  next();
+});
+const root = resolve("apps/web/dist");
+site.use(express.static(root));
+const art = resolve(".local/hero.png");
+site.get("/local-art/hero.png", (_, res) =>
+  existsSync(art) ? res.sendFile(art) : res.sendStatus(404),
+);
+const api = createApp(pool);
+site.use((req, res, next) =>
+  req.path.startsWith("/v1/") ? api(req, res, next) : next(),
+);
+site.get("/{*path}", (_, res) => res.sendFile(resolve(root, "index.html")));
+const server = site.listen(port, "127.0.0.1", () =>
+  console.log("Cric360 • http://localhost:" + port),
+);
+for (const event of ["SIGTERM", "SIGINT"])
+  process.once(event, () => server.close(() => void pool.end()));

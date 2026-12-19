@@ -1,0 +1,16 @@
+{
+  "name": "@cric/web",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "lucide-react": "^0.552.0",
+    "@fontsource-variable/inter": "^5.2.0",
+    "@fontsource/barlow-condensed": "^5.2.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0"
+  }
+}

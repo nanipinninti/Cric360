@@ -1,0 +1,32 @@
+{
+  "name": "cric360",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@9.12.0",
+  "scripts": {
+    "demo": "bash tooling/start.sh demo",
+    "dev": "bash tooling/start.sh local",
+    "typecheck": "tsc -p apps/api && tsc -p apps/web && tsc -p packages/contracts",
+    "build": "pnpm typecheck && vite build --config apps/web/vite.config.ts",
+    "test": "bash tooling/test.sh",
+    "browser": "bash tooling/browser.sh",
+    "contracts": "node packages/contracts/generate.mjs",
+    "lint": "node packages/contracts/generate.mjs --check && pnpm typecheck && git diff --check"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4",
+    "@playwright/test": "^1.56.0",
+    "@types/node": "^22.15.0",
+    "@types/pg": "^8.15.0",
+    "@types/supertest": "^6.0.3",
+    "openapi-typescript": "7",
+    "pg": "^8.16.0",
+    "prettier": "^3.6.0",
+    "supertest": "^7.1.4",
+    "tsx": "^4.20.0",
+    "typescript": "~5.9.3",
+    "vite": "^6.4.0",
+    "vitest": "^3.2.6",
+    "yaml": "^2.8.1"
+  }
+}

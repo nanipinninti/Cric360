@@ -8,3 +8,8 @@ private/
 .agents/
 node_modules/
 __pycache__/
+
+dist/
+test-results/
+playwright-report/
+.local/
