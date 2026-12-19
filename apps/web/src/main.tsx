@@ -1,14 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import {
-  ChevronRight,
-  Monitor,
-  Moon,
-  Sun,
-  ShieldCheck,
-  Users,
-  UserRound,
-} from "lucide-react";
+import { Navigation, Preferences, useTheme } from "./Shell";
+import { Action, Loading, Notice, Title } from "./ui";
+import { Home } from "./Home";
 import { api, ApiError, type Session, type Me, type Mutate } from "./model";
 import { Dashboard, Login, Organizer } from "./access";
 import { Editor, Guests, PublicPlayer } from "./players";
@@ -16,38 +10,6 @@ import "@fontsource-variable/inter";
 import "@fontsource/barlow-condensed/700.css";
 import "../../../packages/design-tokens/colors.css";
 import "./styles.css";
-
-function Theme() {
-  const [theme, set] = useState(
-    () => localStorage.getItem("theme") || "system",
-  );
-  useEffect(() => {
-    const media = matchMedia("(prefers-color-scheme: dark)");
-    const update = () => {
-      document.documentElement.dataset.theme =
-        theme === "system" ? (media.matches ? "dark" : "light") : theme;
-    };
-    update();
-    media.addEventListener("change", update);
-    localStorage.setItem("theme", theme);
-    return () => media.removeEventListener("change", update);
-  }, [theme]);
-  const Icon = theme === "light" ? Sun : theme === "dark" ? Moon : Monitor;
-  return (
-    <label className="appearance" title={"Appearance · " + theme}>
-      <Icon size={22} />
-      <select
-        aria-label="Appearance"
-        value={theme}
-        onChange={(e) => set(e.target.value)}
-      >
-        <option value="system">System</option>
-        <option value="light">Light</option>
-        <option value="dark">Dark</option>
-      </select>
-    </label>
-  );
-}
 
 function App() {
   const [route, navigate] = useState(location.hash.slice(1) || "home");
@@ -180,109 +142,40 @@ function App() {
       setBusy(false);
     }
   };
-  const name = me?.profile?.name || user?.name;
-  const links = [
-    ["home", "Home"],
-    ["profile", "Player profile"],
-    ["organizer", "Organizer"],
-  ];
-  if (events.length) links.push(["guests", "Guests"]);
-  if (user?.admin) links.push(["admin", "Admin"]);
+
+  const appearance = useTheme();
   function content() {
-    if (!session) return error ? null : <p role="status">Loading Cric360…</p>;
+    if (!session) return error ? null : <Loading>Loading Cric360…</Loading>;
+    if (["home", "matches", "teams", "tournaments", "search"].includes(route))
+      return <Home session={session} me={me} route={route} />;
+    if (route === "auction")
+      return (
+        <section className="narrow">
+          <Title
+            label="Auction"
+            title="No auctions scheduled"
+            detail="Auction rooms will appear here when available."
+          />
+          <Action to="home">Back to matchday</Action>
+        </section>
+      );
     if (route.startsWith("player/"))
       return <PublicPlayer key={route} id={route.slice(7)} />;
-    if (route === "home")
-      return (
-        <div className="layout">
-          <section>
-            <div className="hero">
-              <span className="art" />
-              <strong>CRIC360 &nbsp; / &nbsp; COMMUNITY CRICKET</strong>
-              <h1>
-                {name
-                  ? "Hi, " + name.split(" ")[0]
-                  : "Your cricket.\nYour community."}
-              </h1>
-              <a href={user ? "#profile" : "#signin"}>
-                {user
-                  ? me?.profile
-                    ? "View my profile"
-                    : "Create player profile"
-                  : "Sign in to get started"}{" "}
-                <ChevronRight size={17} />
-              </a>
-            </div>
-            <h2 className="spaced">Your cricket</h2>
-            <a className="line" href="#profile">
-              <UserRound />
-              <div>
-                Player profile<p>Playing style, photograph and privacy</p>
-              </div>
-              <ChevronRight />
-            </a>
-            <a className="line" href="#organizer">
-              <ShieldCheck />
-              <div>
-                Organizer verification
-                <p>
-                  {me?.application?.status ||
-                    "Request access to manage an event"}
-                </p>
-              </div>
-              <ChevronRight />
-            </a>
-            {events.length > 0 && (
-              <a className="line" href="#guests">
-                <Users />
-                Guest participants
-                <ChevronRight />
-              </a>
-            )}
-            {user?.admin && (
-              <a className="line" href="#admin">
-                <ShieldCheck />
-                Super Admin dashboard
-                <ChevronRight />
-              </a>
-            )}
-          </section>
-          <aside>
-            <h2>My events</h2>
-            <div className="field" />
-            {events.length ? (
-              events.map((e) => (
-                <a className="line" key={e.id} href={"#guests/" + e.id}>
-                  {e.name}
-                  <ChevronRight />
-                </a>
-              ))
-            ) : (
-              <p>
-                {user
-                  ? "No events to manage yet."
-                  : "Sign in to see your events."}
-              </p>
-            )}
-            <h2 className="spaced">Matches</h2>
-            <p>No live matches right now.</p>
-          </aside>
-        </div>
-      );
     if (!user || !me) return <Login session={session} save={save} />;
+    if (route === "account" || route === "settings" || route === "signin")
+      return <Preferences {...{ session, me, appearance, save, route }} />;
     if (route === "admin")
       return user.admin ? (
         <Dashboard save={save} revision={revision} id={user.id} />
       ) : (
-        <p role="alert">Super Admin access required.</p>
+        <Notice tone="error">Super Admin access required.</Notice>
       );
     if (route === "organizer") return <Organizer me={me} save={save} />;
     if (
       route.startsWith("guests/") &&
-      !events.some((event) => route === "guests/" + event.id)
-    ) {
-      return <p role="alert">Event unavailable or access denied.</p>;
-    }
+      !events.some((e) => route === "guests/" + e.id)
+    )
+      return <Notice tone="error">Event unavailable or access denied.</Notice>;
     if (route === "guests" || route.startsWith("guests/"))
       return (
         <Guests
@@ -295,14 +188,22 @@ function App() {
           revision={revision}
         />
       );
+    if (["photo", "profile", "privacy"].includes(route))
+      return (
+        <Editor
+          key={route + user.id + String(Boolean(me.profile))}
+          route={route}
+          name={user.name}
+          profile={me.profile}
+          save={save}
+          id={user.id}
+        />
+      );
     return (
-      <Editor
-        key={user.id + String(Boolean(me.profile))}
-        name={user.name}
-        profile={me.profile}
-        save={save}
-        id={user.id}
-      />
+      <>
+        <Title label="Cric360" title="Page unavailable" />
+        <Action to="home">Back home</Action>
+      </>
     );
   }
   return (
@@ -317,43 +218,16 @@ function App() {
       >
         Skip to content
       </a>
-      <header>
-        <div className="bar">
-          <a className="brand" href="#home">
-            <span />
-            Cric360
-          </a>
-          <nav>
-            {links.map(([path, label]) => (
-              <a
-                href={"#" + path}
-                key={path}
-                aria-current={path === route.split("/")[0] ? "page" : undefined}
-              >
-                {label}
-              </a>
-            ))}
-          </nav>
-          <div className="controls">
-            <Theme />
-            {user ? (
-              <button disabled={busy} onClick={() => void save("/logout", {})}>
-                Sign out
-              </button>
-            ) : (
-              <a href="#signin">Sign in</a>
-            )}
-          </div>
-        </div>
-      </header>
-      <main id="content" tabIndex={-1} ref={main}>
+      <Navigation {...{ session, me, route, save, busy, appearance }} />
+      <main id="content" ref={main} tabIndex={-1}>
         {offline && (
-          <div role="alert">Offline · Reconnect to save changes.</div>
+          <Notice tone="error">Offline · Reconnect to save changes.</Notice>
         )}
         {error && (
-          <div className="notice" role="alert">
+          <Notice tone="error">
             {error}{" "}
             <button
+              className="text"
               onClick={() => {
                 fail("");
                 bump((v) => v + 1);
@@ -361,10 +235,18 @@ function App() {
             >
               Refresh
             </button>
-          </div>
+          </Notice>
         )}
-        <div role="status">{busy ? "Saving…" : message}</div>
-        <fieldset key={user?.id || "anonymous"} disabled={busy}>
+        {busy ? (
+          <Loading>Saving…</Loading>
+        ) : (
+          message && <Notice tone="success">{message}</Notice>
+        )}
+        <fieldset
+          className="appBody"
+          disabled={busy}
+          key={user?.id || "anonymous"}
+        >
           {content()}
         </fieldset>
       </main>
