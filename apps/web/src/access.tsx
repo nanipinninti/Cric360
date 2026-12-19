@@ -1,5 +1,16 @@
+import {
+  Action,
+  Actions,
+  Brand,
+  Button,
+  Field,
+  LinkRow,
+  Notice,
+  Title,
+} from "./ui";
+export { Dashboard } from "./Admin";
 import { useEffect, useRef, useState } from "react";
-import { api, type Admin, type Me, type Mutate, type Session } from "./model";
+import { api, type Me, type Mutate, type Session } from "./model";
 
 type GoogleWindow = Window & {
   google?: {
@@ -45,379 +56,133 @@ export function Login({ session, save }: { session: Session; save: Mutate }) {
     return () => script.remove();
   }, [client]);
   return (
-    <section className="narrow">
-      <div className="hero welcome">
-        <strong>CRIC360</strong>
-        <h1>Sign in to Cric360</h1>
-        <p>One account for your teams and events.</p>
+    <section className="login">
+      <div className="welcome">
+        <svg
+          viewBox="995 435 494 138"
+          preserveAspectRatio="xMidYMid slice"
+          className="ground"
+          aria-hidden="true"
+        >
+          <image href="/local-art/hero.png" width="1536" height="1024" />
+        </svg>
+        <Brand />
+        <h1>
+          Welcome<span className="sr"> · Sign in to Cric360</span>
+        </h1>
+        <p>Score, play and follow your club.</p>
       </div>
-      <p>
-        {session.demo
-          ? "Demo mode is separate from your Google account."
-          : "Use your Google account to sign in or create an account."}
-      </p>
-      <div ref={node} />
-      {session.demo ? null : !client ? (
-        <p>Google Sign-In is not configured on this server.</p>
-      ) : (
-        failed && (
-          <p role="alert">
-            Google could not load.{" "}
-            <button onClick={() => location.reload()}>Retry</button>
-          </p>
-        )
+      <Actions>
+        <div ref={node} hidden={!client} />
+        <Action to="home">Watch as guest</Action>
+      </Actions>
+      {!session.demo && !client && (
+        <Notice title="Google Sign-In unavailable">
+          Configure a Google client to sign in locally.
+        </Notice>
+      )}
+      {failed && (
+        <Notice tone="error">
+          Google could not load.{" "}
+          <button className="text" onClick={() => location.reload()}>
+            Retry
+          </button>
+        </Notice>
       )}
       {session.demo && (
-        <article>
-          <h2>Local demo accounts</h2>
-          <p>Use fictional data only. Changes persist on this computer.</p>
-          <div className="grid">
+        <div className="demoBox">
+          <span className="kicker">Local demo accounts</span>
+          <p>Use fictional data only. Changes stay on this computer.</p>
+          <div className="cols2">
             {["Player", "Organizer", "Admin", "Other"].map((s) => (
-              <button
+              <Button
                 key={s}
+                tone={s === "Player" ? "primary" : "secondary"}
                 onClick={() =>
                   void save("/auth/demo", { identity: s.toLowerCase() })
                 }
               >
                 {s === "Admin" ? "Super Admin" : s}
-              </button>
+              </Button>
             ))}
           </div>
-        </article>
+        </div>
       )}
+      <Notice title="Your privacy">
+        Your email stays off public scorecards.
+      </Notice>
     </section>
   );
 }
-
 export function Organizer({ me, save }: { me: Me; save: Mutate }) {
   const app = me.application;
+  const approved = me.roles.some((r) => r.role === "organizer");
   return (
-    <div className="layout">
-      <section>
-        <h1>Organizer verification</h1>
-        {app && (
-          <article>
-            <h2>Your request · {app.status}</h2>
-            <p>{app.reason}</p>
-            {app.note && <p>Review note · {app.note}</p>}
-          </article>
-        )}
-        {(!app || app.status === "rejected") &&
-          !me.roles.some((role) => role.role === "organizer") && (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void save(
-                  "/applications",
-                  {
-                    reason: Array.from(new FormData(e.currentTarget).values())
-                      .map(String)
-                      .map((s) => s.trim())
-                      .filter(Boolean)
-                      .join(" · "),
-                  },
-                  "POST",
-                  "Request submitted.",
-                );
-              }}
-            >
-              <div className="grid">
-                <label>
-                  Organizer or club
-                  <input name="club" maxLength={80} />
-                </label>
-                <label>
-                  City
-                  <input name="city" maxLength={80} />
-                </label>
-              </div>
-              <label>
-                Tell us about your competition
-                <textarea
-                  name="reason"
-                  required
-                  minLength={1}
-                  maxLength={500}
-                  rows={5}
-                />
-              </label>
-              <p>
-                A Cric360 administrator reviews each request before granting
-                access.
-              </p>
-              <button className="primary">Request verification</button>
-            </form>
-          )}
-      </section>
-      <aside>
-        <h2>Your event access</h2>
-        {!me.roles.length && <p>No event roles assigned.</p>}
-        {me.roles.map((r) => (
-          <p key={r.eventId + r.role}>
-            {me.events.find((x) => x.id === r.eventId)?.name} · {r.role}
-          </p>
-        ))}
-        {me.roles.some((r) => r.role === "organizer") && (
-          <a href="#guests">Manage guests →</a>
-        )}
-      </aside>
-    </div>
-  );
-}
-
-export function Dashboard({
-  id,
-  revision,
-  save,
-}: {
-  id: string;
-  revision: number;
-  save: Mutate;
-}) {
-  const [data, setData] = useState<Admin>();
-  const [failed, setFailed] = useState(false);
-  const [tab, setTab] = useState("Requests");
-  useEffect(() => {
-    let current = true;
-    api<Admin>("/admin")
-      .then((d) => {
-        if (current) {
-          setData(d);
-          setFailed(false);
+    <section className="narrow">
+      <Title
+        label="Organizer"
+        title={
+          approved
+            ? "Organizer access"
+            : app?.status === "pending"
+              ? "Under review"
+              : "Organizer request"
         }
-      })
-      .catch(() => {
-        if (current) {
-          setData(undefined);
-          setFailed(true);
-        }
-      });
-    return () => {
-      current = false;
-    };
-  }, [revision]);
-  if (failed)
-    return (
-      <p role="alert">
-        Cannot load administration.{" "}
-        <button onClick={() => location.reload()}>Retry</button>
-      </p>
-    );
-  if (!data) return <p>Loading dashboard…</p>;
-  const events = (
-    <label>
-      Event
-      <select required name="eventId">
-        {data.events.map((x) => (
-          <option key={x.id} value={x.id}>
-            {x.name}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-  const pending = data.applications.filter(
-    (a) => a.status === "pending",
-  ).length;
-  return (
-    <>
-      <h1>Super Admin dashboard</h1>
-      <div className="metrics">
-        <div>
-          <b>{pending}</b> Pending {pending === 1 ? "request" : "requests"}
-        </div>
-        <div>
-          <b>{data.users.length}</b> Accounts
-        </div>
-        <div>
-          <b>{data.events.length}</b> Events
-        </div>
-      </div>
-      <div className="row tabs">
-        {["Requests", "Accounts", "Audit"].map((x) => (
-          <button key={x} aria-pressed={tab === x} onClick={() => setTab(x)}>
-            {x}
-          </button>
-        ))}
-      </div>
-      <div className="layout">
-        <section>
-          {tab === "Requests" && (
-            <>
-              <h2>Organizer verification</h2>
-              {!data.applications.length && <p>No requests yet.</p>}
-              {data.applications.map((a) => (
-                <article key={a.id}>
-                  <strong>
-                    {a.name} · {a.status}
-                  </strong>
-                  <p>{a.reason}</p>
-                  {a.status === "pending" ? (
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        const status = (
-                          (e.nativeEvent as SubmitEvent)
-                            .submitter as HTMLButtonElement | null
-                        )?.value;
-                        if (status)
-                          void save(
-                            "/admin/applications/" + a.id,
-                            {
-                              ...Object.fromEntries(
-                                new FormData(e.currentTarget),
-                              ),
-                              status,
-                            },
-                            "POST",
-                            "Decision recorded.",
-                          );
-                      }}
-                    >
-                      {events}
-                      <label>
-                        Decision note (required)
-                        <input name="note" required maxLength={300} />
-                      </label>
-                      <div className="row">
-                        <button value="approved" className="primary">
-                          Approve
-                        </button>
-                        <button value="rejected">Reject</button>
-                      </div>
-                    </form>
-                  ) : (
-                    <p>{a.note}</p>
-                  )}
-                </article>
-              ))}
-            </>
-          )}
-          {tab === "Accounts" && (
-            <>
-              <h2>Accounts &amp; roles</h2>
-              {data.users.map((u) => (
-                <article key={u.id}>
-                  <strong>
-                    {u.name}
-                    {u.admin ? " · Super Admin" : ""}
-                  </strong>
-                  <p>
-                    {u.email} · {u.active ? "Active" : "Suspended"}
-                  </p>
-                  {u.roles.map((r) => (
-                    <p key={r.eventId + r.role}>
-                      {data.events.find((x) => x.id === r.eventId)?.name} ·{" "}
-                      {r.role}
-                    </p>
-                  ))}
-                  {id !== u.id && !u.admin && (
-                    <>
-                      <form
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          const submit = (e.nativeEvent as SubmitEvent)
-                            .submitter as HTMLButtonElement | null;
-                          if (submit)
-                            void save(
-                              "/admin/users/" + u.id,
-                              {
-                                ...Object.fromEntries(
-                                  new FormData(e.currentTarget),
-                                ),
-                                grant: submit.value === "grant",
-                              },
-                              "PUT",
-                              "Role updated.",
-                            );
-                        }}
-                      >
-                        <div className="grid">
-                          {events}
-                          <label>
-                            Role
-                            <select name="role">
-                              {[
-                                "organizer",
-                                "owner",
-                                "auctioneer",
-                                "scorer",
-                                "captain",
-                              ].map((r) => (
-                                <option key={r}>{r}</option>
-                              ))}
-                            </select>
-                          </label>
-                        </div>
-                        <div className="row">
-                          <button value="grant" className="primary">
-                            Grant role
-                          </button>
-                          <button value="remove">Remove role</button>
-                        </div>
-                      </form>
-                      <button
-                        className="danger"
-                        onClick={() => {
-                          if (confirm("Change access for " + u.name + "?"))
-                            void save(
-                              "/admin/users/" + u.id,
-                              { active: !u.active },
-                              "PUT",
-                              "Account updated.",
-                            );
-                        }}
-                      >
-                        {u.active ? "Suspend" : "Reactivate"} account
-                      </button>
-                    </>
-                  )}
-                </article>
-              ))}
-            </>
-          )}
-          {tab === "Audit" && (
-            <>
-              <h2>Activity log</h2>
-              {!data.audit.length && <p>No activity yet.</p>}
-              {data.audit.map((a, j) => (
-                <article key={j}>
-                  <strong>{a.action}</strong>
-                  <p>
-                    {data.users.find((u) => u.id === a.actor)?.name ||
-                      "Administrator"}{" "}
-                    · {new Date(a.createdAt).toLocaleString()}
-                  </p>
-                </article>
-              ))}
-            </>
-          )}
-        </section>
-        <aside>
-          <h2>Event access</h2>
-          {data.events.map((e) => (
-            <a className="line" key={e.id} href={"#guests/" + e.id}>
-              <div>
-                {e.name}
-                <p>
-                  {
-                    data.users.filter(
-                      (u) =>
-                        u.active &&
-                        u.roles.some(
-                          (r) => r.role === "organizer" && r.eventId === e.id,
-                        ),
-                    ).length
-                  }{" "}
-                  active organizers
-                </p>
-              </div>
-            </a>
-          ))}
-          <h2 className="spaced">Participants</h2>
-          <a href="#guests">Manage guests →</a>
-        </aside>
-      </div>
-    </>
+        detail="Verified Cric360 organizers"
+      />
+      {app && (
+        <Notice title={"Your request · " + app.status}>
+          {app.reason}
+          {app.note && <p>Review note · {app.note}</p>}
+        </Notice>
+      )}
+      {!approved && (!app || app.status === "rejected") && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const data = new FormData(e.currentTarget);
+            void save(
+              "/applications",
+              {
+                reason: Array.from(data.values())
+                  .map(String)
+                  .map((s) => s.trim())
+                  .filter(Boolean)
+                  .join(" · "),
+              },
+              "POST",
+              "Request submitted.",
+            );
+          }}
+        >
+          <h2>About the event</h2>
+          <div className="cols3">
+            {["Organizer", "Community", "City"].map((s) => (
+              <Field label={s} key={s}>
+                <input name={s} maxLength={80} />
+              </Field>
+            ))}
+          </div>
+          <Field label="Event details">
+            <textarea
+              rows={3}
+              name="reason"
+              required
+              maxLength={500}
+              placeholder="Tell us about your competition"
+            />
+          </Field>
+          <Notice title="Who can see this?">
+            Only you and Cric360 administrators can view this request.
+          </Notice>
+          <Actions>
+            <Button tone="primary">Request verification</Button>
+            <Action to="settings">Cancel</Action>
+          </Actions>
+        </form>
+      )}
+      {approved && <LinkRow title="Manage guests" to="guests" />}
+      {app?.status === "pending" && <Action to="home">Back to matchday</Action>}
+    </section>
   );
 }

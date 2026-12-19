@@ -11,3 +11,8 @@
 | CRIC-12 | TEST-eb033f4c-6e27-47a5-a6e5-b1d1a83eaaa8 • Integration tests | Database suite passed |
 | CRIC-12 | MOB-e9a5cfaa-a318-4201-be9a-afe0182890d3 • Contract review | Reviewed, no platform code |
 | CRIC-12 | QA-01 • Independent browser verification | Cross-tab regression retested |
+| CRIC-13 | CTO-01 • Web integration and review evidence | Awaiting founder review |
+| CRIC-13 | WEB-cbb02aa8-d250-422a-b323-768a5c38b2ae • Cricket homepage | Integrated |
+| CRIC-13 | TEST-0d3c9df9-b8eb-4a01-b663-e24321e16c21 • Browser matrix and baseline | Repeat checked |
+| CRIC-13 | DESIGN-9755500d-dd55-4bb8-bf3b-29aa7df0134a • Independent design review | Findings retested |
+| CRIC-13 | QA-591d7194-6421-42e3-81f2-4f5ee7fb52eb • Independent browser review | Findings retested |

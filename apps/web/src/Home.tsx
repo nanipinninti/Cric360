@@ -1,0 +1,490 @@
+import { useState, type ReactNode } from "react";
+import {
+  ChevronRight,
+  Crown,
+  Flame,
+  Mountain,
+  Sailboat,
+  Search,
+  Shield,
+  Star,
+  Swords,
+  Waves,
+  Castle,
+  Trophy,
+} from "lucide-react";
+import { LinkRow, Dialog } from "./ui";
+import type { Session, Me } from "./model";
+import "./cricket.css";
+
+type Props = { session: Session; me?: Me; route?: string };
+const teams = {
+  "Harbor XI": [Castle, "#195aa8", "#fff"],
+  "Ridge CC": [Mountain, "#832343", "#f8dabd"],
+  "Fort XI": [Swords, "#046041", "#ffe586"],
+  "Bay CC": [Waves, "#054568", "#7deaff"],
+  "Lake CC": [Sailboat, "#016769", "#c9ffff"],
+  Royals: [Crown, "#26225c", "#ffdf71"],
+  Tigers: [Flame, "#ab420a", "#fff"],
+  Stars: [Star, "#572574", "#ffe793"],
+  Lions: [Shield, "#813918", "#ffe699"],
+} as const;
+type Team = keyof typeof teams;
+export function TeamBadge({ name }: { name: Team }) {
+  const [Symbol, color, ink] = teams[name];
+  return (
+    <span className="cr-team">
+      <span className="cr-crest" aria-hidden="true">
+        <span style={{ background: color, color: ink }}>
+          <Symbol size={16} strokeWidth={2.4} />
+        </span>
+      </span>
+      {name}
+    </span>
+  );
+}
+
+const windows = {
+  ground: "1000 169 481 187",
+  night: "1002 444 479 122",
+  match: "528 110 400 245",
+};
+export function CricketPhoto({ scene }: { scene: keyof typeof windows }) {
+  return (
+    <svg
+      className={"cr-photo cr-" + scene}
+      aria-hidden="true"
+      viewBox={windows[scene]}
+      preserveAspectRatio={
+        scene === "match" ? "xMidYMin slice" : "xMidYMid slice"
+      }
+    >
+      <image width="1536" height="1024" href="/local-art/hero.png" />
+    </svg>
+  );
+}
+type Detail = { title: string; body: ReactNode };
+type Open = (detail: Detail) => void;
+function Stats({
+  title,
+  headers,
+  rows,
+}: {
+  title: string;
+  headers: string[];
+  rows: (string | number | ReactNode)[][];
+}) {
+  return (
+    <table className="cr-table" aria-label={title}>
+      <thead>
+        <tr>
+          <th scope="col">{title}</th>
+          {headers.map((h) => (
+            <th key={h} scope="col">
+              {h}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(([first, ...values], i) => (
+          <tr key={i}>
+            <th scope="row">{first}</th>
+            {values.map((v, k) => (
+              <td key={headers[k]}>{v}</td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+export function OverSummary() {
+  return (
+    <span className="cr-balls" aria-label="Last over, 14 runs">
+      <span>Last over</span>
+      {[1, 4, 0, 1, 2, 6].map((v, i) => (
+        <b
+          key={i}
+          aria-label={v === 0 ? "Dot ball" : undefined}
+          className={v >= 4 ? "cr-boundary" : ""}
+        >
+          {v || "•"}
+        </b>
+      ))}
+      <span>14 runs</span>
+    </span>
+  );
+}
+function Innings() {
+  return (
+    <>
+      <Stats
+        title="Batting"
+        headers={["R", "B", "4s", "6s", "SR"]}
+        rows={[
+          ["A. Rao *", 38, 24, 4, 2, "158.33"],
+          ["S. Khan", 16, 9, 1, 1, "177.78"],
+        ]}
+      />
+      <Stats
+        title="Bowling"
+        headers={["O", "M", "R", "W", "Econ"]}
+        rows={[["V. Patel", "2.0", 0, 22, 1, "11.00"]]}
+      />
+    </>
+  );
+}
+function FixturePreview() {
+  return (
+    <div className="cricket">
+      <p>Harbor XI 84/3 after 8 overs • Ridge CC 104/6</p>
+      <p>21 runs needed from 12 balls</p>
+      <Innings />
+    </div>
+  );
+}
+export function ScoreHero({ open }: { open: Open }) {
+  return (
+    <section aria-label="Featured demonstration match">
+      <div className="cr-board">
+        <CricketPhoto scene="match" />
+        <div className="cr-meta">
+          <b>● Live</b> Marina Cup · T10 <span>Demo</span>
+        </div>
+        <div className="cr-pulse">
+          <TeamBadge name="Harbor XI" />
+          <strong>84/3</strong>
+          <span>
+            8.0 <small>ov</small>
+          </span>
+        </div>
+        <div className="cr-target">Ridge CC　104/6　(10 ov)</div>
+        <div className="cr-chase">
+          <b>21</b> needed off <b>12</b> <span>Target 105</span>
+        </div>
+        <div className="cr-progress" aria-hidden="true" />
+      </div>
+      <div className="cr-strip">
+        <OverSummary />
+        <button
+          onClick={() =>
+            open({ title: "Marina Cup · T10", body: <FixturePreview /> })
+          }
+        >
+          Scorecard <ChevronRight size={15} />
+        </button>
+      </div>
+      <Innings />
+    </section>
+  );
+}
+const group: [Team, number][] = [
+  ["Harbor XI", 3],
+  ["Ridge CC", 2],
+  ["Fort XI", 1],
+  ["Bay CC", 0],
+];
+function Standings() {
+  return (
+    <Stats
+      title="Group A"
+      headers={["P", "W", "Pts"]}
+      rows={group.map(([name, w]) => [<TeamBadge name={name} />, 3, w, w * 2])}
+    />
+  );
+}
+const cups = [
+  ["Marina Cup", "Chennai", 8, "ground"],
+  ["City League", "Bengaluru", 16, "night"],
+] as const;
+function Tournaments({ open }: { open: Open }) {
+  return (
+    <section className="cr-cups">
+      <h2>Tournaments</h2>
+      {cups.map(([title, city, count, scene]) => (
+        <button
+          className="cr-tournament"
+          key={title}
+          onClick={() =>
+            open({
+              title,
+              body: (
+                <div className="cricket">
+                  <p>
+                    {city} · {count} teams
+                  </p>
+                  <CricketPhoto scene={scene} />
+                  {scene === "ground" ? (
+                    <Standings />
+                  ) : (
+                    <p>Live · Lake CC 52/1 vs Lions</p>
+                  )}
+                </div>
+              ),
+            })
+          }
+        >
+          <CricketPhoto scene={scene} />
+          <span>
+            {title} · {city} · {count} teams
+          </span>
+          <ChevronRight size={18} />
+        </button>
+      ))}
+      <Standings />
+    </section>
+  );
+}
+type Fixture = [Team, Team, string, string];
+const schedule = {
+  Live: [
+    ["Harbor XI", "Ridge CC", "84/3", "Marina Cup · 8.0 ov"],
+    ["Lake CC", "Lions", "52/1", "City League · 5.2 ov"],
+  ],
+  Upcoming: [
+    ["Fort XI", "Royals", "16:30", "Marina Cup"],
+    ["Lake CC", "Tigers", "18:00", "City League"],
+    ["Stars", "Lions", "19:30", "City League"],
+  ],
+  Results: [
+    ["Bay CC", "Fort XI", "Fort XI won", "Marina Cup · 74/5 vs 75/2"],
+    ["Stars", "Lake CC", "Stars won", "City League · 86/3 vs 71/6"],
+  ],
+} satisfies Record<string, Fixture[]>;
+type Tab = keyof typeof schedule;
+function Matches({ open, initial }: { open: Open; initial: Tab }) {
+  const [tab, set] = useState(initial);
+  return (
+    <section className="cr-matches">
+      <div className="cr-switch">
+        <h2>Matches</h2>
+        <div role="group" aria-label="Filter matches">
+          {(Object.keys(schedule) as Tab[]).map((k) => (
+            <button key={k} aria-pressed={k === tab} onClick={() => set(k)}>
+              {k}
+            </button>
+          ))}
+        </div>
+      </div>
+      <h3 aria-live="polite">
+        {tab === "Upcoming"
+          ? "Today · IST"
+          : tab === "Live"
+            ? "Live now"
+            : "Recent matches"}
+      </h3>
+      {schedule[tab].map(([a, b, status, detail]) => (
+        <button
+          key={a}
+          className="cr-line"
+          onClick={() =>
+            open({
+              title: a + " v " + b,
+              body:
+                a === "Harbor XI" ? (
+                  <FixturePreview />
+                ) : (
+                  <p>
+                    {detail} · {status}
+                    {tab === "Upcoming" ? " IST" : ""}
+                  </p>
+                ),
+            })
+          }
+        >
+          <TeamBadge name={a} /> v <TeamBadge name={b} />
+          <span>{status}</span>
+          <ChevronRight size={15} />
+        </button>
+      ))}
+    </section>
+  );
+}
+const headings: Record<string, string> = {
+  teams: "Teams",
+  matches: "Matches",
+  tournaments: "Tournaments",
+  search: "Search",
+};
+function Demo({ page, me, session }: Props & { page: string }) {
+  const [selected, open] = useState<Detail>();
+  const [query, set] = useState("");
+  const name = me?.profile?.name || session.user?.name;
+  const directory = page === "teams" || page === "search";
+  const results = (Object.keys(teams) as Team[]).filter((t) =>
+    t.toLowerCase().includes(query.trim().toLowerCase()),
+  );
+  return (
+    <>
+      {page === "home" && !name ? (
+        <h1 className="cr-hidden">Cric360 matchday</h1>
+      ) : (
+        <div className="cr-intro">
+          <div>
+            <h1>{headings[page] || "Your matchday"}</h1>
+            <p>
+              {page === "home" && name ? `Welcome, ${name} · ` : ""}Demo
+              fixtures and standings
+            </p>
+          </div>
+          {page === "home" && <a href="#profile">Player profile ›</a>}
+        </div>
+      )}
+      <div className="cr-columns">
+        <div>
+          {directory ? (
+            <section>
+              <h2>Teams</h2>
+              <label className="cr-search">
+                <Search size={20} />
+                <input
+                  aria-label="Search teams"
+                  placeholder="Search teams"
+                  type="search"
+                  value={query}
+                  onChange={(e) => set(e.target.value)}
+                />
+              </label>
+              {results.length === 0 ? (
+                <p>No matching teams. Try another name.</p>
+              ) : (
+                results.map((t) => (
+                  <button
+                    key={t}
+                    className="cr-line"
+                    onClick={() =>
+                      open({
+                        title: t,
+                        body: (
+                          <div className="cricket">
+                            <TeamBadge name={t} />
+                            <p>
+                              {group.some(([name]) => name === t)
+                                ? "Marina Cup · Group A"
+                                : "Demo team"}
+                            </p>
+                          </div>
+                        ),
+                      })
+                    }
+                  >
+                    <TeamBadge name={t} />
+                    <ChevronRight size={16} />
+                  </button>
+                ))
+              )}
+            </section>
+          ) : page === "tournaments" ? (
+            <Tournaments open={open} />
+          ) : (
+            <>
+              <ScoreHero open={open} />
+              <Matches
+                open={open}
+                initial={page === "matches" ? "Live" : "Upcoming"}
+              />
+            </>
+          )}
+        </div>
+        <div className="cr-side">
+          {page === "home" && session.user && (
+            <section className="cr-personal">
+              <h2>My cricket</h2>
+              {session.user.admin && (
+                <LinkRow title="Super Admin dashboard" to="admin" />
+              )}
+              {me?.events.some(
+                (e) =>
+                  session.user?.admin ||
+                  me.roles.some(
+                    (r) => r.role === "organizer" && r.eventId === e.id,
+                  ),
+              ) && <LinkRow title="Guest participants" to="guests" />}
+              <LinkRow
+                title="Organizer access"
+                to="organizer"
+                detail={me?.application?.status}
+              />
+              <LinkRow title="Account and privacy" to="settings" />
+            </section>
+          )}
+          {page === "tournaments" ? (
+            <Matches open={open} initial="Upcoming" />
+          ) : (
+            <Tournaments open={open} />
+          )}
+        </div>
+      </div>
+      {selected && (
+        <Dialog
+          title={selected.title}
+          eyebrow="Demo preview"
+          onClose={() => open(undefined)}
+        >
+          {selected.body}
+        </Dialog>
+      )}
+    </>
+  );
+}
+export function Home({ session, me, route = "home" }: Props) {
+  const managed =
+    me?.events.filter(
+      (e) =>
+        session.user?.admin ||
+        me.roles.some((r) => r.eventId === e.id && r.role === "organizer"),
+    ) ?? [];
+  const empty = {
+    tournaments: [
+      "No tournaments yet",
+      "Published tournaments and group standings will appear here.",
+    ],
+    teams: [
+      "No teams yet",
+      "Team listings will appear when they are available.",
+    ],
+    search: ["No teams to search", "Published teams will be searchable here."],
+  }[route] ?? [
+    "No matches yet",
+    "Upcoming fixtures and recent results will appear here when they are available.",
+  ];
+  return (
+    <div className="cricket">
+      {session.demo ? (
+        <Demo key={route} page={route} session={session} me={me} />
+      ) : (
+        <>
+          <h1>
+            {headings[route] || (session.user ? "Your matchday" : "Cric360")}
+          </h1>
+          <div className="cr-columns">
+            <section className="cr-empty">
+              <Trophy size={32} />
+              <h2>{empty[0]}</h2>
+              <p>{empty[1]}</p>
+              <a href={session.user ? "#profile" : "#signin"}>
+                {session.user
+                  ? "Your player profile"
+                  : "Sign in to get started"}
+              </a>
+            </section>
+            <div className="cr-side">
+              <h2>Your events</h2>
+              {managed.length ? (
+                managed.map((e) => (
+                  <a className="cr-line" key={e.id} href={"#guests/" + e.id}>
+                    {e.name}
+                    <ChevronRight size={16} />
+                  </a>
+                ))
+              ) : (
+                <p>No tournaments to manage yet.</p>
+              )}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

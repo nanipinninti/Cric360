@@ -1,3 +1,7 @@
+# M1.1 • Founder review pending
+
+CRIC-13 • Updated the web design system and responsive screens. Six API tests and six Chrome journeys passed. Repeated all 110 full-length views with identical images. Design and QA retested their findings. Live Google credentials, physical device and assistive technology checks remain open. See [web review gates](WEB-REVIEW.md). M1 awaits founder acceptance.
+
 # M1 • Local website and API
 
 CRIC-12 • Local PostgreSQL, API, browser and shared contracts integrated. Six integration tests and three browser journeys passed. Independent QA cleared the cross-tab logout regression. Google verification is simulated in tests. Next, verify an authorized real Google login and complete founder review. No deployment.

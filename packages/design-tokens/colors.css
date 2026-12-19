@@ -24,3 +24,42 @@
   --success: #74e1bc;
   --danger: #ff96a5;
 }
+:root {
+  --amber: #874300;
+  --low: #9bacc2;
+  --red: var(--danger);
+  --green: var(--success);
+  --unit: 4px;
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 20px;
+  --s6: 24px;
+  --s8: 32px;
+  --s10: 40px;
+  --radius: 9px;
+  --panel: 14px;
+  --rule: 1px solid var(--line);
+  --lift: 0 12px 40px #0003;
+  --curve: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --sans: "Inter Variable", Arial, sans-serif;
+  --fig: "Barlow Condensed", var(--sans);
+  --label: 0.9rem;
+  --caption: 0.76rem;
+  --section: 1.12rem;
+  --heading: clamp(1.6rem, 3vw, 2.25rem);
+  --gutter: clamp(20px, 4vw, 56px);
+  --measure: 1160px;
+  --gap: clamp(24px, 4vw, 58px);
+  --control: 48px;
+}
+:root[data-theme="dark"] {
+  --amber: #ffcc79;
+  --low: #34475e;
+}
+@media (max-width: 700px) {
+  :root {
+    --gutter: 16px;
+  }
+}
