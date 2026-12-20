@@ -20,3 +20,7 @@
 | CRIC-14 | WEB-db61c434-fa02-463e-9d65-deae0475ced1 • Player, guest and photograph controls | Integrated |
 | CRIC-14 | DESIGN-51b8969f-5a51-4e34-b5a6-158e1a93b183 • Independent interaction audit | Findings addressed |
 | CRIC-14 | QA-bfe1bced-03ba-4b8d-a3fc-dc184e7f8306 • Independent browser review | Reverse Tab fixed and retested |
+| CRIC-15 | CTO-01 • Web integration, sign-in and appearance | Integrated |
+| CRIC-15 | WEB-d6a1954f-7646-43ce-9b16-1dc9338490fa • Homepage refinement | Integrated |
+| CRIC-15 | WEB-22260be7-1cf3-4337-a2d9-9bd5ccdd8b97 • Player and guest views | Integrated |
+| CRIC-15 | DESIGN-8377f53c-ff3d-4b0a-b08b-cd784cfeab46 • Independent visual critique | Reviewed |

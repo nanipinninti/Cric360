@@ -1,17 +1,7 @@
-body,
-.mast,
-.panel,
-.bottom,
-.dialog,
-.cricket,
-.cricket section,
-.themeMenu,
-.rail,
-.notice {
-  transition:
-    background-color var(--motion-base) var(--ease-out),
-    color var(--motion-base) var(--ease-out),
-    border-color var(--motion-base);
+.changingTheme *,
+.changingTheme *::before,
+.changingTheme *::after {
+  transition: none !important;
 }
 .appearance {
   position: relative;
@@ -72,7 +62,7 @@ body,
   font-weight: 580;
   text-align: left;
 }
-.themeMenu button span {
+.themeMenu button span:not(.modeSample) {
   flex: 1;
 }
 .themeMenu small {
@@ -196,5 +186,90 @@ button[aria-busy="true"] {
 @media (hover: hover) {
   .field :is(input, textarea, select):enabled:focus:hover {
     border-color: var(--accent);
+  }
+}
+/* Small previews distinguish the available appearances before selection. */
+.modeSample {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #78899e55;
+}
+.modeSample.light {
+  background: #fff9e7;
+  color: #935100;
+}
+.modeSample.dark {
+  background: #10233e;
+  color: #8cd9ff;
+}
+.modeSample.system {
+  background: var(--soft);
+  color: var(--ink);
+}
+.themeMenu {
+  width: min(242px, calc(100vw - 24px));
+}
+.themeMenu button {
+  min-height: 56px;
+}
+.mast .themeButton {
+  background: transparent;
+  box-shadow: none;
+}
+.mast .tools :is(.icon, .signout) {
+  border-radius: 12px;
+  min-width: 44px;
+}
+.mast .signin {
+  background: var(--accent);
+  color: var(--on);
+  font-weight: 680;
+  padding: 0 clamp(10px, 1.3vw, 20px);
+  border-radius: 12px;
+}
+.mast .signin:hover {
+  filter: brightness(1.06);
+}
+.mast .themeButton:is(:hover, [aria-expanded="true"]) {
+  background: var(--soft);
+  color: var(--accent);
+}
+.mast nav a {
+  border: 0;
+  position: relative;
+}
+.mast nav a::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  height: 3px;
+  border-radius: 99px;
+  inset-inline: 0;
+  background: currentColor;
+  transform: scaleX(0);
+  transition: transform var(--motion-base) var(--ease-out);
+}
+.mast nav a[aria-current]::after {
+  transform: scaleX(1);
+}
+@media (hover: hover) {
+  .mast nav a:hover::after {
+    transform: scaleX(0.6);
+  }
+}
+@media (max-width: 440px) {
+  .bar {
+    gap: 4px;
+  }
+  .tools {
+    gap: 1px;
+  }
+}
+@media (max-width: 380px) {
+  .tools .find {
+    display: none;
   }
 }

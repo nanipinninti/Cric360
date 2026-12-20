@@ -1,3 +1,7 @@
+# M1.1 • Frontend review pending
+
+CRIC-15 • Refined matchday, sign-in, appearance, player and guest views. Chrome passed 11 journeys and 110 responsive cases across two themes. Reviewed representative screens and corrected contrast loss during theme changes. Type and contract checks passed. Next, founder review of the local demo. Live Google, physical devices and assistive technology remain unverified. M2 remains on hold.
+
 # M1.1 • Interaction review pending
 
 CRIC-14 • Implemented accessible appearance selection, shared motion, submission feedback, form and photo recovery. Six API tests and ten Chrome journeys passed. Repeated 110 responsive captures with identical full-page images and kept four clips private. Independent QA flagged reverse Tab dismissal, now covered in Chrome. Live Google, assistive technology, physical device and OS picker checks remain open. Next, founder review using the [four review criteria](WEB-REVIEW.md). M1 remains unaccepted.

@@ -12,7 +12,16 @@ import {
 } from "./ui";
 import "./player-interactions.css";
 import { useEffect, useState, useRef, useId } from "react";
-import { Camera, Trash2, Minus, Plus, ChevronRight } from "lucide-react";
+import {
+  Camera,
+  Trash2,
+  Minus,
+  Plus,
+  ChevronRight,
+  UserRound,
+  Shirt,
+  ShieldCheck,
+} from "lucide-react";
 import {
   api,
   type Guest,
@@ -421,7 +430,7 @@ export function Editor({
         title={profile ? "Edit profile" : "Create player profile"}
         detail={profile?.name || "Only your name is required."}
       />
-      <div className="split">
+      <div className="split profileLayout">
         <form
           className="profileForm"
           onSubmit={(e) => {
@@ -440,7 +449,10 @@ export function Editor({
             );
           }}
         >
-          <h2>Identity</h2>
+          <h2>
+            <UserRound aria-hidden size={18} />
+            Identity
+          </h2>
           <div className="cols3">
             {(
               [
@@ -479,7 +491,10 @@ export function Editor({
               />
             </Field>
           </div>
-          <h2>Cricket</h2>
+          <h2>
+            <Shirt aria-hidden size={18} />
+            Cricket
+          </h2>
           <div className="cols3">
             {styles.map(([k, l, options]) => (
               <Field key={k} label={l}>
@@ -494,7 +509,10 @@ export function Editor({
               </Field>
             ))}
           </div>
-          <h2>Privacy</h2>
+          <h2>
+            <ShieldCheck aria-hidden size={18} />
+            Privacy
+          </h2>
           {controls}
           <Actions>
             <Button tone="primary">
@@ -504,15 +522,28 @@ export function Editor({
           </Actions>
         </form>
         <aside>
-          <h2>More details</h2>
           {profile ? (
             <>
+              <header className="playerIdentity">
+                <div>
+                  <span className="kicker">Player card</span>
+                  <h2>{profile.name}</h2>
+                  {profile.playingRole && <span>{profile.playingRole}</span>}
+                </div>
+                {profile.jersey && <strong>#{profile.jersey}</strong>}
+              </header>
+              {photo}
               <LinkRow
                 title="Player photo"
                 to="photo"
-                detail="Preview or change"
+                detail={
+                  !profile.photoUrl
+                    ? "Initials only"
+                    : profile.visible && profile.photoPublic
+                      ? "Public photo"
+                      : "Private photo"
+                }
               />
-              {photo}
               <LinkRow
                 title="Profile privacy"
                 to="privacy"
@@ -653,7 +684,7 @@ export function Guests({
                 <p>No guests yet. Add a player to get started.</p>
               )}
               {guests.map((g) => (
-                <div key={g.id}>
+                <div key={g.id} className="guestRow">
                   <button
                     className="lineBtn"
                     id={"expand-" + g.id}

@@ -308,7 +308,7 @@
   border-bottom: 1px solid var(--line);
   font-size: 1rem;
 }
-.cr-line > span:not(.cr-team) {
+.cr-line > .cr-status {
   font-weight: 400;
   color: var(--dim);
   margin-left: auto;
@@ -435,7 +435,7 @@
   .cr-team {
     gap: 5px;
   }
-  .cr-line > span:not(.cr-team) {
+  .cr-line > .cr-status {
     font-size: 0.78rem;
   }
   .cr-chase span {
@@ -508,4 +508,254 @@
 }
 .cricket .cr-line .cr-team {
   flex-shrink: 0;
+}
+
+/* Scoreboard: a common team column keeps the chase and total aligned. */
+.cr-board {
+  background:
+    radial-gradient(ellipse at 30% 0%, #193d66, transparent 75%), #071932;
+  box-shadow:
+    inset 0 0 0 1px #ffffff1a,
+    0 6px 16px #07193214;
+}
+.cr-meta {
+  font-weight: 600;
+  gap: 10px;
+}
+.cr-meta b {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #af1236;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  font-size: 0.67rem;
+}
+.cr-meta b::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 0 0 3px #ffffff26;
+}
+.cr-meta span {
+  border-color: #ffffff4a;
+}
+.cr-target {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.cr-target .cr-team {
+  font-weight: 500;
+}
+.cr-target b {
+  color: white;
+  font-size: 1rem;
+  letter-spacing: -0.02em;
+}
+.cr-chase {
+  margin-top: 18px;
+}
+.cr-progress {
+  margin-top: 10px;
+  border-radius: 2px;
+  overflow: hidden;
+}
+.cricket .cr-strip button {
+  color: var(--accent);
+  font-size: 0.86rem;
+  font-weight: 650;
+  gap: 3px;
+  border-radius: var(--radius);
+}
+.cr-table {
+  table-layout: fixed;
+}
+.cr-table th:first-child {
+  width: 30%;
+}
+.cr-table th:last-child {
+  width: 20%;
+}
+.cr-table thead th:first-child {
+  color: var(--ink);
+  font-weight: 680;
+  font-size: 0.95rem;
+}
+.cr-table tbody th {
+  font-size: 0.89rem;
+  font-weight: 550;
+}
+.cr-table tbody td:nth-child(2),
+.cr-cups tbody td:last-child {
+  font-weight: 690;
+}
+.cr-cups .cr-table th:first-child {
+  width: 50%;
+}
+.cr-cups .cr-table td:nth-child(2) {
+  font-weight: 400;
+}
+.cr-cups .cr-table th:last-child {
+  width: 16%;
+}
+.cr-cups tbody td:last-child {
+  color: var(--accent);
+}
+.cr-table tr {
+  border-color: color-mix(in srgb, var(--line) 78%, transparent);
+}
+.cr-table + .cr-table {
+  margin-top: 8px;
+}
+.cricket .cr-switch button {
+  font-size: 0.87rem;
+  font-weight: 610;
+  text-align: center;
+}
+.cr-switch {
+  align-items: center;
+}
+.cr-switch h2 {
+  padding: 0;
+}
+.cricket .cr-matches h3 {
+  font-size: 0.74rem;
+  color: var(--dim);
+  margin: 14px 0 4px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.cr-pair {
+  display: flex;
+  align-items: center;
+  gap: clamp(6px, 1.3vw, 20px);
+}
+.cr-versus {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--dim);
+}
+.cr-line > .cr-status {
+  font-weight: 650;
+  color: var(--ink);
+  text-align: right;
+}
+.cr-caption strong,
+.cr-caption small {
+  display: block;
+}
+.cr-caption strong {
+  font-size: 1rem;
+  letter-spacing: -0.02em;
+}
+.cr-caption small {
+  margin-top: 2px;
+  font-size: 0.8rem;
+  color: var(--dim);
+  font-weight: 500;
+}
+.cricket .cr-tournament {
+  border-radius: 12px;
+}
+@media (min-width: 961px) {
+  .cricket .cr-tournament {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    color: white;
+    min-height: 146px;
+    padding: 18px;
+    align-items: end;
+    gap: 8px;
+    margin: 14px 0;
+    background: #10243b;
+  }
+  .cr-tournament .cr-photo {
+    grid-column: auto;
+    border-radius: 0;
+  }
+  .cr-tournament .cr-photo,
+  .cr-tournament::before {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    z-index: -2;
+  }
+  .cr-tournament::before {
+    content: "";
+    z-index: -1;
+    background: linear-gradient(
+      180deg,
+      transparent 5%,
+      #041226d9 72%,
+      #041226f2
+    );
+  }
+  .cr-caption strong {
+    font-size: 1.25rem;
+    letter-spacing: -0.03em;
+  }
+  .cr-caption small {
+    color: #ecf5ff;
+  }
+  .cr-tournament > svg:last-child {
+    width: 32px;
+    height: 32px;
+    padding: 6px;
+    border-radius: 50%;
+    border: 1px solid #ffffff59;
+    background: #0b203c8c;
+    align-self: end;
+  }
+}
+@media (max-width: 480px), (min-width: 961px) and (max-width: 1150px) {
+  .cricket .cr-switch button {
+    font-size: 0.78rem;
+  }
+  .cr-switch {
+    gap: 6px;
+  }
+  .cr-table th:first-child {
+    width: 26%;
+  }
+  .cr-table tbody th {
+    font-size: 0.82rem;
+  }
+  .cr-pair .cr-team {
+    font-size: 0.82rem;
+    gap: 4px;
+  }
+}
+@media (max-width: 365px) {
+  .cr-pair .cr-crest {
+    display: none;
+  }
+  .cricket .cr-switch {
+    display: block;
+  }
+  .cr-balls {
+    gap: 3px;
+  }
+  .cricket .cr-strip button {
+    font-size: 0.8rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cr-tournament .cr-photo,
+  .cr-line > svg,
+  .cr-strip button > svg {
+    transition: transform 240ms var(--ease-out);
+  }
+  @media (hover: hover) {
+    .cr-tournament:hover .cr-photo {
+      transform: scale(1.035);
+    }
+    .cr-line:hover > svg,
+    .cr-strip button:hover > svg {
+      transform: translateX(2px);
+    }
+  }
 }
