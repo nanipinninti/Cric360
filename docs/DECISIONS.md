@@ -4,3 +4,4 @@
 - Retain human Git identity and add self-reported agent labels for traceability.
 - CRIC-12 • Founder approved CRIC-11 for local M1 engineering. Prioritize PostgreSQL, API and web to establish working flows before native implementation. Maintain shared contracts. Founder reviews M1 before the next milestone.
 - CRIC-13 • Founder requires functionality, visual fidelity and user experience review at each milestone. M1 remains unaccepted. Keep later work on hold pending founder review.
+- CRIC-14 • Evaluate functionality, visual design, interaction quality and performance separately at every milestone. The founder requested explicit interaction checks because static layouts and functional success miss focus, motion and feedback problems.

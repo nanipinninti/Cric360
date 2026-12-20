@@ -43,6 +43,9 @@
   --rule: 1px solid var(--line);
   --lift: 0 12px 40px #0003;
   --curve: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --motion-fast: 120ms;
+  --motion-base: 180ms;
+  --ease-out: var(--curve);
   --sans: "Inter Variable", Arial, sans-serif;
   --fig: "Barlow Condensed", var(--sans);
   --label: 0.9rem;

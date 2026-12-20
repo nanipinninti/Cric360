@@ -1,4 +1,6 @@
 import {
+  createContext,
+  useContext,
   useLayoutEffect,
   useId,
   useRef,
@@ -142,21 +144,39 @@ export function Loading({ children }: Children) {
     </div>
   );
 }
+export const Submission = createContext<{
+  busy: boolean;
+  error: string;
+  clear: () => void;
+}>({ busy: false, error: "", clear: () => {} });
 export function Dialog({
   title,
   eyebrow,
   children,
   onClose,
 }: { title: string; eyebrow?: string; onClose: () => void } & Children) {
+  const { busy, error, clear } = useContext(Submission);
+  const pressed = useRef(false);
+  function dismiss() {
+    if (!busy) {
+      clear();
+      onClose();
+    }
+  }
   const ref = useRef<HTMLDialogElement>(null),
     id = useId();
   useLayoutEffect(() => {
     const dialog = ref.current!;
     const trigger = document.activeElement;
+    const initialRoute = location.hash;
     dialog.showModal();
     return () => {
       dialog.close();
-      if (trigger instanceof HTMLElement && trigger.isConnected)
+      if (
+        initialRoute === location.hash &&
+        trigger instanceof HTMLElement &&
+        trigger.isConnected
+      )
         trigger.focus({ preventScroll: true });
     };
   }, []);
@@ -167,10 +187,13 @@ export function Dialog({
       className="dialog"
       onCancel={(e) => {
         e.preventDefault();
-        onClose();
+        dismiss();
+      }}
+      onPointerDown={(e) => {
+        pressed.current = e.target === ref.current;
       }}
       onClick={(e) => {
-        if (e.target === ref.current) onClose();
+        if (pressed.current && e.target === ref.current) dismiss();
       }}
     >
       <div className="dialogContent">
@@ -183,12 +206,18 @@ export function Dialog({
             className="icon"
             type="button"
             aria-label="Close"
-            onClick={onClose}
+            disabled={busy}
+            onClick={dismiss}
           >
             <X />
           </button>
         </div>
         {children}
+        {busy ? (
+          <Loading>Saving…</Loading>
+        ) : (
+          error && <Notice tone="error">{error}</Notice>
+        )}
       </div>
     </dialog>
   );
@@ -233,4 +262,34 @@ export function DataTable({
       </table>
     </div>
   );
+}
+
+// Keep native Tab and Enter behavior. Arrows move focus without changing the view.
+export function moveChoice(event: React.KeyboardEvent<HTMLElement>) {
+  if (event.altKey || event.metaKey || event.ctrlKey) return;
+  const keys = [
+    "ArrowDown",
+    "ArrowUp",
+    "ArrowRight",
+    "ArrowLeft",
+    "Home",
+    "End",
+  ];
+  if (!keys.includes(event.key)) return;
+  const options = Array.from(
+    event.currentTarget.querySelectorAll<HTMLButtonElement>(
+      "button[aria-pressed]:enabled",
+    ),
+  );
+  const current = options.indexOf(event.target as HTMLButtonElement);
+  if (current < 0) return;
+  event.preventDefault();
+  const delta = ["ArrowDown", "ArrowRight"].includes(event.key) ? 1 : -1;
+  const next =
+    event.key === "Home"
+      ? 0
+      : event.key === "End"
+        ? options.length - 1
+        : (current + delta + options.length) % options.length;
+  options[next].focus();
 }

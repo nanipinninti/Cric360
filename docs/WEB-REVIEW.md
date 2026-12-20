@@ -19,3 +19,23 @@ After the normal dependency setup, use a running Docker engine and a Playwright 
 ## Component ownership
 
 Shared palette, typography and spacing live in packages/design-tokens. Shell owns account navigation, theme selection and the responsive frame. UI primitives in ui.tsx include title, field, actions, card, switch, status, dialog and table. Home owns cricket-specific score, badge, innings, tournament and fixture presentation. Keep real access decisions in the service. Example matches and standings render only when the session explicitly enables demo mode.
+
+## Interaction and performance acceptance
+
+At each milestone review functionality, visual design, interaction quality and performance separately. Exercise mouse, touch and keyboard from entry through dismissal, failure and recovery. Require visible focus, stable action positions, announced progress, preserved drafts on network interruption, duplicate submission protection and reduced motion. Verify appearance on reload, operating system changes and across tabs. Keep short recordings private.
+
+Use the shared fast duration for press and hover feedback and the base duration for surfaces and entrances. Use the shared easing curve. Keep controls available immediately. Measure input to visible feedback on the running build, check for layout shifts during submission and record environment, sample size and limitations. Investigate slower interactions before sign-off.
+
+### M1.1 interaction inventory
+
+| Surface | Expected behavior | Checks |
+| --- | --- | --- |
+| Appearance and icon buttons | Selected radio item, clear icon and check mark, visible keyboard focus, outside dismissal, Escape and reverse Tab return | Keyboard, mouse, touch, two tabs, preference reload, system change and reduced motion |
+| Header, More, search and account links | Named actions, focus restored on cancellation, navigation reaches content, result count announced | Signed-out independent review, signed-in settings journey and keyboard dialog checks |
+| Match filters and administration sections | Pressed state remains distinct from focus, arrows move focus, Enter activates | Preview and dashboard journeys |
+| Profile, guest and verification forms | Native labels, meaningful validation, disabled bounds, preserved drafts on temporary session failure | Date entry, jersey arrows, text edits, selects, visibility toggles, verification and guest consent |
+| Photograph picker | Preview, replacement, cancellation, same-file selection, upload retry and explicit removal | Synthetic local images, interrupted upload and removal, Escape and focus return |
+| Dialogs and access controls | Native modal focus containment, named destructive action, return to trigger on cancellation, failed actions stay open | Confirmation cancellation, failed requests, account and role checks |
+| Submission feedback | Busy state without moving the action, duplicate writes blocked, announced success or recoverable error | Held request, repeated Enter, position comparison, interrupted requests and refresh |
+
+Use native date, file and ordinary select controls for platform input support. Chrome emulation covers the web controls. Verify operating system pickers, assistive technology announcements and physical touch behavior separately.

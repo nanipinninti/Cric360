@@ -21,6 +21,7 @@ import {
   Actions,
   DataTable,
   LinkRow,
+  moveChoice,
 } from "./ui";
 
 const tabs = [
@@ -127,17 +128,19 @@ function RoleEditor({
           <Actions>
             <Button
               tone="primary"
-              onClick={() => {
-                set(false);
-                void save(
-                  "/admin/users/" + user.id,
-                  { active: !user.active },
-                  "PUT",
-                  "Account updated.",
-                );
+              onClick={async () => {
+                if (
+                  await save(
+                    "/admin/users/" + user.id,
+                    { active: !user.active },
+                    "PUT",
+                    "Account updated.",
+                  )
+                )
+                  set(false);
               }}
             >
-              Confirm
+              {user.active ? "Confirm suspension" : "Restore access"}
             </Button>
             <Button onClick={() => set(false)}>Cancel</Button>
           </Actions>
@@ -190,7 +193,9 @@ function Accounts({
           </select>
         </Field>
       </div>
-      <h2 className="spaced">Matches · {list.length}</h2>
+      <h2 aria-live="polite" className="spaced">
+        Matches · {list.length}
+      </h2>
       {!list.length && <p>No matching accounts. Try another filter.</p>}
       {list.map((u) => (
         <div key={u.id}>
@@ -270,7 +275,12 @@ function Decisions({
                 </select>
               </Field>
               <Field label="Decision note (required)">
-                <input name="note" required maxLength={300} />
+                <input
+                  name="note"
+                  pattern={".*\\S.*"}
+                  required
+                  maxLength={300}
+                />
               </Field>
               <Actions>
                 <Button tone="primary" value="approved">
@@ -318,6 +328,15 @@ export function Dashboard({
       current = false;
     };
   }, [revision]);
+  useEffect(() => {
+    if (document.activeElement === document.body) {
+      const heading = document.querySelector<HTMLElement>(".ops h1");
+      if (heading) {
+        heading.tabIndex = -1;
+        heading.focus();
+      }
+    }
+  }, [tab]);
   if (failed)
     return (
       <Notice tone="error">
@@ -342,7 +361,7 @@ export function Dashboard({
   const max = Math.max(1, ...roles.map((r) => r.count));
   return (
     <div className="ops">
-      <nav aria-label="Super Admin" className="rail">
+      <nav onKeyDown={moveChoice} aria-label="Super Admin" className="rail">
         <b>Super Admin</b>
         {tabs.map(([label, Icon]) => (
           <button

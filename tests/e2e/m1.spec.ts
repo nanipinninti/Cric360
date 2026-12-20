@@ -38,7 +38,8 @@ test("home, themes, responsive profile creation, private photo, session recovery
   }
   await check(page, "home");
   await page.setViewportSize({ width: 320, height: 720 });
-  await page.getByLabel("Appearance").selectOption("dark");
+  await button(page, "Appearance").click();
+  await page.getByRole("menuitemradio", { name: "Dark" }).click();
   await check(page, "mobile-dark");
   await login(page, "Player");
   await page.goto("/#profile");
@@ -147,6 +148,8 @@ test("mobile preview navigation, keyboard return, scroll clearance and private s
     await expect(trigger).toBeFocused();
   }
   await button(page, "Live").click();
+  await page.keyboard.press("ArrowRight");
+  await expect(button(page, "Upcoming")).toBeFocused();
   await expect(page.getByText("Live now")).toBeVisible();
   await button(page, "Results").click();
   await expect(page.getByText("Recent matches")).toBeVisible();
@@ -217,8 +220,193 @@ test("production empty state cannot render local match previews", async ({
   await page.goto("/#tournaments");
   await expect(page.getByText("No tournaments yet")).toBeVisible();
   await page.goto("/#signin");
-  await expect(
-    page.getByText("Google Sign-In unavailable"),
-  ).toBeVisible();
+  await expect(page.getByText("Google Sign-In unavailable")).toBeVisible();
   await expect(page.getByText("Local demo accounts")).toHaveCount(0);
+});
+
+test("appearance keyboard, system updates, dismissal, persistence and cross-tab sync", async ({
+  page,
+  context,
+}) => {
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await page.goto("/");
+  const trigger = button(page, "Appearance");
+  const item = (name: string) =>
+    page.getByRole("menuitemradio", { name, exact: true });
+  await trigger.press("Enter");
+  await expect(item("System")).toBeFocused();
+  await expect(item("System")).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("ArrowDown");
+  await expect(item("Light")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await trigger.press("Space");
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Enter");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await trigger.click();
+  await page.mouse.click(12, 128);
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  await trigger.press("Enter");
+  await page.keyboard.press("Shift+Tab");
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  await trigger.press("ArrowDown");
+  await page.keyboard.press("Tab");
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  const other = await context.newPage();
+  await other.goto("/");
+  await button(other, "Appearance").click();
+  await other.getByRole("menuitemradio", { name: "Dark" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await other.close();
+});
+
+test("slow save keeps focus and position, network recovery preserves draft and photo retry", async ({
+  page,
+}) => {
+  await login(page, "Player");
+  await page.goto("/#profile");
+  await page.getByLabel("Full name").waitFor();
+  if (await button(page, "Create profile").count())
+    await button(page, "Create profile").click();
+  const nickname = page.getByLabel("Nickname");
+  const jersey = page.getByLabel("Jersey number", { exact: true });
+  await jersey.fill("998");
+  await jersey.press("ArrowUp");
+  await expect(button(page, "Increase jersey number")).toBeDisabled();
+  await jersey.press("ArrowDown");
+  await expect(jersey).toHaveValue("998");
+  await page.getByLabel("Date of birth (private)").fill("2001-02-03");
+  await page.getByLabel("Playing role").selectOption("Batter");
+  await nickname.fill("Draft");
+  const submit = button(page, "Save changes");
+  await submit.scrollIntoViewIfNeeded();
+  const before = await submit.boundingBox();
+  let release!: () => void;
+  const hold = new Promise<void>((resolve) => (release = resolve));
+  let count = 0;
+  await page.route("**/v1/profile", async (route) => {
+    count++;
+    await hold;
+    await route.continue();
+  });
+  await submit.click();
+  await expect(submit).toBeFocused();
+  await expect(submit).toHaveAttribute("aria-busy", "true");
+  await expect(submit).toHaveCSS("cursor", "progress");
+  await expect.poll(() => submit.boundingBox()).toEqual(before);
+  await submit.press("Enter");
+  release();
+  await expect(page.getByText("Player profile saved.")).toBeVisible();
+  expect(count).toBe(1);
+  await nickname.fill("Unsaved");
+  await page.route("**/v1/session", (r) => r.abort(), { times: 1 });
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(button(page, "Refresh")).toBeVisible();
+  await submit.click();
+  await expect(page.getByText(/Changes not saved/)).toBeVisible();
+  expect(count).toBe(1);
+  await button(page, "Refresh").click();
+  await expect(button(page, "Refresh")).toHaveCount(0);
+  await expect(nickname).toHaveValue("Unsaved");
+  await page.goto("/#photo");
+  await page.locator("input[type=file]").waitFor({ state: "attached" });
+  if (!(await button(page, "Remove").count())) {
+    await page.locator("input[type=file]").setInputFiles({
+      name: "start.png",
+      mimeType: "image/png",
+      buffer: await page.locator("h1").screenshot(),
+    });
+    await button(page, "Upload photo").click();
+  }
+  const remove = button(page, "Remove");
+  await remove.click();
+  await page.route("**/v1/profile/photo", (r) => r.abort(), { times: 1 });
+  await button(page, "Remove photo").click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("alert")).toContainText("Connection lost");
+  await page.keyboard.press("Escape");
+  await expect(remove).toBeFocused();
+  await remove.click();
+  await button(page, "Remove photo").click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText("Photograph removed.")).toBeVisible();
+  const file = {
+    name: "retry.png",
+    mimeType: "image/png",
+    buffer: await page.locator("h1").screenshot(),
+  };
+  const picker = page.locator("input[type=file]");
+  await picker.setInputFiles(file);
+  await button(page, "Cancel").click();
+  await expect(picker).toBeFocused();
+  await picker.setInputFiles(file);
+  await page.route("**/v1/profile/photo", (r) => r.abort(), { times: 1 });
+  await button(page, "Upload photo").click();
+  await expect(page.getByRole("alert")).toContainText("Connection lost");
+  await expect(
+    page.getByAltText("Preview of selected photograph"),
+  ).toBeVisible();
+  await button(page, "Upload photo").click();
+  await expect(remove).toBeVisible();
+});
+test("touch menu opens and closes without clipping at mobile widths", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    isMobile: true,
+    hasTouch: true,
+    baseURL: "http://127.0.0.1:5174",
+  });
+  const page = await context.newPage();
+  await page.goto("/");
+  for (const width of [360, 390, 768]) {
+    await page.setViewportSize({ width, height: 780 });
+    await button(page, "Appearance").tap();
+    await expect(page.getByRole("menu")).toBeInViewport({ ratio: 1 });
+    await page.getByRole("menuitemradio", { name: "Dark" }).tap();
+    await button(page, "More").tap();
+    await button(page, "Close").tap();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  }
+  await context.close();
+});
+
+test("admin role selection, cancellation and failed confirmation recovery", async ({
+  page,
+}) => {
+  await login(page, "Super Admin");
+  await page.goto("/#admin");
+  await button(page, "Dashboard").press("ArrowDown");
+  await expect(button(page, "Requests")).toBeFocused();
+  await button(page, "Accounts").click();
+  await page.getByLabel("Name or email").fill("player@");
+  await page
+    .getByRole("combobox", { name: "Status", exact: true })
+    .selectOption("Active");
+  await page.getByRole("button", { name: /player@example/i }).click();
+  await page
+    .getByRole("combobox", { name: "Role", exact: true })
+    .selectOption("scorer");
+  await button(page, "Grant role").click();
+  await expect(button(page, "Remove role")).toBeVisible();
+  await button(page, "Remove role").click();
+  await expect(button(page, "Grant role")).toBeVisible();
+  const suspend = button(page, "Suspend account");
+  await suspend.click();
+  await button(page, "Cancel").click();
+  await expect(suspend).toBeFocused();
+  await suspend.click();
+  await page.route("**/v1/admin/users/*", (r) => r.abort(), { times: 1 });
+  await button(page, "Confirm suspension").click();
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText(
+    "Connection lost",
+  );
+  await page.keyboard.press("Escape");
+  await expect(suspend).toBeFocused();
+  await expect(page.getByRole("alert")).toHaveCount(0);
 });

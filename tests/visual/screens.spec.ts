@@ -9,7 +9,8 @@ if (
   !process.env.DATABASE_URL?.match(/\/cric_test_\d+_\d+$/)
 )
   throw Error("Run via tooling/visual.sh against a fresh fixture database");
-const folder = "private/m11/" + phase;
+const root = process.env.VISUAL_OUTPUT || "private/m11";
+const folder = root + "/" + phase;
 const screens = [
   ["home", "home", ""],
   ["signin", "signin", ""],
@@ -174,7 +175,7 @@ test("responsive visual inventory", async ({ browser, baseURL }) => {
           const sha256 = createHash("sha256").update(buffer).digest("hex");
           if (
             phase === "repeat" &&
-            !buffer.equals(readFileSync("private/m11/after/" + file))
+            !buffer.equals(readFileSync(root + "/after/" + file))
           )
             errors.push("Changed pixels: " + id);
           records.push({ id, route, ...metrics, sha256 });

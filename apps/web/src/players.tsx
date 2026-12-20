@@ -10,7 +10,8 @@ import {
   Switch,
   Loading,
 } from "./ui";
-import { useEffect, useState } from "react";
+import "./player-interactions.css";
+import { useEffect, useState, useRef, useId } from "react";
 import { Camera, Trash2, Minus, Plus, ChevronRight } from "lucide-react";
 import {
   api,
@@ -53,89 +54,179 @@ function PhotoPicker({
   path: string;
   save: Mutate;
 }) {
-  const [file, setFile] = useState<File>();
-  const [preview, setPreview] = useState("");
+  const [selection, choose] = useState<{ file: File; url: string }>();
+  const [error, fail] = useState("");
+  const [confirm, set] = useState<string | null>(null);
   useEffect(() => {
-    if (!file) {
-      setPreview("");
+    if (confirm && confirm !== photo.photoUrl) {
+      set(null);
+      fail("The photo changed. Review the current photo before removing it.");
+    }
+  }, [confirm, photo.photoUrl]);
+  const picker = useRef<HTMLInputElement>(null);
+  const upload = useRef<HTMLButtonElement>(null);
+  const help = useId();
+  const pendingFocus = useRef(false);
+  useEffect(() => {
+    if (pendingFocus.current) {
+      (selection ? upload.current : picker.current)?.focus({
+        preventScroll: true,
+      });
+      pendingFocus.current = false;
+    }
+    if (selection) return () => URL.revokeObjectURL(selection.url);
+  }, [selection]);
+  function clear() {
+    pendingFocus.current = true;
+    choose(undefined);
+  }
+  function selectFile(file?: File) {
+    if (!file) return;
+    if (
+      !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
+      !file.size ||
+      file.size > 5 * 1024 * 1024
+    ) {
+      fail("Choose a JPEG, PNG or WebP image up to 5 MB.");
       return;
     }
-    const url = URL.createObjectURL(file);
-    setPreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
-  const [confirm, set] = useState(false);
+    fail("");
+    pendingFocus.current = true;
+    choose({ file, url: URL.createObjectURL(file) });
+  }
   return (
-    <div className="picture">
-      {preview ? (
+    <div
+      className="picture"
+      onKeyDown={(e) => {
+        if (selection && e.key === "Escape") {
+          e.preventDefault();
+          clear();
+        }
+      }}
+    >
+      {selection ? (
         <img
+          key={selection.url}
           className="preview"
-          src={preview}
+          src={selection.url}
           alt="Preview of selected photograph"
+          onError={() => {
+            fail("Unable to read this image. Choose another file.");
+            clear();
+          }}
+          onLoad={(e) => {
+            if (
+              e.currentTarget.naturalWidth * e.currentTarget.naturalHeight >
+              24000000
+            ) {
+              fail("Choose a smaller image, up to 24 megapixels.");
+              clear();
+            }
+          }}
         />
       ) : (
         <Avatar photo={photo} />
       )}
+      {selection && (
+        <small role="status">
+          Preview · {selection.file.name} · Private on upload
+        </small>
+      )}
+      {error && <Notice tone="error">{error}</Notice>}
       <div className="photoTools">
-        {file ? (
-          <>
-            <Button
-              tone="primary"
-              type="button"
-              onClick={async () => {
-                const body = new FormData();
-                body.append("photo", file);
-                if (
-                  await save(path + "/photo", body, "POST", "Photograph saved.")
-                )
-                  setFile(undefined);
-              }}
-            >
-              Upload photo
-            </Button>
-            <Button type="button" onClick={() => setFile(undefined)}>
-              Cancel
-            </Button>
-          </>
+        {selection && (
+          <button
+            ref={upload}
+            type="button"
+            className="btn primary"
+            onClick={async () => {
+              const body = new FormData();
+              body.append("photo", selection.file);
+              if (
+                await save(path + "/photo", body, "POST", "Photograph saved.")
+              ) {
+                fail("");
+                clear();
+              }
+            }}
+          >
+            Upload photo
+          </button>
+        )}
+        <label className="btn secondary picker">
+          <Camera size={18} />
+          {selection
+            ? "Change file"
+            : photo.photoUrl
+              ? "Replace"
+              : "Choose photo"}
+          <input
+            ref={picker}
+            type="file"
+            aria-describedby={help}
+            accept="image/jpeg,image/png,image/webp"
+            onChange={(e) => {
+              selectFile(e.currentTarget.files?.[0]);
+              e.currentTarget.value = "";
+            }}
+          />
+        </label>
+        {selection ? (
+          <Button
+            type="button"
+            onClick={() => {
+              fail("");
+              clear();
+            }}
+          >
+            Cancel
+          </Button>
         ) : (
-          <>
-            <label className="btn secondary picker">
-              <Camera size={18} />
-              {photo.photoUrl ? "Replace" : "Choose photo"}
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                onChange={(e) => setFile(e.target.files?.[0])}
-              />
-            </label>
-            {photo.photoUrl && (
-              <Button type="button" tone="danger" onClick={() => set(true)}>
-                <Trash2 size={17} />
-                Remove
-              </Button>
-            )}
-          </>
+          photo.photoUrl && (
+            <Button
+              type="button"
+              tone="danger"
+              onClick={() => set(photo.photoUrl)}
+            >
+              <Trash2 size={17} />
+              Remove
+            </Button>
+          )
         )}
       </div>
-      <small>JPEG, PNG or WebP · up to 5 MB</small>
+      <small id={help}>JPEG, PNG or WebP · up to 5 MB</small>
       {confirm && (
         <Dialog
           title="Remove this photograph?"
           eyebrow={photo.name}
-          onClose={() => set(false)}
+          onClose={() => set(null)}
         >
           <p>Initials will replace the photo everywhere it appears.</p>
           <Actions>
+            <Button type="button" onClick={() => set(null)}>
+              Cancel
+            </Button>
             <Button
+              type="button"
               tone="danger"
-              onClick={() => {
-                set(false);
-                void save(path + "/photo", {}, "DELETE", "Photograph removed.");
+              onClick={async () => {
+                if (confirm !== photo.photoUrl) return;
+                if (
+                  await save(
+                    path + "/photo",
+                    {},
+                    "DELETE",
+                    "Photograph removed.",
+                  )
+                ) {
+                  fail("");
+                  set(null);
+                  requestAnimationFrame(() => picker.current?.focus());
+                }
               }}
             >
               Remove photo
             </Button>
-            <Button onClick={() => set(false)}>Cancel</Button>
           </Actions>
         </Dialog>
       )}
@@ -153,6 +244,7 @@ function Jersey({ initial }: { initial: string }) {
         <button
           type="button"
           aria-label="Decrease jersey number"
+          disabled={Number(value) <= 0}
           onClick={() => step(-1)}
         >
           <Minus size={17} />
@@ -162,12 +254,21 @@ function Jersey({ initial }: { initial: string }) {
           name="jersey"
           maxLength={3}
           inputMode="numeric"
+          pattern="[0-9]{1,3}"
+          title="Enter up to three digits"
+          onKeyDown={(e) => {
+            if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+              e.preventDefault();
+              step(e.key === "ArrowUp" ? 1 : -1);
+            }
+          }}
           value={value}
           onChange={(e) => set(e.target.value)}
         />
         <button
           type="button"
           aria-label="Increase jersey number"
+          disabled={Number(value) >= 999}
           onClick={() => step(1)}
         >
           <Plus size={17} />
@@ -211,14 +312,7 @@ export function Editor({
   id: string;
 }) {
   const [visible, setVisible] = useState(profile?.visible || false);
-  const photo = (
-    <PhotoPicker
-      key={profile?.photoUrl}
-      photo={profile!}
-      save={save}
-      path="/profile"
-    />
-  );
+  const photo = <PhotoPicker photo={profile!} save={save} path="/profile" />;
   const link = profile?.visible ? (
     <LinkRow
       to={"player/" + id}
@@ -358,6 +452,14 @@ export function Editor({
               <Field label={l} key={k}>
                 <input
                   required={k === "name"}
+                  pattern={k === "name" ? ".*\\S.*" : undefined}
+                  autoComplete={
+                    k === "name"
+                      ? "name"
+                      : k === "nickname"
+                        ? "nickname"
+                        : "address-level2"
+                  }
                   maxLength={80}
                   name={k}
                   defaultValue={profile?.[k] || (k === "name" ? name : "")}
@@ -370,6 +472,7 @@ export function Editor({
             <Field label="Date of birth (private)">
               <input
                 name="dob"
+                autoComplete="bday"
                 type="date"
                 max={new Date().toISOString().slice(0, 10)}
                 defaultValue={profile?.dob}
@@ -553,6 +656,7 @@ export function Guests({
                 <div key={g.id}>
                   <button
                     className="lineBtn"
+                    id={"expand-" + g.id}
                     aria-expanded={open === g.id}
                     onClick={() => expand(open === g.id ? "" : g.id)}
                   >
@@ -596,6 +700,7 @@ export function Guests({
                         <Field label="Guest name">
                           <input
                             name="name"
+                            pattern={".*\\S.*"}
                             required
                             maxLength={80}
                             defaultValue={g.name}
@@ -608,7 +713,15 @@ export function Guests({
                         )}
                         <Actions>
                           <Button tone="primary">Save guest</Button>
-                          <Button type="button" onClick={() => expand("")}>
+                          <Button
+                            type="button"
+                            onClick={() => {
+                              expand("");
+                              document
+                                .getElementById("expand-" + g.id)
+                                ?.focus();
+                            }}
+                          >
                             Close
                           </Button>
                         </Actions>
@@ -639,7 +752,7 @@ export function Guests({
             }}
           >
             <Field label="Player name">
-              <input name="name" required maxLength={80} />
+              <input name="name" pattern={".*\\S.*"} required maxLength={80} />
             </Field>
             <Button tone="primary">Add guest</Button>
           </form>

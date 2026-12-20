@@ -16,3 +16,7 @@
 | CRIC-13 | TEST-0d3c9df9-b8eb-4a01-b663-e24321e16c21 • Browser matrix and baseline | Repeat checked |
 | CRIC-13 | DESIGN-9755500d-dd55-4bb8-bf3b-29aa7df0134a • Independent design review | Findings retested |
 | CRIC-13 | QA-591d7194-6421-42e3-81f2-4f5ee7fb52eb • Independent browser review | Findings retested |
+| CRIC-14 | CTO-01 • Appearance, interaction system, verification and recordings | Awaiting founder review |
+| CRIC-14 | WEB-db61c434-fa02-463e-9d65-deae0475ced1 • Player, guest and photograph controls | Integrated |
+| CRIC-14 | DESIGN-51b8969f-5a51-4e34-b5a6-158e1a93b183 • Independent interaction audit | Findings addressed |
+| CRIC-14 | QA-bfe1bced-03ba-4b8d-a3fc-dc184e7f8306 • Independent browser review | Reverse Tab fixed and retested |
