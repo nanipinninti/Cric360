@@ -1,0 +1,161 @@
+:root {
+  --motion-press: 95ms;
+  --motion-overlay: 225ms;
+  --ease-settle: cubic-bezier(0.2, 1.16, 0.35, 1);
+}
+
+.themeMenu {
+  transform-origin: calc(100% - 22px) top;
+}
+.themeMenu.above {
+  transform-origin: calc(100% - 22px) bottom;
+}
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.965);
+  }
+}
+
+.dialog[open]::backdrop,
+.departingShade {
+  background: #020b1999;
+}
+.departingShade {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  pointer-events: none;
+}
+.dialog[open] {
+  --arrival: translateY(8px) scale(0.985);
+}
+@media (max-width: 600px) {
+  .dialog[open] {
+    --arrival: translateY(32px);
+  }
+}
+@media (min-width: 601px) {
+  .dialog[open][data-drawer] {
+    --arrival: translateX(28px);
+  }
+}
+.feedback {
+  --arrival: translateY(7px);
+}
+.feedback.high {
+  --arrival: translateY(-7px);
+}
+@keyframes surface-in {
+  from {
+    opacity: 0;
+    transform: var(--arrival);
+  }
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+  }
+}
+
+/* A single track moves between match filters, including rapid reversals. */
+.cr-switch > div {
+  position: relative;
+}
+.cr-switch > div::after {
+  content: "";
+  position: absolute;
+  bottom: -1px;
+  inset-inline-start: 0;
+  width: calc(100% / 3);
+  height: 3px;
+  border-radius: 3px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.cr-switch > div:has(button:nth-child(2)[aria-pressed="true"])::after {
+  transform: translateX(100%);
+}
+.cr-switch > div:has(button:nth-child(3)[aria-pressed="true"])::after {
+  transform: translateX(200%);
+}
+@media (forced-colors: active) {
+  .cr-switch button[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+  }
+}
+@keyframes celebrate {
+  from {
+    opacity: 0.45;
+    transform: scale(0.7);
+  }
+}
+@keyframes loading-pulse {
+  50% {
+    opacity: 0.54;
+  }
+}
+@keyframes score-change {
+  from {
+    transform: translateY(0.12em);
+    opacity: 0.72;
+  }
+}
+.scoreUpdate {
+  display: inline-block;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dialog[open] {
+    animation: surface-in var(--motion-overlay) var(--ease-out);
+  }
+  .dialog[open]::backdrop {
+    animation: reveal var(--motion-base) ease-out;
+  }
+  .feedback {
+    animation: surface-in var(--motion-base) var(--ease-out);
+  }
+  .bottom [aria-current] svg,
+  .notice.success > svg,
+  .themeMenu button[aria-checked="true"] > svg {
+    animation: celebrate var(--motion-overlay) var(--ease-settle);
+  }
+  .scoreUpdate {
+    animation: score-change var(--motion-base) var(--ease-out);
+  }
+  .skeleton {
+    animation: loading-pulse 1.45s ease-in-out infinite;
+  }
+  .cr-switch > div::after {
+    transition: transform var(--motion-overlay) var(--ease-out);
+  }
+  .toggle input::before {
+    transition:
+      transform var(--motion-base) var(--ease-settle),
+      background-color var(--motion-fast);
+  }
+  .cr-matches .cr-line,
+  .roleEditor,
+  .picture img.avatar {
+    animation: reveal var(--motion-base) ease-out;
+  }
+  :is(button:enabled, a, .picker):active {
+    transition-duration: var(--motion-press);
+  }
+  :is(.btn, .icon, .initials, .signin, .picker):active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  @media (pointer: coarse) {
+    :is(.icon, .initials):active:not(:disabled) {
+      transform: scale(0.94);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dialog[open]::backdrop {
+    animation: none;
+  }
+  button:active:not(:disabled),
+  a:active {
+    transform: none;
+  }
+}

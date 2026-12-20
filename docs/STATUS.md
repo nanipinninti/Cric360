@@ -1,3 +1,7 @@
+# M1.1 • Stage A awaiting founder evaluation
+
+CRIC-16 • Component studio and first product views available in the local demo. Preserved CRIC-15 at 61fdd63. Chrome passed 13 journeys and the 110-view matrix. Independent QA retested material findings. The private review includes comparisons, timing and eight recordings. See [local instructions](WEB-REVIEW.md). Live Google, physical devices, other browser engines and assistive technology remain unverified. Await direction approval before Stage B. M1 remains unaccepted.
+
 # M1.1 • Frontend review pending
 
 CRIC-15 • Refined matchday, sign-in, appearance, player and guest views. Chrome passed 11 journeys and 110 responsive cases across two themes. Reviewed representative screens and corrected contrast loss during theme changes. Type and contract checks passed. Next, founder review of the local demo. Live Google, physical devices and assistive technology remain unverified. M2 remains on hold.

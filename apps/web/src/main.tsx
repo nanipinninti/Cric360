@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Navigation, Preferences } from "./Shell";
 import { Action, Loading, Notice, Title } from "./ui";
@@ -14,6 +14,11 @@ import "./interactions.css";
 import { useTheme } from "./Theme";
 import { Submission } from "./ui";
 
+import "./controls.css";
+import "./motion.css";
+import { usePageMotion } from "./motion";
+import { Skeleton } from "./ui";
+const Showroom = lazy(() => import("./Showroom"));
 function App() {
   const [route, navigate] = useState(location.hash.slice(1) || "home");
   const [session, setSession] = useState<Session>();
@@ -188,9 +193,22 @@ function App() {
   };
 
   const appearance = useTheme();
+  usePageMotion(route);
+  if (
+    route === "showroom" &&
+    session?.demo &&
+    ["localhost", "127.0.0.1"].includes(location.hostname)
+  )
+    return (
+      <Suspense fallback={<Skeleton label="Opening showroom…" />}>
+        <Showroom appearance={appearance} />
+      </Suspense>
+    );
   function content() {
     if (!session)
-      return sessionError || error ? null : <Loading>Loading Cric360…</Loading>;
+      return sessionError || error ? null : (
+        <Skeleton label="Loading Cric360…" />
+      );
     if (["home", "matches", "teams", "tournaments", "search"].includes(route))
       return <Home session={session} me={me} route={route} />;
     if (route === "auction")

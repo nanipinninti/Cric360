@@ -24,3 +24,7 @@
 | CRIC-15 | WEB-d6a1954f-7646-43ce-9b16-1dc9338490fa • Homepage refinement | Integrated |
 | CRIC-15 | WEB-22260be7-1cf3-4337-a2d9-9bd5ccdd8b97 • Player and guest views | Integrated |
 | CRIC-15 | DESIGN-8377f53c-ff3d-4b0a-b08b-cd784cfeab46 • Independent visual critique | Reviewed |
+| CRIC-16 | CTO-01 • Integration, foundation, showroom and verification | Stage A pending review |
+| CRIC-16 | WEB-e8465729-e14f-4e41-8e7a-178fb6df8a59 • Senior frontend design engineer, typography and product surfaces | Integrated |
+| CRIC-16 | WEB-60c687cf-cca5-459c-8d96-b96bbd3efc15 • Motion and interaction engineer, transitions and accessibility | Integrated |
+| CRIC-16 | QA-b6e60fbe-5494-4144-91af-1e9d6b4b0fb3 • Independent visual and interaction QA | Material findings retested |

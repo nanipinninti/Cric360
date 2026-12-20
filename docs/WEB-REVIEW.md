@@ -39,3 +39,11 @@ Use the shared fast duration for press and hover feedback and the base duration 
 | Submission feedback | Busy state without moving the action, duplicate writes blocked, announced success or recoverable error | Held request, repeated Enter, position comparison, interrupted requests and refresh |
 
 Use native date, file and ordinary select controls for platform input support. Chrome emulation covers the web controls. Verify operating system pickers, assistive technology announcements and physical touch behavior separately.
+
+## Stage A component review
+
+Run `pnpm demo` and visit `/#showroom` on the demo origin. This lazy route is restricted to the local demo. Experiment with match filters, appearance, keyboard menus, gestures, field validation, photograph selection, feedback states and numeric typography. The studio holds examples in memory. Appearance persists across the site. Follow the Matchday link to the working app where account edits persist.
+
+The component source is shared with the site. Use the role tokens in packages/design-tokens for type and palette. Keep control anatomy in ui.tsx and controls.css, and coordinate motion in motion.css and motion.tsx. Preserve accessible platform behavior for date and file controls. Select enhancements require base-select support and a fine pointer. Keep the ordinary select usable when either is absent.
+
+Recheck the studio in both themes at phone and desktop widths. Verify reduced motion, invalid inputs, repeated interactions and no mutation requests. Compare the account drawer and mobile sheet, the position of the first live result, and visibility of privacy and photograph controls. Keep real-browser captures and traces private. Review each remaining view separately after the founder accepts the direction.

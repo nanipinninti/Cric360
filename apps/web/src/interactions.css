@@ -39,7 +39,7 @@
   box-shadow: var(--lift);
   background: var(--surface);
   padding: 8px;
-  animation: enter var(--motion-base) var(--ease-out);
+  animation: menu-in var(--motion-base) var(--ease-out);
 }
 .themeMenu.above {
   top: auto;
@@ -102,13 +102,6 @@
 .toggle {
   min-height: 44px;
 }
-.dialog[open],
-.feedback {
-  animation: enter var(--motion-base) var(--ease-out);
-}
-.dialog[open]::backdrop {
-  animation: fade var(--motion-fast);
-}
 .feedback {
   position: fixed;
   z-index: 12;
@@ -132,17 +125,6 @@ button[aria-busy="true"] {
   cursor: progress;
   opacity: 0.75;
 }
-@keyframes fade {
-  from {
-    opacity: 0;
-  }
-}
-@keyframes enter {
-  from {
-    opacity: 0;
-    transform: translateY(-5px);
-  }
-}
 @keyframes glyph-in {
   from {
     opacity: 0.45;
@@ -159,6 +141,9 @@ button[aria-busy="true"] {
   .themeMenu button[aria-checked="true"] {
     border: 1px solid Highlight;
   }
+}
+.feedback button {
+  pointer-events: auto;
 }
 .feedback .text {
   pointer-events: auto;
@@ -230,10 +215,16 @@ button[aria-busy="true"] {
   padding: 0 clamp(10px, 1.3vw, 20px);
   border-radius: 12px;
 }
-.mast .signin:hover {
-  filter: brightness(1.06);
+@media (hover: hover) {
+  .mast .signin:hover {
+    filter: brightness(1.06);
+  }
+  .mast .themeButton:hover {
+    background: var(--soft);
+    color: var(--accent);
+  }
 }
-.mast .themeButton:is(:hover, [aria-expanded="true"]) {
+.mast .themeButton[aria-expanded="true"] {
   background: var(--soft);
   color: var(--accent);
 }
@@ -256,7 +247,7 @@ button[aria-busy="true"] {
   transform: scaleX(1);
 }
 @media (hover: hover) {
-  .mast nav a:hover::after {
+  .mast nav a:not([aria-current]):hover::after {
     transform: scaleX(0.6);
   }
 }

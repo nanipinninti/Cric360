@@ -3,7 +3,7 @@
   min-width: 0;
 }
 html {
-  font: 16px/1.45 var(--sans);
+  font: var(--type-body);
   font-variant-numeric: tabular-nums;
   scroll-padding-block: 12px 90px;
 }
@@ -84,10 +84,10 @@ h2 {
   text-wrap: balance;
 }
 h1 {
-  font-size: var(--heading);
+  font: var(--type-title);
 }
 h2 {
-  font-size: var(--section);
+  font: var(--type-section);
   margin-bottom: var(--s3);
 }
 p,
@@ -134,7 +134,6 @@ main {
   background: var(--surface);
 }
 .bar {
-  --measure: 1240px;
   display: flex;
   align-items: center;
   min-height: 70px;
@@ -192,8 +191,9 @@ main {
   margin: auto;
 }
 .mast nav a {
-  font-weight: 560;
-  font-size: 0.91rem;
+  font: var(--type-nav);
+  letter-spacing: -0.015em;
+  color: var(--dim);
   min-height: 48px;
   display: grid;
   align-items: center;
@@ -202,7 +202,7 @@ main {
 }
 .mast nav [aria-current] {
   color: var(--accent);
-  font-weight: 700;
+  font-weight: 620;
   border-color: currentColor;
 }
 .tools {
@@ -283,7 +283,7 @@ main {
   text-transform: uppercase;
   letter-spacing: 0.1em;
   font-size: var(--caption);
-  font-weight: 730;
+  font-weight: 640;
   color: var(--accent);
 }
 .narrow {
@@ -317,9 +317,9 @@ main {
 }
 .login {
   margin: clamp(8px, 4vh, 52px) auto;
-  max-width: 960px;
+  max-width: 980px;
   display: grid;
-  grid-template-columns: 1fr 1.1fr;
+  grid-template-columns: 1fr 1.06fr;
   border-radius: 22px;
   background: var(--surface);
   border: var(--rule);
@@ -354,7 +354,7 @@ main {
 }
 .welcome h1 {
   margin: 0 0 8px;
-  font: 700 clamp(3rem, 5vw, 4.75rem)/1 var(--fig);
+  font: var(--type-display);
   letter-spacing: -0.025em;
 }
 .welcome p {
@@ -366,7 +366,8 @@ main {
   align-self: center;
 }
 .demoBox h2 {
-  font-size: 1.6rem;
+  font: var(--type-title);
+  font-size: clamp(1.55rem, 2.3vw, 1.85rem);
   letter-spacing: -0.04em;
   margin: 5px 0;
 }
@@ -376,26 +377,42 @@ main {
 }
 .roleChoices {
   display: grid;
-  gap: 9px;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: var(--rule);
+  box-shadow: var(--card-shadow);
 }
-.roleChoices .btn {
+.demoBox .roleChoices .btn {
   display: grid;
   grid-template-columns: auto 1fr auto;
   text-align: left;
-  padding: 12px 14px;
+  padding: 12px;
   gap: 14px;
-  border: var(--rule);
-  border-radius: 13px;
+  position: relative;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  box-shadow: none;
+  font: var(--type-card);
   transition:
     background-color var(--motion-fast),
     border-color var(--motion-fast),
     transform var(--motion-fast);
 }
+.roleChoices .btn + .btn::before {
+  content: "";
+  position: absolute;
+  inset-inline: 64px 12px;
+  top: -4px;
+  height: 1px;
+  background: var(--line);
+}
 .roleChoices small {
   display: block;
   color: var(--dim);
-  font-size: 0.82rem;
-  font-weight: 480;
+  font: var(--type-helper);
+  letter-spacing: 0;
   margin-top: 2px;
 }
 .roleMark {
@@ -421,6 +438,7 @@ main {
   transition: transform var(--motion-base) var(--ease-out);
 }
 .roleChoices .btn:is(:focus-visible, :hover) {
+  box-shadow: none;
   background: color-mix(in srgb, var(--accent) 5%, var(--surface));
   border-color: var(--accent);
 }
@@ -449,7 +467,7 @@ main {
     margin-top: 0;
   }
   .welcome {
-    min-height: 184px;
+    min-height: 168px;
     padding: 20px;
     border-radius: 21px 21px 0 0;
   }
@@ -465,8 +483,8 @@ main {
   .accessPanel {
     padding: 20px 16px;
   }
-  .roleChoices .btn {
-    padding: 10px;
+  .demoBox .roleChoices .btn {
+    padding: 8px 10px;
     gap: 10px;
   }
 }
@@ -565,6 +583,7 @@ form .actions {
 }
 .panel {
   border: var(--rule);
+  box-shadow: var(--card-shadow);
 }
 .dialog {
   border-radius: 16px;
@@ -977,7 +996,7 @@ form .notice {
     border: none;
   }
   .bar {
-    min-height: 53px;
+    min-height: 60px;
   }
   .mast nav {
     display: none;
@@ -1006,8 +1025,8 @@ form .notice {
     justify-content: center;
     gap: 6px;
     flex-direction: column;
-    font-size: 0.8rem;
-    font-weight: 540;
+    font: var(--type-caption);
+    color: var(--dim);
     min-height: 64px;
   }
   .bottom a[href="#tournaments"] {
@@ -1135,5 +1154,31 @@ form .notice {
 @media (min-width: 710px) and (max-width: 950px) {
   .profileForm .cols3 {
     grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.mast {
+  box-shadow: 0 1px 4px #091e3804;
+}
+.mast nav a {
+  min-height: 70px;
+  padding: 0 3px;
+}
+.mast nav a[aria-current] {
+  color: var(--accent);
+}
+.bottom {
+  box-shadow: 0 -6px 18px #03132608;
+}
+.bottom :is(a, button)[aria-current] {
+  font-weight: 630;
+}
+.bottom [aria-current] svg {
+  stroke-width: 2.25;
+  fill: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+@media (hover: hover) {
+  .mast nav a:hover {
+    color: var(--accent);
   }
 }

@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import {
   Brand,
+  TipButton,
   Dialog,
   LinkRow,
   Title,
@@ -87,13 +88,13 @@ export function Navigation({
             <a className="icon find" aria-label="Search" href="#search">
               <Search size={20} />
             </a>
-            <button
-              className="icon alerts"
-              aria-label="Notifications"
+            <TipButton
+              className="icon alerts withTip"
+              label="Notifications"
               onClick={() => open("alerts")}
             >
               <Bell size={19} />
-            </button>
+            </TipButton>
             {(!user || !["settings", "signin"].includes(route)) && (
               <ThemePicker {...appearance} />
             )}
@@ -147,6 +148,7 @@ export function Navigation({
       </nav>
       {menu === "menu" && (
         <Dialog
+          drawer
           title={user ? name : "Explore Cric360"}
           eyebrow={user ? "My cricket" : "Menu"}
           onClose={() => open("")}

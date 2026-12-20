@@ -54,7 +54,7 @@ export function Avatar({ photo }: { photo: Photo }) {
   );
 }
 
-function PhotoPicker({
+export function PhotoPicker({
   photo,
   path,
   save,
@@ -242,7 +242,7 @@ function PhotoPicker({
     </div>
   );
 }
-function Jersey({ initial }: { initial: string }) {
+export function Jersey({ initial }: { initial: string }) {
   const [value, set] = useState(initial);
   const step = (n: number) =>
     set(String(Math.min(999, Math.max(0, (parseInt(value) || 0) + n))));
@@ -430,6 +430,16 @@ export function Editor({
         title={profile ? "Edit profile" : "Create player profile"}
         detail={profile?.name || "Only your name is required."}
       />
+      {profile && (
+        <a className="photoShortcut" href="#photo">
+          <Avatar photo={profile} />
+          <span>
+            Player photo
+            <small>{profile.photoPublic ? "Public" : "Private"}</small>
+          </span>
+          <Camera size={18} />
+        </a>
+      )}
       <div className="split profileLayout">
         <form
           className="profileForm"

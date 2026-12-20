@@ -1,4 +1,6 @@
+import { exitOverlay } from "./motion";
 import {
+  useState,
   createContext,
   useContext,
   useLayoutEffect,
@@ -150,11 +152,17 @@ export const Submission = createContext<{
   clear: () => void;
 }>({ busy: false, error: "", clear: () => {} });
 export function Dialog({
+  drawer = false,
   title,
   eyebrow,
   children,
   onClose,
-}: { title: string; eyebrow?: string; onClose: () => void } & Children) {
+}: {
+  drawer?: boolean;
+  title: string;
+  eyebrow?: string;
+  onClose: () => void;
+} & Children) {
   const { busy, error, clear } = useContext(Submission);
   const pressed = useRef(false);
   function dismiss() {
@@ -171,6 +179,7 @@ export function Dialog({
     const initialRoute = location.hash;
     dialog.showModal();
     return () => {
+      if (initialRoute === location.hash) exitOverlay(dialog);
       dialog.close();
       if (
         initialRoute === location.hash &&
@@ -185,6 +194,7 @@ export function Dialog({
       ref={ref}
       aria-labelledby={id}
       className="dialog"
+      data-drawer={drawer || undefined}
       onCancel={(e) => {
         e.preventDefault();
         dismiss();
@@ -292,4 +302,46 @@ export function moveChoice(event: React.KeyboardEvent<HTMLElement>) {
         ? options.length - 1
         : (current + delta + options.length) % options.length;
   options[next].focus();
+}
+
+export function Skeleton({ label }: { label: string }) {
+  return (
+    <div className="placeholder" role="status">
+      <span className="sr">{label}</span>
+      <i className="skeleton" />
+      <div>
+        <i className="skeleton" />
+        <i className="skeleton" />
+      </div>
+    </div>
+  );
+}
+export function Status({
+  children,
+  tone = "normal",
+}: Children & { tone?: "normal" | "live" | "positive" }) {
+  return <span className={"statusMark " + tone}>{children}</span>;
+}
+export function TipButton({
+  label,
+  children,
+  ...rest
+}: Children & ComponentProps<"button"> & { label: string }) {
+  const [hidden, hide] = useState(false);
+  return (
+    <button
+      type="button"
+      className="icon withTip"
+      aria-label={label}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") hide(true);
+      }}
+      onPointerEnter={() => hide(false)}
+      onFocus={() => hide(false)}
+      {...rest}
+    >
+      {children}
+      {!hidden && <span aria-hidden>{label}</span>}
+    </button>
+  );
 }
