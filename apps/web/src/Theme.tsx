@@ -135,15 +135,15 @@ export function ThemePicker({ theme, set, system }: Appearance) {
         type="button"
         ref={trigger}
         className="icon themeButton"
+        data-choice={theme}
         aria-label="Appearance"
         aria-description={"Selected: " + theme}
-        title={"Appearance · " + theme}
         aria-controls={open ? id : undefined}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => show(!open)}
       >
-        <Icon key={theme} size={18} />
+        <Icon key={theme} size={18} aria-hidden />
         <ChevronDown size={12} />
       </button>
       {open && (
@@ -174,11 +174,17 @@ export function ThemePicker({ theme, set, system }: Appearance) {
                 }}
               >
                 <span aria-hidden="true" className={"modeSample " + value}>
-                  <Glyph size={16} />
+                  <Glyph size={17} />
                 </span>
                 <span>
                   {label}
-                  {value === "system" && <small>Currently {system}</small>}
+                  <small>
+                    {value === "system"
+                      ? "Device · " + system
+                      : value === "light"
+                        ? "Daylight palette"
+                        : "Night palette"}
+                  </small>
                 </span>
                 {theme === value && <Check size={17} />}
               </button>

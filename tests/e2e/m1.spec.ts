@@ -6,7 +6,9 @@ const button = (page: Page, name: string) =>
 async function login(page: Page, who: string) {
   await page.goto("/#signin");
   await button(page, who).click();
-  await expect(button(page, "Sign out")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /Open account for/ }),
+  ).toBeVisible();
 }
 async function check(page: Page, name: string) {
   await page.evaluate(() => document.fonts.ready);
@@ -71,6 +73,7 @@ test("home, themes, responsive profile creation, private photo, session recovery
   await check(page, "profile-dark");
   await page.getByText("View public profile", { exact: false }).click();
   await expect(page.locator("h1")).toContainText("Ari Test");
+  await button(page, "More").click();
   await button(page, "Sign out").click();
   await expect(
     page.getByRole("link", { name: "Sign in", exact: true }),

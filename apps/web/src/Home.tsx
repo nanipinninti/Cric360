@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import {
   ChevronRight,
   Crown,
@@ -146,7 +146,7 @@ function FixturePreview() {
 }
 export function ScoreHero({ open }: { open: Open }) {
   return (
-    <section aria-label="Featured demonstration match">
+    <section className="cr-feature" aria-label="Featured demonstration match">
       <div className="cr-board">
         <CricketPhoto scene="match" />
         <div className="cr-meta">
@@ -261,14 +261,34 @@ const schedule = {
 type Tab = keyof typeof schedule;
 function Matches({ open, initial }: { open: Open; initial: Tab }) {
   const [tab, set] = useState(initial);
+  const firstMatch = useRef<HTMLButtonElement>(null);
+  function filter(next: Tab) {
+    set(next);
+    requestAnimationFrame(() => {
+      const row = firstMatch.current;
+      if (row && row.getBoundingClientRect().bottom > innerHeight - 90) {
+        row.scrollIntoView({
+          block: "nearest",
+          behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+            ? "instant"
+            : "smooth",
+        });
+      }
+    });
+  }
   return (
     <section className="cr-matches">
       <div className="cr-switch">
         <h2>Matches</h2>
         <div role="group" aria-label="Filter matches" onKeyDown={moveChoice}>
           {(Object.keys(schedule) as Tab[]).map((k) => (
-            <button key={k} aria-pressed={k === tab} onClick={() => set(k)}>
+            <button key={k} aria-pressed={k === tab} onClick={() => filter(k)}>
               {k}
+              {k === "Live" && (
+                <span className="cr-count" aria-hidden="true">
+                  {schedule.Live.length}
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -280,9 +300,10 @@ function Matches({ open, initial }: { open: Open; initial: Tab }) {
             ? "Live now"
             : "Recent matches"}
       </h3>
-      {schedule[tab].map(([a, b, status, detail]) => (
+      {schedule[tab].map(([a, b, status, detail], i) => (
         <button
           key={a}
+          ref={i === 0 ? firstMatch : undefined}
           className="cr-line"
           onClick={() =>
             open({
@@ -299,10 +320,13 @@ function Matches({ open, initial }: { open: Open; initial: Tab }) {
             })
           }
         >
-          <span className="cr-pair">
-            <TeamBadge name={a} />
-            <span className="cr-versus">v</span>
-            <TeamBadge name={b} />
+          <span className="cr-fixture">
+            <small>{detail.split(" · ")[0]}</small>
+            <span className="cr-pair">
+              <TeamBadge name={a} />
+              <span className="cr-versus">v</span>
+              <TeamBadge name={b} />
+            </span>
           </span>
           <span className="cr-status">{status}</span>
           <ChevronRight size={15} />
@@ -338,7 +362,11 @@ function Demo({ page, me, session }: Props & { page: string }) {
               fixtures and standings
             </p>
           </div>
-          {page === "home" && <a href="#profile">Player profile ›</a>}
+          {page === "home" && (
+            <a href="#profile">
+              Player profile <ChevronRight size={16} />
+            </a>
+          )}
         </div>
       )}
       <div className="cr-columns">
