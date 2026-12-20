@@ -19,8 +19,21 @@ export function useTheme() {
   const [dark, update] = useState(media.matches);
   const system = dark ? "dark" : "light";
   useLayoutEffect(() => {
-    document.documentElement.dataset.theme =
-      theme === "system" ? system : theme;
+    const root = document.documentElement;
+    const next = theme === "system" ? system : theme;
+    if (root.dataset.theme === next) return;
+    // Paint text and surfaces in the same frame, including during hover.
+    root.classList.add("changingTheme");
+    root.dataset.theme = next;
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() =>
+        root.classList.remove("changingTheme"),
+      );
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      root.classList.remove("changingTheme");
+    };
   }, [theme, system]);
   useEffect(() => {
     const sync = () => update(media.matches);
@@ -160,7 +173,9 @@ export function ThemePicker({ theme, set, system }: Appearance) {
                   close();
                 }}
               >
-                <Glyph size={18} />
+                <span aria-hidden="true" className={"modeSample " + value}>
+                  <Glyph size={16} />
+                </span>
                 <span>
                   {label}
                   {value === "system" && <small>Currently {system}</small>}

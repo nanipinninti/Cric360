@@ -290,7 +290,6 @@ main {
   max-width: 728px;
   margin: auto;
 }
-.login,
 .photoPage {
   max-width: 515px;
   margin: auto;
@@ -310,40 +309,166 @@ main {
   justify-content: center;
   align-items: start;
 }
-.welcome .ground {
-  position: absolute;
-  right: 0;
-  top: 0;
-  height: 100%;
-  width: 66%;
-  mask-image: linear-gradient(to right, transparent, black 52%);
-  z-index: -1;
-  background: linear-gradient(#081427, #164061 72%, #447143);
-}
-.welcome h1 {
-  margin: var(--s4) 0 var(--s1);
-  font-size: clamp(2rem, 10vw, 4.6rem);
-  line-height: 1.06;
-  white-space: nowrap;
-  text-shadow: 0 1px 6px #07162688;
-}
-.welcome p,
 .playerHero p {
   color: #e6efff;
   max-width: 46%;
   font-size: 1rem;
   text-shadow: 0 1px 4px #051833;
 }
-.welcome .brand {
-  font-size: 1.42rem;
+.login {
+  margin: clamp(8px, 4vh, 52px) auto;
+  max-width: 960px;
+  display: grid;
+  grid-template-columns: 1fr 1.1fr;
+  border-radius: 22px;
+  background: var(--surface);
+  border: var(--rule);
+  box-shadow: 0 18px 64px rgb(3 18 44 / 9%);
 }
-.demoBox {
-  margin-top: var(--s6);
-  border-top: var(--rule);
-  padding-top: var(--s5);
+.welcome {
+  justify-content: space-between;
+  border-radius: 21px 0 0 21px;
+  padding: clamp(24px, 3vw, 44px);
+  min-height: 400px;
+  background: linear-gradient(#0c2344, #285876);
+}
+.welcome .ground {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -2;
+}
+.welcome::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    180deg,
+    #031228aa,
+    transparent 35%,
+    #04132adc 86%,
+    #031427
+  );
+}
+.welcome h1 {
+  margin: 0 0 8px;
+  font: 700 clamp(3rem, 5vw, 4.75rem)/1 var(--fig);
+  letter-spacing: -0.025em;
+}
+.welcome p {
+  color: #edf7ff;
+  font-weight: 500;
+}
+.accessPanel {
+  padding: clamp(24px, 3vw, 44px);
+  align-self: center;
+}
+.demoBox h2 {
+  font-size: 1.6rem;
+  letter-spacing: -0.04em;
+  margin: 5px 0;
 }
 .demoBox p {
-  margin: var(--s1) 0 var(--s4);
+  font-size: 0.9rem;
+  margin-bottom: 20px;
+}
+.roleChoices {
+  display: grid;
+  gap: 9px;
+}
+.roleChoices .btn {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  text-align: left;
+  padding: 12px 14px;
+  gap: 14px;
+  border: var(--rule);
+  border-radius: 13px;
+  transition:
+    background-color var(--motion-fast),
+    border-color var(--motion-fast),
+    transform var(--motion-fast);
+}
+.roleChoices small {
+  display: block;
+  color: var(--dim);
+  font-size: 0.82rem;
+  font-weight: 480;
+  margin-top: 2px;
+}
+.roleMark {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  color: var(--accent);
+  background: color-mix(in srgb, currentColor 10%, var(--surface));
+}
+.roleChoices .btn:nth-child(2) .roleMark {
+  color: var(--success);
+}
+.roleChoices .btn:nth-child(3) .roleMark {
+  color: var(--amber);
+}
+.roleChoices .btn:last-child .roleMark {
+  color: var(--dim);
+}
+.roleChoices .btn > svg {
+  color: var(--dim);
+  transition: transform var(--motion-base) var(--ease-out);
+}
+.roleChoices .btn:is(:focus-visible, :hover) {
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface));
+  border-color: var(--accent);
+}
+.roleChoices .btn:is(:focus-visible, :hover) > svg {
+  color: var(--accent);
+  transform: translateX(3px);
+}
+.guestEntry {
+  text-align: center;
+  margin-top: 18px;
+}
+.guestEntry .btn {
+  width: 100%;
+  background: var(--soft);
+  border: 0;
+}
+.guestEntry small {
+  display: block;
+  color: var(--dim);
+  margin-top: 12px;
+}
+@media (max-width: 800px) {
+  .login {
+    max-width: 500px;
+    grid-template-columns: 1fr;
+    margin-top: 0;
+  }
+  .welcome {
+    min-height: 184px;
+    padding: 20px;
+    border-radius: 21px 21px 0 0;
+  }
+  .welcome h1 {
+    font-size: 2.55rem;
+  }
+  .welcome .brand {
+    font-size: 1.15rem;
+  }
+  .welcome::before {
+    background: linear-gradient(65deg, #031227fa, #03122790 55%, transparent);
+  }
+  .accessPanel {
+    padding: 20px 16px;
+  }
+  .roleChoices .btn {
+    padding: 10px;
+    gap: 10px;
+  }
 }
 .actions {
   gap: var(--s3);
@@ -885,6 +1010,9 @@ form .notice {
     font-weight: 540;
     min-height: 64px;
   }
+  .bottom a[href="#tournaments"] {
+    flex: 1.45;
+  }
   .bottom [aria-current] {
     color: var(--accent);
     font-weight: 700;
@@ -932,19 +1060,6 @@ form .notice {
   .signin {
     padding: 0 2px 0 6px;
     font-size: 0.86rem;
-  }
-  .welcome {
-    padding: var(--s4);
-    min-height: 218px;
-  }
-  .welcome h1 {
-    font-size: clamp(2rem, 10.2vw, 3.3rem);
-  }
-  .welcome p {
-    max-width: 51%;
-  }
-  .welcome .ground {
-    width: 62%;
   }
   .cols2,
   .cols3,
@@ -1015,14 +1130,6 @@ form .notice {
     flex: none;
     gap: 4px;
     font-size: 0.84rem;
-  }
-  .demoBox .cols2 {
-    grid-template-columns: 1fr 1fr;
-    gap: var(--s2);
-  }
-  .demoBox .btn {
-    padding-inline: 4px;
-    font-size: 0.9rem;
   }
 }
 @media (min-width: 710px) and (max-width: 950px) {

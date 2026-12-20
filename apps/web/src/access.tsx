@@ -1,4 +1,12 @@
 import {
+  ArrowRight,
+  ShieldCheck,
+  UserRound,
+  UsersRound,
+  Trophy,
+  Eye,
+} from "lucide-react";
+import {
   Action,
   Actions,
   Brand,
@@ -25,6 +33,33 @@ type GoogleWindow = Window & {
     };
   };
 };
+const demoAccounts = [
+  {
+    identity: "player",
+    name: "Player",
+    detail: "Edit your cricket profile",
+    icon: UserRound,
+  },
+  {
+    identity: "organizer",
+    name: "Organizer",
+    detail: "Request verification",
+    icon: Trophy,
+  },
+  {
+    identity: "admin",
+    name: "Super Admin",
+    detail: "Review access requests",
+    icon: ShieldCheck,
+  },
+  {
+    identity: "other",
+    name: "Other",
+    detail: "Manage guest players",
+    icon: UsersRound,
+  },
+];
+
 export function Login({ session, save }: { session: Session; save: Mutate }) {
   const node = useRef<HTMLDivElement>(null);
   const latest = useRef(save);
@@ -59,58 +94,70 @@ export function Login({ session, save }: { session: Session; save: Mutate }) {
     <section className="login">
       <div className="welcome">
         <svg
-          viewBox="995 435 494 138"
-          preserveAspectRatio="xMidYMid slice"
+          viewBox="528 110 400 245"
+          preserveAspectRatio="xMaxYMin slice"
           className="ground"
           aria-hidden="true"
         >
           <image href="/local-art/hero.png" width="1536" height="1024" />
         </svg>
         <Brand />
-        <h1>
-          Welcome<span className="sr"> · Sign in to Cric360</span>
-        </h1>
-        <p>Score, play and follow your club.</p>
-      </div>
-      <Actions>
-        <div ref={node} hidden={!client} />
-        <Action to="home">Watch as guest</Action>
-      </Actions>
-      {!session.demo && !client && (
-        <Notice title="Google Sign-In unavailable">
-          Configure a Google client to sign in locally.
-        </Notice>
-      )}
-      {failed && (
-        <Notice tone="error">
-          Google could not load.{" "}
-          <button className="text" onClick={() => location.reload()}>
-            Retry
-          </button>
-        </Notice>
-      )}
-      {session.demo && (
-        <div className="demoBox">
-          <span className="kicker">Local demo accounts</span>
-          <p>Use fictional data only. Changes stay on this computer.</p>
-          <div className="cols2">
-            {["Player", "Organizer", "Admin", "Other"].map((s) => (
-              <Button
-                key={s}
-                tone={s === "Player" ? "primary" : "secondary"}
-                onClick={() =>
-                  void save("/auth/demo", { identity: s.toLowerCase() })
-                }
-              >
-                {s === "Admin" ? "Super Admin" : s}
-              </Button>
-            ))}
-          </div>
+        <div className="welcomeCopy">
+          <h1>
+            Welcome<span className="sr"> · Sign in to Cric360</span>
+          </h1>
+          <p>Score, play and follow your club.</p>
         </div>
-      )}
-      <Notice title="Your privacy">
-        Your email stays off public scorecards.
-      </Notice>
+      </div>
+      <div className="accessPanel">
+        <div ref={node} hidden={!client} />
+        {!session.demo && !client && (
+          <Notice title="Google Sign-In unavailable">
+            Configure a Google client to sign in locally.
+          </Notice>
+        )}
+        {failed && (
+          <Notice tone="error">
+            Google could not load.{" "}
+            <button className="text" onClick={() => location.reload()}>
+              Retry
+            </button>
+          </Notice>
+        )}
+        {session.demo && (
+          <div className="demoBox">
+            <span className="kicker">Local demo accounts</span>
+            <h2>Choose your role</h2>
+            <p>Use fictional data only. Changes stay on this computer.</p>
+            <div className="roleChoices">
+              {demoAccounts.map(({ identity, name, detail, icon: Icon }) => (
+                <Button
+                  key={identity}
+                  aria-label={name}
+                  aria-description={detail}
+                  onClick={() => void save("/auth/demo", { identity })}
+                >
+                  <span className="roleMark">
+                    <Icon size={20} />
+                  </span>
+                  <span>
+                    {name}
+                    <small>{detail}</small>
+                  </span>
+                  <ArrowRight size={17} />
+                </Button>
+              ))}
+            </div>
+          </div>
+        )}
+        <div className="guestEntry">
+          <Action to="home">
+            <Eye size={18} />
+            Watch as guest
+          </Action>
+          <small>Your email stays off public scorecards.</small>
+        </div>
+      </div>
     </section>
   );
 }

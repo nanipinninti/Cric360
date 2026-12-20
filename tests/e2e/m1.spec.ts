@@ -39,7 +39,16 @@ test("home, themes, responsive profile creation, private photo, session recovery
   await check(page, "home");
   await page.setViewportSize({ width: 320, height: 720 });
   await button(page, "Appearance").click();
+  // Avoid mid-transition contrast loss when the palette changes.
   await page.getByRole("menuitemradio", { name: "Dark" }).click();
+  expect(
+    await page
+      .locator("body")
+      .evaluate(
+        (body) =>
+          body.getAnimations().filter((a) => a instanceof CSSTransition).length,
+      ),
+  ).toBe(0);
   await check(page, "mobile-dark");
   await login(page, "Player");
   await page.goto("/#profile");
@@ -409,4 +418,28 @@ test("admin role selection, cancellation and failed confirmation recovery", asyn
   await page.keyboard.press("Escape");
   await expect(suspend).toBeFocused();
   await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("compact sign-in keeps role guidance, keyboard focus and appearance controls usable", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/#signin");
+  await expect(button(page, "Other")).toHaveAccessibleDescription(
+    "Manage guest players",
+  );
+  const theme = button(page, "Appearance");
+  await theme.press("Enter");
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeInViewport({ ratio: 1 });
+  await expect(menu).toHaveCSS("animation-name", "none");
+  await page.keyboard.press("Escape");
+  await expect(theme).toBeFocused();
+  await button(page, "Player").focus();
+  await page.keyboard.press("Tab");
+  await expect(button(page, "Organizer")).toBeFocused();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320,
+  );
 });

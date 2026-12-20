@@ -150,7 +150,7 @@ export function ScoreHero({ open }: { open: Open }) {
       <div className="cr-board">
         <CricketPhoto scene="match" />
         <div className="cr-meta">
-          <b>● Live</b> Marina Cup · T10 <span>Demo</span>
+          <b>Live</b> Marina Cup · T10 <span>Demo</span>
         </div>
         <div className="cr-pulse">
           <TeamBadge name="Harbor XI" />
@@ -159,7 +159,10 @@ export function ScoreHero({ open }: { open: Open }) {
             8.0 <small>ov</small>
           </span>
         </div>
-        <div className="cr-target">Ridge CC　104/6　(10 ov)</div>
+        <div className="cr-target">
+          <TeamBadge name="Ridge CC" />
+          <b>104/6</b> <span>10 ov</span>
+        </div>
         <div className="cr-chase">
           <b>21</b> needed off <b>12</b> <span>Target 105</span>
         </div>
@@ -226,8 +229,11 @@ function Tournaments({ open }: { open: Open }) {
           }
         >
           <CricketPhoto scene={scene} />
-          <span>
-            {title} · {city} · {count} teams
+          <span className="cr-caption">
+            <strong>{title}</strong>
+            <small>
+              {city} · {count} teams
+            </small>
           </span>
           <ChevronRight size={18} />
         </button>
@@ -293,8 +299,12 @@ function Matches({ open, initial }: { open: Open; initial: Tab }) {
             })
           }
         >
-          <TeamBadge name={a} /> v <TeamBadge name={b} />
-          <span>{status}</span>
+          <span className="cr-pair">
+            <TeamBadge name={a} />
+            <span className="cr-versus">v</span>
+            <TeamBadge name={b} />
+          </span>
+          <span className="cr-status">{status}</span>
           <ChevronRight size={15} />
         </button>
       ))}
