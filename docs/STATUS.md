@@ -1,3 +1,7 @@
+# M1.1 • Interaction review pending
+
+CRIC-14 • Implemented accessible appearance selection, shared motion, submission feedback, form and photo recovery. Six API tests and ten Chrome journeys passed. Repeated 110 responsive captures with identical full-page images and kept four clips private. Independent QA flagged reverse Tab dismissal, now covered in Chrome. Live Google, assistive technology, physical device and OS picker checks remain open. Next, founder review using the [four review criteria](WEB-REVIEW.md). M1 remains unaccepted.
+
 # M1.1 • Founder review pending
 
 CRIC-13 • Updated the web design system and responsive screens. Six API tests and six Chrome journeys passed. Repeated all 110 full-length views with identical images. Design and QA retested their findings. Live Google credentials, physical device and assistive technology checks remain open. See [web review gates](WEB-REVIEW.md). M1 awaits founder acceptance.

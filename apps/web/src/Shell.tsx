@@ -4,10 +4,7 @@ import {
   CalendarDays,
   Home,
   Menu,
-  Monitor,
-  Moon,
   Search,
-  Sun,
   Trophy,
   Users,
   UserRound,
@@ -30,41 +27,7 @@ import {
 } from "./ui";
 import type { Session, Me, Mutate } from "./model";
 
-export function useTheme() {
-  const [theme, set] = useState(
-    () => localStorage.getItem("theme") || "system",
-  );
-  useEffect(() => {
-    const media = matchMedia("(prefers-color-scheme: dark)");
-    function update() {
-      document.documentElement.dataset.theme =
-        theme === "system" ? (media.matches ? "dark" : "light") : theme;
-    }
-    update();
-    media.addEventListener("change", update);
-    localStorage.setItem("theme", theme);
-    return () => media.removeEventListener("change", update);
-  }, [theme]);
-  return { theme, set };
-}
-type Appearance = ReturnType<typeof useTheme>;
-function ThemePicker({ theme, set }: Appearance) {
-  const Icon = theme === "light" ? Sun : theme === "dark" ? Moon : Monitor;
-  return (
-    <label className="icon appearance" title={"Appearance · " + theme}>
-      <Icon size={19} />
-      <select
-        aria-label="Appearance"
-        value={theme}
-        onChange={(e) => set(e.target.value)}
-      >
-        <option value="system">System</option>
-        <option value="light">Light</option>
-        <option value="dark">Dark</option>
-      </select>
-    </label>
-  );
-}
+import { ThemePicker, type Appearance } from "./Theme";
 const routes = [
   ["home", "Home", Home],
   ["matches", "Matches", CalendarDays],
@@ -131,7 +94,9 @@ export function Navigation({
             >
               <Bell size={19} />
             </button>
-            {route !== "settings" && <ThemePicker {...appearance} />}
+            {(!user || !["settings", "signin"].includes(route)) && (
+              <ThemePicker {...appearance} />
+            )}
             {user ? (
               <>
                 <button

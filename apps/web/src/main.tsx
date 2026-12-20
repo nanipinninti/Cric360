@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Navigation, Preferences, useTheme } from "./Shell";
+import { Navigation, Preferences } from "./Shell";
 import { Action, Loading, Notice, Title } from "./ui";
 import { Home } from "./Home";
 import { api, ApiError, type Session, type Me, type Mutate } from "./model";
@@ -10,18 +10,28 @@ import "@fontsource-variable/inter";
 import "@fontsource/barlow-condensed/700.css";
 import "../../../packages/design-tokens/colors.css";
 import "./styles.css";
+import "./interactions.css";
+import { useTheme } from "./Theme";
+import { Submission } from "./ui";
 
 function App() {
   const [route, navigate] = useState(location.hash.slice(1) || "home");
   const [session, setSession] = useState<Session>();
   const [me, setMe] = useState<Me>();
   const [revision, bump] = useState(0);
+  const [sessionError, sessionFailure] = useState("");
+  const [high, position] = useState(false);
   const [busy, setBusy] = useState(false);
   const generation = useRef(0);
   const pending = useRef(false);
   const guestKeys = useRef(new Map<string, string>());
   const [error, fail] = useState("");
   const [message, notify] = useState("");
+  useEffect(() => {
+    if (!message) return;
+    const timer = setTimeout(() => notify(""), 4000);
+    return () => clearTimeout(timer);
+  }, [message]);
   const [offline, setOffline] = useState(!navigator.onLine);
   const user = session?.user;
   const events =
@@ -81,17 +91,32 @@ function App() {
     let current = true;
     async function load() {
       const next = await api<Session>("/session");
+      if (
+        current &&
+        epoch === generation.current &&
+        session?.user &&
+        next.user?.id !== session.user.id
+      ) {
+        setMe(undefined);
+        setSession(undefined);
+        guestKeys.current.clear();
+      }
       const account = next.user ? await api<Me>("/me") : undefined;
       if (current && epoch === generation.current) {
+        sessionFailure("");
         setSession(next);
         setMe(account);
       }
     }
-    load().catch(() => {
+    load().catch((err) => {
       if (current && epoch === generation.current) {
-        setSession(undefined);
-        setMe(undefined);
-        fail("Could not load your session. Check the server and try again.");
+        if (err instanceof ApiError && [401, 403].includes(err.status)) {
+          setSession(undefined);
+          setMe(undefined);
+        }
+        sessionFailure(
+          "Could not load your session. Check the server and try again.",
+        );
       }
     });
     return () => {
@@ -100,6 +125,15 @@ function App() {
   }, [revision, route]);
   const save: Mutate = async (path, data, method = "POST", success = "") => {
     if (!session || pending.current) return false;
+    if (sessionError && path !== "/logout") {
+      notify("");
+      fail("Changes not saved. Refresh your session, then save again.");
+      return false;
+    }
+    const action = document.activeElement;
+    position(!!action && action.getBoundingClientRect().top > innerHeight / 2);
+    if (action instanceof HTMLButtonElement)
+      action.setAttribute("aria-busy", "true");
     pending.current = true;
     setBusy(true);
     fail("");
@@ -122,13 +156,22 @@ function App() {
         guestKeys.current.clear();
         setMe(undefined);
         setSession(undefined);
-        localStorage.setItem("cric-account", crypto.randomUUID());
+        try {
+          localStorage.setItem("cric-account", crypto.randomUUID());
+        } catch {
+          /* Session refresh still runs on tab focus. */
+        }
         location.hash = "home";
       }
       notify(success);
       bump((v) => v + 1);
       return true;
     } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        setSession(undefined);
+        setMe(undefined);
+        guestKeys.current.clear();
+      }
       if (err instanceof ApiError && [401, 403, 409].includes(err.status))
         bump((v) => v + 1);
       fail(
@@ -138,6 +181,7 @@ function App() {
       );
       return false;
     } finally {
+      action?.removeAttribute("aria-busy");
       pending.current = false;
       setBusy(false);
     }
@@ -145,7 +189,8 @@ function App() {
 
   const appearance = useTheme();
   function content() {
-    if (!session) return error ? null : <Loading>Loading Cric360…</Loading>;
+    if (!session)
+      return sessionError || error ? null : <Loading>Loading Cric360…</Loading>;
     if (["home", "matches", "teams", "tournaments", "search"].includes(route))
       return <Home session={session} me={me} route={route} />;
     if (route === "auction")
@@ -218,38 +263,69 @@ function App() {
       >
         Skip to content
       </a>
-      <Navigation {...{ session, me, route, save, busy, appearance }} />
-      <main id="content" ref={main} tabIndex={-1}>
-        {offline && (
-          <Notice tone="error">Offline · Reconnect to save changes.</Notice>
-        )}
-        {error && (
-          <Notice tone="error">
-            {error}{" "}
-            <button
-              className="text"
-              onClick={() => {
-                fail("");
-                bump((v) => v + 1);
-              }}
-            >
-              Refresh
-            </button>
-          </Notice>
-        )}
-        {busy ? (
-          <Loading>Saving…</Loading>
-        ) : (
-          message && <Notice tone="success">{message}</Notice>
-        )}
-        <fieldset
-          className="appBody"
-          disabled={busy}
-          key={user?.id || "anonymous"}
-        >
-          {content()}
-        </fieldset>
-      </main>
+      <Submission.Provider value={{ busy, error, clear: () => fail("") }}>
+        <Navigation {...{ session, me, route, save, busy, appearance }} />
+        <main id="content" ref={main} tabIndex={-1}>
+          {offline && (
+            <Notice tone="error">Offline · Reconnect to save changes.</Notice>
+          )}
+          {sessionError && (
+            <Notice tone="error">
+              {sessionError}{" "}
+              <button
+                className="text"
+                onClick={() => {
+                  fail("");
+                  bump((v) => v + 1);
+                }}
+              >
+                Refresh
+              </button>
+            </Notice>
+          )}
+          {(busy || message || error) && (
+            <div className={"feedback" + (high ? " high" : "")}>
+              {busy ? (
+                <Loading>Saving…</Loading>
+              ) : error ? (
+                <Notice tone="error">
+                  {error}
+                  <button
+                    type="button"
+                    className="text"
+                    onClick={() => fail("")}
+                  >
+                    Dismiss
+                  </button>
+                </Notice>
+              ) : (
+                message && <Notice tone="success">{message}</Notice>
+              )}
+            </div>
+          )}
+          <fieldset
+            className="appBody"
+            aria-busy={busy}
+            onBeforeInputCapture={(e) => {
+              if (busy) e.preventDefault();
+            }}
+            onClickCapture={(e) => {
+              if (
+                busy &&
+                (e.target as Element).closest(
+                  "button,input,select,textarea,label",
+                )
+              ) {
+                e.preventDefault();
+                e.stopPropagation();
+              }
+            }}
+            key={user?.id || "anonymous"}
+          >
+            {content()}
+          </fieldset>
+        </main>
+      </Submission.Provider>
     </>
   );
 }

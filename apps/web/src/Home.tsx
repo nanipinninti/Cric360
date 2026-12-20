@@ -13,7 +13,7 @@ import {
   Castle,
   Trophy,
 } from "lucide-react";
-import { LinkRow, Dialog } from "./ui";
+import { LinkRow, Dialog, moveChoice } from "./ui";
 import type { Session, Me } from "./model";
 import "./cricket.css";
 
@@ -259,7 +259,7 @@ function Matches({ open, initial }: { open: Open; initial: Tab }) {
     <section className="cr-matches">
       <div className="cr-switch">
         <h2>Matches</h2>
-        <div role="group" aria-label="Filter matches">
+        <div role="group" aria-label="Filter matches" onKeyDown={moveChoice}>
           {(Object.keys(schedule) as Tab[]).map((k) => (
             <button key={k} aria-pressed={k === tab} onClick={() => set(k)}>
               {k}
@@ -346,6 +346,9 @@ function Demo({ page, me, session }: Props & { page: string }) {
                   onChange={(e) => set(e.target.value)}
                 />
               </label>
+              <span role="status" className="sr">
+                {results.length} teams found
+              </span>
               {results.length === 0 ? (
                 <p>No matching teams. Try another name.</p>
               ) : (

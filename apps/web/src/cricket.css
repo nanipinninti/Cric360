@@ -28,10 +28,12 @@
   cursor: pointer;
   text-align: left;
 }
-.cricket button:hover {
-  color: var(--accent);
-  box-shadow: none;
-  background: color-mix(in srgb, var(--accent) 5%, transparent);
+@media (hover: hover) {
+  .cricket button:hover {
+    color: var(--accent);
+    box-shadow: none;
+    background: color-mix(in srgb, var(--accent) 5%, transparent);
+  }
 }
 .cr-columns {
   display: grid;
