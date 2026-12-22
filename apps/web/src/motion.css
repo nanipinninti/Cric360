@@ -131,26 +131,95 @@
   .cr-switch > div::after {
     transition: transform var(--motion-overlay) var(--ease-out);
   }
-  .toggle input::before {
-    transition:
-      transform var(--motion-base) var(--ease-settle),
-      background-color var(--motion-fast);
-  }
   .cr-matches .cr-line,
   .roleEditor,
   .picture img.avatar {
     animation: reveal var(--motion-base) ease-out;
   }
+  /* Large controls keep their edges still. Only compact hit targets compress. */
+  :is(
+    .btn,
+    .icon,
+    .initials,
+    .signin,
+    .signout,
+    .lineBtn,
+    .linkRow,
+    .photoShortcut,
+    .themeMenu button,
+    .segments button,
+    .cr-switch button
+  ) {
+    transition:
+      color var(--motion-fast),
+      background-color var(--motion-fast),
+      border-color var(--motion-fast),
+      box-shadow var(--motion-base) var(--ease-out),
+      transform var(--motion-base) var(--ease-out);
+  }
+  .themeMenu button:first-child svg:first-child,
+  .mast .icon svg,
+  .btn svg,
+  .lineBtn .end svg {
+    transition: transform var(--motion-base) var(--ease-out);
+  }
+  @media (hover: hover) {
+    .btn:is(.primary, .secondary):not(
+        :disabled,
+        .roleChoices *,
+        :has(:disabled)
+      ):hover:not(:active, [aria-busy="true"]),
+    .mast .signin:hover {
+      transform: translateY(-1px);
+    }
+    .themeMenu button:first-child:hover svg:first-child,
+    .themeButton[data-choice="light"]:hover svg {
+      transform: rotate(30deg);
+    }
+    .mast .icon:not(.themeButton):enabled:hover svg,
+    .mast a.icon:hover svg {
+      transform: scale(1.08);
+    }
+    .btn:hover .lucide-arrow-left {
+      transform: translateX(-2px);
+    }
+    .btn:hover .lucide-chevron-right {
+      transform: translateX(2px);
+    }
+    .withTip:hover > span {
+      animation: reveal var(--motion-fast) ease-out 220ms backwards;
+    }
+  }
   :is(button:enabled, a, .picker):active {
     transition-duration: var(--motion-press);
   }
-  :is(.btn, .icon, .initials, .signin, .picker):active:not(:disabled) {
-    transform: scale(0.97);
+  :is(.btn, .signin):not(:disabled, .roleChoices *, :has(:disabled)):active {
+    transform: translateY(1px);
+    transition-duration: 75ms;
   }
-  @media (pointer: coarse) {
-    :is(.icon, .initials):active:not(:disabled) {
-      transform: scale(0.94);
-    }
+  :is(
+      .themeMenu button,
+      .segments button,
+      .cr-switch button,
+      .linkRow,
+      .lineBtn,
+      .roleChoices .btn
+    ):active:not(:disabled) {
+    transform: none;
+  }
+  :is(.icon, .initials, .stepper button):active:not(:disabled) {
+    transform: scale(0.93);
+  }
+  .field select::picker-icon {
+    transition: rotate var(--motion-base) var(--ease-out);
+  }
+  .toggle input:enabled:active::before {
+    scale: 0.88;
+  }
+  .toggle input::before {
+    transition:
+      transform var(--motion-base) var(--ease-settle),
+      scale var(--motion-fast) var(--ease-out);
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -98,3 +98,56 @@ test("studio mobile sheet, rapid preferences and reduced motion", async ({
     .analyze();
   expect(issues.violations.map((v) => v.id)).toEqual([]);
 });
+
+test("desktop tournament hover keeps titles legible and fixture presses keep rows stable", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/");
+  for (const mode of ["Light", "Dark"]) {
+    await page.getByRole("button", { name: "Appearance" }).click();
+    await page.getByRole("menuitemradio", { name: mode, exact: true }).click();
+    const card = page.locator(".cr-tournament").first();
+    const title = card.locator("strong");
+    await card.hover();
+    await page.evaluate(() =>
+      Promise.all(
+        document
+          .getAnimations()
+          .filter((a) => a instanceof CSSTransition)
+          .map((a) => a.finished.catch(() => {})),
+      ),
+    );
+    await expect(title).toHaveCSS("color", "rgb(255, 255, 255)");
+    const row = page.locator(".cr-matches .cr-line").first();
+    await row.hover();
+    const before = await row.boundingBox();
+    await page.mouse.down();
+    await expect(row).toHaveCSS("transform", "none");
+    expect(await row.boundingBox()).toEqual(before);
+    await page.mouse.move(2, 2);
+    await page.mouse.up();
+  }
+});
+
+test("primary actions settle on press and recover without motion when requested", async ({
+  page,
+}) => {
+  await page.goto("/#showroom");
+  const button = page.getByRole("button", { name: "Save preview" });
+  const offset = () =>
+    button.evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m42);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await button.hover();
+  await expect.poll(offset).toBe(-1);
+  await page.mouse.down();
+  await expect.poll(offset).toBe(1);
+  await page.mouse.move(0, 0);
+  await page.mouse.up();
+  await expect.poll(offset).toBe(0);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await button.hover();
+  await page.mouse.down();
+  await expect(button).toHaveCSS("transform", "none");
+  await page.mouse.up();
+});

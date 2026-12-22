@@ -154,14 +154,12 @@ button[aria-busy="true"] {
 .mast .signin {
   background: var(--accent);
   color: var(--on);
-  font-weight: 680;
-  padding: 0 clamp(10px, 1.3vw, 20px);
-  border-radius: 12px;
+  font: 590 0.875rem/1.25 var(--sans);
+  letter-spacing: -0.012em;
+  padding: 0 clamp(10px, 1.2vw, 16px);
+  border-radius: 10px;
 }
 @media (hover: hover) {
-  .mast .signin:hover {
-    filter: brightness(1.06);
-  }
   .mast .themeButton:hover {
     background: var(--soft);
     color: var(--accent);
@@ -190,6 +188,9 @@ button[aria-busy="true"] {
   transform: scaleX(1);
 }
 @media (hover: hover) {
+  .mast nav a:not([aria-current]):hover {
+    color: var(--ink);
+  }
   .mast nav a:not([aria-current]):hover::after {
     transform: scaleX(0.6);
   }

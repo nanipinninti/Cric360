@@ -31,3 +31,6 @@
 | CRIC-16 | CTO-01 • Mobile alternatives, theme, overlay integration and private evidence | Local review |
 | CRIC-16 | WEB-8e4ca299-451c-4133-99f4-8c440d8eba55 • Mobile navigation geometry and frontend evaluation | Verified |
 | CRIC-16 | QA-15c2493f-d6d0-4634-9700-e8f0c0e95b5f • Independent comparative overlay and navigation review | Short viewport retested |
+| CRIC-17 | CTO-01 • Stage A integration, interaction testing and visual evidence | Integrated |
+| CRIC-17 | WEB-a83e253c-4d72-4f68-87a1-3f8454d7c6a9 • Shared control and motion treatment | Integrated |
+| CRIC-17 | DESIGN-00987c12-3189-417f-9885-385560d7ee54 • Independent benchmark critique | Reviewed |

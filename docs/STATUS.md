@@ -1,3 +1,7 @@
+# M1.1 • Interaction candidate pending founder review
+
+CRIC-17 • Compared rendered controls and refined web hover, focus, typography and press behavior. Corrected tournament contrast and motion during pending saves. Chrome passed 15 journeys and 110 layout cases. Type and contract checks passed. Review the local component studio and recordings next. Physical devices and other engines remain unverified. Publication and Stage B remain on hold.
+
 # M1.1 • Mobile refinement awaiting founder review
 
 CRIC-16 • Preserved b4767c8 and compared three mobile appearance patterns. Selected the anchored list. Measured 54px header and 58px footer with 44px appearance actions. Frontend and QA checked five mobile widths and desktop. Fixed short-screen sheet dismissal. All 13 Chrome journeys and type checks passed. Private comparisons and two recordings verified. Physical safe areas and screen readers remain unverified. Hold publication and Stage B for founder review.

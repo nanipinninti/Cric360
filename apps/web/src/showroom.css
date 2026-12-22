@@ -30,10 +30,10 @@
   gap: 20px;
 }
 .showGrid section {
-  border-radius: 20px;
+  border-radius: 16px;
   border: var(--rule);
   background: var(--surface);
-  box-shadow: var(--raised);
+  box-shadow: none;
   padding: clamp(18px, 2.1vw, 28px);
 }
 .showGrid h2 {
@@ -138,7 +138,7 @@
 }
 .showGrid .picture {
   justify-items: center;
-  background: var(--control-fill);
+  background: linear-gradient(160deg, var(--soft), var(--surface));
   border: var(--rule);
   border-radius: 16px;
   margin-bottom: 16px;

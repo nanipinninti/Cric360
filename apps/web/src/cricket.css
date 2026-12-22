@@ -28,7 +28,7 @@
   text-align: left;
 }
 @media (hover: hover) {
-  .cricket button:hover {
+  .cricket .cr-strip button:hover {
     color: var(--accent);
     box-shadow: none;
     background: color-mix(in srgb, var(--accent) 5%, transparent);
@@ -769,7 +769,7 @@
   margin-inline: auto;
 }
 .cr-feature .cr-table thead th:first-child {
-  color: var(--accent);
+  color: var(--ink);
   font: var(--type-card);
 }
 .cr-feature .cr-table td {
@@ -826,7 +826,9 @@
   color: var(--dim);
 }
 .cricket .cr-matches .cr-line {
-  padding: 12px 4px;
+  padding: 11px 10px;
+  border-radius: 10px;
+  font-weight: 550;
 }
 .cr-matches .cr-status {
   font-size: 0.925rem;
@@ -867,8 +869,46 @@
   border: 0;
 }
 @media (hover: hover) {
-  .cr-table tbody tr:hover {
-    background: color-mix(in srgb, var(--soft) 58%, transparent);
+  .cricket .cr-line:hover {
+    background-color: var(--soft);
+  }
+  .cricket .cr-line:hover > svg,
+  .cricket .cr-line:hover .cr-status {
+    color: var(--accent);
+  }
+  .cricket .cr-tournament:hover > svg:last-child {
+    background-color: var(--surface);
+    color: var(--accent);
+  }
+}
+.cricket :is(.cr-line, .cr-tournament):active:not(:disabled) {
+  transform: none;
+}
+.cricket .cr-line:active:not(:disabled) {
+  background-color: var(--action-tint);
+}
+.cricket .cr-tournament:active > svg:last-child {
+  color: var(--on);
+  background: var(--accent);
+}
+.cricket .cr-line > .cr-status {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.cricket .cr-switch button {
+  border-radius: 9px 9px 0 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cr-status,
+  .cr-tournament > svg:last-child {
+    transition:
+      color 140ms,
+      background-color 140ms;
+  }
+}
+@media (max-width: 480px) {
+  .cricket .cr-matches .cr-line {
+    padding-inline: 4px;
   }
 }
 @media (max-width: 640px), (min-width: 961px) and (max-width: 1100px) {
