@@ -6,6 +6,7 @@ import { OAuth2Client } from 'google-auth-library'
 import multer from 'multer'
 import sharp from 'sharp'
 import { z } from 'zod'
+import { registerQuick } from './quick.js'
 
 class Problem extends Error {
   constructor(
@@ -15,7 +16,7 @@ class Problem extends Error {
     super(message)
   }
 }
-function check(condition: unknown, status = 403, message = 'Access denied'): asserts condition {
+export function check(condition: unknown, status = 403, message = 'Access denied'): asserts condition {
   if (!condition) throw new Problem(status, message)
 }
 const digest = (s: string) => createHash('sha256').update(s).digest('hex')
@@ -70,9 +71,9 @@ function profile(row: Row, publicView = false) {
   }
 }
 type Context = { db: PoolClient; req: Request; res: Response; user: User | null }
-type Handler = (ctx: Context) => Promise<unknown>
-type PrivateHandler = (ctx: Context & { user: User }) => Promise<unknown>
-async function audit(db: PoolClient, user: User, action: string, target: string, details: Row = {}) {
+export type Handler = (ctx: Context) => Promise<unknown>
+export type PrivateHandler = (ctx: Context & { user: User }) => Promise<unknown>
+export async function audit(db: PoolClient, user: User, action: string, target: string, details: Row = {}) {
   await db.query('INSERT INTO audit(actor_id,action,target_id,details) VALUES ($1,$2,$3,$4)', [
     user.id,
     action,
@@ -186,6 +187,7 @@ export function createApp(pool: Pool) {
       if (admin) check(user.admin)
       return fn({ ...ctx, user })
     })
+  registerQuick(api, { route, auth, check, audit, digest })
   api.get(
     '/session',
     route(async ({ req, res, user }) => {

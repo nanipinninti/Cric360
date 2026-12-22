@@ -382,10 +382,17 @@ function Demo({ page, me, session }: Props & { page: string }) {
               fixtures and standings
             </p>
           </div>
-          {page === "home" && (
-            <a href="#profile">
-              Player profile <ChevronRight size={16} />
-            </a>
+          {name && (page === "home" || page === "matches") && (
+            <div className="quickEntry">
+              <a href="#quick">
+                Quick match <ChevronRight size={16} />
+              </a>
+              {page === "home" && (
+                <a href="#profile">
+                  Player profile <ChevronRight size={16} />
+                </a>
+              )}
+            </div>
           )}
         </div>
       )}
@@ -519,6 +526,11 @@ export function Home({ session, me, route = "home" }: Props) {
           <h1>
             {headings[route] || (session.user ? "Your matchday" : "Cric360")}
           </h1>
+          {session.user && (
+            <a className="btn primary" href="#quick">
+              Quick match
+            </a>
+          )}
           <div className="cr-columns">
             <section className="cr-empty">
               <Trophy size={32} />

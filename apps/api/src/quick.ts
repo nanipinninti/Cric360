@@ -1,0 +1,190 @@
+import { randomBytes } from 'node:crypto'
+import { isDeepStrictEqual } from 'node:util'
+import type { RequestHandler, Router } from 'express'
+import { z } from 'zod'
+import { score, type Change, type Match, type Setup } from '../../../packages/contracts/src/quick.ts'
+import type { Handler, PrivateHandler, audit, check } from './app.js'
+
+type Services = {
+  route: (fn: Handler) => RequestHandler
+  auth: (fn: PrivateHandler) => RequestHandler
+  audit: typeof audit
+  check: typeof check
+  digest: (s: string) => string
+}
+type Context = Parameters<Handler>[0]
+const uuid = z.string().uuid()
+
+// This projection also serves anonymous spectators. Never select creator or scorer
+// identities, invitation fields, or the idempotency key into the public response.
+const projection = `
+  SELECT m.id, m.setup,
+    COALESCE(m.creator_id=$1, false) AS owner,
+    ($2::boolean OR COALESCE(m.creator_id=$1, false) OR s.user_id IS NOT NULL) AS "canScore",
+    COALESCE((SELECT jsonb_agg(jsonb_build_object(
+        'id', c.change_id, 'index', c.ball_index, 'ball', c.ball
+      ) ORDER BY c.revision) FROM quick_changes c WHERE c.match_id=m.id), '[]') AS changes
+  FROM quick_matches m LEFT JOIN quick_scorers s ON s.match_id=m.id AND s.user_id=$1`
+
+export function registerQuick(api: Router, services: Services) {
+  const { route, auth, audit, digest } = services
+  const check: Services['check'] = services.check
+  const matchPath = '/quick/:id'
+
+  function validate(setup: Setup, changes: Change[]) {
+    try {
+      score(setup, changes)
+    } catch (error) {
+      check(false, 400, error instanceof Error ? error.message : 'Invalid match data')
+    }
+  }
+
+  async function read({ db, user }: Context, id: string) {
+    const result = await db.query<Match>(projection + ' WHERE m.id=$3', [
+      user?.id ?? null,
+      user?.admin ?? false,
+      id,
+    ])
+    check(result.rowCount, 404, 'Match not found')
+    return result.rows[0]
+  }
+
+  // Every mutation takes the same lock. Read after the lock in a separate
+  // statement so even a waiting transaction sees the preceding commit.
+  async function locked(ctx: Parameters<PrivateHandler>[0], manager = false) {
+    const id = uuid.parse(ctx.req.params.id)
+    const result = await ctx.db.query('SELECT creator_id FROM quick_matches WHERE id=$1 FOR UPDATE', [id])
+    check(result.rowCount, 404, 'Match not found')
+    if (manager) check(ctx.user.admin || result.rows[0].creator_id === ctx.user.id)
+    return id
+  }
+
+  api.get(
+    '/quick',
+    auth(async ({ db, user }) => {
+      const result = await db.query<Match>(
+        projection + ' WHERE m.creator_id=$1 OR s.user_id IS NOT NULL ORDER BY m.created_at DESC,m.id',
+        [user.id, user.admin],
+      )
+      return result.rows
+    }),
+  )
+  api.get(
+    matchPath,
+    route((ctx) => read(ctx, uuid.parse(ctx.req.params.id))),
+  )
+  api.post(
+    '/quick',
+    auth(async (ctx) => {
+      const { db, user, req } = ctx
+      const key = uuid.parse(req.get('Idempotency-Key'))
+      const setup: Setup = req.body
+      validate(setup, [])
+      const created = await db.query(
+        'INSERT INTO quick_matches(creator_id,request_key,setup) VALUES($1,$2,$3) ON CONFLICT (creator_id,request_key) DO NOTHING RETURNING id',
+        [user.id, key, setup],
+      )
+      if (created.rowCount) {
+        const id = created.rows[0].id
+        await audit(db, user, 'Quick match created', id)
+        return read(ctx, id)
+      }
+      const prior = await db.query(
+        'SELECT id,setup FROM quick_matches WHERE creator_id=$1 AND request_key=$2',
+        [user.id, key],
+      )
+      check(isDeepStrictEqual(prior.rows[0].setup, setup), 409, 'Request key already used')
+      return read(ctx, prior.rows[0].id)
+    }),
+  )
+
+  api.post(
+    matchPath + '/changes',
+    auth(async (ctx) => {
+      const { db, user, req } = ctx
+      const id = await locked(ctx)
+      const match = await read(ctx, id)
+      check(match.canScore)
+      const { revision, change } = z
+        .strictObject({
+          revision: z.number().int().nonnegative(),
+          change: z.strictObject({
+            id: uuid,
+            index: z.number().int().nonnegative(),
+            ball: z.record(z.string(), z.unknown()),
+          }),
+        })
+        .parse(req.body) as { revision: number; change: Change }
+      change.id = change.id.toLowerCase()
+      const old = match.changes.find((c) => c.id === change.id)
+      if (old) {
+        check(isDeepStrictEqual(old, change), 409, 'Delivery key already used')
+        return match
+      }
+      check(
+        revision === match.changes.length,
+        409,
+        'Score changed. Review the latest scorecard before retrying.',
+      )
+      match.changes.push(change)
+      validate(match.setup, match.changes)
+      await db.query(
+        'INSERT INTO quick_changes(match_id,revision,actor_id,change_id,ball_index,ball) VALUES($1,$2,$3,$4,$5,$6)',
+        [id, revision + 1, user.id, change.id, change.index, change.ball],
+      )
+      return match
+    }),
+  )
+
+  api.post(
+    matchPath + '/code',
+    auth(async (ctx) => {
+      const id = await locked(ctx, true)
+      const code = randomBytes(5).toString('hex').toUpperCase()
+      await ctx.db.query(
+        `INSERT INTO quick_codes(match_id,digest,expires_at)
+      VALUES($1,$2,clock_timestamp()+interval '15 minutes')
+      ON CONFLICT(match_id) DO UPDATE SET digest=excluded.digest,expires_at=excluded.expires_at,attempts_left=5`,
+        [id, digest(code)],
+      )
+      await audit(ctx.db, ctx.user, 'Scoring code issued', id)
+      return { code }
+    }),
+  )
+  api.delete(
+    matchPath + '/code',
+    auth(async (ctx) => {
+      const id = await locked(ctx, true)
+      await ctx.db.query('DELETE FROM quick_codes WHERE match_id=$1', [id])
+      await ctx.db.query('DELETE FROM quick_scorers WHERE match_id=$1', [id])
+      await audit(ctx.db, ctx.user, 'Scorer access revoked', id)
+      return read(ctx, id)
+    }),
+  )
+  api.post(
+    matchPath + '/join',
+    auth(async (ctx) => {
+      const { db, user, req, res } = ctx
+      const code = z.string().trim().min(1).max(64).parse(req.body?.code).toUpperCase()
+      const id = await locked(ctx)
+      check(!(await read(ctx, id)).canScore, 403, 'You already have scoring access')
+      const accepted = await db.query(
+        `DELETE FROM quick_codes WHERE match_id=$1 AND digest=$2
+      AND attempts_left>0 AND expires_at>clock_timestamp()`,
+        [id, digest(code)],
+      )
+      if (!accepted.rowCount) {
+        // Returning a denial instead of throwing commits the attempt counter.
+        await db.query(
+          'UPDATE quick_codes SET attempts_left=attempts_left-1 WHERE match_id=$1 AND attempts_left>0',
+          [id],
+        )
+        res.status(403)
+        return { error: 'Invalid or expired code. Ask the creator for a new code.' }
+      }
+      await db.query('INSERT INTO quick_scorers(match_id,user_id) VALUES($1,$2)', [id, user.id])
+      await audit(db, user, 'Scorer joined', id)
+      return read(ctx, id)
+    }),
+  )
+}

@@ -1,0 +1,102 @@
+.quickBar,
+.quickLinks,
+.quickBar a,
+.quickBar button,
+.quickBar [role="status"] {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.quickBar {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 18px;
+  margin: -8px 0 16px;
+  font: var(--type-helper);
+  font-weight: 560;
+}
+.quickBar a,
+.quickBar button {
+  min-height: 44px;
+  color: var(--accent);
+  padding: 0;
+  background: none;
+  font: inherit;
+}
+.quickLinks {
+  gap: 0 18px;
+  flex-wrap: wrap;
+}
+.quickBar .ready {
+  color: var(--success);
+}
+.quickBar .waiting {
+  color: var(--amber);
+}
+.quickCode {
+  display: block;
+  text-align: center;
+  letter-spacing: 0.12em;
+  font: var(--type-section);
+  padding: 16px;
+  background: var(--soft);
+  border-radius: 12px;
+  margin: 16px 0;
+}
+.quickRecent,
+.quickConflict {
+  border: var(--rule);
+  border-radius: 14px;
+  background: var(--surface);
+  padding: 12px 18px;
+  margin-bottom: 20px;
+  overflow-wrap: anywhere;
+}
+.quickRecent summary {
+  cursor: pointer;
+  line-height: 44px;
+  font-weight: 600;
+}
+.quickRecent {
+  padding-block: 4px;
+}
+@media (hover: hover) {
+  .quickBar a:hover,
+  .quickBar button:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+}
+@media (max-width: 600px) {
+  .quickBar {
+    margin-block: -14px 8px;
+    gap: 0 8px;
+    font-size: 0.82rem;
+  }
+  .quickLinks {
+    width: 100%;
+    justify-content: space-between;
+    gap: 0 10px;
+  }
+}
+.quickEntry {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
+  align-items: center;
+}
+.quickCopy {
+  justify-content: center;
+  min-width: 5.5rem;
+}
+@media (max-width: 380px) {
+  .quickCopy {
+    min-width: 44px;
+  }
+  .quickCopy span {
+    display: none;
+  }
+  .quickLinks {
+    gap: 0 4px;
+  }
+}

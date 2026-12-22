@@ -1,0 +1,266 @@
+import { randomUUID } from "node:crypto";
+import { Pool } from "pg";
+import request from "supertest";
+import { afterAll, expect, test } from "vitest";
+import { createApp } from "../../apps/api/src/app.js";
+import {
+  score,
+  type Setup,
+  type Change,
+  type Ball,
+  type Match,
+} from "../../packages/contracts/src/quick.js";
+
+if (
+  !process.env.DATABASE_URL?.match(/\/cric_test_\d+_\d+$/) ||
+  process.env.NODE_ENV !== "test" ||
+  process.env.CRIC_DEMO !== "1"
+)
+  throw new Error("Run through tooling/test.sh with disposable fixtures");
+const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+const app = createApp(pool);
+afterAll(() => pool.end());
+const base = "/v1/quick";
+const setup: Setup = {
+  teams: [
+    { name: "Kites", players: ["Ash", "Lee", "Sam"] },
+    { name: "Owls", players: ["Rio", "Sky", "Dev"] },
+  ],
+  overs: 1,
+  wide: 2,
+  noBall: 1,
+  maxOvers: 0,
+  freeHit: true,
+  lastMan: false,
+};
+const ball = (
+  index: number,
+  runs = 0,
+  options: Partial<Ball> = {},
+): Change => ({
+  id: randomUUID(),
+  index,
+  ball: { bowler: 0, runs, wicket: "none", extra: "none", ...options },
+});
+const delivery = (revision: number, change: Change) => ({ revision, change });
+// Use accounts without a conflicting session count or suspension in the parallel M1 suite.
+async function actor(identity?: "other" | "admin") {
+  const client = request.agent(app);
+  const session = async () =>
+    (await client.get("/v1/session").expect(200)).body;
+  const initial = await session();
+  if (identity)
+    await client
+      .post("/v1/auth/demo")
+      .set("X-CSRF-Token", initial.csrf)
+      .send({ identity })
+      .expect(200);
+  const { csrf, user } = await session();
+  const headers = { "X-CSRF-Token": csrf };
+  const post = (path: string, body: object) =>
+    client.post(path).set(headers).send(body);
+  return {
+    client,
+    headers,
+    user,
+    post,
+    create: (id = randomUUID(), body: Setup = setup) =>
+      post(base, body).set("Idempotency-Key", id),
+  };
+}
+
+test("match creation and scoring serialize simultaneous requests without losing correction history", async () => {
+  const owner = await actor("other");
+  const key = randomUUID();
+  const [a, b] = await Promise.all([
+    owner.create(key).expect(200),
+    owner.create(key).expect(200),
+  ]);
+  expect(a.body.id).toBe(b.body.id);
+  expect(a.body).toMatchObject({
+    owner: true,
+    canScore: true,
+    setup,
+    changes: [],
+  });
+  await owner.create(key, { ...setup, overs: 2 }).expect(409);
+  await owner.create(randomUUID(), { ...setup, overs: 0 }).expect(400);
+  const path = base + "/" + a.body.id;
+  const list = await owner.client.get(base).expect(200);
+  expect(list.body.filter((m: Match) => m.id === a.body.id)).toHaveLength(1);
+  const post = (revision: number, c: Change) =>
+    owner.post(path + "/changes", delivery(revision, c));
+  const original = ball(0, 1);
+  await Promise.all([
+    post(0, original).expect(200),
+    post(0, original).expect(200),
+  ]);
+  await post(0, { ...original, ball: ball(0, 4).ball }).expect(409);
+  const candidates = [ball(1, 4), ball(1, 6)];
+  const race = await Promise.all(candidates.map((c) => post(1, c)));
+  expect(race.map((r) => r.status).sort()).toEqual([200, 409]);
+  const accepted = candidates[race.findIndex((r) => r.status === 200)];
+  const correction = ball(0, 2);
+  await post(1, correction).expect(409);
+  await post(2, ball(2, 7)).expect(400);
+  await post(2, correction).expect(200);
+  await post(0, original).expect(200);
+  const state = (await request(app).get(path).expect(200)).body;
+  expect(state.changes).toEqual([original, accepted, correction]);
+  const innings = score(state.setup, state.changes).innings[0];
+  expect(innings.batters[0].runs).toBe(2 + accepted.ball.runs);
+  expect(innings.batters[1].runs).toBe(0);
+  expect(innings.legal).toBe(2);
+});
+
+test("anonymous readers, unrelated event scorers, rotating single-use codes and revocation", async () => {
+  const owner = await actor("admin"),
+    outsider = await actor("other"),
+    visitor = await actor();
+  await visitor.create().expect(401);
+  await visitor.client.get(base).expect(401);
+  const create = async () =>
+    base + "/" + (await owner.create().expect(200)).body.id;
+  const path = await create(),
+    second = await create();
+  const payload = delivery(0, ball(0, 4));
+  const changes = path + "/changes";
+  await visitor.post(changes, payload).expect(401);
+  await outsider.post(changes, payload).expect(403);
+  await outsider.post(path + "/code", {}).expect(403);
+  await owner.client.post(changes).send(payload).expect(403);
+  const issue = async () =>
+    (await owner.post(path + "/code", {}).expect(200)).body.code;
+  const expired = await issue(),
+    code = await issue();
+  expect(code).toBeTruthy();
+  const join = (value: string) =>
+    outsider.post(path + "/join", { code: value });
+  await join(expired).expect(403);
+  const accepted = await join(code).expect(200);
+  expect(accepted.body).toMatchObject({ owner: false, canScore: true });
+  await join(code).expect(403);
+  await outsider.post(second + "/changes", payload).expect(403);
+  await outsider.post(changes, payload).expect(200);
+  const pending = await issue();
+  await owner.client
+    .delete(path + "/code")
+    .set(owner.headers)
+    .expect(200);
+  await join(pending).expect(403);
+  await outsider.post(changes, delivery(1, ball(0, 6))).expect(403);
+  const publicView = await visitor.client.get(path).expect(200);
+  expect(publicView.body).toMatchObject({
+    canScore: false,
+    owner: false,
+    changes: [payload.change],
+  });
+  for (const secret of [
+    owner.user.id,
+    outsider.user.id,
+    owner.user.email,
+    outsider.user.email,
+    code,
+    pending,
+  ])
+    expect(publicView.text).not.toContain(secret);
+});
+
+test("penalties, free hit across a wide, batting and bowling attribution", () => {
+  const opening = [
+    ball(0, 4, { extra: "noBall" }),
+    ball(1, 0, { extra: "wide" }),
+  ];
+  expect(score(setup, opening).innings[0]).toMatchObject({
+    runs: 7,
+    legal: 0,
+    extras: 3,
+    freeHit: true,
+  });
+  expect(() =>
+    score(setup, [...opening, ball(2, 0, { wicket: "bowled" })]),
+  ).toThrow();
+  const sequence = [
+    ...opening,
+    ball(2, 1, { extra: "bye" }),
+    ball(3, 0, { wicket: "runOut" }),
+  ];
+  const first = score(setup, sequence).innings[0];
+  expect(first).toMatchObject({
+    runs: 8,
+    legal: 2,
+    wickets: 1,
+    extras: 4,
+    freeHit: false,
+  });
+  expect(first.batters[0]).toMatchObject({ runs: 4, fours: 1 });
+  expect(first.batters[1].out).toBe("runOut");
+  expect(first.bowlers[0]).toMatchObject({ runs: 7, balls: 2, wickets: 0 });
+});
+
+test("over transition and bowler constraints survive correction replay", () => {
+  const rules = { ...setup, overs: 2, maxOvers: 1 };
+  const over = Array.from({ length: 6 }, (_, index) => ball(index));
+  expect(score(rules, over).innings[0].striker).toBe(1);
+  expect(() => score(rules, [ball(0), ball(1, 2, { bowler: 1 })])).toThrow();
+  expect(() => score(rules, [...over, ball(6)])).toThrow();
+  const played = [...over, ball(6, 2, { bowler: 1 })];
+  expect(score(rules, played).innings[0].runs).toBe(2);
+  expect(() =>
+    score(rules, [...played, ball(1, 0, { extra: "wide" })]),
+  ).toThrow();
+});
+
+test("chase closes on winning delivery and reopens on a historical score correction", () => {
+  const sequence = [
+    ball(0, 2),
+    ball(1, 0, { wicket: "caught" }),
+    ball(2, 0, { wicket: "bowled" }),
+    ball(3, 4),
+  ];
+  const finished = score(setup, sequence);
+  expect(finished.innings[1]).toMatchObject({ start: 3, runs: 4, legal: 1 });
+  expect(finished.result).toContain("Owls");
+  expect(() => score(setup, [...sequence, ball(4)])).toThrow();
+  const reopened = score(setup, [...sequence, ball(0, 6)]);
+  expect(reopened.result).toBe("");
+  expect(reopened.innings[0].runs).toBe(6);
+  expect(reopened.innings[1].runs).toBe(4);
+  const solo = score({ ...setup, lastMan: true }, sequence);
+  expect(solo.innings).toHaveLength(1);
+  expect(solo.innings[0].runs).toBe(6);
+});
+
+test("a correction must not transfer an opposing innings delivery to the first team's totals", () => {
+  const first = Array.from({ length: 6 }, (_, i) => ball(i, 1));
+  const chase = [...first, ball(6, 4)];
+  expect(score(setup, chase).innings[1].runs).toBe(4);
+  expect(() =>
+    score(setup, [...chase, ball(0, 0, { extra: "wide" })]),
+  ).toThrow();
+  const allOut = [
+    ball(0, 0, { wicket: "bowled" }),
+    ball(1, 0, { wicket: "caught" }),
+    ball(2),
+  ];
+  expect(score(setup, allOut).innings[1].legal).toBe(1);
+  expect(() => score(setup, [...allOut, ball(1)])).toThrow();
+});
+
+test("a winning penalty ends the chase before a dismissal can count", () => {
+  const innings = [
+    ball(0, 1),
+    ball(1, 0, { wicket: "caught" }),
+    ball(2, 0, { wicket: "bowled" }),
+    ball(3, 0, { wicket: "bowled" }),
+  ];
+  expect(() =>
+    score(setup, [
+      ...innings,
+      ball(4, 0, { extra: "wide", wicket: "stumped" }),
+    ]),
+  ).toThrow();
+  expect(
+    score(setup, [...innings, ball(4, 0, { extra: "wide" })]).result,
+  ).toContain("Owls");
+});

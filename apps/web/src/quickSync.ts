@@ -1,0 +1,272 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  score,
+  type Match,
+  type Ball,
+} from "../../../packages/contracts/src/quick";
+import { api, ApiError, type Session } from "./model";
+
+const actorKey = "cric-quick-active";
+export function rememberScorer(id?: string) {
+  try {
+    if (id) localStorage.setItem(actorKey, id);
+    else localStorage.removeItem(actorKey);
+  } catch {
+    /* Private storage may be blocked. */
+  }
+}
+export function lastScorer() {
+  try {
+    return localStorage.getItem(actorKey);
+  } catch {
+    return null;
+  }
+}
+type Journal = { match: Match; ack: number; seen: number };
+function checkMatch(m: Match) {
+  score(m.setup, m.changes);
+  return m;
+}
+function read(key: string): Journal | undefined {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw) {
+      const journal: Journal = JSON.parse(raw);
+      checkMatch(journal.match);
+      if (
+        journal.match.id === key.split(":").at(-1) &&
+        Number.isInteger(journal.ack) &&
+        journal.ack >= 0 &&
+        journal.ack <= journal.match.changes.length
+      )
+        return journal;
+    }
+  } catch {
+    /* A failed cache read cannot authorize a write. */
+  }
+}
+function pending(j?: Journal) {
+  return j ? j.match.changes.length - j.ack : 0;
+}
+export function useQuickSync(
+  id: string,
+  session: Session | undefined,
+  actor: string | null,
+) {
+  const key = "cric-quick:v1:" + actor + ":" + id;
+  const [journal, show] = useState(() => (actor ? read(key) : undefined));
+  const current = useRef(journal);
+  const [problem, report] = useState("");
+  const [stale, setStale] = useState(true);
+  const [conflict, block] = useState<Match>();
+  const [storageError, storageFailed] = useState(false);
+  const [refresh, reload] = useState(0);
+  const sync = useRef(() => {});
+  const path = "/quick/" + id;
+  const store = useCallback(
+    (next: Journal, local = false) => {
+      if (actor) {
+        try {
+          // Never replace another tab's pending deliveries with an older snapshot.
+          const saved = read(key);
+          if (
+            saved &&
+            (pending(saved) || saved.ack > next.ack) &&
+            saved.match.changes.at(-1)?.id !==
+              current.current?.match.changes.at(-1)?.id
+          ) {
+            report("Scoring changed in another tab. Reload before continuing.");
+            return false;
+          }
+          localStorage.setItem(key, JSON.stringify(next));
+          storageFailed(false);
+        } catch {
+          storageFailed(true);
+          if (local) return false;
+        }
+      }
+      current.current = next;
+      show(next);
+      return true;
+    },
+    [actor, key],
+  );
+  useEffect(() => {
+    let active = true,
+      running = false,
+      again = false;
+    function offline() {
+      setStale(true);
+    }
+    async function run() {
+      if (!active) return;
+      if (!navigator.onLine) {
+        offline();
+        return;
+      }
+      if (running) {
+        again = true;
+        return;
+      }
+      running = true;
+      try {
+        // Check the authoritative prefix first, including after lost acknowledgements.
+        let remote = checkMatch(await api<Match>(path));
+        while (active) {
+          const local = current.current;
+          // A lost acknowledgement may be followed by a newer write from another scorer.
+          const acknowledged =
+            local &&
+            remote.changes.length >= local.match.changes.length &&
+            local.match.changes
+              .slice(local.ack)
+              .every(
+                (c, index) => remote.changes[local.ack + index].id === c.id,
+              );
+          if (!local || !pending(local) || acknowledged) {
+            if (local && remote.changes.length < local.ack) break;
+            if (
+              store({
+                match: remote,
+                ack: remote.changes.length,
+                seen: Date.now(),
+              })
+            ) {
+              setStale(false);
+              report("");
+              block(undefined);
+            }
+            break;
+          }
+          if (
+            !actor ||
+            !session?.user ||
+            session.user.id !== actor ||
+            !remote.canScore
+          ) {
+            report(
+              "Scoring access unavailable. Your pending changes are still on this device.",
+            );
+            block(remote);
+            break;
+          }
+          const n = remote.changes.length;
+          if (
+            n < local.ack ||
+            remote.changes.some((c, i) => c.id !== local.match.changes[i]?.id)
+          ) {
+            block(remote);
+            report(
+              "Score changed elsewhere. Review both versions before discarding local changes.",
+            );
+            break;
+          }
+          if (n > local.ack && !store({ ...local, ack: n, seen: Date.now() }))
+            break;
+          remote = checkMatch(
+            await api<Match>(
+              path + "/changes",
+              "POST",
+              { revision: n, change: local.match.changes[n] },
+              session.csrf,
+            ),
+          );
+          if (remote.changes.length <= n)
+            throw Error("Missing delivery acknowledgement");
+        }
+      } catch (e) {
+        if (!active) return;
+        setStale(true);
+        if (e instanceof ApiError) {
+          report(
+            e.status === 409
+              ? "Score changed elsewhere. Checking the latest score…"
+              : e.message,
+          );
+        } else report("Could not reach the match. Check your connection.");
+      } finally {
+        running = false;
+        if (active && again) {
+          again = false;
+          void run();
+        }
+      }
+    }
+    sync.current = () => void run();
+    function changed(e: StorageEvent) {
+      if (e.key === key) {
+        const next = read(key);
+        if (next) {
+          current.current = next;
+          show(next);
+          if (pending(next)) void run();
+        }
+      }
+    }
+    window.addEventListener("storage", changed);
+    window.addEventListener("online", run);
+    window.addEventListener("offline", offline);
+    document.addEventListener("visibilitychange", run);
+    const timer = setInterval(() => {
+      if (!document.hidden) void run();
+    }, 5000);
+    void run();
+    return () => {
+      active = false;
+      clearInterval(timer);
+      window.removeEventListener("storage", changed);
+      window.removeEventListener("online", run);
+      window.removeEventListener("offline", offline);
+      document.removeEventListener("visibilitychange", run);
+    };
+  }, [key, session, actor, path, store, refresh]);
+  function record(index: number, ball: Ball) {
+    const base = current.current;
+    if (!base || !actor || !base.match.canScore || conflict) return;
+    if (lastScorer() !== actor) {
+      report("Account changed. Reopen this match to continue.");
+      return;
+    }
+    const match = {
+      ...base.match,
+      changes: [
+        ...base.match.changes,
+        { index, ball, id: crypto.randomUUID() },
+      ],
+    };
+    try {
+      score(match.setup, match.changes);
+    } catch (err) {
+      report((err as Error).message);
+      return;
+    }
+    if (store({ ...base, match }, true)) {
+      report("");
+      sync.current();
+    }
+  }
+  function discard() {
+    if (
+      conflict &&
+      store(
+        { match: conflict, seen: Date.now(), ack: conflict.changes.length },
+        true,
+      )
+    ) {
+      block(undefined);
+      report("");
+      sync.current();
+    }
+  }
+  return {
+    journal,
+    record,
+    pending: pending(journal),
+    problem,
+    stale,
+    conflict,
+    discard,
+    storageError,
+    retry: () => reload((v) => v + 1),
+  };
+}

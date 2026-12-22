@@ -1,3 +1,7 @@
+# M2 • Quick Cricket local review
+
+CRIC-20 • Founder merged PR #9. The feature branch fast-forwarded from 6c7f13c to 5dfc285 before integration. The first [local match journey](QUICK-CRICKET.md) covers guest teams, scoring, code-based assignment, correction history, offline recovery and an anonymous scorecard. PostgreSQL constraints, 13 integration cases and 21 Chrome journeys passed, including conflict handling and permission revocation. A separate restart check recovered a pending score after closing Chrome and verified one accepted delivery after reconnect. Remaining work includes more local rules, reusable squads and broader device verification. M1 live Google authentication, physical devices and screen readers remain unverified.
+
 # M1 merge requested • M2 authorized
 
 Founder requested integration of the full M1 web and API candidate through 7522926 and the start of M2 Quick Cricket. The five earlier PRs passed GitHub checks but omit the last five commits. Use one cumulative PR and a founder merge commit. Local attribution, secret and setup checks passed. Live Google sign-in, physical devices and assistive technology remain unverified. Start M2 on a separate feature branch and reconcile with main after merge.

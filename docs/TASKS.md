@@ -38,5 +38,9 @@
 | CRIC-18 | WEB-85fb0376-e300-4440-81a1-fb3c3cefd893 • Senior frontend engineer, control system | Integrated |
 | CRIC-18 | DESIGN-76c06e7a-c06e-42da-ab24-95cf1f81a9db • Visual designer, composition and independent critique | Integrated |
 | CRIC-18 | QA-e664e8c8-97b3-49f4-b94b-c8d92f6561d3 • Independent exploration and retest | Retested |
-| CRIC-19 | CEO-01 • Consolidate M1 for founder merge and coordinate M2 kickoff | Founder merge pending |
+| CRIC-19 | CEO-01 • Consolidate M1 for founder merge and coordinate M2 kickoff | Merged via PR #9 |
 | CRIC-20 | CTO-01 • M2 Quick Cricket, local web and API | Authorized |
+| CRIC-20 | CTO-01 • Shared scoring engine, web recovery, integration and visual verification | Local review |
+| CRIC-20 | BE-13dee944-d3dd-46bf-a5c1-b88cbbe5906e • Match API and database | Integrated |
+| CRIC-20 | WEB-0aa18342-de28-4828-b6a3-4b9ba8727c35 • Quick match design, setup, scorer and scorecard | Integrated |
+| CRIC-20 | TEST-02af7569-e0ca-4e6a-84cc-85126ca7ff5d • Independent API, engine and browser regression review | Verified |
