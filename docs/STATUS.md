@@ -1,3 +1,7 @@
+# M2 • Independent review, acceptance pending
+
+CRIC-22 • Reviewed 2e309b9. All 13 integration tests and 22 baseline Chrome journeys passed, including three Quick Cricket journeys. The expanded six Quick Cricket journeys passed separately with disposable fixtures. Checks included a lost response, revoked offline scorer, corrected target and individual figures, and dialog focus in both themes across six widths. QA reproduced excessive runs after a winning penalty and inaccurate unused batter status on a final-ball dismissal. Design identified compact copy feedback, final score hierarchy and setup layout issues. CTO to fix and coordinate independent retesting per WEB-REVIEW.md. Physical touch, screen readers and full browser restart were not independently verified in this pass.
+
 # M2 • Clean URLs available locally
 
 CRIC-21 • Website navigation and scorecard sharing use clean paths. Existing app bookmarks are converted on opening. Lint, build and all 22 Chrome journeys passed, including Back and Forward, draft protection, legacy scorecards, copied links and offline scoring recovery. Checked the local demo on port 5173. Review Quick Cricket at /quick next. Other browser engines and future hosting rewrites remain unverified.

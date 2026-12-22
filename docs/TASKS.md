@@ -45,3 +45,7 @@
 | CRIC-20 | WEB-0aa18342-de28-4828-b6a3-4b9ba8727c35 • Quick match design, setup, scorer and scorecard | Integrated |
 | CRIC-20 | TEST-02af7569-e0ca-4e6a-84cc-85126ca7ff5d • Independent API, engine and browser regression review | Verified |
 | CRIC-21 | CEO-01 • Clean website paths, legacy links and offline route verification | Local review |
+| CRIC-22 | CEO-01 • Audit M2 evidence, coordinate independent reviews and define repeatable handoff | Reviewed |
+| CRIC-22 | TEST-9ba62cf6-a1e3-41ad-9b1f-04d00257ec69 • Exercise end-to-end match and recovery with independent results | Reviewed |
+| CRIC-22 | DESIGN-1087db67-0aba-421f-87c7-19e19e6aacfe • Inspect rendered M2 interactions and responsive layouts | Reviewed |
+| CRIC-22 | QA-3a9792a8-cded-496d-830c-e55d516d1092 • Check scoring independently and reproduce edge cases | Reviewed |

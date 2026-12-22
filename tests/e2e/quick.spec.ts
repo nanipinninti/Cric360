@@ -104,14 +104,55 @@ test("guest match survives offline restart and publishes one corrected score to 
       timeout: 15000,
     });
     // Finish the over, chase the corrected target, and verify the persisted outcome.
-    for (const name of ["0", "0", "0", "0", "6", "4"]) {
+    for (const name of ["0", "0", "0", "0", "6", "2"]) {
       await resumed.getByRole("button", { name, exact: true }).click();
     }
-    await expect(resumed.locator(".qc-board")).toContainText("Ravens won");
-    await expect.poll(async () => (await read()).changes.length).toBe(9);
+    // Eight would already win against the uncorrected total of six.
+    await expect(resumed.locator(".qc-board")).toContainText(
+      "Need 1 from 4 · Target 9",
+    );
+    await resumed.getByRole("button", { name: "1", exact: true }).click();
+    await expect(resumed.locator(".qc-board")).toContainText(
+      "Ravens won by 2 wickets",
+    );
+    await expect.poll(async () => (await read()).changes.length).toBe(10);
     await card.reload();
-    await expect(card.locator(".qc-board")).toContainText("Ravens won");
-    await expect(card.locator(".qc-score b")).toHaveText("10/0");
+    await expect(card.locator(".qc-board")).toContainText(
+      "Ravens won by 2 wickets",
+    );
+    await expect(card.locator(".qc-score b")).toHaveText("9/0");
+    const firstRow = (name: string) =>
+      card
+        .getByRole("table", { name })
+        .locator("tbody tr")
+        .first()
+        .locator("td");
+    await expect(firstRow("Comets batting")).toHaveText([
+      "8",
+      "6",
+      "0",
+      "1",
+      "133.33",
+    ]);
+    await expect(firstRow("Ravens bowling")).toHaveText([
+      "1.0",
+      "8",
+      "0",
+      "8.00",
+    ]);
+    await expect(firstRow("Ravens batting")).toHaveText([
+      "9",
+      "3",
+      "0",
+      "1",
+      "300.00",
+    ]);
+    await expect(firstRow("Comets bowling")).toHaveText([
+      "0.3",
+      "9",
+      "0",
+      "18.00",
+    ]);
     await expect(
       card.getByRole("button", { name: /Edit delivery/ }),
     ).toHaveCount(0);
@@ -189,60 +230,151 @@ test("two tabs converge without a request loop and a conflicting offline ball re
   }
 });
 
-test("creator invites a scorer through the public card and revokes write access", async ({
+for (const pending of [false, true])
+  test(
+    "creator revokes scorer access " +
+      (pending ? "with an offline draft" : "while online"),
+    async ({ page, browser, baseURL }) => {
+      const { id, url } = await createQuick(page);
+      const button = (tab: Page, name: string) =>
+        tab.getByRole("button", { name, exact: true });
+      await button(page, "Scorer access").click();
+      await button(page, "Generate code").click();
+      const output = page.locator("dialog output");
+      await expect(output).toHaveText(/\S+/);
+      const code = await output.innerText();
+      await page.keyboard.press("Escape");
+      const context = await browser.newContext({ baseURL });
+      try {
+        const other = await context.newPage();
+        await other.goto("/signin");
+        await button(other, "Other").click();
+        await expect(
+          other.getByRole("button", { name: /Open account for/ }),
+        ).toBeVisible();
+        const card = "/card/" + id;
+        await other.goto(card);
+        await button(other, "Join as scorer").click();
+        await other.getByLabel("Scoring code").fill(code);
+        await button(other, "Join match").click();
+        await expect(other).toHaveURL(url);
+        await button(other, "4").click();
+        await expect(other.locator(".qc-score b")).toHaveText("4/0");
+        await expect(other.getByText(/Synced/i).first()).toBeVisible();
+        await page.bringToFront();
+        await expect(page.locator(".qc-score b")).toHaveText("4/0", {
+          timeout: 12000,
+        });
+        await button(page, "Scorer access").click();
+        if (pending) {
+          await context.setOffline(true);
+          await button(other, "2").click();
+          await expect(other.getByText(/1 pending/i).first()).toBeVisible();
+        }
+        await button(page, "Revoke access").click();
+        await button(page, "Remove access").click();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await other.bringToFront();
+        if (pending) {
+          await context.setOffline(false);
+          await expect(
+            other.getByText(/Scoring access unavailable/),
+          ).toBeVisible({ timeout: 12000 });
+          await expect(button(other, "4")).toHaveCount(0);
+          await expect(other.getByText(/1 pending/i).first()).toBeVisible();
+          const match: Match = await (
+            await page.request.get("/v1/quick/" + id)
+          ).json();
+          expect(match.changes.map((c) => c.ball.runs)).toEqual([4]);
+          await button(other, "Use server score").click();
+          await button(other, "Discard draft").click();
+        }
+        await expect(button(other, "Join as scorer")).toBeVisible({
+          timeout: 12000,
+        });
+        await expect(button(other, "4")).toHaveCount(0);
+        await other.goto(card);
+        await expect(other.locator(".qc-score b")).toHaveText("4/0");
+        await expect(button(other, "Join as scorer")).toBeVisible();
+        await expect(
+          other.getByRole("link", { name: "Score match" }),
+        ).toHaveCount(0);
+        await expect(
+          other.getByRole("button", { name: /Edit delivery/ }),
+        ).toHaveCount(0);
+      } finally {
+        await context.close();
+      }
+    },
+  );
+
+test("a lost response after commit leaves exactly one delivery on reload", async ({
   page,
-  browser,
-  baseURL,
 }) => {
-  const { id, url } = await createQuick(page);
-  const button = (tab: Page, name: string) =>
-    tab.getByRole("button", { name, exact: true });
-  await button(page, "Scorer access").click();
-  await button(page, "Generate code").click();
-  const output = page.locator("dialog output");
-  await expect(output).toHaveText(/\S+/);
-  const code = await output.innerText();
-  await page.keyboard.press("Escape");
-  const context = await browser.newContext({ baseURL });
-  try {
-    const other = await context.newPage();
-    await other.goto("/signin");
-    await button(other, "Other").click();
-    await expect(
-      other.getByRole("button", { name: /Open account for/ }),
-    ).toBeVisible();
-    const card = "/card/" + id;
-    await other.goto(card);
-    await button(other, "Join as scorer").click();
-    await other.getByLabel("Scoring code").fill(code);
-    await button(other, "Join match").click();
-    await expect(other).toHaveURL(url);
-    await button(other, "4").click();
-    await expect(other.locator(".qc-score b")).toHaveText("4/0");
-    await expect(other.getByText(/Synced/i).first()).toBeVisible();
-    await page.bringToFront();
-    await expect(page.locator(".qc-score b")).toHaveText("4/0", {
-      timeout: 12000,
-    });
-    await button(page, "Scorer access").click();
-    await button(page, "Revoke access").click();
-    await button(page, "Remove access").click();
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-    await other.bringToFront();
-    await expect(button(other, "Join as scorer")).toBeVisible({
-      timeout: 12000,
-    });
-    await expect(button(other, "4")).toHaveCount(0);
-    await other.goto(card);
-    await expect(other.locator(".qc-score b")).toHaveText("4/0");
-    await expect(button(other, "Join as scorer")).toBeVisible();
-    await expect(other.getByRole("link", { name: "Score match" })).toHaveCount(
-      0,
-    );
-    await expect(
-      other.getByRole("button", { name: /Edit delivery/ }),
-    ).toHaveCount(0);
-  } finally {
-    await context.close();
+  const { id } = await createQuick(page);
+  const path = "/v1/quick/" + id;
+  let posts = 0;
+  await page.route("**" + path + "/changes", async (route) => {
+    posts++;
+    const response = await route.fetch();
+    expect(response.status()).toBe(200);
+    await route.abort("failed");
+  });
+  await page.getByRole("button", { name: "4", exact: true }).click();
+  const read = async (): Promise<Match> =>
+    (await page.request.get(path)).json();
+  await expect.poll(async () => (await read()).changes.length).toBe(1);
+  await page.reload();
+  await expect(page.locator(".qc-score b")).toHaveText("4/0");
+  await expect(page.getByText(/Synced/i).first()).toBeVisible();
+  expect(posts).toBe(1);
+  expect((await read()).changes.map((c) => c.ball.runs)).toEqual([4]);
+});
+
+test("match controls and correction dialog fit both themes and restore keyboard focus", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  const { id } = await createQuick(page);
+  await page.getByRole("button", { name: "4", exact: true }).click();
+  await expect(page.getByText(/Synced/i).first()).toBeVisible();
+  const edit = page.getByRole("button", {
+    name: "Edit delivery 1",
+    exact: true,
+  });
+  const output = process.env.CRIC_M2_CAPTURE === "1";
+  async function check(view: string) {
+    await page.evaluate(() => document.fonts.ready);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - innerWidth,
+      ),
+      view,
+    ).toBeLessThanOrEqual(0);
+    if (output)
+      await page.screenshot({
+        path: ".local/m2-review/" + view + ".png",
+        animations: "disabled",
+      });
   }
+  for (const theme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    for (const width of [320, 360, 390, 768, 1280, 1440]) {
+      await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
+      const label = theme + "-" + width;
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await check(label + "-scorer");
+      await edit.focus();
+      await edit.press("Enter");
+      const dialog = page.getByRole("dialog");
+      await expect(dialog).toBeVisible();
+      await expect(dialog).toBeInViewport({ ratio: 0.99 });
+      await check(label + "-edit");
+      await page.keyboard.press("Escape");
+      await expect(edit).toBeFocused();
+    }
+  }
+  await page.goto("/card/" + id);
+  await expect(page.locator(".qc-score b")).toHaveText("4/0");
 });
