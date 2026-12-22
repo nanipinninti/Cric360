@@ -3,4 +3,40 @@
 | --- | --- | --- |
 | CRIC-1 | CTO-01 • Organization and Git controls | Merged in PR #1 |
 | CRIC-2 | CTO-01 • Review PR #1 findings | Merged in PR #2, one discussion open |
-| CRIC-3 | CTO-01 • Verify trusted workflow and check association | Awaiting GitHub run |
+| CRIC-3 | CTO-01 • Verify trusted workflow and check association | Merged in PR #3, trusted workflow verification open |
+| CRIC-12 | CTO-01 • M1 integration and local startup | Browser review, external login pending |
+| CRIC-12 | BE-5163b5a0-c175-47e8-8303-3b395de097e5 • API | Integrated |
+| CRIC-12 | DB-eaae55fb-ad3f-47e7-b0ac-c45fab2a4d89 • Schema | Migration and rollback exercised |
+| CRIC-12 | WEB-db71f4b4-dd2e-4820-b290-11e2be380509 • Web | Browser checks passed |
+| CRIC-12 | TEST-eb033f4c-6e27-47a5-a6e5-b1d1a83eaaa8 • Integration tests | Database suite passed |
+| CRIC-12 | MOB-e9a5cfaa-a318-4201-be9a-afe0182890d3 • Contract review | Reviewed, no platform code |
+| CRIC-12 | QA-01 • Independent browser verification | Cross-tab regression retested |
+| CRIC-13 | CTO-01 • Web integration and review evidence | Awaiting founder review |
+| CRIC-13 | WEB-cbb02aa8-d250-422a-b323-768a5c38b2ae • Cricket homepage | Integrated |
+| CRIC-13 | TEST-0d3c9df9-b8eb-4a01-b663-e24321e16c21 • Browser matrix and baseline | Repeat checked |
+| CRIC-13 | DESIGN-9755500d-dd55-4bb8-bf3b-29aa7df0134a • Independent design review | Findings retested |
+| CRIC-13 | QA-591d7194-6421-42e3-81f2-4f5ee7fb52eb • Independent browser review | Findings retested |
+| CRIC-14 | CTO-01 • Appearance, interaction system, verification and recordings | Awaiting founder review |
+| CRIC-14 | WEB-db61c434-fa02-463e-9d65-deae0475ced1 • Player, guest and photograph controls | Integrated |
+| CRIC-14 | DESIGN-51b8969f-5a51-4e34-b5a6-158e1a93b183 • Independent interaction audit | Findings addressed |
+| CRIC-14 | QA-bfe1bced-03ba-4b8d-a3fc-dc184e7f8306 • Independent browser review | Reverse Tab fixed and retested |
+| CRIC-15 | CTO-01 • Web integration, sign-in and appearance | Integrated |
+| CRIC-15 | WEB-d6a1954f-7646-43ce-9b16-1dc9338490fa • Homepage refinement | Integrated |
+| CRIC-15 | WEB-22260be7-1cf3-4337-a2d9-9bd5ccdd8b97 • Player and guest views | Integrated |
+| CRIC-15 | DESIGN-8377f53c-ff3d-4b0a-b08b-cd784cfeab46 • Independent visual critique | Reviewed |
+| CRIC-16 | CTO-01 • Integration, foundation, showroom and verification | Stage A pending review |
+| CRIC-16 | WEB-e8465729-e14f-4e41-8e7a-178fb6df8a59 • Senior frontend design engineer, typography and product surfaces | Integrated |
+| CRIC-16 | WEB-60c687cf-cca5-459c-8d96-b96bbd3efc15 • Motion and interaction engineer, transitions and accessibility | Integrated |
+| CRIC-16 | QA-b6e60fbe-5494-4144-91af-1e9d6b4b0fb3 • Independent visual and interaction QA | Material findings retested |
+| CRIC-16 | CTO-01 • Mobile alternatives, theme, overlay integration and private evidence | Local review |
+| CRIC-16 | WEB-8e4ca299-451c-4133-99f4-8c440d8eba55 • Mobile navigation geometry and frontend evaluation | Verified |
+| CRIC-16 | QA-15c2493f-d6d0-4634-9700-e8f0c0e95b5f • Independent comparative overlay and navigation review | Short viewport retested |
+| CRIC-17 | CTO-01 • Stage A integration, interaction testing and visual evidence | Integrated |
+| CRIC-17 | WEB-a83e253c-4d72-4f68-87a1-3f8454d7c6a9 • Shared control and motion treatment | Integrated |
+| CRIC-17 | DESIGN-00987c12-3189-417f-9885-385560d7ee54 • Independent benchmark critique | Reviewed |
+| CRIC-18 | CTO-01 • Integration, overlays and private evidence | Local review |
+| CRIC-18 | WEB-85fb0376-e300-4440-81a1-fb3c3cefd893 • Senior frontend engineer, control system | Integrated |
+| CRIC-18 | DESIGN-76c06e7a-c06e-42da-ab24-95cf1f81a9db • Visual designer, composition and independent critique | Integrated |
+| CRIC-18 | QA-e664e8c8-97b3-49f4-b94b-c8d92f6561d3 • Independent exploration and retest | Retested |
+| CRIC-19 | CEO-01 • Consolidate M1 for founder merge and coordinate M2 kickoff | Founder merge pending |
+| CRIC-20 | CTO-01 • M2 Quick Cricket, local web and API | Authorized |

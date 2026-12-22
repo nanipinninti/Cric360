@@ -1,0 +1,1088 @@
+openapi: 3.1.0
+info:
+  title: Cric360 local API
+  version: 1.0.0
+servers:
+  - url: /v1
+paths:
+  /session:
+    get:
+      parameters: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+  /auth/google:
+    post:
+      parameters:
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    $ref: "#/components/schemas/User"
+                required:
+                  - user
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                credential:
+                  type: string
+              required:
+                - credential
+  /auth/demo:
+    post:
+      parameters:
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    $ref: "#/components/schemas/User"
+                required:
+                  - user
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                identity:
+                  type: string
+                  enum:
+                    - organizer
+                    - player
+                    - admin
+                    - other
+              required:
+                - identity
+  /logout:
+    post:
+      parameters:
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                required:
+                  - ok
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+  /me:
+    get:
+      parameters: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+  /profile:
+    put:
+      parameters:
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                required:
+                  - ok
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                photoPublic:
+                  type: boolean
+                photoUrl:
+                  anyOf:
+                    - type: string
+                    - type: "null"
+                nickname:
+                  type: string
+                location:
+                  type: string
+                batting:
+                  type: string
+                bowling:
+                  type: string
+                playingRole:
+                  type: string
+                jersey:
+                  type: string
+                visible:
+                  type: boolean
+                dob:
+                  type: string
+              required:
+                - name
+                - photoPublic
+                - photoUrl
+                - nickname
+                - location
+                - batting
+                - bowling
+                - playingRole
+                - jersey
+                - visible
+                - dob
+  /players/{id}:
+    get:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicProfile"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+  /applications:
+    post:
+      parameters:
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                required:
+                  - id
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+              required:
+                - reason
+  /admin:
+    get:
+      parameters: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Admin"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+  /admin/applications/{id}:
+    post:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                required:
+                  - ok
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum:
+                    - approved
+                    - rejected
+                note:
+                  type: string
+                eventId:
+                  type: string
+              required:
+                - status
+                - note
+                - eventId
+  /admin/users/{id}:
+    put:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                required:
+                  - ok
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  properties:
+                    active:
+                      type: boolean
+                  required:
+                    - active
+                - type: object
+                  properties:
+                    eventId:
+                      type: string
+                      format: uuid
+                    role:
+                      type: string
+                      enum:
+                        - organizer
+                        - owner
+                        - captain
+                        - auctioneer
+                        - scorer
+                    grant:
+                      type: boolean
+                  required:
+                    - eventId
+                    - role
+                    - grant
+  /events/{eventId}/guests:
+    get:
+      parameters:
+        - in: path
+          name: eventId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Guest"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+    post:
+      parameters:
+        - in: path
+          name: eventId
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+        - in: header
+          name: Idempotency-Key
+          schema:
+            type: string
+            maxLength: 128
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Guest"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+              required:
+                - name
+  /events/{eventId}/guests/{id}:
+    patch:
+      parameters:
+        - in: path
+          name: eventId
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Guest"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                photoPublic:
+                  type: boolean
+                photoUrl:
+                  anyOf:
+                    - type: string
+                    - type: "null"
+              required:
+                - name
+                - photoPublic
+                - photoUrl
+  /profile/photo:
+    post:
+      parameters:
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  photoUrl:
+                    anyOf:
+                      - type: string
+                      - type: "null"
+                required:
+                  - photoUrl
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                photo:
+                  type: string
+                  format: binary
+              required:
+                - photo
+    delete:
+      parameters:
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  photoUrl:
+                    anyOf:
+                      - type: string
+                      - type: "null"
+                required:
+                  - photoUrl
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+  /events/{eventId}/guests/{id}/photo:
+    post:
+      parameters:
+        - in: path
+          name: eventId
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  photoUrl:
+                    anyOf:
+                      - type: string
+                      - type: "null"
+                required:
+                  - photoUrl
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                photo:
+                  type: string
+                  format: binary
+              required:
+                - photo
+    delete:
+      parameters:
+        - in: path
+          name: eventId
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  photoUrl:
+                    anyOf:
+                      - type: string
+                      - type: "null"
+                required:
+                  - photoUrl
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+  /photos/{id}:
+    get:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Success
+          content:
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+components:
+  schemas:
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        email:
+          type: string
+        admin:
+          type: boolean
+        active:
+          type: boolean
+      required:
+        - id
+        - name
+        - email
+        - admin
+        - active
+    Session:
+      type: object
+      properties:
+        user:
+          anyOf:
+            - $ref: "#/components/schemas/User"
+            - type: "null"
+        googleClientId:
+          anyOf:
+            - type: string
+            - type: "null"
+        demo:
+          type: boolean
+        csrf:
+          type: string
+      required:
+        - user
+        - googleClientId
+        - demo
+        - csrf
+    Role:
+      type: object
+      properties:
+        eventId:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum:
+            - organizer
+            - owner
+            - captain
+            - auctioneer
+            - scorer
+      required:
+        - eventId
+        - role
+    Tournament:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+      required:
+        - id
+        - name
+    Photo:
+      type: object
+      properties:
+        name:
+          type: string
+        photoPublic:
+          type: boolean
+        photoUrl:
+          anyOf:
+            - type: string
+            - type: "null"
+      required:
+        - name
+        - photoPublic
+        - photoUrl
+    Profile:
+      type: object
+      properties:
+        name:
+          type: string
+        photoPublic:
+          type: boolean
+        photoUrl:
+          anyOf:
+            - type: string
+            - type: "null"
+        nickname:
+          type: string
+        location:
+          type: string
+        batting:
+          type: string
+        bowling:
+          type: string
+        playingRole:
+          type: string
+        jersey:
+          type: string
+        visible:
+          type: boolean
+        dob:
+          type: string
+      required:
+        - name
+        - photoPublic
+        - photoUrl
+        - nickname
+        - location
+        - batting
+        - bowling
+        - playingRole
+        - jersey
+        - visible
+        - dob
+    PublicProfile:
+      type: object
+      properties:
+        name:
+          type: string
+        photoPublic:
+          type: boolean
+        photoUrl:
+          anyOf:
+            - type: string
+            - type: "null"
+        nickname:
+          type: string
+        location:
+          type: string
+        batting:
+          type: string
+        bowling:
+          type: string
+        playingRole:
+          type: string
+        jersey:
+          type: string
+        visible:
+          type: boolean
+      required:
+        - name
+        - photoPublic
+        - photoUrl
+        - nickname
+        - location
+        - batting
+        - bowling
+        - playingRole
+        - jersey
+        - visible
+    Guest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        photoPublic:
+          type: boolean
+        photoUrl:
+          anyOf:
+            - type: string
+            - type: "null"
+      required:
+        - id
+        - name
+        - photoPublic
+        - photoUrl
+    Application:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        reason:
+          type: string
+        status:
+          type: string
+          enum:
+            - pending
+            - approved
+            - rejected
+        note:
+          type: string
+      required:
+        - id
+        - userId
+        - name
+        - reason
+        - status
+        - note
+    Me:
+      type: object
+      properties:
+        profile:
+          anyOf:
+            - $ref: "#/components/schemas/Profile"
+            - type: "null"
+        application:
+          anyOf:
+            - $ref: "#/components/schemas/Application"
+            - type: "null"
+        roles:
+          type: array
+          items:
+            $ref: "#/components/schemas/Role"
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/Tournament"
+      required:
+        - profile
+        - application
+        - roles
+        - events
+    Admin:
+      type: object
+      properties:
+        users:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+              email:
+                type: string
+              admin:
+                type: boolean
+              active:
+                type: boolean
+              roles:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Role"
+            required:
+              - id
+              - name
+              - email
+              - admin
+              - active
+              - roles
+        applications:
+          type: array
+          items:
+            $ref: "#/components/schemas/Application"
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/Tournament"
+        audit:
+          type: array
+          items:
+            type: object
+            properties:
+              action:
+                type: string
+              createdAt:
+                type: string
+              actor:
+                type: string
+                format: uuid
+            required:
+              - action
+              - createdAt
+              - actor
+      required:
+        - users
+        - applications
+        - events
+        - audit

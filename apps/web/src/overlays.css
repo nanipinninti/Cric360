@@ -1,0 +1,178 @@
+/* Only the body scrolls. The heading and dismiss target stay reachable. */
+.dialog,
+.alertPanel {
+  --edge-space: 22px;
+  --panel-height: min(86dvh, calc(var(--visible-height, 100dvh) - 24px));
+  padding: 0;
+  border: var(--rule);
+  background: var(--surface);
+  color: var(--ink);
+  text-align: start;
+  border-radius: 18px;
+  box-shadow:
+    0 3px 12px #03162c12,
+    0 20px 58px #020c2130;
+  overflow: hidden;
+}
+.dialog {
+  width: min(470px, calc(100vw - 32px));
+  max-height: var(--panel-height);
+  bottom: var(--keyboard, 0px);
+}
+.dialog[open],
+.alertPanel:popover-open {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+body:has(.dialog[open]) {
+  overflow: hidden;
+}
+.dialogHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px calc(var(--edge-space) - 8px) 12px var(--edge-space);
+  gap: 12px;
+}
+.dialogHeader h2 {
+  font: var(--type-section);
+  letter-spacing: -0.025em;
+  margin: 0;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.dialogHeader .kicker {
+  display: block;
+  margin-bottom: 4px;
+  font: var(--type-caption);
+  color: var(--dim);
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dialogHeader .icon {
+  flex: none;
+  border-radius: 50%;
+  color: var(--dim);
+}
+.dialogBody {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px var(--edge-space) var(--edge-space);
+  scroll-padding: 10px;
+}
+.dialogBody > p {
+  font: var(--type-body);
+  color: var(--dim);
+  margin: 0;
+}
+.dialogBody .linkRow {
+  padding: 12px 8px;
+  gap: 12px;
+  min-height: 48px;
+  font: var(--type-nav);
+  border: 0;
+  border-radius: 10px;
+}
+.dialogBody .linkRow > svg {
+  color: var(--dim);
+}
+.dialogBody .linkRow > svg:first-child {
+  color: var(--accent);
+}
+.dialog[data-drawer] .dialogBody {
+  padding-inline: calc(var(--edge-space) - 8px);
+  padding-bottom: 14px;
+}
+.dialog[data-drawer] .dialogHeader {
+  border-bottom: var(--rule);
+  padding-block: 12px;
+}
+.dialogBody .signout {
+  width: 100%;
+  justify-content: flex-start;
+  font: var(--type-button);
+  color: var(--danger);
+  gap: 12px;
+  border-top: var(--rule);
+  padding: 12px 8px;
+  margin-top: 6px;
+  border-radius: 0;
+}
+.dialogBody .linkRow:focus-visible {
+  outline-offset: -2px;
+}
+@media (min-width: 601px) {
+  .dialog[data-drawer] {
+    width: 334px;
+    max-height: min(78dvh, calc(var(--visible-height, 100dvh) - 98px));
+    inset: var(--anchor-top, 76px) var(--anchor-right, 20px) auto auto;
+    margin: 0;
+  }
+}
+@media (max-width: 600px) {
+  .dialog[open] {
+    --edge-space: 18px;
+    inset: auto 0 var(--keyboard, 0px);
+    height: fit-content;
+    max-width: 100%;
+    width: 100%;
+    margin: 0;
+    max-height: min(
+      90dvh,
+      calc(var(--visible-height, 100dvh) - env(safe-area-inset-top, 0px) - 10px)
+    );
+    border-radius: 20px 20px 0 0;
+  }
+  .dialogHeader {
+    padding-block: 12px 8px;
+  }
+  .dialog .dialogBody {
+    padding-bottom: calc(var(--edge-space) + env(safe-area-inset-bottom, 0px));
+  }
+  .dialog[data-drawer] .dialogBody {
+    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+}
+@media (max-height: 410px) {
+  .dialogHeader h2 {
+    -webkit-line-clamp: 1;
+  }
+  .dialogHeader .kicker {
+    display: none;
+  }
+  .dialog .dialogHeader {
+    padding-block: 6px;
+  }
+}
+.alertPanel {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  --edge-space: 16px;
+  width: min(308px, calc(100vw - 24px));
+  border-radius: 15px;
+}
+.alertPanel .dialogHeader {
+  padding-block: 5px;
+  border-bottom: var(--rule);
+}
+.alertPanel h2 {
+  font: var(--type-card);
+}
+.alertPanel .dialogBody {
+  padding-block: 16px;
+}
+.alertPanel .dialogBody > p {
+  font: var(--type-helper);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .alertPanel:popover-open {
+    animation: menu-in var(--motion-base) var(--ease-out);
+    --menu-offset: -4px;
+  }
+}

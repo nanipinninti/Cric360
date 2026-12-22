@@ -1,0 +1,215 @@
+:root {
+  --motion-press: 95ms;
+  --motion-overlay: 225ms;
+  --ease-settle: cubic-bezier(0.2, 1.16, 0.35, 1);
+}
+
+.themeMenu {
+  --menu-offset: -3px;
+}
+.themeMenu.above {
+  --menu-offset: 3px;
+}
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--menu-offset));
+  }
+}
+
+.dialog[open]::backdrop,
+.departingShade {
+  background: #030e205c;
+}
+.departingShade {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  pointer-events: none;
+}
+.dialog[open]::backdrop {
+  backdrop-filter: blur(1.5px);
+}
+.dialog[open] {
+  --arrival: translateY(8px) scale(0.985);
+}
+@media (max-width: 600px) {
+  .dialog[open] {
+    --arrival: translateY(32px);
+  }
+}
+@media (min-width: 601px) {
+  .dialog[open][data-drawer] {
+    --arrival: translateY(-5px);
+  }
+}
+.feedback {
+  --arrival: translateY(7px);
+}
+.feedback.high {
+  --arrival: translateY(-7px);
+}
+@keyframes surface-in {
+  from {
+    opacity: 0;
+    transform: var(--arrival);
+  }
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+  }
+}
+
+/* A single track moves between match filters, including rapid reversals. */
+.cr-switch > div {
+  position: relative;
+}
+.cr-switch > div::after {
+  content: "";
+  position: absolute;
+  bottom: -1px;
+  inset-inline-start: 0;
+  width: calc(100% / 3);
+  height: 3px;
+  border-radius: 3px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.cr-switch > div:has(button:nth-child(2)[aria-pressed="true"])::after {
+  transform: translateX(100%);
+}
+.cr-switch > div:has(button:nth-child(3)[aria-pressed="true"])::after {
+  transform: translateX(200%);
+}
+@media (forced-colors: active) {
+  .cr-switch button[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+  }
+}
+@keyframes celebrate {
+  from {
+    opacity: 0.45;
+    transform: scale(0.7);
+  }
+}
+@keyframes loading-pulse {
+  50% {
+    opacity: 0.54;
+  }
+}
+@keyframes score-change {
+  from {
+    transform: translateY(0.12em);
+    opacity: 0.72;
+  }
+}
+.scoreUpdate {
+  display: inline-block;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dialog[open] {
+    animation: surface-in var(--motion-overlay) var(--ease-out);
+  }
+  .dialog[open]::backdrop {
+    animation: reveal var(--motion-base) ease-out;
+  }
+  .feedback {
+    animation: surface-in var(--motion-base) var(--ease-out);
+  }
+  .bottom [aria-current] svg,
+  .notice.success > svg,
+  .themeMenu button[aria-checked="true"] > svg:last-child {
+    animation: celebrate var(--motion-overlay) var(--ease-settle);
+  }
+  .scoreUpdate {
+    animation: score-change var(--motion-base) var(--ease-out);
+  }
+  .skeleton {
+    animation: loading-pulse 1.45s ease-in-out infinite;
+  }
+  .cr-switch > div::after {
+    transition: transform var(--motion-overlay) var(--ease-out);
+  }
+  .cr-matches .cr-line,
+  .roleEditor,
+  .picture img.avatar {
+    animation: reveal var(--motion-base) ease-out;
+  }
+  /* Large controls keep their edges still. Only compact hit targets compress. */
+  :is(
+    .btn,
+    .icon,
+    .initials,
+    .signin span,
+    .signout,
+    .lineBtn,
+    .linkRow,
+    .photoShortcut,
+    .themeMenu button,
+    .segments button,
+    .cr-switch button
+  ) {
+    transition:
+      color var(--motion-fast),
+      background-color var(--motion-fast),
+      border-color var(--motion-fast),
+      box-shadow var(--motion-base) var(--ease-out),
+      transform var(--motion-base) var(--ease-out);
+  }
+  .themeMenu button:first-child svg:first-child,
+  .mast .icon svg,
+  .signin svg,
+  .btn svg,
+  .lineBtn .end svg {
+    transition: transform var(--motion-base) var(--ease-out);
+  }
+  @media (hover: hover) {
+    .signin:hover:not(:active) svg {
+      transform: translateX(2px);
+    }
+    .themeMenu button:first-child:hover svg:first-child,
+    .themeButton[data-choice="light"]:hover svg {
+      transform: rotate(30deg);
+    }
+    .mast .icon:not(.themeButton):enabled:hover svg,
+    .mast a.icon:hover svg {
+      transform: scale(1.08);
+    }
+    .btn:hover .lucide-arrow-left {
+      transform: translateX(-2px);
+    }
+    .btn:hover .lucide-chevron-right {
+      transform: translateX(2px);
+    }
+    .withTip:hover > span {
+      animation: reveal var(--motion-fast) ease-out 220ms backwards;
+    }
+  }
+  :is(button:enabled, a, .picker):active {
+    transition-duration: var(--motion-press);
+  }
+  :is(.icon, .initials, .stepper button):active:not(:disabled) {
+    transform: scale(0.93);
+  }
+  .field select::picker-icon {
+    transition: rotate var(--motion-base) var(--ease-out);
+  }
+  .toggle input:enabled:active::before {
+    scale: 0.88;
+  }
+  .toggle input::before {
+    transition:
+      transform var(--motion-base) var(--ease-settle),
+      scale var(--motion-fast) var(--ease-out);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dialog[open]::backdrop {
+    animation: none;
+  }
+  button:active:not(:disabled),
+  a:active {
+    transform: none;
+  }
+}

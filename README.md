@@ -1,1 +1,41 @@
 # Cric360
+
+Local cricket community website and API. The React client and Express API run together at http://localhost:5173. PostgreSQL persists data on your computer.
+
+## Getting started
+
+Use Node 22.24.0, pnpm 9.12.0, Bash, and a running Docker engine with Compose v2 or later. Reserve ports 5173 and 55436 on loopback. Run from the repository root.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm demo
+```
+
+Open http://localhost:5173 and choose **Sign in**. Use fictional data only. Anyone with access to this demo can choose any fixture identity, including the administrator. Never expose the service or forward its port. Optional local photography stays outside the tracked application. The launcher reads only .local/hero.png for custom artwork.
+
+1. **Player** creates a profile. Upload a JPEG, PNG or WebP after saving. Profile visibility and permission to display a photo are separate. Replacing the image clears previous permission.
+2. **Organizer** requests verification. Use **Super Admin** in a different browser profile or private window to review the request. Select an event, enter a decision note and approve or reject. Return to Organizer and refresh. The admin can also grant or revoke roles and suspend non-admin accounts.
+3. **Other** already manages the City League fixture. Add a guest without an account, attach an optional photo and confirm that public display starts disabled.
+
+Use Ctrl+C to stop the site. Repeating the start command rebuilds the browser bundle and preserves local edits. The Compose project is cric360_m1. To stop only its database, use the command below. Keep the ignored password file with its volume.
+
+```sh
+CRIC_DB_PASSWORD="$(cat .local/db-password)" docker compose stop db
+```
+
+## Google sign-in
+
+Stop the demo first. Use a Google OAuth Web client authorized for the exact JavaScript origin http://localhost:5173. Set GOOGLE_CLIENT_ID in the ignored .env.local file. Never include a client secret or ID token. Start with `pnpm dev`. This mode uses a separate database and disables fixture login. A first successful sign-in creates the account. The server verifies the ID token against the configured audience. The session expires after 12 hours.
+
+For local administrator bootstrap only, set CRIC_ADMIN_SUB to the trusted Google account's subject identifier, restart, then sign in again. Never use an email as the subject. This grants a persistent database role. Removing the variable prevents further bootstrap grants and leaves existing grants intact. No automatic first-user administrator exists.
+
+## Verification
+
+- `pnpm lint` checks contract drift, TypeScript and unstaged whitespace. `pnpm build` typechecks and builds the browser client.
+- `pnpm test` exercises schema constraints, query plans, rollback, reapplication and API integration on a disposable database.
+- `pnpm exec playwright install chromium` prepares a browser when needed. Run `pnpm browser` or `PW_CHANNEL=chrome pnpm browser` for installed Chrome. Tests use port 5174 and a separate throwaway database. Screenshots go to .local/evidence.
+- `bash scripts/test.sh` checks repository controls in a temporary repository.
+- Google verifier simulation covers application behavior only. Verify a live Google login separately with authorized credentials.
+- To update client types, edit packages/contracts/generate.mjs and run `pnpm contracts`. See [API notes](packages/contracts/http.md).
+
+The test scripts create unique databases, then discard only those databases. Never point down.sql at retained data. The baseline SQL migration is repeatable. Add new versioned migrations for later schema changes.

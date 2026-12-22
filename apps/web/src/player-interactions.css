@@ -1,0 +1,148 @@
+.picture .preview {
+  animation: preview-in var(--motion-base) var(--ease-out);
+}
+@keyframes preview-in {
+  from {
+    opacity: 0.35;
+    transform: scale(0.98);
+  }
+}
+.stepper button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+@media (hover: hover) {
+  .stepper button:not(:disabled):hover {
+    background: color-mix(in srgb, var(--accent) 15%, var(--surface));
+  }
+}
+.stepper button:focus-visible {
+  z-index: 1;
+}
+.profileForm input[type="date"]::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  padding: 5px;
+  margin: -5px;
+  border-radius: 5px;
+}
+@media (hover: hover) {
+  .profileForm input[type="date"]::-webkit-calendar-picker-indicator:hover {
+    background-color: var(--soft);
+  }
+}
+.photoTools .picker:has(input:focus-visible) {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+.photoTools .picker:has(input:disabled) {
+  opacity: 0.55;
+  cursor: wait;
+}
+.photoTools .picker:has(input:disabled) input {
+  cursor: wait;
+}
+@media (prefers-reduced-motion: reduce) {
+  .picture .preview {
+    animation: none;
+  }
+}
+
+.profileForm h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.profileForm h2 svg {
+  color: var(--accent);
+}
+.profileForm h2:not(:first-child) {
+  border-top: var(--rule);
+  padding-top: var(--s6);
+}
+.profileForm .cols3:nth-of-type(2) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 208px), 1fr));
+}
+.profileForm .actions {
+  padding-block: var(--s2);
+}
+.split.profileLayout > aside {
+  border: var(--rule);
+  border-radius: var(--panel);
+  padding: var(--s4);
+  background: var(--surface);
+  box-shadow: 0 8px 26px rgb(4 21 47 / 6%);
+}
+.playerIdentity {
+  display: flex;
+  gap: var(--s3);
+  align-items: center;
+  justify-content: space-between;
+  border-radius: var(--panel) var(--panel) 0 0;
+  padding: var(--s5);
+  margin: calc(-1 * var(--s4));
+  margin-bottom: 0;
+  background: radial-gradient(circle at top right, #135583, #102742 68%);
+  color: white;
+}
+.playerIdentity .kicker {
+  color: #8adeff;
+}
+.playerIdentity h2 {
+  margin: var(--s1) 0;
+  color: white;
+  font-size: 1.45rem;
+}
+.playerIdentity strong {
+  color: #98e3ff;
+  font: 700 2.6rem/1 var(--fig);
+  max-width: 44%;
+}
+.profileLayout .picture {
+  justify-items: center;
+  text-align: center;
+}
+.profileLayout .photoTools {
+  justify-content: center;
+}
+.profileLayout .picture :is(.avatar, .preview) {
+  width: min(100%, 192px);
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+  background: var(--soft);
+  border: var(--rule);
+  border-radius: var(--panel);
+}
+.profileLayout .picture span.avatar {
+  color: var(--accent);
+  font-weight: 750;
+}
+.profileLayout .linkRow:last-child {
+  border-bottom: 0;
+}
+.guestRow .lineBtn {
+  padding-inline: var(--s3);
+}
+.guestRow .lineBtn[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--accent) 9%, var(--surface));
+  border-radius: var(--radius) var(--radius) 0 0;
+  box-shadow: inset 3px 0 var(--accent);
+}
+.guestRow .guestEdit {
+  border: var(--rule);
+  border-top: 0;
+  border-radius: 0 0 var(--radius) var(--radius);
+  margin-bottom: var(--s3);
+}
+.guestRow .lineBtn .avatar {
+  border: var(--rule);
+  flex-shrink: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .guestRow .lineBtn > svg:last-child {
+    transition: transform var(--motion-base) var(--ease-out);
+  }
+  .guestRow .guestEdit {
+    animation: preview-in var(--motion-base) var(--ease-out);
+  }
+}

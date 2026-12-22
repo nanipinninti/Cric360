@@ -1,0 +1,441 @@
+:root {
+  --edge: color-mix(in srgb, var(--dim) 65%, var(--line));
+  --control-fill: color-mix(in srgb, var(--surface) 77%, var(--soft));
+  --raised: 0 1px 2px #07193a0c, 0 6px 14px #07193a08;
+}
+:where(.btn, .icon, .initials, .lineBtn, .toggle) {
+  -webkit-tap-highlight-color: transparent;
+}
+@media (hover: hover) {
+  .mast .tools :is(.icon, .initials, .signout):not(:disabled):hover,
+  .icon.themeButton:hover,
+  .themeMenu button:not([aria-checked="true"]):hover,
+  .segments button[aria-pressed="false"]:hover,
+  .photoShortcut:hover {
+    background: var(--action-tint);
+    color: var(--accent);
+  }
+  .themeMenu button[aria-checked="true"]:hover {
+    background: color-mix(in srgb, var(--accent) 17%, var(--surface));
+  }
+  .cricket .cr-switch button:enabled:hover {
+    background-color: var(--action-tint);
+    border-radius: 9px 9px 0 0;
+  }
+  .linkRow:hover,
+  .lineBtn:enabled:hover {
+    background: color-mix(in srgb, var(--accent) 5%, transparent);
+    color: var(--accent);
+    border-color: var(--action-edge);
+  }
+  .toggle:has(:enabled):hover input:not(:focus-visible) {
+    outline: none;
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 14%, transparent);
+  }
+  .toggle:has(:enabled):hover input:focus-visible {
+    outline: 2px solid var(--accent);
+  }
+}
+:is(
+  .btn,
+  .icon,
+  .lineBtn,
+  .linkRow,
+  .themeMenu button,
+  .segments button,
+  .cr-switch button,
+  .toggle input
+):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.themeMenu button:focus-visible {
+  outline-offset: -3px;
+}
+.themeMenu {
+  box-shadow:
+    0 1px 3px #00163214,
+    0 12px 36px #02152c24;
+}
+.themeMenu button[aria-checked="true"] {
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  font-weight: 650;
+}
+:is(
+    .icon,
+    .linkRow,
+    .lineBtn,
+    .stepper button,
+    .themeMenu button,
+    .bottom a,
+    .bottom button
+  ):active:not(:disabled) {
+  background-color: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.withTip {
+  position: relative;
+}
+.withTip > span {
+  display: none;
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--ink);
+  color: var(--bg);
+  font: var(--type-caption);
+  white-space: nowrap;
+  z-index: 25;
+  padding: 7px 10px;
+  border-radius: 8px;
+  box-shadow: var(--lift);
+}
+.withTip:focus-visible > span {
+  display: block;
+}
+@media (hover: hover) {
+  .withTip:hover > span {
+    display: block;
+  }
+}
+.withTip:last-child > span {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  font: var(--type-label);
+  gap: 7px;
+}
+.field :is(input, select, textarea) {
+  border: 1px solid var(--edge);
+  border-radius: 11px;
+  box-shadow: 0 1px 2px #00163206;
+  background-color: var(--control-fill);
+  font: var(--type-body);
+  padding: 10px 13px;
+  min-height: var(--control);
+  width: 100%;
+  transition:
+    border-color var(--motion-fast),
+    box-shadow var(--motion-fast),
+    background-color var(--motion-base);
+}
+.field textarea {
+  min-height: 96px;
+  resize: vertical;
+}
+@media (hover: hover) {
+  .field :is(input, textarea, select):enabled:hover {
+    border-color: var(--dim);
+  }
+}
+.stepper,
+.searchBox {
+  display: flex;
+  align-items: center;
+  position: relative;
+}
+.searchBox svg {
+  position: absolute;
+  left: 13px;
+  color: var(--dim);
+  pointer-events: none;
+}
+.field input::placeholder,
+.field textarea::placeholder {
+  color: var(--dim);
+}
+.field .searchBox input {
+  padding-left: 42px;
+}
+.field :is(input, select, textarea):enabled:focus {
+  background-color: var(--surface);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.field :is(input, select, textarea):focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+.field
+  :is(input, select, textarea):enabled:is(
+    :user-invalid,
+    [aria-invalid="true"]
+  ) {
+  border-color: var(--danger);
+  outline-color: var(--danger);
+}
+.field :is(input, select, textarea):disabled {
+  background-color: var(--soft);
+  border-color: var(--line);
+  color: var(--dim);
+  cursor: not-allowed;
+}
+#problem {
+  color: var(--danger);
+  font: var(--type-helper);
+}
+.field .stepper input {
+  padding-inline: 45px;
+  text-align: center;
+  font-weight: 610;
+}
+.stepper button {
+  position: absolute;
+  left: 1px;
+  top: 1px;
+  min-height: calc(var(--control) - 2px);
+  background: transparent;
+  border-radius: 10px;
+  color: var(--accent);
+  width: 44px;
+}
+.stepper button:last-child {
+  left: auto;
+  right: 1px;
+}
+.field select {
+  padding-inline-end: 28px;
+  text-overflow: ellipsis;
+}
+@supports (appearance: base-select) {
+  @media (pointer: fine) {
+    .field select,
+    .field select::picker(select) {
+      appearance: base-select;
+    }
+    .field select {
+      align-items: center;
+      padding-inline-end: 15px;
+    }
+    .field select::picker-icon {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-right: 2px solid var(--dim);
+      border-bottom: 2px solid var(--dim);
+      rotate: 45deg;
+      margin-block-end: 4px;
+    }
+    .field select:open::picker-icon {
+      rotate: 225deg;
+      margin-block-end: -4px;
+    }
+    .field select::picker(select) {
+      background: var(--surface);
+      color: var(--ink);
+      border: var(--rule);
+      padding: 5px;
+      border-radius: 13px;
+      box-shadow: var(--lift);
+      margin-block: 5px;
+      max-height: 44dvh;
+    }
+    .field option {
+      padding: 10px 12px;
+      min-height: 42px;
+      border-radius: 8px;
+      font: var(--type-nav);
+    }
+    .field option:checked {
+      color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+    }
+    .field option:hover {
+      background: var(--soft);
+    }
+    .field option:focus-visible {
+      outline-offset: -2px;
+    }
+    .field option::checkmark {
+      order: 1;
+      margin-inline-start: auto;
+    }
+  }
+}
+.toggle {
+  min-height: 44px;
+  gap: 12px;
+  cursor: pointer;
+  font: var(--type-label);
+}
+.toggle input {
+  appearance: none;
+  flex: none;
+  margin: 0;
+  border-radius: 99px;
+  width: 48px;
+  height: 28px;
+  background: var(--dim);
+  cursor: pointer;
+}
+.toggle input::before {
+  display: block;
+  content: "";
+  width: 20px;
+  height: 20px;
+  margin: 4px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 1px 4px #07162c38;
+}
+.toggle input:checked {
+  background: var(--accent);
+}
+.toggle input:checked::before {
+  background: var(--on);
+  transform: translateX(20px);
+}
+.toggle:has(:disabled),
+.toggle input:disabled {
+  color: var(--dim);
+  cursor: not-allowed;
+}
+.toggle input:disabled {
+  opacity: 0.6;
+}
+.profileForm h2 {
+  font: var(--type-section);
+  letter-spacing: -0.025em;
+}
+.profileForm h2 svg {
+  stroke-width: 1.8;
+}
+.photoShortcut {
+  display: none;
+}
+.picture small {
+  font: var(--type-helper);
+}
+.picture span.avatar {
+  color: var(--accent);
+  font-weight: 650;
+  background: radial-gradient(
+    circle at 80% 22%,
+    color-mix(in srgb, var(--accent) 12%, var(--surface)),
+    var(--soft)
+  );
+}
+@media (max-width: 950px) {
+  .mast .logout {
+    display: none;
+  }
+  .photoShortcut {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    padding: 10px 14px;
+    margin: 0 0 24px;
+    background: var(--soft);
+    border-radius: 15px;
+    font: var(--type-button);
+  }
+  .photoShortcut .avatar {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+  }
+  .photoShortcut svg {
+    margin-left: auto;
+    color: var(--accent);
+  }
+}
+.statusMark {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border-radius: 20px;
+  padding: 5px 10px;
+  font: var(--type-caption);
+  background: var(--soft);
+  color: var(--dim);
+}
+.statusMark.positive {
+  color: var(--success);
+}
+.statusMark.live,
+.statusMark.positive {
+  background: color-mix(in srgb, currentColor 8%, var(--surface));
+}
+.statusMark.live {
+  color: var(--danger);
+}
+.statusMark.live:before,
+.statusMark.positive:before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.notice {
+  font: var(--type-helper);
+  border-radius: 14px;
+}
+.feedback .notice {
+  margin: 0;
+  border-radius: inherit;
+  align-items: center;
+}
+.feedback .notice:has(button) {
+  padding-block: 8px;
+}
+.feedback .notice > div {
+  display: flex;
+  align-items: center;
+}
+.feedback .notice button {
+  flex: none;
+}
+.feedback .icon {
+  pointer-events: auto;
+  margin-left: 6px;
+}
+.placeholder {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-block: 16px;
+}
+.placeholder div {
+  width: 75%;
+}
+.skeleton {
+  display: block;
+  border-radius: 10px;
+  width: 48px;
+  height: 48px;
+  background: var(--line);
+}
+.placeholder div i {
+  height: 12px;
+  width: 85%;
+}
+.placeholder div i + i {
+  margin-top: 10px;
+  width: 56%;
+}
+@media (forced-colors: active) {
+  .toggle input {
+    appearance: auto;
+  }
+  .toggle input::before {
+    display: none;
+  }
+  .btn,
+  .toggle input,
+  .themeButton {
+    border: 1px solid ButtonText;
+  }
+}
+
+/* Keep full-width choices anchored while making contact visible on touch. */
+.demoBox .roleChoices .btn:enabled:active,
+.segments button[aria-pressed]:active,
+.cricket .cr-switch button:enabled:active {
+  background-color: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  box-shadow: inset 0 0 0 1px var(--action-edge);
+}

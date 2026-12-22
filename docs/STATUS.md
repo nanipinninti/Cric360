@@ -1,6 +1,46 @@
-# Phase 0 • Organization
+# M1 merge requested • M2 authorized
+
+Founder requested integration of the full M1 web and API candidate through 7522926 and the start of M2 Quick Cricket. The five earlier PRs passed GitHub checks but omit the last five commits. Use one cumulative PR and a founder merge commit. Local attribution, secret and setup checks passed. Live Google sign-in, physical devices and assistive technology remain unverified. Start M2 on a separate feature branch and reconcile with main after merge.
+
+# M1.1 • Stage A candidate awaiting founder evaluation
+
+CRIC-18 match colors • Compared two palettes and scoped the update to fixture lists. Chrome checks covered both themes, all three filters and eight viewport widths. Checked the live badge contrast manually. Founder evaluation pending.
+
+CRIC-18 follow-up • Refined the header sign-in link in both themes with a 44px target. Removed the route-wide focus outline. Local Chrome checks covered keyboard navigation between Teams, Matches and Tournaments, visible search focus, sign-in by keyboard and emulated touch, and widths from 320 to 1440px. Founder review pending.
+
+CRIC-18 • Retained fd1e3df and inspected the running web experience. Reworked action groups, notifications, scrollable overlays and score alignment. Added player draft protection and corrected cancelled history navigation. Independent Chrome retests covered failure recovery, short-screen focus and the 320px toolbar with enlarged text. Local browser journeys, selected accessibility scans, type checks and the two-theme inventory across eight widths passed. Paired recordings and comparison notes remain private. Physical devices, assistive technology and other browser engines remain unverified. Founder review is next. No publication, merge or further rollout.
+
+# M1.1 • Interaction candidate pending founder review
+
+CRIC-17 • Compared rendered controls and refined web hover, focus, typography and press behavior. Corrected tournament contrast and motion during pending saves. Chrome passed 15 journeys and 110 layout cases. Type and contract checks passed. Review the local component studio and recordings next. Physical devices and other engines remain unverified. Publication and Stage B remain on hold.
+
+# M1.1 • Mobile refinement awaiting founder review
+
+CRIC-16 • Preserved b4767c8 and compared three mobile appearance patterns. Selected the anchored list. Measured 54px header and 58px footer with 44px appearance actions. Frontend and QA checked five mobile widths and desktop. Fixed short-screen sheet dismissal. All 13 Chrome journeys and type checks passed. Private comparisons and two recordings verified. Physical safe areas and screen readers remain unverified. Hold publication and Stage B for founder review.
+
+# M1.1 • Stage A awaiting founder evaluation
+
+CRIC-16 • Component studio and first product views available in the local demo. Preserved CRIC-15 at 61fdd63. Chrome passed 13 journeys and the 110-view matrix. Independent QA retested material findings. The private review includes comparisons, timing and eight recordings. See [local instructions](WEB-REVIEW.md). Live Google, physical devices, other browser engines and assistive technology remain unverified. Await direction approval before Stage B. M1 remains unaccepted.
+
+# M1.1 • Frontend review pending
+
+CRIC-15 • Refined matchday, sign-in, appearance, player and guest views. Chrome passed 11 journeys and 110 responsive cases across two themes. Reviewed representative screens and corrected contrast loss during theme changes. Type and contract checks passed. Next, founder review of the local demo. Live Google, physical devices and assistive technology remain unverified. M2 remains on hold.
+
+# M1.1 • Interaction review pending
+
+CRIC-14 • Implemented accessible appearance selection, shared motion, submission feedback, form and photo recovery. Six API tests and ten Chrome journeys passed. Repeated 110 responsive captures with identical full-page images and kept four clips private. Independent QA flagged reverse Tab dismissal, now covered in Chrome. Live Google, assistive technology, physical device and OS picker checks remain open. Next, founder review using the [four review criteria](WEB-REVIEW.md). M1 remains unaccepted.
+
+# M1.1 • Founder review pending
+
+CRIC-13 • Updated the web design system and responsive screens. Six API tests and six Chrome journeys passed. Repeated all 110 full-length views with identical images. Design and QA retested their findings. Live Google credentials, physical device and assistive technology checks remain open. See [web review gates](WEB-REVIEW.md). M1 awaits founder acceptance.
+
+# M1 • Local website and API
+
+CRIC-12 • Local PostgreSQL, API, browser and shared contracts integrated. Six integration tests and three browser journeys passed. Independent QA cleared the cross-tab logout regression. Google verification is simulated in tests. Next, verify an authorized real Google login and complete founder review. No deployment.
+
+## Phase 0 • Organization
 PR #1 merged at cd7a9fc. PR #2 merged at 0f9987e. The concurrent setup thread remains open despite the conflict guard and regression test. Both original checks passed but Sourcery flagged four issues. CRIC-2 separates base-controlled attribution from proposed validation and guards setup on unborn main and competing publications.
 
 Fresh session discovered AGENTS.md and all nine specialist roles. Local profiles match team/agents and hooks are configured. Offline checks cover attribution, selected secrets, push restrictions and setup with a simulated origin.
 
-Proposed validation passed at e91a70e on PR #2. Sourcery reported no blocking security issues on that revision. Founder controls merges. Main has no protection. CRIC-3 checks whether trusted validation inspects the proposed commit and which commit receives the result. Confirm enforcement with the founder. Phase 1 remains a read-only review of nanipinninti/Auction with no parity assumed.
+Proposed validation passed at e91a70e on PR #2. Sourcery reported no blocking security issues on that revision. Founder controls merges. Main has no protection. PR #3 merged, trusted validation remains unverified. Confirm enforcement with the founder. Phase 1 remains a read-only review of nanipinninti/Auction with no parity assumed.

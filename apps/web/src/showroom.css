@@ -1,0 +1,297 @@
+.studio .bar {
+  gap: 12px;
+}
+.studio .bar .tools {
+  margin-left: auto;
+  gap: 6px;
+}
+.studioTag {
+  border-left: var(--rule);
+  padding-left: 14px;
+  color: var(--dim);
+  font: var(--type-nav);
+}
+.studioHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin: 8px 0 32px;
+}
+.studioHeading h1 {
+  margin: 6px 0;
+  font: var(--type-title);
+  letter-spacing: -0.04em;
+}
+.showGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+.showGrid section {
+  container-type: inline-size;
+  border-radius: 16px;
+  border: var(--rule);
+  background: var(--surface);
+  box-shadow: none;
+  padding: clamp(18px, 2.1vw, 28px);
+}
+.showGrid h2 {
+  font: var(--type-section);
+  letter-spacing: -0.025em;
+  margin: 0 0 20px;
+}
+.showGrid .between h2 {
+  margin: 0;
+}
+.showGrid .scoreLab {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 100% 100%, #12557e, transparent 70%),
+    linear-gradient(125deg, #07172b, #0b315f);
+  color: white;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.scoreLab:before,
+.scoreLab:after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: auto -35% -65% auto;
+  width: 90%;
+  aspect-ratio: 1;
+  border: 1px solid #7fcffe4a;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 26px #86ceff0c,
+    0 0 0 54px #86ceff0a;
+}
+.scoreLab:after {
+  border: 2px dashed #8bdfff36;
+  transform: scale(0.73);
+  box-shadow: none;
+}
+.scoreLab h2 {
+  color: white;
+  margin: 20px 0 5px;
+}
+.scoreLab h2 span,
+.scoreLab .between > span:first-child,
+.scoreLine span {
+  color: #b6dafa;
+  font: var(--type-helper);
+}
+.scoreLab .btn {
+  color: #082342;
+  background: #a5e4ff;
+  border: 0;
+}
+.scoreLab .quiet {
+  color: white;
+  background: #ffffff17;
+}
+.scoreLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 15px;
+}
+.scoreLine strong {
+  font: var(--type-score);
+}
+.showGrid section > .actions {
+  margin-top: 16px;
+}
+.segments {
+  display: flex;
+  flex-wrap: wrap;
+  background: var(--soft);
+  padding: 4px;
+  border-radius: 13px;
+  margin: 16px 0;
+}
+.segments button {
+  flex: 1 0 4.5em;
+  padding: 4px;
+  font: var(--type-label);
+  min-height: 44px;
+  border-radius: 10px;
+  color: var(--dim);
+}
+.segments [aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: 0 1px 5px #0721431c;
+}
+.showGrid .data tbody :is(td, th) {
+  font: var(--type-stat);
+  padding-block: 14px;
+}
+.showGrid .data tr > :not(:first-child) {
+  text-align: right;
+}
+.samplePair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.showGrid .picture {
+  justify-items: center;
+  background: linear-gradient(160deg, var(--soft), var(--surface));
+  border: var(--rule);
+  border-radius: 16px;
+  margin-bottom: 16px;
+  padding-inline: 10px;
+  text-align: center;
+}
+.showGrid .picture :is(.avatar, .preview) {
+  border-radius: 12px;
+  width: 156px;
+  height: 156px;
+  object-fit: contain;
+}
+.showGrid .picture span.avatar {
+  border-radius: 50%;
+}
+.choices {
+  border: 0;
+  margin: 10px 0 0;
+  padding: 0;
+}
+.choices legend {
+  color: var(--dim);
+  font: var(--type-helper);
+}
+.choices label {
+  border-radius: 10px;
+  padding-inline: 10px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+  font: var(--type-label);
+  cursor: pointer;
+}
+.choices input {
+  flex: none;
+  width: 19px;
+  height: 19px;
+  accent-color: var(--accent);
+}
+.choices:disabled {
+  opacity: 0.55;
+}
+.specimen span {
+  color: var(--dim);
+  font: var(--type-helper);
+}
+.specimen strong {
+  display: block;
+  margin-top: 6px;
+  color: var(--ink);
+  font: var(--type-price);
+}
+.specimen span + span strong {
+  font: var(--type-timer);
+}
+.studio .feedback {
+  bottom: 24px;
+  pointer-events: auto;
+}
+@media (max-width: 850px) {
+  .showGrid {
+    grid-template-columns: 1fr;
+  }
+  .studioTag {
+    display: none;
+  }
+}
+@media (max-width: 480px) {
+  .samplePair {
+    grid-template-columns: 1fr;
+  }
+  .segments button {
+    font-size: 0.8rem;
+  }
+  .showGrid section {
+    padding: 16px;
+  }
+  .showGrid .data :is(th, td) {
+    padding-inline: 3px;
+  }
+  .studio .bar .tools {
+    gap: 1px;
+  }
+  .studio .tools .icon {
+    display: flex;
+  }
+}
+.studio .feedback .notice {
+  padding: 6px 8px 6px 14px;
+  gap: 10px;
+}
+.studio .feedback .notice > div {
+  display: flex;
+  align-items: center;
+}
+.studio .feedback .icon {
+  flex: none;
+}
+.scoreLab .actions {
+  display: flex;
+  flex-flow: row nowrap;
+  justify-content: flex-start;
+  align-items: center;
+}
+.scoreLab .actions > .btn {
+  width: auto;
+  flex: 0 1 auto;
+}
+.specimen.plain strong {
+  font-family: var(--sans);
+  font-weight: 610;
+}
+.specimen:not(.plain) strong {
+  font: var(--type-timer);
+}
+.choices label:has(:checked) {
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+  color: var(--accent);
+}
+.choices input {
+  flex: none;
+  cursor: pointer;
+}
+.choices label + label {
+  margin-top: 4px;
+}
+
+.stateExample {
+  min-height: 106px;
+}
+.responseStates {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@container (max-width:18rem) {
+  .responseStates {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .scoreLab .actions > .btn {
+    padding-inline: 10px;
+  }
+}
+@media (hover: hover) {
+  .segments button[aria-pressed="false"]:hover {
+    background: var(--surface);
+    color: var(--ink);
+  }
+  .choices:not(:disabled) label:hover {
+    background: var(--soft);
+  }
+}
