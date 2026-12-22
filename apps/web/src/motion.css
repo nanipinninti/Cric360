@@ -40,7 +40,7 @@
 }
 @media (min-width: 601px) {
   .dialog[open][data-drawer] {
-    --arrival: translateX(28px);
+    --arrival: translateY(-5px);
   }
 }
 .feedback {
@@ -164,14 +164,6 @@
     transition: transform var(--motion-base) var(--ease-out);
   }
   @media (hover: hover) {
-    .btn:is(.primary, .secondary):not(
-        :disabled,
-        .roleChoices *,
-        :has(:disabled)
-      ):hover:not(:active, [aria-busy="true"]),
-    .mast .signin:hover {
-      transform: translateY(-1px);
-    }
     .themeMenu button:first-child:hover svg:first-child,
     .themeButton[data-choice="light"]:hover svg {
       transform: rotate(30deg);
@@ -192,20 +184,6 @@
   }
   :is(button:enabled, a, .picker):active {
     transition-duration: var(--motion-press);
-  }
-  :is(.btn, .signin):not(:disabled, .roleChoices *, :has(:disabled)):active {
-    transform: translateY(1px);
-    transition-duration: 75ms;
-  }
-  :is(
-      .themeMenu button,
-      .segments button,
-      .cr-switch button,
-      .linkRow,
-      .lineBtn,
-      .roleChoices .btn
-    ):active:not(:disabled) {
-    transform: none;
   }
   :is(.icon, .initials, .stepper button):active:not(:disabled) {
     transform: scale(0.93);

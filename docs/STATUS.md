@@ -1,3 +1,7 @@
+# M1.1 • Stage A candidate awaiting founder evaluation
+
+CRIC-18 • Retained fd1e3df and inspected the running web experience. Reworked action groups, notifications, scrollable overlays and score alignment. Added player draft protection and corrected cancelled history navigation. Independent Chrome retests covered failure recovery, short-screen focus and the 320px toolbar with enlarged text. Local browser journeys, selected accessibility scans, type checks and the two-theme inventory across eight widths passed. Paired recordings and comparison notes remain private. Physical devices, assistive technology and other browser engines remain unverified. Founder review is next. No publication, merge or further rollout.
+
 # M1.1 • Interaction candidate pending founder review
 
 CRIC-17 • Compared rendered controls and refined web hover, focus, typography and press behavior. Corrected tournament contrast and motion during pending saves. Chrome passed 15 journeys and 110 layout cases. Type and contract checks passed. Review the local component studio and recordings next. Physical devices and other engines remain unverified. Publication and Stage B remain on hold.

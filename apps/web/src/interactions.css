@@ -61,19 +61,6 @@
   .linkRow:hover svg:last-child {
     transform: translateX(2px);
   }
-  .field :is(input, textarea, select):enabled:hover {
-    border-color: var(--dim);
-  }
-  .toggle:has(:enabled):hover input {
-    outline: 3px solid color-mix(in srgb, var(--accent) 16%, transparent);
-  }
-}
-.field :is(input, textarea, select):focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
-}
-.toggle {
-  min-height: 44px;
 }
 .feedback {
   position: fixed;
@@ -105,12 +92,6 @@ button[aria-busy="true"] {
   }
 }
 @media (forced-colors: active) {
-  .toggle input {
-    appearance: auto;
-  }
-  .toggle input::before {
-    display: none;
-  }
   .themeMenu button[aria-checked="true"] {
     border: 1px solid Highlight;
   }
@@ -129,32 +110,15 @@ button[aria-busy="true"] {
 .lineBtn[aria-expanded="true"] svg:last-child {
   transform: rotate(90deg);
 }
-.field :is(input, textarea, select):user-invalid {
-  border-color: var(--danger);
-}
-.field select {
-  padding-inline-end: 28px;
-}
-.field :is(input, textarea, select) {
-  transition:
-    border-color var(--motion-fast),
-    box-shadow var(--motion-fast),
-    background-color var(--motion-base);
-}
-@media (hover: hover) {
-  .field :is(input, textarea, select):enabled:focus:hover {
-    border-color: var(--accent);
-  }
-}
-/* Small previews distinguish the available appearances before selection. */
 .mast .tools :is(.icon, .signout) {
   border-radius: 12px;
   min-width: 44px;
 }
 .mast .signin {
+  white-space: nowrap;
   background: var(--accent);
   color: var(--on);
-  font: 590 0.875rem/1.25 var(--sans);
+  font: 590 min(0.875rem, 4.5vw)/1.25 var(--sans);
   letter-spacing: -0.012em;
   padding: 0 clamp(10px, 1.2vw, 16px);
   border-radius: 10px;

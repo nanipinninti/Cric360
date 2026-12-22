@@ -11,7 +11,7 @@ import {
   Loading,
 } from "./ui";
 import "./player-interactions.css";
-import { useEffect, useState, useRef, useId } from "react";
+import { useLayoutEffect, useEffect, useState, useRef, useId } from "react";
 import {
   Camera,
   Trash2,
@@ -307,7 +307,14 @@ const styles = [
     ],
   ],
 ] as const;
+function snapshot(form: HTMLFormElement) {
+  const fields = new FormData(form);
+  const permission = fields.has("photoPublic");
+  fields.delete("photoPublic");
+  return { fields: JSON.stringify([...fields]), permission };
+}
 export function Editor({
+  guard,
   name,
   profile,
   route,
@@ -315,11 +322,34 @@ export function Editor({
   id,
 }: {
   name: string;
+  guard: React.RefObject<() => boolean>;
   profile: Profile | null;
   route: string;
   save: Mutate;
   id: string;
 }) {
+  const formRef = useRef<HTMLFormElement>(null);
+  const baseline = useRef({ fields: "", permission: false });
+  useLayoutEffect(() => {
+    const form = formRef.current;
+    if (form) baseline.current = snapshot(form);
+    guard.current = () => {
+      if (document.querySelector("main img.preview")) return true;
+      if (!form) return false;
+      const draft = snapshot(form);
+      return (
+        draft.fields !== baseline.current.fields ||
+        draft.permission !== baseline.current.permission
+      );
+    };
+    return () => {
+      guard.current = () => false;
+    };
+  }, [guard, !!profile]);
+  // A photograph upload is saved separately from the identity form.
+  useLayoutEffect(() => {
+    baseline.current.permission = !!profile?.photoPublic;
+  }, [profile?.photoUrl]);
   const [visible, setVisible] = useState(profile?.visible || false);
   const photo = <PhotoPicker photo={profile!} save={save} path="/profile" />;
   const link = profile?.visible ? (
@@ -356,7 +386,11 @@ export function Editor({
     );
   const controls = (
     <div className="switches">
-      <Switch checked={visible} onChange={(e) => setVisible(e.target.checked)}>
+      <Switch
+        name="visible"
+        checked={visible}
+        onChange={(e) => setVisible(e.target.checked)}
+      >
         Show my public player profile
       </Switch>
       {profile?.photoUrl && (
@@ -442,9 +476,11 @@ export function Editor({
       )}
       <div className="split profileLayout">
         <form
+          ref={formRef}
           className="profileForm"
           onSubmit={(e) => {
             e.preventDefault();
+            const submitted = snapshot(e.currentTarget);
             const form = new FormData(e.currentTarget);
             void save(
               "/profile",
@@ -456,7 +492,9 @@ export function Editor({
               },
               "PUT",
               "Player profile saved.",
-            );
+            ).then((ok) => {
+              if (ok) baseline.current = submitted;
+            });
           }}
         >
           <h2>

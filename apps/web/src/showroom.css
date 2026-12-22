@@ -30,6 +30,7 @@
   gap: 20px;
 }
 .showGrid section {
+  container-type: inline-size;
   border-radius: 16px;
   border: var(--rule);
   background: var(--surface);
@@ -90,30 +91,33 @@
   background: #a5e4ff;
   border: 0;
 }
-.scoreLab .icon {
+.scoreLab .quiet {
   color: white;
   background: #ffffff17;
 }
 .scoreLine {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 15px;
+  gap: 6px 15px;
 }
 .scoreLine strong {
   font: var(--type-score);
 }
-.showGrid .actions {
+.showGrid section > .actions {
   margin-top: 16px;
 }
 .segments {
   display: flex;
+  flex-wrap: wrap;
   background: var(--soft);
   padding: 4px;
   border-radius: 13px;
   margin: 16px 0;
 }
 .segments button {
-  flex: 1;
+  flex: 1 0 4.5em;
+  padding: 4px;
   font: var(--type-label);
   min-height: 44px;
   border-radius: 10px;
@@ -146,13 +150,13 @@
   text-align: center;
 }
 .showGrid .picture :is(.avatar, .preview) {
-  border-radius: 50%;
+  border-radius: 12px;
   width: 156px;
   height: 156px;
   object-fit: contain;
 }
-.showGrid .picture img {
-  border-radius: 14px;
+.showGrid .picture span.avatar {
+  border-radius: 50%;
 }
 .choices {
   border: 0;
@@ -164,6 +168,8 @@
   font: var(--type-helper);
 }
 .choices label {
+  border-radius: 10px;
+  padding-inline: 10px;
   display: flex;
   gap: 10px;
   align-items: center;
@@ -172,6 +178,7 @@
   cursor: pointer;
 }
 .choices input {
+  flex: none;
   width: 19px;
   height: 19px;
   accent-color: var(--accent);
@@ -235,19 +242,15 @@
 .studio .feedback .icon {
   flex: none;
 }
-.studio .scoreLab .actions {
-  flex-direction: row;
+.scoreLab .actions {
   display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
+  flex-flow: row nowrap;
   justify-content: flex-start;
+  align-items: center;
 }
-.studio .scoreLab .actions > * {
+.scoreLab .actions > .btn {
   width: auto;
-  flex: none;
-}
-.studio .scoreLab .actions .icon {
-  width: 44px;
+  flex: 0 1 auto;
 }
 .specimen.plain strong {
   font-family: var(--sans);
@@ -255,10 +258,6 @@
 }
 .specimen:not(.plain) strong {
   font: var(--type-timer);
-}
-.choices label {
-  border-radius: 10px;
-  padding-inline: 10px;
 }
 .choices label:has(:checked) {
   background: color-mix(in srgb, var(--accent) 7%, var(--surface));
@@ -271,7 +270,28 @@
 .choices label + label {
   margin-top: 4px;
 }
-.showGrid .picture img.avatar,
-.showGrid .picture img.preview {
-  border-radius: 12px;
+
+.stateExample {
+  min-height: 106px;
+}
+.responseStates {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@container (max-width:18rem) {
+  .responseStates {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .scoreLab .actions > .btn {
+    padding-inline: 10px;
+  }
+}
+@media (hover: hover) {
+  .segments button[aria-pressed="false"]:hover {
+    background: var(--surface);
+    color: var(--ink);
+  }
+  .choices:not(:disabled) label:hover {
+    background: var(--soft);
+  }
 }

@@ -75,7 +75,10 @@ function Stats({
   rows: (string | number | ReactNode)[][];
 }) {
   return (
-    <table className="cr-table" aria-label={title}>
+    <table
+      className={title === "Group A" ? "cr-table cr-standing" : "cr-table"}
+      aria-label={title}
+    >
       <thead>
         <tr>
           <th scope="col">{title}</th>
@@ -137,9 +140,16 @@ function Innings() {
 }
 function FixturePreview() {
   return (
-    <div className="cricket">
-      <p>Harbor XI 84/3 after 8 overs • Ridge CC 104/6</p>
-      <p>21 runs needed from 12 balls</p>
+    <div className="cr-detail">
+      <div className="cr-summary">
+        <TeamBadge name="Harbor XI" />
+        <strong>84/3</strong>
+        <span>8.0 ov</span>
+        <TeamBadge name="Ridge CC" />
+        <strong>104/6</strong>
+        <span>10 ov</span>
+        <b>21 runs needed from 12 balls</b>
+      </div>
       <Innings />
     </div>
   );
@@ -164,7 +174,10 @@ export function ScoreHero({ open }: { open: Open }) {
           <b>104/6</b> <span>10 ov</span>
         </div>
         <div className="cr-chase">
-          <b>21</b> needed off <b>12</b> <span>Target 105</span>
+          <span>
+            <b>21</b> needed off <b>12</b>
+          </span>
+          <span>Target 105</span>
         </div>
         <div className="cr-progress" aria-hidden="true" />
       </div>
@@ -213,7 +226,7 @@ function Tournaments({ open }: { open: Open }) {
             open({
               title,
               body: (
-                <div className="cricket">
+                <div className="cr-detail cr-cupDetail">
                   <p>
                     {city} · {count} teams
                   </p>
@@ -221,7 +234,11 @@ function Tournaments({ open }: { open: Open }) {
                   {scene === "ground" ? (
                     <Standings />
                   ) : (
-                    <p>Live · Lake CC 52/1 vs Lions</p>
+                    <div className="cr-previewFact">
+                      <TeamBadge name="Lake CC" />
+                      <strong>52/1</strong>
+                      <span>Live · vs Lions</span>
+                    </div>
                   )}
                 </div>
               ),
@@ -312,10 +329,13 @@ function Matches({ open, initial }: { open: Open; initial: Tab }) {
                 a === "Harbor XI" ? (
                   <FixturePreview />
                 ) : (
-                  <p>
-                    {detail} · {status}
-                    {tab === "Upcoming" ? " IST" : ""}
-                  </p>
+                  <div className="cr-previewFact">
+                    <span>{detail}</span>
+                    <strong>
+                      {status}
+                      {tab === "Upcoming" ? " IST" : ""}
+                    </strong>
+                  </div>
                 ),
             })
           }
@@ -398,7 +418,7 @@ function Demo({ page, me, session }: Props & { page: string }) {
                       open({
                         title: t,
                         body: (
-                          <div className="cricket">
+                          <div className="cr-previewFact">
                             <TeamBadge name={t} />
                             <p>
                               {group.some(([name]) => name === t)

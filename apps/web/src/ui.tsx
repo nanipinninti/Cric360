@@ -11,6 +11,7 @@ import {
 } from "react";
 import {
   X,
+  Bell,
   ChevronRight,
   CheckCircle2,
   Info,
@@ -149,6 +150,7 @@ export function Loading({ children }: Children) {
 export const Submission = createContext<{
   busy: boolean;
   error: string;
+  owner?: string | null;
   clear: () => void;
 }>({ busy: false, error: "", clear: () => {} });
 export function Dialog({
@@ -163,22 +165,53 @@ export function Dialog({
   eyebrow?: string;
   onClose: () => void;
 } & Children) {
-  const { busy, error, clear } = useContext(Submission);
+  const submission = useContext(Submission);
+  const id = useId();
+  const busy = submission.owner === id && submission.busy;
+  const error = submission.owner === id && submission.error;
   const pressed = useRef(false);
   function dismiss() {
     if (!busy) {
-      clear();
+      if (error) submission.clear();
       onClose();
     }
   }
-  const ref = useRef<HTMLDialogElement>(null),
-    id = useId();
+  const ref = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
     const dialog = ref.current!;
     const trigger = document.activeElement;
     const initialRoute = location.hash;
+    document.querySelector(".departingShade")?.remove();
     dialog.showModal();
+    const viewport = window.visualViewport;
+    function measure() {
+      if (drawer && trigger instanceof HTMLElement) {
+        const rect = trigger.getBoundingClientRect();
+        dialog.style.setProperty(
+          "--anchor-top",
+          Math.max(10, Math.min(76, rect.bottom + 6)) + "px",
+        );
+        dialog.style.setProperty(
+          "--anchor-right",
+          Math.max(12, Math.min(innerWidth - 346, innerWidth - rect.right)) +
+            "px",
+        );
+      }
+      if (viewport && viewport.scale === 1) {
+        dialog.style.setProperty("--visible-height", viewport.height + "px");
+        dialog.style.setProperty(
+          "--keyboard",
+          Math.max(0, innerHeight - viewport.height - viewport.offsetTop) +
+            "px",
+        );
+      }
+    }
+    measure();
+    viewport?.addEventListener("resize", measure);
+    viewport?.addEventListener("scroll", measure);
     return () => {
+      viewport?.removeEventListener("resize", measure);
+      viewport?.removeEventListener("scroll", measure);
       if (initialRoute === location.hash) exitOverlay(dialog);
       dialog.close();
       if (
@@ -188,7 +221,7 @@ export function Dialog({
       )
         trigger.focus({ preventScroll: true });
     };
-  }, []);
+  }, [drawer]);
   return (
     <dialog
       ref={ref}
@@ -206,22 +239,22 @@ export function Dialog({
         if (pressed.current && e.target === ref.current) dismiss();
       }}
     >
-      <div className="dialogContent">
-        <div className="between">
-          <div>
-            {eyebrow && <span className="kicker">{eyebrow}</span>}
-            <h2 id={id}>{title}</h2>
-          </div>
-          <button
-            className="icon"
-            type="button"
-            aria-label="Close"
-            disabled={busy}
-            onClick={dismiss}
-          >
-            <X />
-          </button>
+      <header className="dialogHeader">
+        <div>
+          {eyebrow && <span className="kicker">{eyebrow}</span>}
+          <h2 id={id}>{title}</h2>
         </div>
+        <button
+          className="icon"
+          type="button"
+          aria-label="Close"
+          disabled={busy}
+          onClick={dismiss}
+        >
+          <X size={18} />
+        </button>
+      </header>
+      <div className="dialogBody">
         {children}
         {busy ? (
           <Loading>Saving…</Loading>
@@ -343,5 +376,83 @@ export function TipButton({
       {children}
       {!hidden && <span aria-hidden>{label}</span>}
     </button>
+  );
+}
+
+export function Notifications({ children }: Children) {
+  const id = useId(),
+    panel = useRef<HTMLDivElement>(null),
+    trigger = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const node = panel.current!,
+      button = trigger.current!;
+    function place() {
+      if (!node.matches(":popover-open")) return;
+      const pos = button.getBoundingClientRect();
+      if (!pos.height || pos.bottom <= 0) {
+        node.hidePopover();
+        return;
+      }
+      node.style.top = pos.bottom + 6 + "px";
+      node.style.right =
+        Math.max(
+          12,
+          Math.min(innerWidth - node.offsetWidth - 12, innerWidth - pos.right),
+        ) + "px";
+      node.style.maxHeight =
+        Math.max(100, innerHeight - pos.bottom - 76) + "px";
+    }
+    node.addEventListener("toggle", place);
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place);
+    return () => {
+      node.removeEventListener("toggle", place);
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place);
+    };
+  }, []);
+  return (
+    <>
+      <button
+        type="button"
+        aria-label="Notifications"
+        ref={trigger}
+        className="icon alerts"
+        popoverTarget={id}
+        onClick={() => {
+          const pos = trigger.current!.getBoundingClientRect();
+          panel.current!.style.top = pos.bottom + 6 + "px";
+          panel.current!.style.right =
+            Math.max(12, Math.min(innerWidth - 320, innerWidth - pos.right)) +
+            "px";
+        }}
+      >
+        <Bell size={19} />
+      </button>
+      <div
+        className="alertPanel"
+        role="region"
+        aria-label="Notifications"
+        ref={panel}
+        id={id}
+        popover="auto"
+      >
+        <header className="dialogHeader">
+          <h2>Notifications</h2>
+          <button
+            type="button"
+            className="icon"
+            aria-label="Close"
+            onClick={() => {
+              panel.current?.hidePopover();
+              trigger.current?.focus();
+            }}
+          >
+            <X size={18} />
+          </button>
+        </header>
+        <div className="dialogBody">{children}</div>
+      </div>
+    </>
   );
 }

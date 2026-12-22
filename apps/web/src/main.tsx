@@ -12,9 +12,11 @@ import "../../../packages/design-tokens/colors.css";
 import "./styles.css";
 import "./interactions.css";
 import { useTheme } from "./Theme";
-import { Submission } from "./ui";
+import { Submission, Dialog, Actions, Button } from "./ui";
 
+import "./buttons.css";
 import "./controls.css";
+import "./overlays.css";
 import "./motion.css";
 import { usePageMotion } from "./motion";
 import { Skeleton } from "./ui";
@@ -30,6 +32,7 @@ function App() {
   const generation = useRef(0);
   const pending = useRef(false);
   const guestKeys = useRef(new Map<string, string>());
+  const [owner, setOwner] = useState<string | null>(null);
   const [error, fail] = useState("");
   const [message, notify] = useState("");
   useEffect(() => {
@@ -45,9 +48,38 @@ function App() {
         user?.admin ||
         me.roles.some((r) => r.eventId === event.id && r.role === "organizer"),
     ) || [];
+  const guard = useRef(() => false);
+  const [destination, leave] = useState<number | "logout" | null>(null);
+  const bypass = useRef(false);
   const main = useRef<HTMLElement>(null);
   useEffect(() => {
+    function unload(e: BeforeUnloadEvent) {
+      if (guard.current()) {
+        e.preventDefault();
+        e.returnValue = true;
+      }
+    }
+    // Keep the destination entry intact when a traversal needs confirmation.
+    let index: number = history.state?.routeIndex ?? 0;
+    history.replaceState({ ...history.state, routeIndex: index }, "");
+    let restoring = 0;
     function change() {
+      const next: number = history.state?.routeIndex ?? index + 1;
+      if (history.state?.routeIndex == null)
+        history.replaceState({ ...history.state, routeIndex: next }, "");
+      if (restoring && next === index) {
+        leave(restoring);
+        restoring = 0;
+        return;
+      }
+      if (!bypass.current && guard.current() && next !== index) {
+        restoring = next - index;
+        history.go(-restoring);
+        return;
+      }
+      index = next;
+      bypass.current = false;
+      leave(null);
       navigate(location.hash.slice(1) || "home");
       notify("");
       fail("");
@@ -55,6 +87,7 @@ function App() {
       main.current?.focus({ preventScroll: true });
     }
     function invalidate() {
+      leave(null);
       generation.current++;
       guestKeys.current.clear();
       setSession(undefined);
@@ -79,6 +112,7 @@ function App() {
       if (navigator.onLine) resume();
       setOffline(!navigator.onLine);
     }
+    addEventListener("beforeunload", unload);
     addEventListener("hashchange", change);
     addEventListener("online", network);
     addEventListener("offline", network);
@@ -86,6 +120,7 @@ function App() {
       removeEventListener("storage", storage);
       removeEventListener("pageshow", restore);
       document.removeEventListener("visibilitychange", resume);
+      removeEventListener("beforeunload", unload);
       removeEventListener("hashchange", change);
       removeEventListener("online", network);
       removeEventListener("offline", network);
@@ -130,6 +165,15 @@ function App() {
   }, [revision, route]);
   const save: Mutate = async (path, data, method = "POST", success = "") => {
     if (!session || pending.current) return false;
+    if (path === "/logout" && !bypass.current && guard.current()) {
+      leave("logout");
+      return false;
+    }
+    setOwner(
+      document.activeElement
+        ?.closest("dialog")
+        ?.getAttribute("aria-labelledby") ?? null,
+    );
     if (sessionError && path !== "/logout") {
       notify("");
       fail("Changes not saved. Refresh your session, then save again.");
@@ -254,6 +298,7 @@ function App() {
     if (["photo", "profile", "privacy"].includes(route))
       return (
         <Editor
+          guard={guard}
           key={route + user.id + String(Boolean(me.profile))}
           route={route}
           name={user.name}
@@ -281,7 +326,45 @@ function App() {
       >
         Skip to content
       </a>
-      <Submission.Provider value={{ busy, error, clear: () => fail("") }}>
+      <Submission.Provider
+        value={{ busy, error, owner, clear: () => fail("") }}
+      >
+        {destination && user && (
+          <Dialog title="Discard profile changes?" onClose={() => leave(null)}>
+            <p>
+              Your edits have not been saved.
+              {destination === "logout" &&
+                " Discarding will also sign you out."}
+            </p>
+            <Actions>
+              <Button
+                disabled={busy}
+                onClick={() => {
+                  if (destination === "logout") fail("");
+                  leave(null);
+                }}
+              >
+                Keep editing
+              </Button>
+              <Button
+                tone="danger"
+                disabled={busy}
+                onClick={() => {
+                  bypass.current = true;
+                  if (destination === "logout") {
+                    void save("/logout", {}).finally(() => {
+                      bypass.current = false;
+                    });
+                    return;
+                  } else history.go(destination);
+                  leave(null);
+                }}
+              >
+                Discard changes
+              </Button>
+            </Actions>
+          </Dialog>
+        )}
         <Navigation {...{ session, me, route, save, busy, appearance }} />
         <main id="content" ref={main} tabIndex={-1}>
           {offline && (
@@ -301,7 +384,7 @@ function App() {
               </button>
             </Notice>
           )}
-          {(busy || message || error) && (
+          {(message || (!owner && (busy || error))) && (
             <div className={"feedback" + (high ? " high" : "")}>
               {busy ? (
                 <Loading>Saving…</Loading>

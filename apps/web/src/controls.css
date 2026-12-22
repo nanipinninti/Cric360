@@ -2,97 +2,11 @@
   --edge: color-mix(in srgb, var(--dim) 65%, var(--line));
   --control-fill: color-mix(in srgb, var(--surface) 77%, var(--soft));
   --raised: 0 1px 2px #07193a0c, 0 6px 14px #07193a08;
-  --action-tint: color-mix(in srgb, var(--accent) 8%, var(--surface));
-  --action-edge: color-mix(in srgb, var(--accent) 36%, var(--line));
-  --action-depth: 0 3px 8px color-mix(in srgb, var(--accent) 14%, transparent);
-}
-.btn {
-  font: var(--type-button);
-  border-radius: 11px;
-  min-height: 46px;
-  letter-spacing: -0.012em;
-  gap: 9px;
-}
-.btn.primary,
-.mast .signin {
-  --face: var(--accent);
-  --rim:
-    inset 0 1px 0 #ffffff38, inset 0 0 0 1px #0016361a, inset 0 -2px 0 #00163612;
-  color: var(--on);
-  background-color: var(--face);
-  background-image: linear-gradient(
-    165deg,
-    #ffffff12,
-    transparent 48%,
-    #001f4c0d
-  );
-  box-shadow: var(--rim), var(--action-depth);
-}
-.btn.secondary {
-  box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--dim) 18%, var(--line)),
-    0 2px 3px #07193a0a;
-}
-.btn.danger {
-  background: color-mix(in srgb, var(--danger) 6%, var(--surface));
-  box-shadow: inset 0 0 0 1px
-    color-mix(in srgb, var(--danger) 24%, var(--surface));
-}
-.btn.quiet {
-  color: var(--accent);
 }
 :where(.btn, .icon, .initials, .lineBtn, .toggle) {
   -webkit-tap-highlight-color: transparent;
 }
-.btn:disabled,
-.btn:disabled:hover,
-.btn.picker:has(:disabled) {
-  opacity: 0.56;
-  cursor: not-allowed;
-  box-shadow: none;
-  filter: none;
-}
-.btn[aria-busy="true"] {
-  cursor: progress;
-}
 @media (hover: hover) {
-  .btn.primary:not(:disabled):hover,
-  .mast .signin:hover {
-    color: var(--on);
-    background-color: color-mix(in srgb, var(--face) 86%, var(--ink));
-    box-shadow:
-      var(--rim),
-      0 5px 13px color-mix(in srgb, var(--accent) 23%, transparent);
-    filter: none;
-  }
-  .studio .scoreLab .btn.secondary:enabled:hover {
-    background-color: #c3edff;
-    color: #082342;
-    box-shadow: 0 3px 14px #00153355;
-    filter: none;
-  }
-  .demoBox .roleChoices .btn:enabled:hover {
-    filter: none;
-    box-shadow: none;
-    color: var(--accent);
-  }
-  .btn:is(.secondary, .quiet):not(
-      :disabled,
-      .roleChoices *,
-      .scoreLab *,
-      :has(:disabled)
-    ):hover {
-    color: var(--accent);
-    background-color: var(--action-tint);
-    box-shadow: inset 0 0 0 1px var(--action-edge);
-    filter: none;
-  }
-  .btn.danger:not(:disabled):hover {
-    background-color: color-mix(in srgb, var(--danger) 10%, var(--surface));
-    box-shadow: inset 0 0 0 1px
-      color-mix(in srgb, var(--danger) 65%, var(--surface));
-    filter: none;
-  }
   .mast .tools :is(.icon, .initials, .signout):not(:disabled):hover,
   .icon.themeButton:hover,
   .themeMenu button:not([aria-checked="true"]):hover,
@@ -148,12 +62,6 @@
   background: color-mix(in srgb, var(--accent) 12%, var(--surface));
   font-weight: 650;
 }
-.btn.primary:active:not(:disabled),
-.mast .signin:active {
-  box-shadow:
-    inset 0 2px 4px #00163440,
-    inset 0 0 0 1px #00163426;
-}
 :is(
     .icon,
     .linkRow,
@@ -197,6 +105,8 @@
   transform: none;
 }
 .field {
+  display: flex;
+  flex-direction: column;
   font: var(--type-label);
   gap: 7px;
 }
@@ -207,7 +117,33 @@
   background-color: var(--control-fill);
   font: var(--type-body);
   padding: 10px 13px;
-  min-height: 48px;
+  min-height: var(--control);
+  width: 100%;
+  transition:
+    border-color var(--motion-fast),
+    box-shadow var(--motion-fast),
+    background-color var(--motion-base);
+}
+.field textarea {
+  min-height: 96px;
+  resize: vertical;
+}
+@media (hover: hover) {
+  .field :is(input, textarea, select):enabled:hover {
+    border-color: var(--dim);
+  }
+}
+.stepper,
+.searchBox {
+  display: flex;
+  align-items: center;
+  position: relative;
+}
+.searchBox svg {
+  position: absolute;
+  left: 13px;
+  color: var(--dim);
+  pointer-events: none;
 }
 .field input::placeholder,
 .field textarea::placeholder {
@@ -239,24 +175,28 @@
   color: var(--dim);
   cursor: not-allowed;
 }
-.field [aria-invalid="true"],
-.field :user-invalid {
-  border-color: var(--danger);
-}
 #problem {
   color: var(--danger);
   font: var(--type-helper);
 }
 .field .stepper input {
   padding-inline: 45px;
+  text-align: center;
   font-weight: 610;
 }
-.stepper button,
-.stepper button:last-child {
+.stepper button {
+  position: absolute;
+  left: 1px;
+  top: 1px;
+  min-height: calc(var(--control) - 2px);
   background: transparent;
   border-radius: 10px;
   color: var(--accent);
   width: 44px;
+}
+.stepper button:last-child {
+  left: auto;
+  right: 1px;
 }
 .field select {
   padding-inline-end: 28px;
@@ -318,20 +258,28 @@
   }
 }
 .toggle {
+  min-height: 44px;
   gap: 12px;
   cursor: pointer;
   font: var(--type-label);
 }
 .toggle input {
+  appearance: none;
+  flex: none;
+  margin: 0;
+  border-radius: 99px;
   width: 48px;
   height: 28px;
   background: var(--dim);
-  box-shadow: none;
+  cursor: pointer;
 }
-.toggle input::before,
-.toggle input:checked::before {
+.toggle input::before {
+  display: block;
+  content: "";
   width: 20px;
   height: 20px;
+  margin: 4px;
+  border-radius: 50%;
   background: var(--surface);
   box-shadow: 0 1px 4px #07162c38;
 }
@@ -340,6 +288,15 @@
 }
 .toggle input:checked::before {
   background: var(--on);
+  transform: translateX(20px);
+}
+.toggle:has(:disabled),
+.toggle input:disabled {
+  color: var(--dim);
+  cursor: not-allowed;
+}
+.toggle input:disabled {
+  opacity: 0.6;
 }
 .profileForm h2 {
   font: var(--type-section);
@@ -350,14 +307,6 @@
 }
 .photoShortcut {
   display: none;
-}
-.photoTools .picker {
-  border: 1px dashed var(--edge);
-  box-shadow: none;
-  color: var(--accent);
-}
-.photoTools {
-  justify-content: center;
 }
 .picture small {
   font: var(--type-helper);
@@ -370,94 +319,6 @@
     color-mix(in srgb, var(--accent) 12%, var(--surface)),
     var(--soft)
   );
-}
-.dialog {
-  border-radius: 18px;
-  box-shadow: 0 20px 70px #020c2145;
-  overscroll-behavior: contain;
-  scroll-padding-top: 80px;
-}
-.dialogContent {
-  --inset: clamp(18px, 2vw, 24px);
-  padding: 0 var(--inset) var(--inset);
-}
-.dialog .dialogContent > .between:first-child {
-  position: sticky;
-  top: 0;
-  z-index: 3;
-  margin: 0 calc(-1 * var(--inset)) 4px;
-  padding: 14px var(--inset) 10px;
-  background: var(--surface);
-}
-.dialogContent h2 {
-  font: var(--type-section);
-  letter-spacing: -0.025em;
-}
-.dialog .dialogContent > .between:first-child .icon {
-  width: 44px;
-  height: 44px;
-  background: transparent;
-}
-@media (hover: hover) {
-  .dialog .dialogContent > .between:first-child .icon:hover {
-    background: var(--soft);
-  }
-}
-.dialog .icon {
-  border-radius: 50%;
-}
-.dialog .icon svg {
-  width: 18px;
-}
-.dialog .linkRow {
-  min-height: 50px;
-  font: var(--type-nav);
-  gap: 14px;
-}
-.dialog .linkRow > svg:first-child {
-  color: var(--accent);
-}
-.dialog .signout {
-  color: var(--danger);
-  margin-top: 18px;
-  font: var(--type-button);
-  gap: 8px;
-}
-.dialog[data-drawer] {
-  margin: 0 0 0 auto;
-  width: min(415px, 96vw);
-  height: 100dvh;
-  max-height: 100dvh;
-  border-radius: 22px 0 0 22px;
-}
-
-@media (max-width: 600px) {
-  .dialog[open] {
-    margin: auto 0 0;
-    inset: auto 0 0;
-    height: fit-content;
-    max-width: 100%;
-    width: 100%;
-    max-height: min(90dvh, calc(100dvh - env(safe-area-inset-top) - 8px));
-    border-radius: 18px 18px 0 0;
-    --arrival: translateY(28px);
-  }
-  .dialog .dialogContent {
-    --inset: 16px;
-    padding-bottom: calc(16px + env(safe-area-inset-bottom));
-  }
-  .dialog .dialogContent > .between:first-child {
-    padding-block: 10px 6px;
-  }
-  .dialog .actions {
-    gap: 8px;
-  }
-  .dialog .dialogContent > .between:first-child .kicker {
-    font-size: 0.72rem;
-  }
-  .dialog .dialogContent > .between:first-child h2 {
-    font-size: 1.125rem;
-  }
 }
 @media (max-width: 950px) {
   .mast .logout {
@@ -516,9 +377,19 @@
   border-radius: 14px;
 }
 .feedback .notice {
-  box-shadow: var(--raised);
+  margin: 0;
+  border-radius: inherit;
+  align-items: center;
+}
+.feedback .notice:has(button) {
+  padding-block: 8px;
+}
+.feedback .notice > div {
   display: flex;
   align-items: center;
+}
+.feedback .notice button {
+  flex: none;
 }
 .feedback .icon {
   pointer-events: auto;
@@ -551,6 +422,9 @@
 @media (forced-colors: active) {
   .toggle input {
     appearance: auto;
+  }
+  .toggle input::before {
+    display: none;
   }
   .btn,
   .toggle input,

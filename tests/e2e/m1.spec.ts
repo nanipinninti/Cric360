@@ -281,6 +281,8 @@ test("slow save keeps focus and position, network recovery preserves draft and p
   page,
 }) => {
   await login(page, "Player");
+  await page.goto("/#settings");
+  await expect(page.locator("h1")).toHaveText("Settings");
   await page.goto("/#profile");
   await page.getByLabel("Full name").waitFor();
   if (await button(page, "Create profile").count())
@@ -325,6 +327,19 @@ test("slow save keeps focus and position, network recovery preserves draft and p
   await button(page, "Refresh").click();
   await expect(button(page, "Refresh")).toHaveCount(0);
   await expect(nickname).toHaveValue("Unsaved");
+  await page.getByRole("button", { name: /Open account for/ }).click();
+  await page.getByRole("link", { name: "Account settings" }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Discard profile changes?" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(nickname).toHaveValue("Unsaved");
+  await page.evaluate(() => history.back());
+  await button(page, "Keep editing").click();
+  await expect(nickname).toHaveValue("Unsaved");
+  await page.evaluate(() => history.back());
+  await button(page, "Discard changes").click();
+  await expect(page.locator("h1")).toHaveText("Settings");
   await page.goto("/#photo");
   await page.locator("input[type=file]").waitFor({ state: "attached" });
   if (!(await button(page, "Remove").count())) {
@@ -468,4 +483,29 @@ test("compact sign-in keeps role guidance, keyboard focus and appearance control
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     320,
   );
+});
+
+test("failed sign-out from a dirty profile keeps the draft and exposes retry", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  await login(page, "Player");
+  await page.goto("/#profile");
+  const nick = page.getByLabel("Nickname");
+  await nick.fill("Local draft");
+  await button(page, "More").click();
+  await button(page, "Sign out").click();
+  await page.route("**/v1/logout", (r) => r.abort(), { times: 1 });
+  await button(page, "Discard changes").click();
+  const dialog = page.getByRole("dialog", { name: "Discard profile changes?" });
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await button(page, "Keep editing").click();
+  await page.keyboard.press("Escape");
+  await expect(nick).toHaveValue("Local draft");
+  await button(page, "More").click();
+  await button(page, "Sign out").click();
+  await button(page, "Discard changes").click();
+  await expect(
+    page.getByRole("link", { name: "Sign in", exact: true }).first(),
+  ).toBeVisible();
 });

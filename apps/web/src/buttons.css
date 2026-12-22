@@ -1,0 +1,159 @@
+:root {
+  --action-height: 44px;
+  --action-radius: 11px;
+  --action-gap: 10px;
+  --action-tint: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  --action-edge: color-mix(in srgb, var(--accent) 34%, var(--line));
+  --action-depth: 0 1px 2px #081a351a, 0 3px 7px #081a350a;
+}
+
+.actions {
+  flex-wrap: wrap;
+  gap: var(--action-gap);
+  margin-top: var(--s6);
+}
+.actions > [hidden] {
+  display: none;
+}
+.between .actions,
+form .actions {
+  margin-top: 0;
+}
+.dialogBody > .actions {
+  justify-content: flex-end;
+  margin-top: var(--s5);
+}
+
+.btn {
+  justify-content: center;
+  text-align: center;
+  font: var(--type-button);
+  letter-spacing: -0.012em;
+  border-radius: var(--action-radius);
+  min-height: var(--action-height);
+  padding: 10px 16px;
+  gap: var(--s2);
+}
+.btn > svg {
+  width: 17px;
+  height: 17px;
+  stroke-width: 1.9;
+}
+
+.btn.primary,
+.mast .signin {
+  --face: var(--accent);
+  --rim: inset 0 1px #fff2, inset 0 -1px #071d401f;
+  color: var(--on);
+  background-color: var(--face);
+  box-shadow: var(--rim), var(--action-depth);
+}
+.btn.secondary {
+  background-color: var(--surface);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--dim) 20%, var(--line)),
+    0 1px 2px #07193a08;
+}
+.btn.danger {
+  color: var(--red);
+  background-color: color-mix(in srgb, var(--danger) 5%, var(--surface));
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--danger) 22%, var(--surface));
+}
+.btn.quiet {
+  color: var(--accent);
+}
+.btn:disabled,
+.picker:has(:disabled) {
+  opacity: 0.56;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+.btn[aria-busy="true"] {
+  cursor: progress;
+}
+@media (hover: hover) {
+  .btn.primary:where(:not(:disabled, [aria-busy="true"])):hover,
+  .mast .signin:hover {
+    color: var(--on);
+    background-color: color-mix(in srgb, var(--face) 88%, var(--ink));
+    box-shadow:
+      var(--rim),
+      0 3px 9px color-mix(in srgb, var(--accent) 20%, transparent);
+  }
+  .btn:is(.secondary, .quiet):where(
+      :not(
+        :disabled,
+        [aria-busy="true"],
+        .roleChoices *,
+        .scoreLab *,
+        :has(:disabled)
+      )
+    ):hover {
+    color: var(--accent);
+    background-color: var(--action-tint);
+    box-shadow: inset 0 0 0 1px var(--action-edge);
+  }
+  .btn.danger:where(:not(:disabled, [aria-busy="true"])):hover {
+    background-color: color-mix(in srgb, var(--danger) 10%, var(--surface));
+    box-shadow: inset 0 0 0 1px
+      color-mix(in srgb, var(--danger) 53%, var(--surface));
+  }
+  .scoreLab .btn:enabled:hover {
+    background-color: #c3edff;
+    color: #082342;
+  }
+}
+.btn.primary:where(:not(:disabled, [aria-busy="true"])):active,
+.mast .signin:active {
+  box-shadow:
+    inset 0 2px 4px #00163445,
+    inset 0 0 0 1px #00163426;
+  background-color: color-mix(in srgb, var(--face) 80%, var(--ink));
+}
+.btn:is(.secondary, .quiet, .danger):where(
+    :not(:disabled, [aria-busy="true"], :has(:disabled))
+  ):active {
+  box-shadow:
+    inset 0 0 0 1px currentColor,
+    inset 0 2px 4px #00163418;
+}
+
+/* Keep Upload above its editing choices, independent of the enclosing column. */
+.photoTools {
+  container: photo-actions / inline-size;
+  display: grid;
+  gap: var(--action-gap);
+  width: min(100%, 324px);
+  grid-template-columns: repeat(2, 1fr);
+}
+.photoTools:has(.primary) {
+  grid-template-columns: 1.38fr 1fr;
+}
+.photoTools .btn {
+  padding: 9px;
+  gap: 6px;
+}
+.photoTools > :is(.primary, :only-child) {
+  grid-column: 1/-1;
+}
+.photoTools .picker:only-child {
+  color: var(--accent);
+}
+@media (max-width: 600px) {
+  .actions {
+    width: 100%;
+  }
+  .actions > .btn {
+    flex: 1 1 auto;
+    padding-inline: 12px;
+  }
+  .dialogBody > .actions {
+    margin-top: 16px;
+  }
+}
+@container photo-actions (width < 14rem) {
+  .photoTools > .btn {
+    grid-column: 1 / -1;
+  }
+}

@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
-  Bell,
   Check,
   ChevronRight,
   Menu,
@@ -18,6 +17,7 @@ import {
   Field,
   Switch,
   Notice,
+  Notifications,
   Dialog,
   DataTable,
   Loading,
@@ -70,7 +70,7 @@ export default function Showroom({ appearance }: { appearance: Appearance }) {
   const [alert, toggle] = useState(true);
   const [name, edit] = useState("Ravi Das");
   const [saved, save] = useState("");
-  const results = ["Harbour XI", "Ridge CC", "Marina Stars"].filter((v) =>
+  const results = ["Harbor XI", "Ridge CC", "Marina Stars"].filter((v) =>
     v.toLowerCase().includes(query.trim().toLowerCase()),
   );
   return (
@@ -82,12 +82,11 @@ export default function Showroom({ appearance }: { appearance: Appearance }) {
           </a>
           <span className="studioTag">Studio</span>
           <div className="tools">
-            <TipButton
-              label="Notifications"
-              onClick={() => show("Notifications")}
-            >
-              <Bell size={19} />
-            </TipButton>
+            <Notifications>
+              <Notice title={alert ? "Match alerts on" : "Alerts paused"}>
+                Change your preference in Match alerts.
+              </Notice>
+            </Notifications>
             <ThemePicker {...appearance} />
             <TipButton label="Explore" onClick={() => show("Explore")}>
               <Menu size={20} />
@@ -115,7 +114,7 @@ export default function Showroom({ appearance }: { appearance: Appearance }) {
               <Status tone={tab === "Live" ? "live" : "normal"}>{tab}</Status>
             </div>
             <h2>
-              Harbour XI <span>vs</span> Ridge CC
+              Harbor XI <span>vs</span> Ridge CC
             </h2>
             <div className="scoreLine" aria-live="polite">
               <strong className="scoreUpdate" key={runs + tab}>
@@ -140,13 +139,14 @@ export default function Showroom({ appearance }: { appearance: Appearance }) {
               >
                 <Plus size={16} /> Four
               </Button>
-              <TipButton
+              <Button
+                tone="quiet"
                 disabled={tab !== "Live"}
-                label="Reset score"
+                aria-label="Reset score"
                 onClick={() => score(84)}
               >
-                <RotateCcw size={18} />
-              </TipButton>
+                <RotateCcw size={16} /> Reset
+              </Button>
             </Actions>
           </section>
           <section>
@@ -180,7 +180,7 @@ export default function Showroom({ appearance }: { appearance: Appearance }) {
               rows={
                 tab === "Upcoming"
                   ? [
-                      ["Harbour XI", "18:30", "Oval"],
+                      ["Harbor XI", "18:30", "Oval"],
                       ["Marina Stars", "20:00", "Bay"],
                     ]
                   : tab === "Live"
@@ -256,7 +256,7 @@ export default function Showroom({ appearance }: { appearance: Appearance }) {
                 </Button>
                 <Button
                   type="button"
-                  onClick={() => show("Clear player details?")}
+                  onClick={() => show("Clear player name?")}
                   tone="danger"
                 >
                   Clear name
@@ -300,7 +300,7 @@ export default function Showroom({ appearance }: { appearance: Appearance }) {
               <Button
                 disabled={!alert}
                 tone="primary"
-                onClick={() => notify("Harbour XI · Four runs through cover")}
+                onClick={() => notify("Harbor XI · Four runs through cover")}
               >
                 Send test alert
               </Button>
@@ -340,7 +340,7 @@ export default function Showroom({ appearance }: { appearance: Appearance }) {
           <section>
             <h2>Feedback states</h2>
             <div
-              className="segments"
+              className="segments responseStates"
               role="group"
               aria-label="Simulate response"
               onKeyDown={moveChoice}
@@ -355,23 +355,25 @@ export default function Showroom({ appearance }: { appearance: Appearance }) {
                 </button>
               ))}
             </div>
-            {state === "Loading" ? (
-              <>
-                <Skeleton label="Loading preview" />
-                <Loading>Loading players…</Loading>
-              </>
-            ) : state === "Error" ? (
-              <Notice tone="error">
-                Connection interrupted.{" "}
-                <button className="text" onClick={() => change("Success")}>
-                  Retry
-                </button>
-              </Notice>
-            ) : state === "Success" ? (
-              <Notice tone="success">Players are up to date.</Notice>
-            ) : (
-              <Notice>Select a response to preview its state.</Notice>
-            )}
+            <div className="stateExample">
+              {state === "Loading" ? (
+                <>
+                  <Skeleton label="Loading preview" />
+                  <Loading>Loading players…</Loading>
+                </>
+              ) : state === "Error" ? (
+                <Notice tone="error">
+                  Connection interrupted.{" "}
+                  <button className="text" onClick={() => change("Success")}>
+                    Retry
+                  </button>
+                </Notice>
+              ) : state === "Success" ? (
+                <Notice tone="success">Players are up to date.</Notice>
+              ) : (
+                <Notice>Select a response to preview its state.</Notice>
+              )}
+            </div>
           </section>
           <section>
             <h2>Numbers in play</h2>
@@ -426,9 +428,12 @@ export default function Showroom({ appearance }: { appearance: Appearance }) {
               <LinkRow title="Sign in" to="signin" />
               <LinkRow title="Player profile" to="profile" />
             </>
-          ) : overlay === "Clear player details?" ? (
+          ) : overlay === "Clear player name?" ? (
             <>
-              <p>Clear the name in this preview?</p>
+              <p>
+                Only the name will be cleared. Your other entries will stay in
+                this preview.
+              </p>
               <Actions>
                 <Button onClick={() => show("")}>Cancel</Button>
                 <Button

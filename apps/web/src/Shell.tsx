@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import {
-  Bell,
   CalendarDays,
   Home,
   Menu,
@@ -17,7 +16,7 @@ import {
 } from "lucide-react";
 import {
   Brand,
-  TipButton,
+  Notifications,
   Dialog,
   LinkRow,
   Title,
@@ -88,13 +87,17 @@ export function Navigation({
             <a className="icon find" aria-label="Search" href="#search">
               <Search size={20} />
             </a>
-            <TipButton
-              className="icon alerts withTip"
-              label="Notifications"
-              onClick={() => open("alerts")}
-            >
-              <Bell size={19} />
-            </TipButton>
+            <Notifications key={route + user?.id}>
+              {me?.application ? (
+                <LinkRow
+                  to="organizer"
+                  title="Organizer request"
+                  detail={me.application.status}
+                />
+              ) : (
+                <p>No updates right now.</p>
+              )}
+            </Notifications>
             {(!user || !["settings", "signin"].includes(route)) && (
               <ThemePicker {...appearance} />
             )}
@@ -199,19 +202,6 @@ export function Navigation({
             <LinkRow icon={Flag} to="auction" title="Auction" />
           </div>
           {user && signout}
-        </Dialog>
-      )}
-      {menu === "alerts" && (
-        <Dialog title="Notifications" onClose={() => open("")}>
-          {me?.application ? (
-            <LinkRow
-              to="organizer"
-              title="Organizer request"
-              detail={me.application.status}
-            />
-          ) : (
-            <p>No updates right now.</p>
-          )}
         </Dialog>
       )}
     </>

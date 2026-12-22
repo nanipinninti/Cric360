@@ -86,9 +86,13 @@ export function ThemePicker({ theme, set, system }: Appearance) {
       if (!button.parentElement?.contains(e.target as Node)) show(false);
     }
     place();
-    menu
-      .querySelector<HTMLElement>("[aria-checked=true]")
-      ?.focus({ preventScroll: true });
+    const selected = menu.querySelector<HTMLElement>("[aria-checked=true]");
+    selected?.focus({ preventScroll: true });
+    if (selected)
+      menu.scrollTop = Math.max(
+        0,
+        selected.offsetTop + selected.offsetHeight + 5 - menu.clientHeight,
+      );
     document.addEventListener("pointerdown", outside);
     window.addEventListener("resize", place);
     return () => {

@@ -11,7 +11,20 @@ if (
   throw Error("Run via tooling/visual.sh against a fresh fixture database");
 const root = process.env.VISUAL_OUTPUT || "private/m11";
 const folder = root + "/" + phase;
+const widths = [320, 360, 390, 412, 430, 768, 1280, 1440];
 const screens = [
+  ["showroom", "showroom", ""],
+  ["matches", "matches", ""],
+  ["tournaments", "tournaments", ""],
+  ["teams", "teams", ""],
+  ["search", "search", ""],
+  ["auction", "auction", ""],
+  ["account", "account", "player"],
+  ["requests", "admin", "admin"],
+  ["audit", "admin", "admin"],
+  ["public", "player/00000000-0000-4000-8000-000000000002", ""],
+  ["unavailable", "missing", "player"],
+  ["event", "guests/00000000-0000-4000-8000-000000000006", "other"],
   ["home", "home", ""],
   ["signin", "signin", ""],
   ["signed", "home", "player"],
@@ -124,13 +137,20 @@ test("responsive visual inventory", async ({ browser, baseURL }) => {
         });
         await page.goto("/#" + route);
         await page.locator("h1:visible").first().waitFor({ timeout: 8000 });
+        if (screen === "requests" || screen === "audit")
+          await page
+            .getByRole("button", {
+              name: screen === "requests" ? "Requests" : "Audit",
+              exact: true,
+            })
+            .click();
         if (screen === "roles")
           await page
             .getByRole("button", { name: /^Accounts(?: & roles)?$/i })
             .first()
             .click({ timeout: 5000 });
         await page.waitForLoadState("networkidle");
-        for (const width of [360, 390, 768, 1280, 1440]) {
+        for (const width of widths) {
           const id = screen + "-" + width + "-" + theme;
           await page.setViewportSize({
             width,
@@ -189,6 +209,6 @@ test("responsive visual inventory", async ({ browser, baseURL }) => {
     folder + "/report.json",
     JSON.stringify({ browser: browser.version(), errors, records }, null, 2),
   );
-  expect(records.length).toBe(110);
+  expect(records.length).toBe(2 * widths.length * screens.length);
   expect(errors).toEqual([]);
 });

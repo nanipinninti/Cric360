@@ -34,3 +34,7 @@
 | CRIC-17 | CTO-01 • Stage A integration, interaction testing and visual evidence | Integrated |
 | CRIC-17 | WEB-a83e253c-4d72-4f68-87a1-3f8454d7c6a9 • Shared control and motion treatment | Integrated |
 | CRIC-17 | DESIGN-00987c12-3189-417f-9885-385560d7ee54 • Independent benchmark critique | Reviewed |
+| CRIC-18 | CTO-01 • Integration, overlays and private evidence | Local review |
+| CRIC-18 | WEB-85fb0376-e300-4440-81a1-fb3c3cefd893 • Senior frontend engineer, control system | Integrated |
+| CRIC-18 | DESIGN-76c06e7a-c06e-42da-ab24-95cf1f81a9db • Visual designer, composition and independent critique | Integrated |
+| CRIC-18 | QA-e664e8c8-97b3-49f4-b94b-c8d92f6561d3 • Independent exploration and retest | Retested |

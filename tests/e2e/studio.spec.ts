@@ -135,19 +135,55 @@ test("primary actions settle on press and recover without motion when requested"
 }) => {
   await page.goto("/#showroom");
   const button = page.getByRole("button", { name: "Save preview" });
-  const offset = () =>
-    button.evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m42);
   await page.emulateMedia({ reducedMotion: "no-preference" });
+  const shadow = () => button.evaluate((el) => getComputedStyle(el).boxShadow);
+  const settle = () =>
+    button.evaluate((el) =>
+      Promise.all(
+        el.getAnimations().map((a) => a.finished.catch(() => {})),
+      ).then(() => {}),
+    );
+  await button.scrollIntoViewIfNeeded();
+  const before = await button.boundingBox();
+  const rest = await shadow();
   await button.hover();
-  await expect.poll(offset).toBe(-1);
+  await settle();
+  const hover = await shadow();
+  expect(hover).not.toBe(rest);
+  expect(await button.boundingBox()).toEqual(before);
   await page.mouse.down();
-  await expect.poll(offset).toBe(1);
+  await settle();
+  expect(await shadow()).not.toBe(hover);
+  expect(await button.boundingBox()).toEqual(before);
   await page.mouse.move(0, 0);
   await page.mouse.up();
-  await expect.poll(offset).toBe(0);
+  await settle();
+  expect(await shadow()).toBe(rest);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await button.hover();
   await page.mouse.down();
   await expect(button).toHaveCSS("transform", "none");
   await page.mouse.up();
+});
+
+test("notification popover stays anchored and restores keyboard focus", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 355 });
+  await page.goto("/");
+  const bell = page.getByRole("button", { name: "Notifications" });
+  const panel = page.getByRole("region", { name: "Notifications" });
+  await bell.press("Enter");
+  await expect(panel).toBeVisible();
+  const box = (await panel.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(320);
+  await page.keyboard.press("Tab");
+  await expect(panel.getByRole("button", { name: "Close" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(bell).toBeFocused();
+  await bell.click();
+  await expect(panel).toBeVisible();
+  await page.mouse.click(2, 280);
+  await expect(panel).toBeHidden();
 });
