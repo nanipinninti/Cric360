@@ -40,8 +40,66 @@ form .actions {
   stroke-width: 1.9;
 }
 
-.btn.primary,
-.mast .signin {
+/* Separate the touch target from the smaller visible header action. */
+.signin {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--action-height);
+  border-radius: 999px;
+  font: 620 min(0.875rem, 4.5vw)/1.25 var(--sans);
+  letter-spacing: -0.012em;
+  white-space: nowrap;
+}
+.signin span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  padding: 0 14px 0 17px;
+  min-height: 36px;
+  border-radius: inherit;
+  color: var(--on);
+  background: linear-gradient(#ffffff12, #001d4508), var(--accent);
+  box-shadow:
+    inset 0 0 0 1px #0027541a,
+    0 2px 4px #09264c1a;
+}
+@media (max-width: 600px) {
+  .signin span {
+    min-height: 34px;
+    padding-inline: 14px;
+  }
+  .signin svg {
+    display: none;
+  }
+}
+@media (hover: hover) {
+  .signin:hover span {
+    background-color: color-mix(in srgb, var(--accent) 90%, var(--ink));
+    box-shadow:
+      inset 0 0 0 1px #0027541a,
+      0 3px 9px color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+}
+.signin:active span {
+  background-color: color-mix(in srgb, var(--accent) 80%, var(--ink));
+  box-shadow: inset 0 2px 4px #00163440;
+}
+.signin:focus-visible {
+  box-shadow: none;
+  outline: none;
+}
+.signin:focus-visible span {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (forced-colors: active) {
+  .signin span {
+    border: 1px solid LinkText;
+  }
+}
+
+.btn.primary {
   --face: var(--accent);
   --rim: inset 0 1px #fff2, inset 0 -1px #071d401f;
   color: var(--on);
@@ -73,8 +131,7 @@ form .actions {
   cursor: progress;
 }
 @media (hover: hover) {
-  .btn.primary:where(:not(:disabled, [aria-busy="true"])):hover,
-  .mast .signin:hover {
+  .btn.primary:where(:not(:disabled, [aria-busy="true"])):hover {
     color: var(--on);
     background-color: color-mix(in srgb, var(--face) 88%, var(--ink));
     box-shadow:
@@ -104,8 +161,7 @@ form .actions {
     color: #082342;
   }
 }
-.btn.primary:where(:not(:disabled, [aria-busy="true"])):active,
-.mast .signin:active {
+.btn.primary:where(:not(:disabled, [aria-busy="true"])):active {
   box-shadow:
     inset 0 2px 4px #00163445,
     inset 0 0 0 1px #00163426;

@@ -141,7 +141,7 @@
     .btn,
     .icon,
     .initials,
-    .signin,
+    .signin span,
     .signout,
     .lineBtn,
     .linkRow,
@@ -159,11 +159,15 @@
   }
   .themeMenu button:first-child svg:first-child,
   .mast .icon svg,
+  .signin svg,
   .btn svg,
   .lineBtn .end svg {
     transition: transform var(--motion-base) var(--ease-out);
   }
   @media (hover: hover) {
+    .signin:hover:not(:active) svg {
+      transform: translateX(2px);
+    }
     .themeMenu button:first-child:hover svg:first-child,
     .themeButton[data-choice="light"]:hover svg {
       transform: rotate(30deg);

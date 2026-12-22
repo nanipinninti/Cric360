@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+  ArrowRight,
   CalendarDays,
   Home,
   Menu,
@@ -120,7 +121,10 @@ export function Navigation({
               </>
             ) : (
               <a className="signin" href="#signin">
-                Sign in
+                <span>
+                  Sign in
+                  <ArrowRight aria-hidden size={16} strokeWidth={2} />
+                </span>
               </a>
             )}
           </div>

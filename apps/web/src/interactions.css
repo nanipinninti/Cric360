@@ -114,15 +114,6 @@ button[aria-busy="true"] {
   border-radius: 12px;
   min-width: 44px;
 }
-.mast .signin {
-  white-space: nowrap;
-  background: var(--accent);
-  color: var(--on);
-  font: 590 min(0.875rem, 4.5vw)/1.25 var(--sans);
-  letter-spacing: -0.012em;
-  padding: 0 clamp(10px, 1.2vw, 16px);
-  border-radius: 10px;
-}
 @media (hover: hover) {
   .mast .themeButton:hover {
     background: var(--soft);

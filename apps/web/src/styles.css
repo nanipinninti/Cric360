@@ -124,6 +124,11 @@ main,
 main {
   padding: var(--s8) 0 64px;
 }
+/* Route and skip-link destination. Tab continues to the first control. */
+main[tabindex="-1"]:focus {
+  outline: none;
+  box-shadow: none;
+}
 .mast {
   border-bottom: var(--rule);
   background: var(--surface);
@@ -213,8 +218,7 @@ main {
   margin-left: 0;
 }
 .icon,
-.signout,
-.signin {
+.signout {
   min-width: 44px;
   min-height: 44px;
   justify-content: center;
@@ -241,17 +245,12 @@ main {
   opacity: 0;
   cursor: pointer;
 }
-.signin,
 .signout {
   color: var(--accent);
   font-weight: 620;
   font-size: 0.92rem;
   padding: 0 8px;
   gap: 6px;
-}
-.signin {
-  display: flex;
-  align-items: center;
 }
 .initials,
 .avatar {
@@ -908,10 +907,6 @@ form .notice {
     font-size: 0;
     padding: 0;
     gap: 0;
-  }
-  .signin {
-    padding: 0 2px 0 6px;
-    font-size: 0.86rem;
   }
   .cols2,
   .cols3,

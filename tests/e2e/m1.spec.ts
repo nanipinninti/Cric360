@@ -466,7 +466,14 @@ test("compact sign-in keeps role guidance, keyboard focus and appearance control
 }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/#signin");
+  await page.goto("/");
+  const signIn = page.getByRole("link", { name: "Sign in", exact: true });
+  await expect(signIn).toBeInViewport({ ratio: 1 });
+  expect((await signIn.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await button(page, "Appearance").press("Tab");
+  await expect(signIn).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/#signin$/);
   await expect(button(page, "Other")).toHaveAccessibleDescription(
     "Manage guest players",
   );
@@ -508,4 +515,21 @@ test("failed sign-out from a dirty profile keeps the draft and exposes retry", a
   await expect(
     page.getByRole("link", { name: "Sign in", exact: true }).first(),
   ).toBeVisible();
+});
+
+test("route focus skips the page outline and keeps keyboard focus on controls", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Teams", exact: true }).press("Enter");
+  const main = page.getByRole("main");
+  await expect(main).toBeFocused();
+  await expect(main).toHaveCSS("outline-style", "none");
+  await expect(main).toHaveCSS("box-shadow", "none");
+  await page.keyboard.press("Tab");
+  await expect(page.getByPlaceholder("Search teams")).toBeFocused();
+  await expect(page.getByPlaceholder("Search teams")).not.toHaveCSS(
+    "outline-style",
+    "none",
+  );
 });
