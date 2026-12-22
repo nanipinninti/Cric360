@@ -1,3 +1,7 @@
+# M1.1 • Mobile refinement awaiting founder review
+
+CRIC-16 • Preserved b4767c8 and compared three mobile appearance patterns. Selected the anchored list. Measured 54px header and 58px footer with 44px appearance actions. Frontend and QA checked five mobile widths and desktop. Fixed short-screen sheet dismissal. All 13 Chrome journeys and type checks passed. Private comparisons and two recordings verified. Physical safe areas and screen readers remain unverified. Hold publication and Stage B for founder review.
+
 # M1.1 • Stage A awaiting founder evaluation
 
 CRIC-16 • Component studio and first product views available in the local demo. Preserved CRIC-15 at 61fdd63. Chrome passed 13 journeys and the 110-view matrix. Independent QA retested material findings. The private review includes comparisons, timing and eight recordings. See [local instructions](WEB-REVIEW.md). Live Google, physical devices, other browser engines and assistive technology remain unverified. Await direction approval before Stage B. M1 remains unaccepted.

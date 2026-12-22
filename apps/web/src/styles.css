@@ -5,7 +5,7 @@
 html {
   font: var(--type-body);
   font-variant-numeric: tabular-nums;
-  scroll-padding-block: 12px 90px;
+  scroll-padding-block: 12px calc(90px + env(safe-area-inset-bottom, 0px));
 }
 body {
   margin: 0;
@@ -139,6 +139,11 @@ main {
   min-height: 70px;
   gap: var(--s4);
 }
+.bar > a:first-child {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
 .brand {
   display: inline-flex;
   align-items: center;
@@ -265,6 +270,8 @@ main {
   flex: none;
 }
 .initials {
+  width: 44px;
+  height: 44px;
   font-size: 0.85rem;
 }
 .bottom {
@@ -995,8 +1002,12 @@ form .notice {
     padding: 0;
     border: none;
   }
+  .mast {
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0
+      env(safe-area-inset-left, 0px);
+  }
   .bar {
-    min-height: 60px;
+    min-height: 53px;
   }
   .mast nav {
     display: none;
@@ -1016,18 +1027,25 @@ form .notice {
     background: var(--surface);
     border-top: var(--rule);
     z-index: 5;
-    padding-bottom: env(safe-area-inset-bottom);
+    padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px)
+      env(safe-area-inset-left, 0px);
   }
   .bottom :is(a, button) {
     flex: 1;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
+    gap: 3px;
     flex-direction: column;
     font: var(--type-caption);
+    line-height: 1.25;
+    letter-spacing: -0.01em;
     color: var(--dim);
-    min-height: 64px;
+    min-height: 57px;
+  }
+  .bottom :is(a, button):focus-visible {
+    outline-offset: -4px;
+    border-radius: 10px;
   }
   .bottom a[href="#tournaments"] {
     flex: 1.45;
@@ -1037,7 +1055,7 @@ form .notice {
     font-weight: 700;
   }
   main {
-    padding: 20px 0 calc(100px + env(safe-area-inset-bottom));
+    padding: 20px 0 calc(82px + env(safe-area-inset-bottom, 0px));
   }
   .title {
     margin-bottom: 18px;
@@ -1064,17 +1082,10 @@ form .notice {
     font-size: 1.25rem;
     gap: 7px;
   }
-  .tools .icon {
-    min-width: 40px;
-  }
-  .tools .alerts {
-    display: none;
-  }
   .signout {
     font-size: 0;
     padding: 0;
     gap: 0;
-    min-width: 40px;
   }
   .signin {
     padding: 0 2px 0 6px;
@@ -1114,8 +1125,8 @@ form .notice {
     padding-left: 16px;
   }
 }
-@media (max-width: 365px) {
-  .tools .find {
+@media (max-width: 22rem) {
+  .tools .alerts {
     display: none;
   }
 }

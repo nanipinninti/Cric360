@@ -5,27 +5,30 @@
 }
 
 .themeMenu {
-  transform-origin: calc(100% - 22px) top;
+  --menu-offset: -3px;
 }
 .themeMenu.above {
-  transform-origin: calc(100% - 22px) bottom;
+  --menu-offset: 3px;
 }
 @keyframes menu-in {
   from {
     opacity: 0;
-    transform: scale(0.965);
+    transform: translateY(var(--menu-offset));
   }
 }
 
 .dialog[open]::backdrop,
 .departingShade {
-  background: #020b1999;
+  background: #030e205c;
 }
 .departingShade {
   position: fixed;
   z-index: 50;
   inset: 0;
   pointer-events: none;
+}
+.dialog[open]::backdrop {
+  backdrop-filter: blur(1.5px);
 }
 .dialog[open] {
   --arrival: translateY(8px) scale(0.985);
@@ -116,7 +119,7 @@
   }
   .bottom [aria-current] svg,
   .notice.success > svg,
-  .themeMenu button[aria-checked="true"] > svg {
+  .themeMenu button[aria-checked="true"] > svg:last-child {
     animation: celebrate var(--motion-overlay) var(--ease-settle);
   }
   .scoreUpdate {

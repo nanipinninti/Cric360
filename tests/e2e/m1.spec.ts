@@ -376,15 +376,38 @@ test("touch menu opens and closes without clipping at mobile widths", async ({
   });
   const page = await context.newPage();
   await page.goto("/");
-  for (const width of [360, 390, 768]) {
+  for (const width of [320, 360, 390, 412, 430, 768]) {
     await page.setViewportSize({ width, height: 780 });
-    await button(page, "Appearance").tap();
+    const appearance = button(page, "Appearance");
+    await expect(appearance).toHaveCSS("width", "44px");
+    await expect(appearance).toHaveCSS("height", "44px");
+    await expect(
+      page.getByRole("link", { name: "Search", exact: true }),
+    ).toBeVisible();
+    await appearance.tap();
     await expect(page.getByRole("menu")).toBeInViewport({ ratio: 1 });
+    const choices = page.getByRole("menuitemradio");
+    await expect(choices).toHaveCount(3);
+    for (const option of await choices.all())
+      await expect
+        .poll(async () => (await option.boundingBox())!.height)
+        .toBeGreaterThanOrEqual(44);
     await page.getByRole("menuitemradio", { name: "Dark" }).tap();
     await button(page, "More").tap();
     await button(page, "Close").tap();
     await expect(page.getByRole("dialog")).toHaveCount(0);
   }
+  await page.setViewportSize({ width: 320, height: 355 });
+  const trigger = button(page, "Scorecard");
+  await trigger.tap();
+  const sheet = page.getByRole("dialog");
+  await sheet.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(button(page, "Close")).toBeInViewport({ ratio: 1 });
+  await page.touchscreen.tap(10, 8);
+  await expect(sheet).toHaveCount(0);
+  await expect(trigger).toBeFocused();
   await context.close();
 });
 

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useId, useRef, useState } from "react";
-import { Check, Monitor, Moon, Sun, ChevronDown } from "lucide-react";
+import { Check, Monitor, Moon, Sun } from "lucide-react";
 
 const modes = { light: Sun, dark: Moon, system: Monitor };
 type Mode = keyof typeof modes;
@@ -71,15 +71,14 @@ export function ThemePicker({ theme, set, system }: Appearance) {
     const button = trigger.current!;
     function place() {
       const pos = button.getBoundingClientRect();
-      const below =
-        innerHeight -
-        pos.bottom -
-        (matchMedia("(max-width: 950px)").matches ? 90 : 16);
+      const bar =
+        document.querySelector<HTMLElement>(".bottom")?.offsetHeight ?? 0;
+      const below = innerHeight - pos.bottom - bar - 12;
       menu.classList.toggle(
         "above",
-        below < menu.scrollHeight + 8 && pos.top > below,
+        below < menu.scrollHeight + 2 && pos.top > below,
       );
-      menu.style.maxHeight = Math.max(90, Math.max(pos.top - 16, below)) + "px";
+      menu.style.maxHeight = Math.max(60, Math.max(pos.top - 16, below)) + "px";
       const right = pos.right - menu.offsetWidth;
       menu.style.right = Math.min(0, right - 12) + "px";
     }
@@ -137,14 +136,16 @@ export function ThemePicker({ theme, set, system }: Appearance) {
         className="icon themeButton"
         data-choice={theme}
         aria-label="Appearance"
-        aria-description={"Selected: " + theme}
+        aria-description={
+          "Selected: " +
+          (theme === "system" ? "System (" + system + ")" : theme)
+        }
         aria-controls={open ? id : undefined}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => show(!open)}
       >
-        <Icon key={theme} size={18} aria-hidden />
-        <ChevronDown size={12} />
+        <Icon key={theme} size={20} aria-hidden />
       </button>
       {open && (
         <div
@@ -154,9 +155,6 @@ export function ThemePicker({ theme, set, system }: Appearance) {
           aria-label="Choose appearance"
           ref={panel}
         >
-          <span className="kicker" aria-hidden="true">
-            Appearance
-          </span>
           {options.map((value) => {
             const Glyph = modes[value],
               label = value[0].toUpperCase() + value.slice(1);
@@ -173,20 +171,9 @@ export function ThemePicker({ theme, set, system }: Appearance) {
                   close();
                 }}
               >
-                <span aria-hidden="true" className={"modeSample " + value}>
-                  <Glyph size={17} />
-                </span>
-                <span>
-                  {label}
-                  <small>
-                    {value === "system"
-                      ? "Device · " + system
-                      : value === "light"
-                        ? "Daylight palette"
-                        : "Night palette"}
-                  </small>
-                </span>
-                {theme === value && <Check size={17} />}
+                <Glyph size={18} aria-hidden />
+                <span>{label}</span>
+                {theme === value && <Check size={16} aria-hidden />}
               </button>
             );
           })}

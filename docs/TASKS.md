@@ -28,3 +28,6 @@
 | CRIC-16 | WEB-e8465729-e14f-4e41-8e7a-178fb6df8a59 • Senior frontend design engineer, typography and product surfaces | Integrated |
 | CRIC-16 | WEB-60c687cf-cca5-459c-8d96-b96bbd3efc15 • Motion and interaction engineer, transitions and accessibility | Integrated |
 | CRIC-16 | QA-b6e60fbe-5494-4144-91af-1e9d6b4b0fb3 • Independent visual and interaction QA | Material findings retested |
+| CRIC-16 | CTO-01 • Mobile alternatives, theme, overlay integration and private evidence | Local review |
+| CRIC-16 | WEB-8e4ca299-451c-4133-99f4-8c440d8eba55 • Mobile navigation geometry and frontend evaluation | Verified |
+| CRIC-16 | QA-15c2493f-d6d0-4634-9700-e8f0c0e95b5f • Independent comparative overlay and navigation review | Short viewport retested |
