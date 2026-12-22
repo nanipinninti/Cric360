@@ -8,3 +8,4 @@
 - CRIC-16 • Founder requested a working component studio and representative pages first so the interaction direction can be evaluated before wider adoption. Hold Stage B and later milestones for founder review.
 - CRIC-16 • Founder requested focused mobile evaluation before wider rollout. Retain a named three-choice appearance menu so signed-out visitors can restore System directly. Keep this candidate local until reviewed.
 - CRIC-18 • Stage A remains under founder review. Keep comparisons local. Use a nonmodal popover for brief updates and a separate scroll region in dialogs so long headings cannot hide keyboard focus. Require functional, visual, interaction and performance evidence for milestone review.
+- CRIC-19 • Founder authorized merging the current M1 candidate and moving into M2 Quick Cricket. This lifts the milestone hold so scoring work can start while outstanding validation stays visible.

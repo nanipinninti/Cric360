@@ -1,3 +1,7 @@
+# M1 merge requested • M2 authorized
+
+Founder requested integration of the full M1 web and API candidate through 7522926 and the start of M2 Quick Cricket. The five earlier PRs passed GitHub checks but omit the last five commits. Use one cumulative PR and a founder merge commit. Local attribution, secret and setup checks passed. Live Google sign-in, physical devices and assistive technology remain unverified. Start M2 on a separate feature branch and reconcile with main after merge.
+
 # M1.1 • Stage A candidate awaiting founder evaluation
 
 CRIC-18 match colors • Compared two palettes and scoped the update to fixture lists. Chrome checks covered both themes, all three filters and eight viewport widths. Checked the live badge contrast manually. Founder evaluation pending.

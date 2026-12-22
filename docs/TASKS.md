@@ -38,3 +38,5 @@
 | CRIC-18 | WEB-85fb0376-e300-4440-81a1-fb3c3cefd893 • Senior frontend engineer, control system | Integrated |
 | CRIC-18 | DESIGN-76c06e7a-c06e-42da-ab24-95cf1f81a9db • Visual designer, composition and independent critique | Integrated |
 | CRIC-18 | QA-e664e8c8-97b3-49f4-b94b-c8d92f6561d3 • Independent exploration and retest | Retested |
+| CRIC-19 | CEO-01 • Consolidate M1 for founder merge and coordinate M2 kickoff | Founder merge pending |
+| CRIC-20 | CTO-01 • M2 Quick Cricket, local web and API | Authorized |
