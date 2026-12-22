@@ -26,7 +26,11 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin || event.request.method !== "GET")
     return;
-  if (url.pathname === "/" && event.request.mode === "navigate") {
+  if (
+    event.request.mode === "navigate" &&
+    (url.pathname === "/" ||
+      /^\/(quick|card)(\/[a-f0-9-]{36})?\/?$/.test(url.pathname))
+  ) {
     event.respondWith(
       fetch(event.request).catch(async () =>
         (await caches.open(cacheName)).match("/"),

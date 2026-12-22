@@ -42,8 +42,14 @@ Use native date, file and ordinary select controls for platform input support. C
 
 ## Stage A component review
 
-Run `pnpm demo` and visit `/#showroom` on the demo origin. This lazy route is restricted to the local demo. Experiment with match filters, appearance, keyboard menus, gestures, field validation, photograph selection, feedback states and numeric typography. The studio holds examples in memory. Appearance persists across the site. Follow the Matchday link to the working app where account edits persist.
+Run `pnpm demo` and visit `/showroom` on the demo origin. This lazy route is restricted to the local demo. Experiment with match filters, appearance, keyboard menus, gestures, field validation, photograph selection, feedback states and numeric typography. The studio holds examples in memory. Appearance persists across the site. Follow the Matchday link to the working app where account edits persist.
 
 The component source is shared with the site. Use the role tokens in packages/design-tokens for type and palette. Keep control anatomy in ui.tsx and controls.css, and coordinate motion in motion.css and motion.tsx. Preserve accessible platform behavior for date and file controls. Select enhancements require base-select support and a fine pointer. Keep the ordinary select usable when either is absent.
 
 Recheck the studio in both themes at phone and desktop widths. Verify reduced motion, invalid inputs, repeated interactions and no mutation requests. Compare the account drawer and mobile sheet, the position of the first live result, and visibility of privacy and photograph controls. Keep real-browser captures and traces private. Review each remaining view separately after the founder accepts the direction.
+
+## Clean URL checks
+
+Open `/matches` directly, refresh and follow links with Back and Forward. Existing `/#home` bookmarks should become `/`. Copy a scorecard link and verify that it opens at `/card/<id>` in a signed-out window. Check that the previous `/#card/<id>` link reaches the same scorecard. For offline scoring, reload `/quick/<id>` after an online visit and confirm pending deliveries survive.
+
+The local server already serves the app shell for deep links. Any future host must serve it for application routes while keeping API and static file requests separate.

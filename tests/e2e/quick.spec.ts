@@ -4,12 +4,12 @@ import type { Match } from "../../packages/contracts/src/quick";
 
 async function createQuick(page: Page) {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/#signin");
+  await page.goto("/signin");
   await page.getByRole("button", { name: "Player", exact: true }).click();
   await expect(
     page.getByRole("button", { name: /Open account for/ }),
   ).toBeVisible();
-  await page.goto("/#quick");
+  await page.goto("/quick");
   const fields = {
     "Team A": "Comets",
     "Team B": "Ravens",
@@ -20,7 +20,7 @@ async function createQuick(page: Page) {
   for (const [label, text] of Object.entries(fields))
     await page.getByLabel(label, { exact: true }).fill(text);
   await page.getByRole("button", { name: "Create match", exact: true }).click();
-  await expect(page).toHaveURL(/#quick\/[a-f0-9-]+$/);
+  await expect(page).toHaveURL(/\/quick\/[a-f0-9-]+$/);
   const url = page.url(),
     id = url.split("/").at(-1)!;
   return { url, id };
@@ -32,6 +32,17 @@ test("guest match survives offline restart and publishes one corrected score to 
   baseURL,
 }) => {
   const { url, id } = await createQuick(page);
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        writeText: (url: string) => sessionStorage.setItem("copied", url),
+      },
+    });
+  });
+  await page.getByRole("button", { name: "Copy link" }).click();
+  expect(await page.evaluate(() => sessionStorage.getItem("copied"))).toBe(
+    new URL("/card/" + id, url).href,
+  );
   const context = page.context();
   const spectator = await browser.newContext({ baseURL });
   try {
@@ -42,6 +53,8 @@ test("guest match survives offline restart and publishes one corrected score to 
       return response.json();
     };
     await card.goto("/#card/" + id);
+    await expect(card).toHaveURL("/card/" + id);
+    await card.reload();
     await expect(card.getByText(/Comets/).first()).toBeVisible();
     await expect(
       card.getByRole("button", { name: "4", exact: true }),
@@ -193,12 +206,12 @@ test("creator invites a scorer through the public card and revokes write access"
   const context = await browser.newContext({ baseURL });
   try {
     const other = await context.newPage();
-    await other.goto("/#signin");
+    await other.goto("/signin");
     await button(other, "Other").click();
     await expect(
       other.getByRole("button", { name: /Open account for/ }),
     ).toBeVisible();
-    const card = "/#card/" + id;
+    const card = "/card/" + id;
     await other.goto(card);
     await button(other, "Join as scorer").click();
     await other.getByLabel("Scoring code").fill(code);

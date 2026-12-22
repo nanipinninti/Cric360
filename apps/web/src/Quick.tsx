@@ -1,3 +1,4 @@
+import { goTo } from "./routes";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -71,7 +72,7 @@ export function QuickSetup({ session }: { session: Session }) {
         session.csrf,
         last.current.key,
       );
-      location.hash = "quick/" + m.id;
+      goTo("quick/" + m.id);
     } catch (err) {
       fail(message(err));
     } finally {
@@ -238,7 +239,7 @@ export function QuickMatch({
   } = useQuickSync(id, session, card ? null : actor);
   const [dialog, open] = useState(""),
     [copy, copied] = useState(false);
-  const link = location.origin + location.pathname + "#card/" + id;
+  const link = location.origin + "/card/" + id;
   useEffect(() => {
     if (copy) {
       const t = setTimeout(() => copied(false), 2200);
@@ -282,7 +283,7 @@ export function QuickMatch({
   return (
     <>
       <div className="quickBar">
-        <a href={session?.user ? "#quick" : "#home"}>
+        <a href={session?.user ? "/quick" : "/"}>
           <ArrowLeft size={16} />
           {session?.user ? "My matches" : "Home"}
         </a>
@@ -302,7 +303,7 @@ export function QuickMatch({
           {stale || offline ? " · " + when : ""}
         </span>
         <div className="quickLinks">
-          {!card && <a href={"#card/" + id}>View scorecard</a>}
+          {!card && <a href={"/card/" + id}>View scorecard</a>}
           <button
             type="button"
             className="quickCopy"
@@ -320,7 +321,7 @@ export function QuickMatch({
             <span>{copy ? "Copied" : "Copy link"}</span>
           </button>
           {card && match.canScore && session?.user ? (
-            <a href={"#quick/" + id}>Score match</a>
+            <a href={"/quick/" + id}>Score match</a>
           ) : session?.user &&
             (match.owner || session.user.admin || !match.canScore) ? (
             <button type="button" onClick={() => open("access")}>
@@ -328,7 +329,7 @@ export function QuickMatch({
               {match.canScore ? "Scorer access" : "Join as scorer"}
             </button>
           ) : !session?.user && !offline ? (
-            <a href={"#quick/" + id}>Sign in to score</a>
+            <a href={"/quick/" + id}>Sign in to score</a>
           ) : null}
         </div>
       </div>
@@ -398,7 +399,7 @@ export function QuickMatch({
           close={() => open("")}
           refresh={() => {
             retry();
-            location.hash = "quick/" + id;
+            goTo("quick/" + id);
           }}
         />
       )}

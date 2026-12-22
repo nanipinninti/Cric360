@@ -1,3 +1,4 @@
+import { currentRoute, followLink, goTo } from "./routes";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Navigation, Preferences } from "./Shell";
@@ -24,7 +25,7 @@ import { usePageMotion } from "./motion";
 import { Skeleton } from "./ui";
 const Showroom = lazy(() => import("./Showroom"));
 function App() {
-  const [route, navigate] = useState(location.hash.slice(1) || "home");
+  const [route, navigate] = useState(currentRoute);
   const [session, setSession] = useState<Session>();
   const [me, setMe] = useState<Me>();
   const [revision, bump] = useState(0);
@@ -96,7 +97,7 @@ function App() {
       index = next;
       bypass.current = false;
       leave(null);
-      navigate(location.hash.slice(1) || "home");
+      navigate(currentRoute());
       notify("");
       fail("");
       window.scrollTo(0, 0);
@@ -129,7 +130,9 @@ function App() {
       setOffline(!navigator.onLine);
     }
     addEventListener("beforeunload", unload);
-    addEventListener("hashchange", change);
+    addEventListener("popstate", change);
+    addEventListener("cric:navigate", change);
+    document.addEventListener("click", followLink);
     addEventListener("online", network);
     addEventListener("offline", network);
     return () => {
@@ -137,7 +140,9 @@ function App() {
       removeEventListener("pageshow", restore);
       document.removeEventListener("visibilitychange", resume);
       removeEventListener("beforeunload", unload);
-      removeEventListener("hashchange", change);
+      removeEventListener("popstate", change);
+      removeEventListener("cric:navigate", change);
+      document.removeEventListener("click", followLink);
       removeEventListener("online", network);
       removeEventListener("offline", network);
     };
@@ -228,7 +233,7 @@ function App() {
         } catch {
           /* Session refresh still runs on tab focus. */
         }
-        if (path === "/logout" || !quickRoute) location.hash = "home";
+        if (path === "/logout" || !quickRoute) goTo("home");
       }
       notify(success);
       bump((v) => v + 1);

@@ -1,6 +1,6 @@
 # Quick Cricket local review
 
-Use the existing project prerequisites and run `pnpm demo`. Open [Quick match](http://localhost:5173/#quick) and choose Player. Use fictional display names. Team and player names, delivery history and corrections are visible to anyone with the scorecard link.
+Use the existing project prerequisites and run `pnpm demo`. Open [Quick match](http://localhost:5173/quick) and choose Player. Use fictional display names. Team and player names, delivery history and corrections are visible to anyone with the scorecard link.
 
 ## Acceptance journey
 

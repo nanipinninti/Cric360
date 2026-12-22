@@ -44,3 +44,4 @@
 | CRIC-20 | BE-13dee944-d3dd-46bf-a5c1-b88cbbe5906e • Match API and database | Integrated |
 | CRIC-20 | WEB-0aa18342-de28-4828-b6a3-4b9ba8727c35 • Quick match design, setup, scorer and scorecard | Integrated |
 | CRIC-20 | TEST-02af7569-e0ca-4e6a-84cc-85126ca7ff5d • Independent API, engine and browser regression review | Verified |
+| CRIC-21 | CEO-01 • Clean website paths, legacy links and offline route verification | Local review |

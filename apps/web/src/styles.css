@@ -868,7 +868,7 @@ form .notice {
     outline-offset: -4px;
     border-radius: 10px;
   }
-  .bottom a[href="#tournaments"] {
+  .bottom a[href="/tournaments"] {
     flex: 1.45;
   }
   .bottom [aria-current] {

@@ -373,11 +373,11 @@ export function Dashboard({
             {label}
           </button>
         ))}
-        <a href="#guests">
+        <a href="/guests">
           <Contact size={16} />
           Guests
         </a>
-        <a href="#settings">
+        <a href="/settings">
           <Settings size={16} />
           Settings
         </a>

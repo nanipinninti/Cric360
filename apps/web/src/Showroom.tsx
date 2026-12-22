@@ -77,7 +77,7 @@ export default function Showroom({ appearance }: { appearance: Appearance }) {
     <div className="studio">
       <header className="mast">
         <div className="bar">
-          <a href="#home">
+          <a href="/">
             <Brand />
           </a>
           <span className="studioTag">Studio</span>
@@ -103,7 +103,7 @@ export default function Showroom({ appearance }: { appearance: Appearance }) {
               Try the controls with sample data. Only appearance is remembered.
             </p>
           </div>
-          <a className="btn secondary" href="#home">
+          <a className="btn secondary" href="/">
             <ArrowLeft size={16} /> Matchday
           </a>
         </div>

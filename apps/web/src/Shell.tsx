@@ -1,3 +1,4 @@
+import { routePath } from "./routes";
 import { useEffect, useState } from "react";
 import {
   ArrowRight,
@@ -73,14 +74,14 @@ export function Navigation({
     <>
       <header className="mast">
         <div className="bar">
-          <a href="#home" aria-label="Cric360">
+          <a href="/" aria-label="Cric360">
             <Brand />
           </a>
           <nav aria-label="Primary">
             {routes.map(([path, label]) => (
               <a
                 key={path}
-                href={"#" + path}
+                href={routePath(path)}
                 aria-current={route === path ? "page" : undefined}
               >
                 {label}
@@ -88,7 +89,7 @@ export function Navigation({
             ))}
           </nav>
           <div className="tools">
-            <a className="icon find" aria-label="Search" href="#search">
+            <a className="icon find" aria-label="Search" href="/search">
               <Search size={20} />
             </a>
             <Notifications key={route + user?.id}>
@@ -123,7 +124,7 @@ export function Navigation({
                 <div className="logout">{route !== "account" && signout}</div>
               </>
             ) : offlineDraft ? null : (
-              <a className="signin" href="#signin">
+              <a className="signin" href="/signin">
                 <span>
                   Sign in
                   <ArrowRight aria-hidden size={16} strokeWidth={2} />
@@ -137,7 +138,7 @@ export function Navigation({
         {routes.slice(0, 3).map(([path, label, Icon]) => (
           <a
             key={path}
-            href={"#" + path}
+            href={routePath(path)}
             aria-current={route === path ? "page" : undefined}
           >
             <Icon size={20} />

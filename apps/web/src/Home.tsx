@@ -384,11 +384,11 @@ function Demo({ page, me, session }: Props & { page: string }) {
           </div>
           {name && (page === "home" || page === "matches") && (
             <div className="quickEntry">
-              <a href="#quick">
+              <a href="/quick">
                 Quick match <ChevronRight size={16} />
               </a>
               {page === "home" && (
-                <a href="#profile">
+                <a href="/profile">
                   Player profile <ChevronRight size={16} />
                 </a>
               )}
@@ -527,7 +527,7 @@ export function Home({ session, me, route = "home" }: Props) {
             {headings[route] || (session.user ? "Your matchday" : "Cric360")}
           </h1>
           {session.user && (
-            <a className="btn primary" href="#quick">
+            <a className="btn primary" href="/quick">
               Quick match
             </a>
           )}
@@ -536,7 +536,7 @@ export function Home({ session, me, route = "home" }: Props) {
               <Trophy size={32} />
               <h2>{empty[0]}</h2>
               <p>{empty[1]}</p>
-              <a href={session.user ? "#profile" : "#signin"}>
+              <a href={session.user ? "/profile" : "/signin"}>
                 {session.user
                   ? "Your player profile"
                   : "Sign in to get started"}
@@ -546,7 +546,7 @@ export function Home({ session, me, route = "home" }: Props) {
               <h2>Your events</h2>
               {managed.length ? (
                 managed.map((e) => (
-                  <a className="cr-line" key={e.id} href={"#guests/" + e.id}>
+                  <a className="cr-line" key={e.id} href={"/guests/" + e.id}>
                     {e.name}
                     <ChevronRight size={16} />
                   </a>

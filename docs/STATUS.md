@@ -1,3 +1,7 @@
+# M2 • Clean URLs available locally
+
+CRIC-21 • Website navigation and scorecard sharing use clean paths. Existing app bookmarks are converted on opening. Lint, build and all 22 Chrome journeys passed, including Back and Forward, draft protection, legacy scorecards, copied links and offline scoring recovery. Checked the local demo on port 5173. Review Quick Cricket at /quick next. Other browser engines and future hosting rewrites remain unverified.
+
 # M2 • Quick Cricket local review
 
 CRIC-20 • Founder merged PR #9. The feature branch fast-forwarded from 6c7f13c to 5dfc285 before integration. The first [local match journey](QUICK-CRICKET.md) covers guest teams, scoring, code-based assignment, correction history, offline recovery and an anonymous scorecard. PostgreSQL constraints, 13 integration cases and 21 Chrome journeys passed, including conflict handling and permission revocation. A separate restart check recovered a pending score after closing Chrome and verified one accepted delivery after reconnect. Remaining work includes more local rules, reusable squads and broader device verification. M1 live Google authentication, physical devices and screen readers remain unverified.

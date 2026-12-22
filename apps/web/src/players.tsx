@@ -465,7 +465,7 @@ export function Editor({
         detail={profile?.name || "Only your name is required."}
       />
       {profile && (
-        <a className="photoShortcut" href="#photo">
+        <a className="photoShortcut" href="/photo">
           <Avatar photo={profile} />
           <span>
             Player photo
