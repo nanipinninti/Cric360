@@ -120,7 +120,10 @@ test("desktop tournament hover keeps titles legible and fixture presses keep row
     );
     await expect(title).toHaveCSS("color", "rgb(255, 255, 255)");
     const row = page.locator(".cr-matches .cr-line").first();
+    const status = row.locator(".cr-status");
+    const color = await status.evaluate((el) => getComputedStyle(el).color);
     await row.hover();
+    await expect(status).toHaveCSS("color", color);
     const before = await row.boundingBox();
     await page.mouse.down();
     await expect(row).toHaveCSS("transform", "none");

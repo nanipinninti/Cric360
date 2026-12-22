@@ -75,6 +75,7 @@ test("home, themes, responsive profile creation, private photo, session recovery
   await expect(page.locator("h1")).toContainText("Ari Test");
   await button(page, "More").click();
   await button(page, "Sign out").click();
+  await expect(page.getByRole("dialog")).toBeHidden();
   await expect(
     page.getByRole("link", { name: "Sign in", exact: true }),
   ).toBeVisible();

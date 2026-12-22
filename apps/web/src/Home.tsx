@@ -294,7 +294,7 @@ function Matches({ open, initial }: { open: Open; initial: Tab }) {
     });
   }
   return (
-    <section className="cr-matches">
+    <section className="cr-matches" data-filter={tab}>
       <div className="cr-switch">
         <h2>Matches</h2>
         <div role="group" aria-label="Filter matches" onKeyDown={moveChoice}>

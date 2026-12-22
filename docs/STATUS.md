@@ -1,5 +1,7 @@
 # M1.1 • Stage A candidate awaiting founder evaluation
 
+CRIC-18 match colors • Compared two palettes and scoped the update to fixture lists. Chrome checks covered both themes, all three filters and eight viewport widths. Checked the live badge contrast manually. Founder evaluation pending.
+
 CRIC-18 follow-up • Refined the header sign-in link in both themes with a 44px target. Removed the route-wide focus outline. Local Chrome checks covered keyboard navigation between Teams, Matches and Tournaments, visible search focus, sign-in by keyboard and emulated touch, and widths from 320 to 1440px. Founder review pending.
 
 CRIC-18 • Retained fd1e3df and inspected the running web experience. Reworked action groups, notifications, scrollable overlays and score alignment. Added player draft protection and corrected cancelled history navigation. Independent Chrome retests covered failure recovery, short-screen focus and the 320px toolbar with enlarged text. Local browser journeys, selected accessibility scans, type checks and the two-theme inventory across eight widths passed. Paired recordings and comparison notes remain private. Physical devices, assistive technology and other browser engines remain unverified. Founder review is next. No publication, merge or further rollout.

@@ -274,11 +274,29 @@
 }
 .cr-matches {
   margin-top: 26px;
+  --match-heading: #112749;
+  --match-team: #203959;
+  --match-meta: #506580;
+  --match-time: #00696e;
+  --match-live: #b51d48;
+  --match-result: #354c78;
+  --match-selected: #155abe;
+  color: var(--match-heading);
+}
+[data-theme="dark"] .cr-matches {
+  --match-heading: #f2f7ff;
+  --match-team: #d7e6fc;
+  --match-meta: #a4b9d3;
+  --match-time: #66decf;
+  --match-live: #ff91aa;
+  --match-result: #b6cafa;
+  --match-selected: #81c6ff;
 }
 .cr-side .cr-matches {
   margin-top: 0;
 }
 .cr-switch {
+  --accent: var(--match-selected);
   justify-content: space-between;
   align-items: center;
   gap: 12px;
@@ -296,7 +314,7 @@
   justify-content: center;
   align-items: center;
   gap: 5px;
-  color: var(--dim);
+  color: var(--match-meta);
   font-weight: 600;
   font-size: 0.9rem;
   flex: 1 auto;
@@ -626,7 +644,7 @@
 }
 .cricket .cr-matches h3 {
   font-size: var(--caption);
-  color: var(--dim);
+  color: var(--match-meta);
   margin: 14px 0 4px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -640,7 +658,7 @@
 .cr-versus {
   font-size: 0.8rem;
   font-weight: 500;
-  color: var(--dim);
+  color: var(--match-meta);
 }
 .cr-line > .cr-status {
   font-weight: 650;
@@ -820,13 +838,23 @@
 }
 .cr-fixture small {
   font: var(--type-caption);
-  font-weight: 480;
-  color: var(--dim);
+  font-weight: 530;
+  color: var(--match-meta);
 }
 .cricket .cr-matches .cr-line {
+  color: var(--match-team);
   padding: 11px 10px;
   border-radius: 10px;
   font-weight: 550;
+}
+.cr-matches[data-filter="Upcoming"] .cr-status {
+  color: var(--match-time);
+}
+.cr-matches[data-filter="Live"] .cr-status {
+  color: var(--match-live);
+}
+.cr-matches[data-filter="Results"] .cr-status {
+  color: var(--match-result);
 }
 .cr-matches .cr-status {
   font-size: 0.925rem;
@@ -840,8 +868,8 @@
   min-width: 18px;
   height: 18px;
   border-radius: 6px;
-  color: var(--danger);
-  background: color-mix(in srgb, var(--danger) 10%, var(--surface));
+  color: var(--match-live);
+  background: color-mix(in srgb, var(--match-live) 8%, var(--surface));
 }
 
 .cr-standing {
@@ -870,8 +898,14 @@
   .cricket .cr-line:hover {
     background-color: var(--soft);
   }
-  .cricket .cr-line:hover > svg,
-  .cricket .cr-line:hover .cr-status {
+  .cr-matches .cr-line:hover {
+    background-color: color-mix(
+      in srgb,
+      var(--match-selected) 6%,
+      var(--surface)
+    );
+  }
+  .cricket .cr-line:hover > svg {
     color: var(--accent);
   }
   .cricket .cr-tournament:hover > svg:last-child {
@@ -897,7 +931,6 @@
   border-radius: 9px 9px 0 0;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .cr-status,
   .cr-tournament > svg:last-child {
     transition:
       color 140ms,
