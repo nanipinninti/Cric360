@@ -215,6 +215,13 @@ test("reordering, renaming and undo preserve captain and bench, later squad edit
   await expect(page.getByText("Synced", { exact: true })).toBeVisible();
   await page.goto("/quick");
   await reuse.selectOption(team);
+  await a.player(1).fill("Draft captain");
+  await reuse.selectOption(team);
+  await button("Keep editing").click();
+  await expect(a.player(1)).toHaveValue("Draft captain");
+  await reuse.selectOption(team);
+  await button("Load squad").click();
+  await expect(a.player(1)).toHaveValue("Sky, Jr.");
   await a.player(1).fill("New captain");
   await button("Update squad A").click();
   await expect(page.getByText("Full squad saved privately")).toBeVisible();

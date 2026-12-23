@@ -8,7 +8,7 @@ import {
 import { validateTeam, type Team } from "../../../packages/contracts/src/quick";
 import { PlayerEditor, type PlayerEditorHandle } from "./PlayerEditor";
 import { api } from "./model";
-import { Button, Field, Notice } from "./ui";
+import { Actions, Button, Dialog, Field, Notice } from "./ui";
 
 export function useSquads() {
   const [pending, setPending] = useState(0);
@@ -58,6 +58,8 @@ export const Roster = forwardRef<
     csrf: string;
   }
 >(function Roster({ side, squads, csrf }, ref) {
+  const [replacement, askToReplace] = useState<Team>();
+  const [dirty, setDirty] = useState(false);
   const [name, rename] = useState("");
   const [source, setSource] = useState<{ team?: Team; version: number }>({
     version: 0,
@@ -85,8 +87,14 @@ export const Roster = forwardRef<
     fail("");
   }
   const existing = squads.teams.some((t) => t.name === name.trim());
-  function load(team?: Team) {
-    rename(team?.name ?? "");
+  function edit() {
+    setDirty(true);
+    clear();
+  }
+  function load(team: Team) {
+    askToReplace(undefined);
+    setDirty(false);
+    rename(team.name);
     setSource((old) => ({ team, version: old.version + 1 }));
     clear();
   }
@@ -112,6 +120,11 @@ export const Roster = forwardRef<
     try {
       validateTeam(team);
       squads.update(await api<Team>("/quick-squads", "PUT", team, csrf));
+      // Benching is specific to the match and never saved with the squad.
+      setDirty(
+        container.current?.querySelectorAll('input[name="playing' + side + '"]')
+          .length !== players.length,
+      );
       confirm(true);
     } catch (e) {
       fail(
@@ -125,7 +138,7 @@ export const Roster = forwardRef<
     }
   }
   return (
-    <div ref={container} className="qc-roster" onChange={clear}>
+    <div ref={container} className="qc-roster">
       <Field label={"Team " + side}>
         <input
           ref={teamName}
@@ -135,7 +148,10 @@ export const Roster = forwardRef<
           placeholder={side === "A" ? "e.g. Harbor XI" : "e.g. Ridge CC"}
           value={name}
           disabled={busy}
-          onChange={(e) => rename(e.target.value)}
+          onChange={(e) => {
+            rename(e.target.value);
+            edit();
+          }}
         />
       </Field>
 
@@ -143,9 +159,12 @@ export const Roster = forwardRef<
         <select
           value=""
           disabled={busy || !squads.teams.length}
-          onChange={(e) =>
-            load(squads.teams.find((t) => t.name === e.target.value))
-          }
+          onChange={(e) => {
+            const team = squads.teams.find((t) => t.name === e.target.value);
+            if (!team) return;
+            if (dirty) askToReplace(team);
+            else load(team);
+          }}
         >
           <option value="" disabled>
             {squads.loading
@@ -161,13 +180,36 @@ export const Roster = forwardRef<
           ))}
         </select>
       </Field>
+      {replacement && (
+        <Dialog
+          title={"Replace Team " + side + "?"}
+          onClose={() => askToReplace(undefined)}
+        >
+          <p>
+            Loading {replacement.name} will replace the current batting order,
+            captain and bench. Unsaved changes will be lost.
+          </p>
+          <Actions>
+            <Button type="button" onClick={() => askToReplace(undefined)}>
+              Keep editing
+            </Button>
+            <Button
+              type="button"
+              tone="primary"
+              onClick={() => load(replacement)}
+            >
+              Load squad
+            </Button>
+          </Actions>
+        </Dialog>
+      )}
       <PlayerEditor
         ref={editor}
         key={source.version}
         initial={source.team}
         side={side}
         disabled={busy}
-        onChange={clear}
+        onChange={edit}
       />
       <Button
         type="button"
