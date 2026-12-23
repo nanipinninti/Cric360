@@ -72,3 +72,8 @@
 | CRIC-26 | TEST-8c3a9e72-abae-405e-800b-8c5a1cb13910 • Independent API, race and browser regression tests | Retested |
 | CRIC-26 | QA-31385200-66a1-4c62-aa74-b8d57a9b86f5 • Independent signed-in and anonymous verification | Retested |
 | CRIC-26 | DESIGN-c058d064-0823-42fc-9c7c-7b61414728dc • Independent visual and interaction checks | Retested |
+| CRIC-27 | CTO-01 • Require one shared editor, preserved lineups, visible validation, private comparison recordings and independent candidate retest | Founder review pending |
+| CRIC-27 | WEB-cbd21130-e6e8-4106-bbcb-36b72fc2fbc4 • Individual player editor, squad integration and row interactions | Implemented |
+| CRIC-27 | TEST-94ad6a3f-6f84-43fd-986d-4e29060c3c7f • Visible-control journeys, order and assignment regressions | Retested |
+| CRIC-27 | DESIGN-65b0f416-954e-44d8-af7e-38ae7a302b40 • Independent page and interaction review in both themes | Retested |
+| CRIC-27 | QA-2ed67eda-15f3-4cca-873e-f18938d29462 • Independent roster and persistence exploration | Retested |

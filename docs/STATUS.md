@@ -1,3 +1,11 @@
+# M2 and M3 • Individual player entry
+
+CRIC-27 • Local candidate 9c12411 on 75e95cf. Quick setup, saved squads and tournament team registration use numbered player controls. Keep punctuation within names, retain captain and bench choices during edits and present the submitted order to the organizer. Confirm before replacing edited squads. A closed event keeps an in-page registration draft for reopening. The original API and schema remain unchanged.
+
+Checks • Lint, 38 integration cases and 38 Chrome journeys passed. Testing independently exercised 19 M2 and M3 journeys on acc90ef, repeated four squad journeys on 2d9b1ea and verified composition on 9c12411. QA verified registration recovery, historical lineups and photo permission changes on acc90ef, then confirmed replacement and cancellation on 2d9b1ea. Design reviewed both themes across six widths, retested replacement and verified final compact toolbar and guest copy fixes on 464a75d. Chrome played eight private comparison recordings. Four targeted axe scans of open player actions in both themes found no tagged violations. Fourteen local Enter key events took 10–43 ms to the second animation callback at 390px. This sample does not establish hardware performance.
+
+Limits • Undo covers the last removal while capacity remains. Unsubmitted registration data survives an in-page refresh only while the form stays mounted. Bench selection belongs to the current match. Physical devices, native input methods, screen readers, other browser engines and real Google login remain unverified. Competition rules below remain proposals. Next action is founder review of these local changes. M3 remains pending. No publication or M4.
+
 # M3 • Local tournament review pending
 
 CRIC-26 • Candidate e557478 on the founder-authorized M2 stack. An organizer or admin can publish an event to the local directory, share an account-free registration link, review individual and team entries, and manage an approved guest’s private photo. An approved team enters the fixture picker. Manual fixtures feed Quick Cricket scoring, public scorecards and stage standings. Current organizer authority controls fixture management. Revoking that role removes creator access. The local migration is additive. M3 rollback and reapplication were exercised on a disposable database.
