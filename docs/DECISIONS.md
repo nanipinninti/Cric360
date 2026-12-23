@@ -11,3 +11,4 @@
 - CRIC-19 • Founder authorized merging the current M1 candidate and moving into M2 Quick Cricket. This lifts the milestone hold so scoring work can start while outstanding validation stays visible.
 - CRIC-20 • Founder explicitly authorized M2 Quick Cricket and the additive local demo migration. Keep setup and scoring local. Invitation duration, conflict resolution and playing-rule defaults are implementation choices pending review.
 - CRIC-21 • Founder requested clean URLs before further M2 work. Use browser paths for navigation and sharing. Keep old application bookmarks working so previously shared scorecards still open.
+- CRIC-23 • Founder requested ongoing independent journey and UI reviews. Repeat each material finding against the candidate before handoff and separate functionality, visual, interaction and performance evidence. Acceptance remains with the founder.

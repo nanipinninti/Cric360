@@ -1,3 +1,11 @@
+# M2 • Quick Cricket corrections awaiting founder review
+
+CRIC-23 • Local candidate 14df300 on cfd036b. Winning penalties reject subsequent runs, including invalid target corrections. Previously stored entries remain auditable and invalid offline drafts pause for review. A dismissal at the innings limit no longer introduces an unused batter. Setup stays in place as saved matches load. Both scores precede the final tables.
+
+Testing verified four targeted Chrome regressions independently. QA repeated nine scenarios through 18 reloaded scorer and spectator views. Design checked 48 views on ae426d8 and retested touch, offline clearance, copy feedback, failed creation and long names on 14df300. CTO verified a full offline Chrome restart and exactly one stored delivery after reconnect. On 320 × 568 the wicket key cleared navigation by 6.8 CSS pixels with short names. Four targeted axe checks reported no violations. Eleven emulated scoring taps measured 28–32 ms from click to second animation callback. No physical device, screen reader or comparative frame profile was verified.
+
+Final checks • Lint, 17 integration tests including 11 Quick Cricket cases, and 29 Chrome journeys including 10 Quick Cricket cases passed. Keep M1 live Google verification open. Founder decision needed on ordinary runs beyond the winning run and how to represent overthrows separately from boundaries. CTO to resolve that rule before recommending acceptance. No milestone change.
+
 # M2 • Independent review, acceptance pending
 
 CRIC-22 • Reviewed 2e309b9. All 13 integration tests and 22 baseline Chrome journeys passed, including three Quick Cricket journeys. The expanded six Quick Cricket journeys passed separately with disposable fixtures. Checks included a lost response, revoked offline scorer, corrected target and individual figures, and dialog focus in both themes across six widths. QA reproduced excessive runs after a winning penalty and inaccurate unused batter status on a final-ball dismissal. Design identified compact copy feedback, final score hierarchy and setup layout issues. CTO to fix and coordinate independent retesting per WEB-REVIEW.md. Physical touch, screen readers and full browser restart were not independently verified in this pass.

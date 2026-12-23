@@ -49,3 +49,13 @@
 | CRIC-22 | TEST-9ba62cf6-a1e3-41ad-9b1f-04d00257ec69 • Exercise end-to-end match and recovery with independent results | Reviewed |
 | CRIC-22 | DESIGN-1087db67-0aba-421f-87c7-19e19e6aacfe • Inspect rendered M2 interactions and responsive layouts | Reviewed |
 | CRIC-22 | QA-3a9792a8-cded-496d-830c-e55d516d1092 • Check scoring independently and reproduce edge cases | Reviewed |
+| CRIC-23 | CTO-01 • Scoring and mobile fixes, integration, evidence and review gate | Founder review pending |
+| CRIC-23 | TEST-e890cedd-840d-49c5-a12c-8e20345e0774 • Independent regression design and persisted journeys | Interrupted |
+| CRIC-23 | QA-8b29fb5e-5f77-423a-9c0c-4a8f1f3c4bfe • Boundary, permission and recovery exploration | Interrupted |
+| CRIC-23 | DESIGN-45e4bd81-fcbb-4405-8c12-39a4d1ce3046 • Independent signed-in visual and interaction critique | Interrupted |
+| CRIC-23 | TEST-e9117404-639c-489f-98a0-e5417be58696 • Independent regression design and persisted journeys | Baseline reviewed |
+| CRIC-23 | QA-40b8c10b-a5dd-403f-8df8-e0f50f9ce454 • Boundary, permission and recovery exploration | Baseline reviewed |
+| CRIC-23 | DESIGN-5c2431e3-f526-43b4-93d9-bd19a728e114 • Independent signed-in visual and interaction critique | Baseline reviewed |
+| CRIC-23 | TEST-818c3d60-0122-46f0-8132-d8a62c72c869 • Independent candidate suite and signed-in retest after restart | Retested |
+| CRIC-23 | QA-007c34d0-f4ed-4f49-a0f9-b3ba0235eda6 • Independent signed-in candidate exploration after restart | Retested |
+| CRIC-23 | DESIGN-dfc1a075-3ccd-4148-9e06-4560224f193f • Independent candidate visual and interaction retest after restart | Retested |
