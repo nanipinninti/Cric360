@@ -355,7 +355,18 @@ export function MatchView({ match, score, record }: CardProps) {
       : field.players.findIndex((_, i) => eligible(i))
     : current.bowler;
   const change = (index: number, ball: Ball, title: string) =>
-    open({ index, ball, title, revision: match.changes.length });
+    open({
+      index,
+      ball:
+        index === score.adjusted
+          ? match.changes
+              .slice()
+              .reverse()
+              .find((c) => c.index === index)!.ball
+          : ball,
+      title,
+      revision: match.changes.length,
+    });
   const submit = (runs: number, extra: Ball["extra"] = "none") =>
     record?.(score.balls.length, { runs, extra, bowler, wicket: "none" });
   const special = (title: string, wicket: Ball["wicket"] = "none") =>
@@ -383,7 +394,11 @@ export function MatchView({ match, score, record }: CardProps) {
       />
       <div className={canWrite ? "qc-grid qc-play" : "qc-play"}>
         <div>
-          <div className="qc-board" aria-live="polite" aria-atomic="true">
+          <div
+            className={end ? "qc-board qc-final" : "qc-board"}
+            aria-live="polite"
+            aria-atomic="true"
+          >
             <div className="qc-kicker">
               {end ? "Final" : inn ? "Second innings" : "First innings"} ·{" "}
               {setup.overs} {setup.overs === 1 ? "over" : "overs"}
@@ -391,6 +406,15 @@ export function MatchView({ match, score, record }: CardProps) {
                 <strong className="qc-free">Free hit</strong>
               )}
             </div>
+            {end && (
+              <div className="qc-opener">
+                <strong>{setup.teams[0].name}</strong>
+                <b>
+                  {score.innings[0].runs}/{score.innings[0].wickets}
+                </b>
+                <span>{overs(score.innings[0].legal)} ov</span>
+              </div>
+            )}
             <div className="qc-score">
               <strong>{team.name}</strong>
               <b>
@@ -434,7 +458,13 @@ export function MatchView({ match, score, record }: CardProps) {
           )}
         </div>
         {canWrite && (
-          <div className="qc-pad">
+          <div
+            className="qc-pad"
+            onFocusCapture={(event) => {
+              if (event.target.matches(":focus-visible"))
+                event.target.scrollIntoView({ block: "nearest" });
+            }}
+          >
             <Field label="Bowler">
               <select
                 value={bowler}
@@ -451,15 +481,21 @@ export function MatchView({ match, score, record }: CardProps) {
               </select>
             </Field>
             <div className="qc-keys">
-              {[0, 1, 2, 3, 4, 6].map((n) => (
+              {[0, 1, 2, 3, 4, 5, 6].map((n) => (
                 <Button
                   key={n}
-                  className={n >= 4 ? "qc-boundary" : ""}
+                  className={n === 4 || n === 6 ? "qc-boundary" : ""}
                   onClick={() => submit(n)}
                 >
                   {n}
                 </Button>
               ))}
+              <Button
+                aria-label="More extras"
+                onClick={() => special("More extras")}
+              >
+                Extras
+              </Button>
               <Button onClick={() => submit(0, "wide")}>Wide</Button>
               <Button onClick={() => submit(0, "noBall")}>No-ball</Button>
               <Button
@@ -472,9 +508,6 @@ export function MatchView({ match, score, record }: CardProps) {
               </Button>
             </div>
             <div className="qc-tools">
-              <Button tone="quiet" onClick={() => submit(5)}>
-                5
-              </Button>
               <Button
                 tone="quiet"
                 disabled={last < 0}
@@ -482,9 +515,6 @@ export function MatchView({ match, score, record }: CardProps) {
               >
                 <Pencil size={15} aria-hidden /> Edit last
                 {last >= 0 ? " · " + token(score.balls[last]) : ""}
-              </Button>
-              <Button tone="quiet" onClick={() => special("More extras")}>
-                More extras
               </Button>
             </div>
           </div>

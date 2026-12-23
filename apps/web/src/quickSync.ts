@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   score,
+  readScore,
   type Match,
   type Ball,
 } from "../../../packages/contracts/src/quick";
@@ -24,7 +25,7 @@ export function lastScorer() {
 }
 type Journal = { match: Match; ack: number; seen: number };
 function checkMatch(m: Match) {
-  score(m.setup, m.changes);
+  readScore(m.setup, m.changes);
   return m;
 }
 function read(key: string): Journal | undefined {

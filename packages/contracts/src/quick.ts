@@ -43,7 +43,12 @@ export type Innings = {
   bowler: number;
   start: number;
 };
-export type Score = { innings: Innings[]; result: string; balls: Ball[] };
+export type Score = {
+  innings: Innings[];
+  result: string;
+  balls: Ball[];
+  adjusted?: number;
+};
 
 // The server and the offline scorer use the same rules. Never accept totals from a client.
 function check(ok: unknown, message: string): asserts ok {
@@ -189,7 +194,8 @@ function play(s: Setup, i: Innings, b: Ball, firstInOver: boolean) {
     if (wicket !== "runOut") bowling.wickets++;
     i.wickets++;
     const next = i.wickets + 1;
-    if (next < i.batters.length) i.striker = next;
+    if (i.legal === 6 * s.overs) i.striker = -1;
+    else if (next < i.batters.length) i.striker = next;
     else if (s.lastMan) {
       i.striker = i.partner;
       i.partner = -1;
@@ -203,6 +209,16 @@ function play(s: Setup, i: Innings, b: Ball, firstInOver: boolean) {
 }
 
 export function score(s: Setup, changes: Change[]): Score {
+  return calculate(s, changes, false);
+}
+
+// Older journals may include runs after a winning penalty. Keep the original
+// changes available for audit and correction, but show only the valid score.
+export function readScore(s: Setup, changes: Change[]): Score {
+  return calculate(s, changes, true);
+}
+
+function calculate(s: Setup, changes: Change[], historical: boolean): Score {
   validate(s);
   check(Array.isArray(changes), "Invalid delivery history.");
   const balls: Ball[] = [];
@@ -229,33 +245,47 @@ export function score(s: Setup, changes: Change[]): Score {
     );
     if (index < balls.length) {
       // Keep previously recorded balls attached to the same batting side.
-      const before = replay(s, balls).innings[1]?.start ?? balls.length;
+      const before = replay(s, balls, true).innings[1]?.start ?? balls.length;
       balls[index] = ball;
-      const after = replay(s, balls).innings[1]?.start ?? balls.length;
+      const after = replay(s, balls, true).innings[1]?.start ?? balls.length;
       check(
         before === after,
         "This correction would move recorded deliveries between innings.",
       );
     } else balls.push(ball);
   }
-  return replay(s, balls);
+  return replay(s, balls, historical);
 }
-function replay(s: Setup, balls: Ball[]): Score {
+function replay(s: Setup, balls: Ball[], historical: boolean): Score {
   const state: Score = { innings: [innings(s, 0, 0)], result: "", balls };
   let opening = true;
-  for (const [index, ball] of balls.entries()) {
+  for (const [index, delivery] of balls.entries()) {
+    let ball = delivery;
     check(
       !state.result,
       "Correction would leave deliveries after the match ended.",
     );
     const i = state.innings.at(-1)!;
-    if (state.innings.length === 2 && ball.wicket !== "none") {
+    if (state.innings.length === 2) {
       const penalty =
         ball.extra === "wide" ? s.wide : ball.extra === "noBall" ? s.noBall : 0;
-      check(
-        i.runs + penalty <= state.innings[0].runs,
-        "The penalty wins the match before this wicket.",
-      );
+      if (i.runs + penalty > state.innings[0].runs) {
+        check(
+          ball.wicket === "none",
+          "The penalty wins the match before this wicket.",
+        );
+        if (ball.runs) {
+          check(
+            historical,
+            "The penalty wins the match on delivery " +
+              (index + 1) +
+              ". Set its additional runs to zero.",
+          );
+          state.adjusted = index;
+          state.balls = balls.slice();
+          state.balls[index] = ball = { ...ball, runs: 0 };
+        }
+      }
     }
     play(s, i, ball, opening);
     opening =

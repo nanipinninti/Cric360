@@ -9,7 +9,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import {
-  score,
+  readScore,
   type Match,
   type Setup,
 } from "../../../packages/contracts/src/quick";
@@ -34,7 +34,7 @@ function message(err: unknown) {
     : (err as Error).message;
 }
 function total(match: Match) {
-  const s = score(match.setup, match.changes);
+  const s = readScore(match.setup, match.changes);
   return s.result || s.innings.map((i) => i.runs + "/" + i.wickets).join(" · ");
 }
 export function QuickSetup({ session }: { session: Session }) {
@@ -83,8 +83,9 @@ export function QuickSetup({ session }: { session: Session }) {
   return (
     <>
       {error && <Notice tone="error">{error}</Notice>}
+      <SetupView submit={submit} busy={busy} />
       {list.length > 0 && (
-        <details className="quickRecent" open={list.length <= 3}>
+        <details className="quickRecent">
           <summary>My matches · {list.length}</summary>
           {list.map((m) => (
             <LinkRow
@@ -96,7 +97,6 @@ export function QuickSetup({ session }: { session: Session }) {
           ))}
         </details>
       )}
-      <SetupView submit={submit} busy={busy} />
     </>
   );
 }
@@ -260,7 +260,7 @@ export function QuickMatch({
       <Skeleton label="Opening match…" />
     );
   const { match } = journal;
-  const computed = score(match.setup, match.changes);
+  const computed = readScore(match.setup, match.changes);
   const editable =
     !card && match.canScore && !!actor && !conflict && !storageError;
   const status = conflict
@@ -307,6 +307,8 @@ export function QuickMatch({
           <button
             type="button"
             className="quickCopy"
+            data-copied={copy}
+            title={copy ? "Copied" : "Copy link"}
             aria-label={copy ? "Copied" : "Copy link"}
             onClick={async () => {
               try {
@@ -321,7 +323,9 @@ export function QuickMatch({
             <span>{copy ? "Copied" : "Copy link"}</span>
           </button>
           {card && match.canScore && session?.user ? (
-            <a href={"/quick/" + id}>Score match</a>
+            <a href={"/quick/" + id}>
+              {computed.result ? "Correct score" : "Score match"}
+            </a>
           ) : session?.user &&
             (match.owner || session.user.admin || !match.canScore) ? (
             <button type="button" onClick={() => open("access")}>
@@ -329,10 +333,22 @@ export function QuickMatch({
               {match.canScore ? "Scorer access" : "Join as scorer"}
             </button>
           ) : !session?.user && !offline ? (
-            <a href={"/quick/" + id}>Sign in to score</a>
+            <a href={"/quick/" + id}>
+              {computed.result ? "Sign in for corrections" : "Sign in to score"}
+            </a>
           ) : null}
         </div>
       </div>
+      <span role="status" className="quickFeedback">
+        {copy && "Link copied"}
+      </span>
+      {computed.adjusted !== undefined && (
+        <Notice>
+          Delivery {computed.adjusted + 1} ended the match on a penalty.
+          Additional runs are excluded from the score. The original entry is
+          preserved.
+        </Notice>
+      )}
       {storageError && (
         <Notice tone="error">
           Device storage unavailable. Free up space before recording another
