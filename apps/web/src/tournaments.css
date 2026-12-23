@@ -260,3 +260,6 @@
   display: grid;
   gap: 12px;
 }
+.cup-check {
+  margin-bottom: 12px;
+}

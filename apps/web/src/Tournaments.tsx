@@ -258,7 +258,7 @@ function Signup({ t, csrf }: { t: Tournament; csrf: string }) {
         <>
           <Notice>Registration closed</Notice>
           {uncertain ? (
-            <div ref={feedback}>
+            <div className="cup-feedback cup-check" ref={feedback}>
               <p>
                 Your last submission was not confirmed. Check whether it arrived
                 before registration closed.
