@@ -1,3 +1,11 @@
+# M2 • Local rules and squad review pending
+
+CRIC-24 • Candidate c8301f8. Completed runs stop at the target. The original value remains in history so a later target edit recalculates figures. Creator-owned saved squads use additive schema version 3. Match lineups are independent snapshots. Quick Cricket supports captain labels, retirement at a run threshold, one-tip catches, marked powerplay ranges and a single Super Over pair. Stalled score reads time out after eight seconds.
+
+Verification • Lint and contract checks passed. The final suite passed 30 integration cases including 24 Quick Cricket cases, of which 12 are pure engine tests. Chrome passed 31 journeys including 12 Quick Cricket journeys. Testing verified strike changes across overs and both lineup journeys. QA repeated five journeys on 4c5833a including public score recovery, boundary figures and correction history. Design inspected 60 views on bc11f86, retested mobile issues on 4c5833a and both delayed squad interactions on c8301f8. CTO repeated an offline Chrome process restart with exactly one delivery after reconnect, corrected an overthrow and verified the public Super Over result on c8301f8.
+
+Founder review • Confirm the proposed local conventions for retirement without return, batting order and a tied Super Over. Powerplays mark overs without enforcing field positions. Captain labels do not grant privileges. Keep registration-linked squads, event role assignments, fixtures and standings separate from standalone matches. Physical device, screen reader, other browser engines and M1 live Google verification remain open. No milestone advancement.
+
 # M2 • Quick Cricket corrections awaiting founder review
 
 CRIC-23 • Local candidate 14df300 on cfd036b. Winning penalties reject subsequent runs, including invalid target corrections. Previously stored entries remain auditable and invalid offline drafts pause for review. A dismissal at the innings limit no longer introduces an unused batter. Setup stays in place as saved matches load. Both scores precede the final tables.

@@ -12,3 +12,4 @@
 - CRIC-20 • Founder explicitly authorized M2 Quick Cricket and the additive local demo migration. Keep setup and scoring local. Invitation duration, conflict resolution and playing-rule defaults are implementation choices pending review.
 - CRIC-21 • Founder requested clean URLs before further M2 work. Use browser paths for navigation and sharing. Keep old application bookmarks working so previously shared scorecards still open.
 - CRIC-23 • Founder requested ongoing independent journey and UI reviews. Repeat each material finding against the candidate before handoff and separate functionality, visual, interaction and performance evidence. Acceptance remains with the founder.
+- CRIC-24 • Founder selected automatic capping of completed runs at the winning target. Preserve full boundaries and distinguish overthrows so replay does not infer run type from the total alone.

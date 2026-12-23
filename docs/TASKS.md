@@ -59,3 +59,7 @@
 | CRIC-23 | TEST-818c3d60-0122-46f0-8132-d8a62c72c869 • Independent candidate suite and signed-in retest after restart | Retested |
 | CRIC-23 | QA-007c34d0-f4ed-4f49-a0f9-b3ba0235eda6 • Independent signed-in candidate exploration after restart | Retested |
 | CRIC-23 | DESIGN-dfc1a075-3ccd-4148-9e06-4560224f193f • Independent candidate visual and interaction retest after restart | Retested |
+| CRIC-24 | CTO-01 • Reusable squads, lineups, match rules, replay and integration. Require owner isolation, corrected figures, public score parity and recoverable offline drafts | Founder review pending |
+| CRIC-24 | TEST-8bf426e5-1a4d-49d7-a8c6-8ae4db98b693 • Independent rules tests and signed-in regression | Retested |
+| CRIC-24 | QA-075f0c8c-4f98-4f6e-b0a2-5024fbe3b342 • Independent chase, correction and stale score journeys | Retested |
+| CRIC-24 | DESIGN-36bf20c4-335d-4155-bb5b-7be8e76c7e99 • Independent responsive setup and scoring review | Retested |
