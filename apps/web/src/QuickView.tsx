@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import {
   ArrowRight,
   ChevronDown,
@@ -39,7 +39,12 @@ export function SetupView({
   csrf: string;
 }) {
   const squads = useSquads();
+  const feedback = useRef<HTMLDivElement>(null);
   const [error, fail] = useState("");
+  useEffect(() => {
+    if (error || serverError)
+      feedback.current?.scrollIntoView({ block: "center" });
+  }, [error, serverError]);
   return (
     <section className="qc qc-setup">
       <Title
@@ -186,7 +191,9 @@ export function SetupView({
           names only.
         </span>
         {(error || serverError) && (
-          <Notice tone="error">{error || serverError}</Notice>
+          <div ref={feedback}>
+            <Notice tone="error">{error || serverError}</Notice>
+          </div>
         )}
         <Button tone="primary" disabled={busy} aria-busy={busy}>
           {busy ? "Creating match…" : "Create match"}
@@ -317,48 +324,54 @@ function Editor({
             </select>
           </Field>
         </div>
-        <Field label="Run type">
-          <select
-            value={ball.kind ?? ""}
-            onChange={(e) => {
-              const { kind, ...other } = ball;
-              set(
-                e.target.value
-                  ? { ...other, kind: e.target.value as Ball["kind"] }
-                  : other,
-              );
-            }}
-          >
-            <option value="">Standard · 4 and 6 are boundaries</option>
-            <option value="completed">Completed runs only</option>
-            <option value="overthrow">Overthrow boundary (+4)</option>
-          </select>
-        </Field>
+        {ball.wicket === "none" && (
+          <Field label="Run type">
+            <select
+              value={ball.kind ?? ""}
+              onChange={(e) => {
+                const { kind, ...other } = ball;
+                set(
+                  e.target.value
+                    ? { ...other, kind: e.target.value as Ball["kind"] }
+                    : other,
+                );
+              }}
+            >
+              <option value="">4 &amp; 6 as boundaries</option>
+              <option value="completed">Completed runs only</option>
+              <option value="overthrow">Overthrow boundary (+4)</option>
+            </select>
+          </Field>
+        )}
         {ball.kind === "overthrow" && (
           <span className="qc-meta">
             Enter runs completed at the throw. The boundary adds four only if
             play is still live.
           </span>
         )}
-        <Field label="Dismissal">
-          <select
-            value={ball.wicket}
-            onChange={(e) =>
-              set({ ...ball, wicket: e.target.value as Ball["wicket"] })
-            }
-          >
-            {Object.entries(wickets)
-              .filter(([key]) => key !== "oneTip" || match.setup.oneTip)
-              .map(([key, v]) => (
-                <option key={key} value={key}>
-                  {v}
-                </option>
-              ))}
-          </select>
-        </Field>
-        <span className="qc-meta">
-          Runs exclude automatic penalties. A dismissal applies to the striker.
-        </span>
+        {!ball.kind && (
+          <Field label="Dismissal">
+            <select
+              value={ball.wicket}
+              onChange={(e) =>
+                set({ ...ball, wicket: e.target.value as Ball["wicket"] })
+              }
+            >
+              {Object.entries(wickets)
+                .filter(([key]) => key !== "oneTip" || match.setup.oneTip)
+                .map(([key, v]) => (
+                  <option key={key} value={key}>
+                    {v}
+                  </option>
+                ))}
+            </select>
+          </Field>
+        )}
+        {ball.kind !== "overthrow" && (
+          <span className="qc-meta">
+            Exclude automatic penalties. Wickets apply to the striker.
+          </span>
+        )}
         <strong>{describe(ball, match.setup)}</strong>
         {(stale || error) && (
           <Notice tone="error">
@@ -470,11 +483,15 @@ export function MatchView({ match, score, record }: CardProps) {
             <div className="qc-kicker">
               {tieBreak
                 ? "Super Over"
-                : end
-                  ? "Final"
-                  : chasing
-                    ? "Second innings"
-                    : "First innings"}{" "}
+                : powerplay && current.freeHit
+                  ? chasing
+                    ? "2nd"
+                    : "1st"
+                  : end
+                    ? "Final"
+                    : chasing
+                      ? "Second innings"
+                      : "First innings"}{" "}
               ·{" "}
               {powerplay
                 ? "Powerplay"
@@ -673,7 +690,9 @@ function InningsCard({
       <div className="qc-summary">
         <div>
           <span className="qc-meta">
-            {idx >= 2 ? "Super Over " + (idx - 1) : "Innings " + (idx + 1)}
+            {idx >= 2
+              ? "Super Over · innings " + (idx - 1)
+              : "Innings " + (idx + 1)}
           </span>
           <h2>{team.name}</h2>
         </div>
