@@ -9,3 +9,8 @@
 - CRIC-16 • Founder requested focused mobile evaluation before wider rollout. Retain a named three-choice appearance menu so signed-out visitors can restore System directly. Keep this candidate local until reviewed.
 - CRIC-18 • Stage A remains under founder review. Keep comparisons local. Use a nonmodal popover for brief updates and a separate scroll region in dialogs so long headings cannot hide keyboard focus. Require functional, visual, interaction and performance evidence for milestone review.
 - CRIC-19 • Founder authorized merging the current M1 candidate and moving into M2 Quick Cricket. This lifts the milestone hold so scoring work can start while outstanding validation stays visible.
+- CRIC-20 • Founder explicitly authorized M2 Quick Cricket and the additive local demo migration. Keep setup and scoring local. Invitation duration, conflict resolution and playing-rule defaults are implementation choices pending review.
+- CRIC-21 • Founder requested clean URLs before further M2 work. Use browser paths for navigation and sharing. Keep old application bookmarks working so previously shared scorecards still open.
+- CRIC-23 • Founder requested ongoing independent journey and UI reviews. Repeat each material finding against the candidate before handoff and separate functionality, visual, interaction and performance evidence. Acceptance remains with the founder.
+- CRIC-24 • Founder selected automatic capping of completed runs at the winning target. Preserve full boundaries and distinguish overthrows so replay does not infer run type from the total alone.
+- CRIC-25 • Founder accepted M2 with tracked follow-ups so tournament work can begin on the reviewed scoring foundation. Prepare a feature PR for founder merge and start M3 locally.

@@ -4,7 +4,7 @@ import { AxeBuilder } from "@axe-core/playwright";
 const button = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });
 async function login(page: Page, who: string) {
-  await page.goto("/#signin");
+  await page.goto("/signin");
   await button(page, who).click();
   await expect(
     page.getByRole("button", { name: /Open account for/ }),
@@ -53,7 +53,7 @@ test("home, themes, responsive profile creation, private photo, session recovery
   ).toBe(0);
   await check(page, "mobile-dark");
   await login(page, "Player");
-  await page.goto("/#profile");
+  await page.goto("/profile");
   await page.getByLabel("Full name").fill("Ari Test");
   await button(page, "Create profile").click();
   await expect(button(page, "Save changes")).toBeVisible();
@@ -79,7 +79,7 @@ test("home, themes, responsive profile creation, private photo, session recovery
   await expect(
     page.getByRole("link", { name: "Sign in", exact: true }),
   ).toBeVisible();
-  await page.goto("/#admin");
+  await page.goto("/admin");
   await expect(page.locator("h1")).toContainText("Sign in");
 });
 test("organizer review updates access and saves guests", async ({
@@ -87,9 +87,9 @@ test("organizer review updates access and saves guests", async ({
   browser,
 }) => {
   await login(page, "Organizer");
-  await page.goto("/#admin");
+  await page.goto("/admin");
   await expect(page.getByText("Super Admin access required.")).toBeVisible();
-  await page.goto("/#organizer");
+  await page.goto("/organizer");
   await page.locator("textarea").fill("Local community league organizer");
   await button(page, "Request verification").click();
   await expect(page.getByText(/Your request .*pending/)).toBeVisible();
@@ -98,7 +98,7 @@ test("organizer review updates access and saves guests", async ({
   });
   const admin = await context.newPage();
   await login(admin, "Super Admin");
-  await admin.goto("/#admin");
+  await admin.goto("/admin");
   await expect(button(admin, "Approve")).toBeVisible();
   await check(admin, "admin");
   await admin.getByLabel("Decision note").fill("Verified in person");
@@ -110,7 +110,7 @@ test("organizer review updates access and saves guests", async ({
   await check(admin, "accounts");
   await page.reload();
   await expect(page.getByText(/Your request .*approved/)).toBeVisible();
-  await page.goto("/#guests");
+  await page.goto("/guests");
   await page.getByLabel("Player name").fill("Robin Test");
   await button(page, "Add guest").click();
   await page.getByRole("button", { name: /Robin Test/ }).click();
@@ -124,7 +124,7 @@ test("logout clears an open admin tab, including offline and account switch", as
   context,
 }) => {
   await login(page, "Super Admin");
-  await page.goto("/#admin");
+  await page.goto("/admin");
   await button(page, "Accounts").click();
   await expect(page.getByText("Accounts & roles")).toBeVisible();
   const second = await context.newPage();
@@ -169,10 +169,10 @@ test("mobile preview navigation, keyboard return, scroll clearance and private s
   await button(page, "Upcoming").click();
   await expect(page.getByText("Today · IST")).toBeVisible();
   await login(page, "Other");
-  await page.goto("/#settings");
+  await page.goto("/settings");
   await expect(page.getByLabel("Appearance", { exact: true })).toHaveCount(1);
   await check(page, "settings");
-  await page.goto("/#organizer");
+  await page.goto("/organizer");
   await page.getByRole("link", { name: "Manage guests" }).click();
   await expect(
     page.getByRole("heading", { name: "Guest participants" }),
@@ -189,7 +189,7 @@ test("guest photo consent resets after replacement, and removal requires confirm
   page,
 }) => {
   await login(page, "Other");
-  await page.goto("/#guests");
+  await page.goto("/guests");
   await page.getByRole("button", { name: /Dev Kumar/ }).click();
   const upload = async () => {
     await page.locator("input[type=file]").setInputFiles({
@@ -230,9 +230,9 @@ test("production empty state cannot render local match previews", async ({
   await page.goto("/");
   await expect(page.getByText("No matches yet")).toBeVisible();
   await expect(page.getByText("Harbor XI")).toHaveCount(0);
-  await page.goto("/#tournaments");
+  await page.goto("/tournaments");
   await expect(page.getByText("No tournaments yet")).toBeVisible();
-  await page.goto("/#signin");
+  await page.goto("/signin");
   await expect(page.getByText("Google Sign-In unavailable")).toBeVisible();
   await expect(page.getByText("Local demo accounts")).toHaveCount(0);
 });
@@ -282,9 +282,9 @@ test("slow save keeps focus and position, network recovery preserves draft and p
   page,
 }) => {
   await login(page, "Player");
-  await page.goto("/#settings");
+  await page.goto("/settings");
   await expect(page.locator("h1")).toHaveText("Settings");
-  await page.goto("/#profile");
+  await page.getByRole("link", { name: "Edit profile", exact: true }).click();
   await page.getByLabel("Full name").waitFor();
   if (await button(page, "Create profile").count())
     await button(page, "Create profile").click();
@@ -341,7 +341,7 @@ test("slow save keeps focus and position, network recovery preserves draft and p
   await page.evaluate(() => history.back());
   await button(page, "Discard changes").click();
   await expect(page.locator("h1")).toHaveText("Settings");
-  await page.goto("/#photo");
+  await page.goto("/photo");
   await page.locator("input[type=file]").waitFor({ state: "attached" });
   if (!(await button(page, "Remove").count())) {
     await page.locator("input[type=file]").setInputFiles({
@@ -431,7 +431,7 @@ test("admin role selection, cancellation and failed confirmation recovery", asyn
   page,
 }) => {
   await login(page, "Super Admin");
-  await page.goto("/#admin");
+  await page.goto("/admin");
   await button(page, "Dashboard").press("ArrowDown");
   await expect(button(page, "Requests")).toBeFocused();
   await button(page, "Accounts").click();
@@ -474,7 +474,7 @@ test("compact sign-in keeps role guidance, keyboard focus and appearance control
   await button(page, "Appearance").press("Tab");
   await expect(signIn).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/#signin$/);
+  await expect(page).toHaveURL(/\/signin$/);
   await expect(button(page, "Other")).toHaveAccessibleDescription(
     "Manage guest players",
   );
@@ -498,7 +498,7 @@ test("failed sign-out from a dirty profile keeps the draft and exposes retry", a
 }) => {
   await page.setViewportSize({ width: 390, height: 700 });
   await login(page, "Player");
-  await page.goto("/#profile");
+  await page.goto("/profile");
   const nick = page.getByLabel("Nickname");
   await nick.fill("Local draft");
   await button(page, "More").click();
@@ -533,4 +533,21 @@ test("route focus skips the page outline and keeps keyboard focus on controls", 
     "outline-style",
     "none",
   );
+});
+
+test("legacy bookmarks become clean paths and support refresh and traversal", async ({
+  page,
+}) => {
+  await page.goto("/#home");
+  await expect(page).toHaveURL("/");
+  await page.getByRole("link", { name: "Teams", exact: true }).click();
+  await expect(page).toHaveURL("/teams");
+  await page.goBack();
+  await expect(page).toHaveURL("/");
+  await page.goForward();
+  await expect(page.getByPlaceholder("Search teams")).toBeVisible();
+  await page.reload();
+  await expect(page.getByPlaceholder("Search teams")).toBeVisible();
+  await page.goto("/#signin");
+  await expect(page).toHaveURL("/signin");
 });

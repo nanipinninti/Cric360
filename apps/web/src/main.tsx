@@ -1,7 +1,10 @@
+import { currentRoute, followLink, goTo } from "./routes";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Navigation, Preferences } from "./Shell";
 import { Action, Loading, Notice, Title } from "./ui";
+import { QuickSetup, QuickMatch } from "./Quick";
+import { rememberScorer, lastScorer } from "./quickSync";
 import { Home } from "./Home";
 import { api, ApiError, type Session, type Me, type Mutate } from "./model";
 import { Dashboard, Login, Organizer } from "./access";
@@ -22,7 +25,7 @@ import { usePageMotion } from "./motion";
 import { Skeleton } from "./ui";
 const Showroom = lazy(() => import("./Showroom"));
 function App() {
-  const [route, navigate] = useState(location.hash.slice(1) || "home");
+  const [route, navigate] = useState(currentRoute);
   const [session, setSession] = useState<Session>();
   const [me, setMe] = useState<Me>();
   const [revision, bump] = useState(0);
@@ -41,7 +44,21 @@ function App() {
     return () => clearTimeout(timer);
   }, [message]);
   const [offline, setOffline] = useState(!navigator.onLine);
+  const [shellUnavailable, shellError] = useState(false);
   const user = session?.user;
+  const matchRoute = /^(quick|card)\/([a-f0-9-]{36})$/.exec(route);
+  const quickRoute = !!matchRoute || route === "quick";
+  useEffect(() => {
+    if (!quickRoute || offline) return;
+    if (!("serviceWorker" in navigator)) {
+      shellError(true);
+      return;
+    }
+    void navigator.serviceWorker
+      .register("/sw.js")
+      .then(() => shellError(false))
+      .catch(() => shellError(true));
+  }, [quickRoute, offline]);
   const events =
     me?.events.filter(
       (event) =>
@@ -80,7 +97,7 @@ function App() {
       index = next;
       bypass.current = false;
       leave(null);
-      navigate(location.hash.slice(1) || "home");
+      navigate(currentRoute());
       notify("");
       fail("");
       window.scrollTo(0, 0);
@@ -113,7 +130,9 @@ function App() {
       setOffline(!navigator.onLine);
     }
     addEventListener("beforeunload", unload);
-    addEventListener("hashchange", change);
+    addEventListener("popstate", change);
+    addEventListener("cric:navigate", change);
+    document.addEventListener("click", followLink);
     addEventListener("online", network);
     addEventListener("offline", network);
     return () => {
@@ -121,7 +140,9 @@ function App() {
       removeEventListener("pageshow", restore);
       document.removeEventListener("visibilitychange", resume);
       removeEventListener("beforeunload", unload);
-      removeEventListener("hashchange", change);
+      removeEventListener("popstate", change);
+      removeEventListener("cric:navigate", change);
+      document.removeEventListener("click", followLink);
       removeEventListener("online", network);
       removeEventListener("offline", network);
     };
@@ -143,6 +164,7 @@ function App() {
       }
       const account = next.user ? await api<Me>("/me") : undefined;
       if (current && epoch === generation.current) {
+        rememberScorer(next.user?.id);
         sessionFailure("");
         setSession(next);
         setMe(account);
@@ -206,11 +228,12 @@ function App() {
         setMe(undefined);
         setSession(undefined);
         try {
+          rememberScorer();
           localStorage.setItem("cric-account", crypto.randomUUID());
         } catch {
           /* Session refresh still runs on tab focus. */
         }
-        location.hash = "home";
+        if (path === "/logout" || !quickRoute) goTo("home");
       }
       notify(success);
       bump((v) => v + 1);
@@ -249,6 +272,20 @@ function App() {
       </Suspense>
     );
   function content() {
+    const actor = user?.id ?? (!session && offline ? lastScorer() : null);
+    if (matchRoute && (matchRoute[1] === "card" || actor))
+      return (
+        <QuickMatch
+          key={route + actor}
+          id={matchRoute[2]}
+          actor={actor}
+          session={session}
+          card={matchRoute[1] === "card"}
+          offline={offline}
+        />
+      );
+    if (route === "quick" && session?.user)
+      return <QuickSetup session={session} />;
     if (!session)
       return sessionError || error ? null : (
         <Skeleton label="Loading Cric360…" />
@@ -365,12 +402,20 @@ function App() {
             </Actions>
           </Dialog>
         )}
-        <Navigation {...{ session, me, route, save, busy, appearance }} />
+        <Navigation
+          offlineDraft={offline && matchRoute?.[1] === "quick"}
+          {...{ session, me, route, save, busy, appearance }}
+        />
         <main id="content" ref={main} tabIndex={-1}>
-          {offline && (
+          {quickRoute && shellUnavailable && (
+            <Notice tone="error">
+              Offline restart unavailable. Keep this tab open.
+            </Notice>
+          )}
+          {offline && !matchRoute && (
             <Notice tone="error">Offline · Reconnect to save changes.</Notice>
           )}
-          {sessionError && (
+          {sessionError && !(offline && matchRoute) && (
             <Notice tone="error">
               {sessionError}{" "}
               <button

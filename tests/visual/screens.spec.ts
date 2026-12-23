@@ -116,12 +116,12 @@ test("responsive visual inventory", async ({ browser, baseURL }) => {
   }
   await Promise.all(
     ["light", "dark"].map(async (theme) => {
-      for (const [screen, hash, identity] of screens) {
+      for (const [screen, screenRoute, identity] of screens) {
         const route =
           phase === "before" &&
           ["settings", "privacy", "photo"].includes(screen)
             ? "profile"
-            : hash;
+            : screenRoute;
         const page = await contexts.get(theme + identity)!.newPage();
         await page.addInitScript(
           (t) => localStorage.setItem("theme", t),
@@ -135,7 +135,13 @@ test("responsive visual inventory", async ({ browser, baseURL }) => {
           if (r.status() >= 400 && r.url().startsWith(baseURL!))
             errors.push(screen + ": " + r.status() + " " + r.url());
         });
-        await page.goto("/#" + route);
+        await page.goto(
+          phase === "before"
+            ? "/#" + route
+            : route === "home"
+              ? "/"
+              : "/" + route,
+        );
         await page.locator("h1:visible").first().waitFor({ timeout: 8000 });
         if (screen === "requests" || screen === "audit")
           await page

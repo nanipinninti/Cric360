@@ -3,6 +3,8 @@ BEGIN;
 DO $$
 DECLARE
   player uuid := '00000000-0000-4000-8000-000000000002';
+  match uuid;
+  command uuid := gen_random_uuid();
   marina uuid := '00000000-0000-4000-8000-000000000005';
   city uuid := '00000000-0000-4000-8000-000000000006';
 BEGIN
@@ -10,6 +12,32 @@ BEGIN
     INSERT INTO users(subject,name,email) VALUES ('demo:player','Test','test@example.invalid');
     RAISE EXCEPTION 'duplicate subject accepted';
   EXCEPTION WHEN unique_violation THEN NULL;
+  END;
+  INSERT INTO quick_matches(creator_id,request_key,setup) VALUES(player,command,'{}') RETURNING id INTO match;
+  BEGIN
+    INSERT INTO quick_matches(creator_id,request_key,setup) VALUES(player,command,'{}');
+    RAISE EXCEPTION 'duplicate match creation accepted';
+  EXCEPTION WHEN unique_violation THEN NULL;
+  END;
+  INSERT INTO quick_changes(match_id,revision,change_id,actor_id,ball_index,ball)
+    VALUES(match,1,command,player,0,'{}');
+  BEGIN
+    INSERT INTO quick_changes(match_id,revision,change_id,actor_id,ball_index,ball)
+      VALUES(match,2,command,player,0,'{}');
+    RAISE EXCEPTION 'duplicate delivery accepted';
+  EXCEPTION WHEN unique_violation THEN NULL;
+  END;
+  BEGIN
+    INSERT INTO quick_changes(match_id,revision,change_id,actor_id,ball_index,ball)
+      VALUES(match,1,gen_random_uuid(),player,0,'{}');
+    RAISE EXCEPTION 'duplicate revision accepted';
+  EXCEPTION WHEN unique_violation THEN NULL;
+  END;
+  BEGIN
+    INSERT INTO quick_changes(match_id,revision,change_id,actor_id,ball_index,ball)
+      VALUES(match,2,gen_random_uuid(),player,2,'{}');
+    RAISE EXCEPTION 'delivery index ahead of history accepted';
+  EXCEPTION WHEN check_violation THEN NULL;
   END;
   INSERT INTO roles VALUES (player,marina,'captain');
   BEGIN

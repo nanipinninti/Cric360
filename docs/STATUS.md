@@ -1,3 +1,37 @@
+# M2 accepted with follow-ups • M3 authorized
+
+CRIC-25 • Founder accepted the reviewed Quick Cricket candidate and authorized the M2 pull request and M3 start. The CRIC-24 results below cover the implementation. Local attribution, private-path, secret and whitespace checks passed. Founder merge pending. Track configurable retirement return, Super Over lineup selection and repeat tie-breaks separately. Powerplays remain visual markers. Carry forward physical device, assistive technology, cross-browser and live Google verification.
+
+CRIC-26 • CTO to start local tournament creation and registration on a separate branch. Verify role limits, account-free entries, duplicate handling and event isolation before connecting fixtures and standings.
+
+# M2 • Local rules and squad review pending
+
+CRIC-24 • Candidate c8301f8. Completed runs stop at the target. The original value remains in history so a later target edit recalculates figures. Creator-owned saved squads use additive schema version 3. Match lineups are independent snapshots. Quick Cricket supports captain labels, retirement at a run threshold, one-tip catches, marked powerplay ranges and a single Super Over pair. Stalled score reads time out after eight seconds.
+
+Verification • Lint and contract checks passed. The final suite passed 30 integration cases including 24 Quick Cricket cases, of which 12 are pure engine tests. Chrome passed 31 journeys including 12 Quick Cricket journeys. Testing verified strike changes across overs and both lineup journeys. QA repeated five journeys on 4c5833a including public score recovery, boundary figures and correction history. Design inspected 60 views on bc11f86, retested mobile issues on 4c5833a and both delayed squad interactions on c8301f8. CTO repeated an offline Chrome process restart with exactly one delivery after reconnect, corrected an overthrow and verified the public Super Over result on c8301f8.
+
+Founder review • Confirm the proposed local conventions for retirement without return, batting order and a tied Super Over. Powerplays mark overs without enforcing field positions. Captain labels do not grant privileges. Keep registration-linked squads, event role assignments, fixtures and standings separate from standalone matches. Physical device, screen reader, other browser engines and M1 live Google verification remain open. No milestone advancement.
+
+# M2 • Quick Cricket corrections awaiting founder review
+
+CRIC-23 • Local candidate 14df300 on cfd036b. Winning penalties reject subsequent runs, including invalid target corrections. Previously stored entries remain auditable and invalid offline drafts pause for review. A dismissal at the innings limit no longer introduces an unused batter. Setup stays in place as saved matches load. Both scores precede the final tables.
+
+Testing verified four targeted Chrome regressions independently. QA repeated nine scenarios through 18 reloaded scorer and spectator views. Design checked 48 views on ae426d8 and retested touch, offline clearance, copy feedback, failed creation and long names on 14df300. CTO verified a full offline Chrome restart and exactly one stored delivery after reconnect. On 320 × 568 the wicket key cleared navigation by 6.8 CSS pixels with short names. Four targeted axe checks reported no violations. Eleven emulated scoring taps measured 28–32 ms from click to second animation callback. No physical device, screen reader or comparative frame profile was verified.
+
+Final checks • Lint, 17 integration tests including 11 Quick Cricket cases, and 29 Chrome journeys including 10 Quick Cricket cases passed. Keep M1 live Google verification open. Founder decision needed on ordinary runs beyond the winning run and how to represent overthrows separately from boundaries. CTO to resolve that rule before recommending acceptance. No milestone change.
+
+# M2 • Independent review, acceptance pending
+
+CRIC-22 • Reviewed 2e309b9. All 13 integration tests and 22 baseline Chrome journeys passed, including three Quick Cricket journeys. The expanded six Quick Cricket journeys passed separately with disposable fixtures. Checks included a lost response, revoked offline scorer, corrected target and individual figures, and dialog focus in both themes across six widths. QA reproduced excessive runs after a winning penalty and inaccurate unused batter status on a final-ball dismissal. Design identified compact copy feedback, final score hierarchy and setup layout issues. CTO to fix and coordinate independent retesting per WEB-REVIEW.md. Physical touch, screen readers and full browser restart were not independently verified in this pass.
+
+# M2 • Clean URLs available locally
+
+CRIC-21 • Website navigation and scorecard sharing use clean paths. Existing app bookmarks are converted on opening. Lint, build and all 22 Chrome journeys passed, including Back and Forward, draft protection, legacy scorecards, copied links and offline scoring recovery. Checked the local demo on port 5173. Review Quick Cricket at /quick next. Other browser engines and future hosting rewrites remain unverified.
+
+# M2 • Quick Cricket local review
+
+CRIC-20 • Founder merged PR #9. The feature branch fast-forwarded from 6c7f13c to 5dfc285 before integration. The first [local match journey](QUICK-CRICKET.md) covers guest teams, scoring, code-based assignment, correction history, offline recovery and an anonymous scorecard. PostgreSQL constraints, 13 integration cases and 21 Chrome journeys passed, including conflict handling and permission revocation. A separate restart check recovered a pending score after closing Chrome and verified one accepted delivery after reconnect. Remaining work includes more local rules, reusable squads and broader device verification. M1 live Google authentication, physical devices and screen readers remain unverified.
+
 # M1 merge requested • M2 authorized
 
 Founder requested integration of the full M1 web and API candidate through 7522926 and the start of M2 Quick Cricket. The five earlier PRs passed GitHub checks but omit the last five commits. Use one cumulative PR and a founder merge commit. Local attribution, secret and setup checks passed. Live Google sign-in, physical devices and assistive technology remain unverified. Start M2 on a separate feature branch and reconcile with main after merge.

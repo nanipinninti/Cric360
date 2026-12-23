@@ -96,4 +96,48 @@ CREATE TABLE IF NOT EXISTS requests (
   PRIMARY KEY (user_id,key)
 );
 INSERT INTO schema_migrations(version) VALUES (1) ON CONFLICT DO NOTHING;
+-- Quick matches are independent of events. Keep guest names in this roster only.
+CREATE TABLE IF NOT EXISTS quick_matches (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  creator_id uuid NOT NULL REFERENCES users,
+  request_key uuid NOT NULL,
+  setup jsonb NOT NULL CHECK (jsonb_typeof(setup)='object'),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (creator_id, request_key)
+);
+CREATE INDEX IF NOT EXISTS quick_creator_recent ON quick_matches(creator_id, created_at DESC);
+
+-- Append both deliveries and corrections. Revision orders writes, ball_index identifies
+-- the logical delivery, and change_id survives retries from a disconnected device.
+CREATE TABLE IF NOT EXISTS quick_changes (
+  match_id uuid NOT NULL REFERENCES quick_matches,
+  revision integer NOT NULL CHECK (revision > 0),
+  change_id uuid NOT NULL,
+  actor_id uuid NOT NULL REFERENCES users,
+  ball_index integer NOT NULL CHECK (ball_index >= 0 AND ball_index < revision),
+  ball jsonb NOT NULL CHECK (jsonb_typeof(ball)='object'),
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  PRIMARY KEY (match_id, revision),
+  UNIQUE (match_id, change_id)
+);
+CREATE TABLE IF NOT EXISTS quick_scorers (
+  match_id uuid NOT NULL REFERENCES quick_matches,
+  user_id uuid NOT NULL REFERENCES users,
+  PRIMARY KEY (match_id,user_id)
+);
+CREATE INDEX IF NOT EXISTS quick_assigned ON quick_scorers(user_id,match_id);
+CREATE TABLE IF NOT EXISTS quick_codes (
+  match_id uuid PRIMARY KEY REFERENCES quick_matches,
+  digest text NOT NULL,
+  expires_at timestamptz NOT NULL,
+  attempts_left smallint NOT NULL DEFAULT 5 CHECK (attempts_left BETWEEN 0 AND 5)
+);
+INSERT INTO schema_migrations(version) VALUES (2) ON CONFLICT DO NOTHING;
+CREATE TABLE IF NOT EXISTS quick_squads (
+  owner_id uuid NOT NULL REFERENCES users,
+  name text NOT NULL CHECK (length(name) BETWEEN 1 AND 50),
+  team jsonb NOT NULL CHECK (jsonb_typeof(team)='object'),
+  PRIMARY KEY(owner_id,name)
+);
+INSERT INTO schema_migrations(version) VALUES (3) ON CONFLICT DO NOTHING;
 COMMIT;

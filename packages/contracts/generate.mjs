@@ -31,7 +31,75 @@ const role = {
   eventId: id,
   role: choice("organizer", "owner", "captain", "auctioneer", "scorer"),
 };
+const bounded = (minimum, maximum) => ({ type: "integer", minimum, maximum });
+const nonnegative = { type: "integer", minimum: 0 };
+const displayName = { ...str, minLength: 1, maxLength: 50 };
+const exact = (properties, optional = {}) => ({
+  ...obj(properties),
+  properties: { ...properties, ...optional },
+  additionalProperties: false,
+});
 const schemas = {
+  QuickTeam: exact(
+    {
+      name: displayName,
+      players: {
+        ...list(displayName),
+        minItems: 2,
+        maxItems: 15,
+        uniqueItems: true,
+      },
+    },
+    { captain: bounded(0, 14) },
+  ),
+  QuickSetup: exact(
+    {
+      teams: {
+        type: "array",
+        prefixItems: [ref("QuickTeam"), ref("QuickTeam")],
+        minItems: 2,
+        maxItems: 2,
+      },
+      overs: bounded(1, 50),
+      wide: bounded(1, 5),
+      noBall: bounded(1, 5),
+      lastMan: bool,
+      freeHit: bool,
+      maxOvers: bounded(0, 50),
+    },
+    {
+      powerplay: bounded(0, 50),
+      powerplayStart: bounded(1, 50),
+      oneTip: bool,
+      retireAt: bounded(0, 999),
+      superOver: bool,
+    },
+  ),
+  QuickBall: exact(
+    {
+      runs: bounded(0, 6),
+      extra: choice("none", "wide", "noBall", "bye", "legBye"),
+      wicket: choice(
+        "none",
+        "bowled",
+        "caught",
+        "runOut",
+        "stumped",
+        "lbw",
+        "oneTip",
+      ),
+      bowler: bounded(0, 14),
+    },
+    { kind: choice("completed", "overthrow") },
+  ),
+  QuickChange: exact({ id, index: nonnegative, ball: ref("QuickBall") }),
+  QuickMatch: obj({
+    id,
+    setup: ref("QuickSetup"),
+    changes: list(ref("QuickChange")),
+    canScore: bool,
+    owner: bool,
+  }),
   User: obj(user),
   Session: obj({
     user: nullable(ref("User")),
@@ -87,6 +155,13 @@ function route(method, path, result = obj({ ok: bool }), body) {
       in: "header",
       name: "Idempotency-Key",
       schema: { ...str, maxLength: 128 },
+    });
+  if (method === "post" && path === "/quick")
+    parameters.push({
+      in: "header",
+      name: "Idempotency-Key",
+      required: true,
+      schema: id,
     });
   const upload = { ...str, format: "binary" };
   const operation = {
@@ -154,6 +229,22 @@ for (const path of ["/profile/photo", guests + "/{id}/photo"]) {
     );
 }
 route("get", "/photos/{id}", "image");
+const quick = "/quick/{id}";
+const match = ref("QuickMatch");
+route("get", "/quick-squads", list(ref("QuickTeam")));
+route("put", "/quick-squads", ref("QuickTeam"), ref("QuickTeam"));
+route("get", "/quick", list(match));
+route("post", "/quick", match, ref("QuickSetup"));
+route("get", quick, match);
+route(
+  "post",
+  quick + "/changes",
+  match,
+  exact({ revision: nonnegative, change: ref("QuickChange") }),
+);
+route("post", quick + "/code", obj({ code: str }));
+route("delete", quick + "/code", match);
+route("post", quick + "/join", match, obj({ code: str }));
 const spec = {
   openapi: "3.1.0",
   info: { title: "Cric360 local API", version: "1.0.0" },

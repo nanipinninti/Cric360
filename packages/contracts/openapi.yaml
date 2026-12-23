@@ -796,8 +796,465 @@ paths:
                     type: string
                 required:
                   - error
+  /quick-squads:
+    get:
+      parameters: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/QuickTeam"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+    put:
+      parameters:
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuickTeam"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuickTeam"
+  /quick:
+    get:
+      parameters: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/QuickMatch"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+    post:
+      parameters:
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuickMatch"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuickSetup"
+  /quick/{id}:
+    get:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuickMatch"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+  /quick/{id}/changes:
+    post:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuickMatch"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                revision:
+                  type: integer
+                  minimum: 0
+                change:
+                  $ref: "#/components/schemas/QuickChange"
+              required:
+                - revision
+                - change
+              additionalProperties: false
+  /quick/{id}/code:
+    post:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: string
+                required:
+                  - code
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+    delete:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuickMatch"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+  /quick/{id}/join:
+    post:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuickMatch"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                code:
+                  type: string
+              required:
+                - code
 components:
   schemas:
+    QuickTeam:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 50
+        players:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 50
+          minItems: 2
+          maxItems: 15
+          uniqueItems: true
+        captain:
+          type: integer
+          minimum: 0
+          maximum: 14
+      required:
+        - name
+        - players
+      additionalProperties: false
+    QuickSetup:
+      type: object
+      properties:
+        teams:
+          type: array
+          prefixItems:
+            - $ref: "#/components/schemas/QuickTeam"
+            - $ref: "#/components/schemas/QuickTeam"
+          minItems: 2
+          maxItems: 2
+        overs:
+          type: integer
+          minimum: 1
+          maximum: 50
+        wide:
+          type: integer
+          minimum: 1
+          maximum: 5
+        noBall:
+          type: integer
+          minimum: 1
+          maximum: 5
+        lastMan:
+          type: boolean
+        freeHit:
+          type: boolean
+        maxOvers:
+          type: integer
+          minimum: 0
+          maximum: 50
+        powerplay:
+          type: integer
+          minimum: 0
+          maximum: 50
+        powerplayStart:
+          type: integer
+          minimum: 1
+          maximum: 50
+        oneTip:
+          type: boolean
+        retireAt:
+          type: integer
+          minimum: 0
+          maximum: 999
+        superOver:
+          type: boolean
+      required:
+        - teams
+        - overs
+        - wide
+        - noBall
+        - lastMan
+        - freeHit
+        - maxOvers
+      additionalProperties: false
+    QuickBall:
+      type: object
+      properties:
+        runs:
+          type: integer
+          minimum: 0
+          maximum: 6
+        extra:
+          type: string
+          enum:
+            - none
+            - wide
+            - noBall
+            - bye
+            - legBye
+        wicket:
+          type: string
+          enum:
+            - none
+            - bowled
+            - caught
+            - runOut
+            - stumped
+            - lbw
+            - oneTip
+        bowler:
+          type: integer
+          minimum: 0
+          maximum: 14
+        kind:
+          type: string
+          enum:
+            - completed
+            - overthrow
+      required:
+        - runs
+        - extra
+        - wicket
+        - bowler
+      additionalProperties: false
+    QuickChange:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        index:
+          type: integer
+          minimum: 0
+        ball:
+          $ref: "#/components/schemas/QuickBall"
+      required:
+        - id
+        - index
+        - ball
+      additionalProperties: false
+    QuickMatch:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        setup:
+          $ref: "#/components/schemas/QuickSetup"
+        changes:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuickChange"
+        canScore:
+          type: boolean
+        owner:
+          type: boolean
+      required:
+        - id
+        - setup
+        - changes
+        - canScore
+        - owner
     User:
       type: object
       properties:

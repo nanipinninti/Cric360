@@ -38,5 +38,32 @@
 | CRIC-18 | WEB-85fb0376-e300-4440-81a1-fb3c3cefd893 • Senior frontend engineer, control system | Integrated |
 | CRIC-18 | DESIGN-76c06e7a-c06e-42da-ab24-95cf1f81a9db • Visual designer, composition and independent critique | Integrated |
 | CRIC-18 | QA-e664e8c8-97b3-49f4-b94b-c8d92f6561d3 • Independent exploration and retest | Retested |
-| CRIC-19 | CEO-01 • Consolidate M1 for founder merge and coordinate M2 kickoff | Founder merge pending |
+| CRIC-19 | CEO-01 • Consolidate M1 for founder merge and coordinate M2 kickoff | Merged via PR #9 |
 | CRIC-20 | CTO-01 • M2 Quick Cricket, local web and API | Authorized |
+| CRIC-20 | CTO-01 • Shared scoring engine, web recovery, integration and visual verification | Local review |
+| CRIC-20 | BE-13dee944-d3dd-46bf-a5c1-b88cbbe5906e • Match API and database | Integrated |
+| CRIC-20 | WEB-0aa18342-de28-4828-b6a3-4b9ba8727c35 • Quick match design, setup, scorer and scorecard | Integrated |
+| CRIC-20 | TEST-02af7569-e0ca-4e6a-84cc-85126ca7ff5d • Independent API, engine and browser regression review | Verified |
+| CRIC-21 | CEO-01 • Clean website paths, legacy links and offline route verification | Local review |
+| CRIC-22 | CEO-01 • Audit M2 evidence, coordinate independent reviews and define repeatable handoff | Reviewed |
+| CRIC-22 | TEST-9ba62cf6-a1e3-41ad-9b1f-04d00257ec69 • Exercise end-to-end match and recovery with independent results | Reviewed |
+| CRIC-22 | DESIGN-1087db67-0aba-421f-87c7-19e19e6aacfe • Inspect rendered M2 interactions and responsive layouts | Reviewed |
+| CRIC-22 | QA-3a9792a8-cded-496d-830c-e55d516d1092 • Check scoring independently and reproduce edge cases | Reviewed |
+| CRIC-23 | CTO-01 • Scoring and mobile fixes, integration, evidence and review gate | Founder review pending |
+| CRIC-23 | TEST-e890cedd-840d-49c5-a12c-8e20345e0774 • Independent regression design and persisted journeys | Interrupted |
+| CRIC-23 | QA-8b29fb5e-5f77-423a-9c0c-4a8f1f3c4bfe • Boundary, permission and recovery exploration | Interrupted |
+| CRIC-23 | DESIGN-45e4bd81-fcbb-4405-8c12-39a4d1ce3046 • Independent signed-in visual and interaction critique | Interrupted |
+| CRIC-23 | TEST-e9117404-639c-489f-98a0-e5417be58696 • Independent regression design and persisted journeys | Baseline reviewed |
+| CRIC-23 | QA-40b8c10b-a5dd-403f-8df8-e0f50f9ce454 • Boundary, permission and recovery exploration | Baseline reviewed |
+| CRIC-23 | DESIGN-5c2431e3-f526-43b4-93d9-bd19a728e114 • Independent signed-in visual and interaction critique | Baseline reviewed |
+| CRIC-23 | TEST-818c3d60-0122-46f0-8132-d8a62c72c869 • Independent candidate suite and signed-in retest after restart | Retested |
+| CRIC-23 | QA-007c34d0-f4ed-4f49-a0f9-b3ba0235eda6 • Independent signed-in candidate exploration after restart | Retested |
+| CRIC-23 | DESIGN-dfc1a075-3ccd-4148-9e06-4560224f193f • Independent candidate visual and interaction retest after restart | Retested |
+| CRIC-24 | CTO-01 • Reusable squads, lineups, match rules, replay and integration. Require owner isolation, corrected figures, public score parity and recoverable offline drafts | Founder review pending |
+| CRIC-24 | TEST-8bf426e5-1a4d-49d7-a8c6-8ae4db98b693 • Independent rules tests and signed-in regression | Retested |
+| CRIC-24 | QA-075f0c8c-4f98-4f6e-b0a2-5024fbe3b342 • Independent chase, correction and stale score journeys | Retested |
+| CRIC-24 | DESIGN-36bf20c4-335d-4155-bb5b-7be8e76c7e99 • Independent responsive setup and scoring review | Retested |
+| CRIC-25 | CEO-01 • M2 acceptance and integration handoff | Founder merge pending |
+| CRIC-25 | CTO-01 • Configurable retirement return, Super Over lineup choice and repeat tie-breaks | Follow-up |
+| CRIC-25 | QA-01 • Physical device, screen reader, browser coverage and live Google checks | Outstanding |
+| CRIC-26 | CTO-01 • M3 tournament creation, registration, formats, fixtures and standings | Authorized |

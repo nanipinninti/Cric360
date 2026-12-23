@@ -1,3 +1,4 @@
+import { routePath } from "./routes";
 import { exitOverlay } from "./motion";
 import {
   useState,
@@ -60,7 +61,10 @@ export function Action({
   primary = false,
 }: { to: string; primary?: boolean } & Children) {
   return (
-    <a href={"#" + to} className={"btn " + (primary ? "primary" : "secondary")}>
+    <a
+      href={routePath(to)}
+      className={"btn " + (primary ? "primary" : "secondary")}
+    >
       {children}
     </a>
   );
@@ -107,7 +111,7 @@ export function LinkRow({
   icon?: LucideIcon;
 }) {
   return (
-    <a className="linkRow" href={"#" + to}>
+    <a className="linkRow" href={routePath(to)}>
       {Icon && <Icon size={18} />}
       <span>
         {title}
@@ -180,7 +184,7 @@ export function Dialog({
   useLayoutEffect(() => {
     const dialog = ref.current!;
     const trigger = document.activeElement;
-    const initialRoute = location.hash;
+    const initialRoute = location.pathname;
     document.querySelector(".departingShade")?.remove();
     dialog.showModal();
     const viewport = window.visualViewport;
@@ -212,10 +216,10 @@ export function Dialog({
     return () => {
       viewport?.removeEventListener("resize", measure);
       viewport?.removeEventListener("scroll", measure);
-      if (initialRoute === location.hash) exitOverlay(dialog);
+      if (initialRoute === location.pathname) exitOverlay(dialog);
       dialog.close();
       if (
-        initialRoute === location.hash &&
+        initialRoute === location.pathname &&
         trigger instanceof HTMLElement &&
         trigger.isConnected
       )

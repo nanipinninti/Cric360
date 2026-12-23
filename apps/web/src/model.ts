@@ -30,10 +30,12 @@ export async function api<T>(
   data?: object,
   csrf = "",
   key?: string,
+  signal?: AbortSignal,
 ): Promise<T> {
   const response = await fetch("/v1" + path, {
     method,
     cache: "no-store",
+    signal,
     headers: {
       ...(key ? { "Idempotency-Key": key } : {}),
       ...(csrf ? { "X-CSRF-Token": csrf } : {}),

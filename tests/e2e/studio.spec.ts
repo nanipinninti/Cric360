@@ -10,7 +10,7 @@ test("studio exercises real controls without account writes", async ({
   });
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
-  await page.goto("/#showroom");
+  await page.goto("/showroom");
   await expect(
     page.getByRole("heading", { name: "Component studio" }),
   ).toBeVisible();
@@ -61,7 +61,7 @@ test("studio exercises real controls without account writes", async ({
   await page.goBack();
   await expect(button("Four")).toBeVisible();
   await page.goForward();
-  await expect(page).toHaveURL(/#home$/);
+  await expect(page).toHaveURL(/\/$/);
   expect(writes).toEqual([]);
 });
 test("studio mobile sheet, rapid preferences and reduced motion", async ({
@@ -69,7 +69,7 @@ test("studio mobile sheet, rapid preferences and reduced motion", async ({
 }) => {
   await page.setViewportSize({ width: 360, height: 790 });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/#showroom");
+  await page.goto("/showroom");
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
   await button("Explore").click();
@@ -136,7 +136,7 @@ test("desktop tournament hover keeps titles legible and fixture presses keep row
 test("primary actions settle on press and recover without motion when requested", async ({
   page,
 }) => {
-  await page.goto("/#showroom");
+  await page.goto("/showroom");
   const button = page.getByRole("button", { name: "Save preview" });
   await page.emulateMedia({ reducedMotion: "no-preference" });
   const shadow = () => button.evaluate((el) => getComputedStyle(el).boxShadow);

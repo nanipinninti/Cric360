@@ -42,8 +42,31 @@ Use native date, file and ordinary select controls for platform input support. C
 
 ## Stage A component review
 
-Run `pnpm demo` and visit `/#showroom` on the demo origin. This lazy route is restricted to the local demo. Experiment with match filters, appearance, keyboard menus, gestures, field validation, photograph selection, feedback states and numeric typography. The studio holds examples in memory. Appearance persists across the site. Follow the Matchday link to the working app where account edits persist.
+Run `pnpm demo` and visit `/showroom` on the demo origin. This lazy route is restricted to the local demo. Experiment with match filters, appearance, keyboard menus, gestures, field validation, photograph selection, feedback states and numeric typography. The studio holds examples in memory. Appearance persists across the site. Follow the Matchday link to the working app where account edits persist.
 
 The component source is shared with the site. Use the role tokens in packages/design-tokens for type and palette. Keep control anatomy in ui.tsx and controls.css, and coordinate motion in motion.css and motion.tsx. Preserve accessible platform behavior for date and file controls. Select enhancements require base-select support and a fine pointer. Keep the ordinary select usable when either is absent.
 
 Recheck the studio in both themes at phone and desktop widths. Verify reduced motion, invalid inputs, repeated interactions and no mutation requests. Compare the account drawer and mobile sheet, the position of the first live result, and visibility of privacy and photograph controls. Keep real-browser captures and traces private. Review each remaining view separately after the founder accepts the direction.
+
+## Clean URL checks
+
+Open `/matches` directly, refresh and follow links with Back and Forward. Existing `/#home` bookmarks should become `/`. Copy a scorecard link and verify that it opens at `/card/<id>` in a signed-out window. Check that the previous `/#card/<id>` link reaches the same scorecard. For offline scoring, reload `/quick/<id>` after an online visit and confirm pending deliveries survive.
+
+The local server already serves the app shell for deep links. Any future host must serve it for application routes while keeping API and static file requests separate.
+
+## Independent review before founder handoff
+
+The CTO coordinates these reviews for each web milestone. Record the candidate commit, any local changes and named reviewers in the work register. Keep one writer per file and at most three active specialists. The feature author can explain implementation details. Assign acceptance checks to people or agents who did not build the feature.
+
+1. Testing runs the complete journey on a disposable database. Establish expected results independently, then compare the writer, another account and the persisted outcome after reload. Exercise lost responses, retries, simultaneous changes, offline recovery and permission changes. Add reproducible tests for uncovered failures.
+2. QA explores beyond the scripted paths. Check boundary values, interrupted actions and realistic mistakes. Record severity, setup, action order, expected and observed results, platform and revision. Separate confirmed failures from product decisions. Retest fixes against the original reproduction.
+3. Design operates the running candidate and inspects real captures against the approved reference. Cover the widths and themes above, plus short screens, long names, zoom and touch. Inspect fields, controls, data hierarchy, menus and dialogs through default, hover, keyboard focus, press, disabled, pending, error and success states. Check motion, reduced motion, clipping, scroll position, layout shifts and focus restoration. A stable image or an automated accessibility result alone cannot establish visual quality.
+4. The CTO reports each review separately with actual scope, failed cases, fixes, independent retest evidence and untested conditions. Identify owners for remaining issues. The CEO Office checks the evidence and recommends whether to proceed. Keep unresolved scoring, permission, data-loss and blocked-interaction issues visible before any acceptance recommendation. The founder decides acceptance.
+
+For Quick Cricket, run `CRIC_M2_CAPTURE=1 PW_CHANNEL=chrome pnpm browser`. Inspect the current scorer and correction dialog captures in the ignored `.local/m2-review/` directory. Also exercise setup, invitation, reconnect, conflict and final scorecard states manually. Compare corrected target, winning margin, individual figures and both innings with the persisted deliveries. Report Quick Cricket test counts separately from the site total. A tab reopen does not prove recovery after a full browser restart.
+
+### Candidate retest record
+
+For every milestone, reproduce findings on the baseline and repeat those exact actions on the identified fix commit. Testing, QA and Design each operate the signed-in application directly. Record any intervening edits and distinguish a focused retest from a full matrix rerun. Include 320 × 568 alongside the standard widths, check that feedback never covers active controls, and verify error recovery without scrolling back to find the message. Record the browser and device, interaction timing method, relevant sample size and any unmeasured conditions. Keep recordings and fixture details private.
+
+For scoring, compare a winning automatic penalty with a penalty that only ties the scores. Repeat after changing the target. Compare a last-ball dismissal with one delivery remaining. Check both reader views after reload. Include historical persisted entries and an older invalid pending draft. Confirm the draft is reviewable before explicit discard and only the valid replacement is sent.
