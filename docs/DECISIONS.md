@@ -15,3 +15,4 @@
 - CRIC-24 • Founder selected automatic capping of completed runs at the winning target. Preserve full boundaries and distinguish overthrows so replay does not infer run type from the total alone.
 - CRIC-25 • Founder accepted M2 with tracked follow-ups so tournament work can begin on the reviewed scoring foundation. Prepare a feature PR for founder merge and start M3 locally.
 - CRIC-27 • Founder requires individual player controls for Quick Cricket and tournament teams. Preserve order and names containing punctuation, and review the running flows before M3 acceptance.
+- CRIC-28 • Founder authorized five roster refinements across Quick Match and tournament Team entry. Reduce repeated outlines, label row actions, improve spacing, clarify counts and distinguish adding, saving and submitting. Keep the review local.

@@ -1,3 +1,11 @@
+# M2 and M3 • Roster presentation review
+
+CRIC-28 • Local candidate 19f3b7f from 79b22ea. Both entry flows group players with separators, expose labelled Actions controls, move role labels below names where needed and separate the count, Add player, Save squad and primary submission. The saved squad picker appears in the team heading only when squads exist. APIs, database and scoring rules are unchanged.
+
+Verification • Lint, 38 integration cases and 40 Chrome journeys passed. Testing added keyboard, touch, target size and delayed response regressions. Design compared both flows in both themes at 320, 360, 390, 768, 1280 and 1440px and checked enlarged text and short viewports. QA reproduced hidden rows in 6 of 22 fresh sign-ins on 1deb5fd and 0 of 22 on 19f3b7f after removing inline size containment. The delayed picker no longer shifted the active field. All 16 mobile journeys passed. Four focused axe scans reported no tagged violations. Fourteen Enter presses took 15–39 ms to the second animation callback on local Chrome. Timing is a sample only.
+
+Handoff • Private comparisons cover 60 captures and eight clips. Physical devices, native keyboards, screen readers and other browser engines remain unverified. Next action is local visual review. M3 acceptance is pending and M4 has not started.
+
 # M2 and M3 • Individual player entry
 
 CRIC-27 • Local candidate 9c12411 on 75e95cf. Quick setup, saved squads and tournament team registration use numbered player controls. Keep punctuation within names, retain captain and bench choices during edits and present the submitted order to the organizer. Confirm before replacing edited squads. A closed event keeps an in-page registration draft for reopening. The original API and schema remain unchanged.

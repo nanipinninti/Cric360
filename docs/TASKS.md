@@ -77,3 +77,7 @@
 | CRIC-27 | TEST-94ad6a3f-6f84-43fd-986d-4e29060c3c7f • Visible-control journeys, order and assignment regressions | Retested |
 | CRIC-27 | DESIGN-65b0f416-954e-44d8-af7e-38ae7a302b40 • Independent page and interaction review in both themes | Retested |
 | CRIC-27 | QA-2ed67eda-15f3-4cca-873e-f18938d29462 • Independent roster and persistence exploration | Retested |
+| CRIC-28 | CTO-01 • Both roster flows use quieter rows, explicit actions, grouped spacing, distinct counts and three action levels with visible errors, focus and 44px targets across six widths | Founder review pending |
+| CRIC-28 | DESIGN-ddf152e4-bdc2-4a0e-a21e-294153b0e5c2 • Compare both live forms, typography, grouping and action priority | Retested |
+| CRIC-28 | TEST-357ad59b-53df-4c3a-8f74-705ee31c27b0 • Verify targets, names, interaction geometry and keyboard behavior | Retested |
+| CRIC-28 | QA-d3bebc31-bed8-4898-b738-792c4c7bbc1c • Independent touch, keyboard, validation and recovery review | Retested |
