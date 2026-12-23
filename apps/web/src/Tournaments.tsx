@@ -57,6 +57,7 @@ const message = (err: unknown) =>
 function useSubmit(csrf: string) {
   const [busy, wait] = useState(false),
     [error, fail] = useState("");
+  const [uncertain, remember] = useState<object>();
   const lock = useRef(false),
     keys = useRef(new Map<string, string>());
   const alive = useRef(true);
@@ -87,16 +88,18 @@ function useSubmit(csrf: string) {
         key,
         AbortSignal.timeout(15000),
       );
+      remember(undefined);
       keys.current.delete(signature);
       if (alive.current) done(result.id);
     } catch (err) {
+      remember(err instanceof ApiError && err.status < 500 ? undefined : body);
       fail(message(err));
     } finally {
       lock.current = false;
       wait(false);
     }
   }
-  return { submit, busy, error, fail };
+  return { submit, busy, error, fail, uncertain };
 }
 
 function NewTournament({ csrf }: { csrf: string }) {
@@ -227,9 +230,15 @@ function List({
 }
 
 function Signup({ t, csrf }: { t: Tournament; csrf: string }) {
-  const { submit, busy, error, fail } = useSubmit(csrf);
+  const { submit, busy, error, fail, uncertain } = useSubmit(csrf);
   const [team, switchTeam] = useState(false),
     [sent, confirm] = useState(false);
+  const feedback = useRef<HTMLDivElement>(null);
+  const endpoint = "/tournaments/" + t.id + "/entries";
+  useEffect(() => {
+    if (error || (!t.open && uncertain))
+      feedback.current?.scrollIntoView({ block: "center" });
+  }, [error, t.open, uncertain]);
   const back = <Action to={"tournaments/" + t.id}>View tournament</Action>;
   return (
     <div className="cup-signup">
@@ -248,6 +257,30 @@ function Signup({ t, csrf }: { t: Tournament; csrf: string }) {
       ) : !t.open ? (
         <>
           <Notice>Registration closed</Notice>
+          {uncertain ? (
+            <div ref={feedback}>
+              <p>
+                Your last submission was not confirmed. Check whether it arrived
+                before registration closed.
+              </p>
+              <Button
+                tone="primary"
+                disabled={busy}
+                onClick={() =>
+                  submit(endpoint, uncertain, () => {
+                    switchTeam(
+                      "kind" in uncertain && uncertain.kind === "team",
+                    );
+                    confirm(true);
+                  })
+                }
+              >
+                {busy ? "Checking…" : "Check submission"}
+              </Button>
+            </div>
+          ) : (
+            error && <Notice tone="error">{error}</Notice>
+          )}
           {back}
         </>
       ) : (
@@ -274,6 +307,7 @@ function Signup({ t, csrf }: { t: Tournament; csrf: string }) {
             ))}
           </div>
           <form
+            onChange={() => fail("")}
             onSubmit={(e) => {
               e.preventDefault();
               const fields = new FormData(e.currentTarget);
@@ -297,7 +331,7 @@ function Signup({ t, csrf }: { t: Tournament; csrf: string }) {
                 return;
               }
               void submit(
-                "/tournaments/" + t.id + "/entries",
+                endpoint,
                 {
                   kind: team ? "team" : "player",
                   name: value(fields, team ? "team" : "player"),
@@ -356,14 +390,16 @@ function Signup({ t, csrf }: { t: Tournament; csrf: string }) {
               The organizer uses this address to review your entry. It stays
               private.
             </p>
-            {error && <Notice tone="error">{error}</Notice>}
-            <Button tone="primary" disabled={busy}>
-              {busy
-                ? "Submitting…"
-                : team
-                  ? "Register team"
-                  : "Register player"}
-            </Button>
+            <div className="cup-feedback" ref={feedback}>
+              {error && <Notice tone="error">{error}</Notice>}
+              <Button tone="primary" disabled={busy}>
+                {busy
+                  ? "Submitting…"
+                  : team
+                    ? "Register team"
+                    : "Register player"}
+              </Button>
+            </div>
           </form>
         </>
       )}
@@ -702,7 +738,7 @@ function Competition({ t }: { t: Tournament }) {
                   player.name.slice(0, 1).toUpperCase()
                 )}
               </span>
-              {player.name}
+              <span>{player.name}</span>
             </div>
           ))
         ) : (

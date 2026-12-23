@@ -293,3 +293,58 @@ test("fixtures isolate approved teams, serialize kickoff slots and replay points
   ]);
   expect(corrected.fixtures[0].result).toContain("Dunes");
 });
+
+test("revocation removes fixture write access even for the tournament creator", async () => {
+  const { manager, accept, url, guest } = await competition(
+    "other",
+    "knockout",
+  );
+  const admin = await browser("admin");
+  const home = await accept(team("Forest")),
+    away = await accept(team("Plain"));
+  const input = {
+    home,
+    away,
+    startsAt: "2035-05-11T08:00:00.000Z",
+    stage: "Final",
+    knockout: true,
+  };
+  await manager
+    .create(url + "/fixtures", { ...input, knockout: false })
+    .expect(400);
+  const attempts = await Promise.all([
+    manager.create(url + "/fixtures", input),
+    manager.create(url + "/fixtures", { ...input, home: away, away: home }),
+  ]);
+  expect(attempts.map((a) => a.status).sort()).toEqual([200, 409]);
+  const id = attempts.find((a) => a.status === 200)!.body.id;
+  const path = "/v1/quick/" + id;
+  expect((await manager.client.get(path).expect(200)).body.canScore).toBe(true);
+  const creator = (await manager.client.get("/v1/session")).body.user.id;
+  const eventId = (await manager.read(url)).id;
+  await admin.client
+    .put("/v1/admin/users/" + creator)
+    .set(admin.headers)
+    .send({ eventId, role: "organizer", grant: false })
+    .expect(200);
+  expect((await manager.read(url)).manager).toBe(false);
+  expect((await manager.client.get(path).expect(200)).body).toMatchObject({
+    owner: false,
+    canScore: false,
+  });
+  await manager.post(path + "/code", {}).expect(403);
+  const delivery = {
+    revision: 0,
+    change: {
+      index: 0,
+      id: randomUUID(),
+      ball: { bowler: 0, wicket: "none", extra: "none", runs: 4 },
+    },
+  };
+  await manager.post(path + "/changes", delivery).expect(403);
+  await admin.post(path + "/changes", delivery).expect(200);
+  expect((await guest.client.get(path).expect(200)).body.changes).toEqual([
+    delivery.change,
+  ]);
+  expect((await guest.read(url)).standings).toEqual([]);
+});

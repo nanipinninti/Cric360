@@ -46,6 +46,26 @@ test("an unverified player cannot create tournaments through the UI or API", asy
   expect(denied.status()).toBe(403);
 });
 
+async function submitWithLostResponse(player: Page, registration: string) {
+  await player.goto(registration);
+  const email = randomUUID() + "@example.invalid";
+  await field(player, "Display name").fill("Rowan");
+  await field(player, "Email").fill(email);
+  await player.route(
+    "**/v1/tournaments/*/entries",
+    async (route) => {
+      const committed = await route.fetch();
+      expect(committed.status()).toBe(200);
+      await route.abort();
+    },
+    { times: 1 },
+  );
+  await button(player, "Register player").tap();
+  await expect(player.getByRole("alert")).toBeVisible();
+  await expect(field(player, "Email")).toHaveValue(email);
+  return email;
+}
+
 test("a mobile player retries a lost response without login, the organizer closes registration and manages the guest photo", async ({
   page,
   browser,
@@ -64,22 +84,7 @@ test("a mobile player retries a lost response without login, the organizer close
     hasTouch: true,
   });
   try {
-    await player.goto(registration);
-    const email = randomUUID() + "@example.invalid";
-    await field(player, "Display name").fill("Rowan");
-    await field(player, "Email").fill(email);
-    await player.route(
-      "**/v1/tournaments/*/entries",
-      async (route) => {
-        const committed = await route.fetch();
-        expect(committed.status()).toBe(200);
-        await route.abort();
-      },
-      { times: 1 },
-    );
-    await button(player, "Register player").tap();
-    await expect(player.getByRole("alert")).toBeVisible();
-    await expect(field(player, "Email")).toHaveValue(email);
+    const email = await submitWithLostResponse(player, registration);
     await button(page, "Close registration").click();
     await expect(button(page, "Reopen registration")).toBeVisible();
     await button(player, "Register player").tap();
@@ -187,5 +192,45 @@ test("team applications become an M2 fixture and the public table follows a scor
     await expect(button(visitor, "Edit delivery 7")).toHaveCount(0);
   } finally {
     await visitor.close();
+  }
+});
+
+test("a reconnect and in-page refresh after closure preserve the unconfirmed entry for a single idempotent check", async ({
+  page,
+  browser,
+}) => {
+  const { registration } = await create(page);
+  const player = await browser.newPage({
+    viewport: { width: 320, height: 568 },
+    hasTouch: true,
+  });
+  try {
+    const keys: string[] = [];
+    player.on("request", (request) => {
+      if (request.method() === "POST" && request.url().endsWith("/entries"))
+        keys.push(request.headers()["idempotency-key"]);
+    });
+    const email = await submitWithLostResponse(player, registration);
+    await player.context().setOffline(true);
+    await button(page, "Close registration").click();
+    await expect(button(page, "Reopen registration")).toBeVisible();
+    await player.context().setOffline(false);
+    await player.bringToFront();
+    await button(player, "Refresh").tap();
+    await expect(
+      player.getByText("Registration closed", { exact: true }),
+    ).toBeVisible();
+    await expect(button(player, "Register player")).toHaveCount(0);
+    await button(player, "Check submission").tap();
+    await expect(
+      player.getByRole("heading", { name: "Entry submitted" }),
+    ).toBeVisible();
+    expect(keys[0]).toBeTruthy();
+    expect(keys).toEqual([keys[0], keys[0]]);
+    await page.reload();
+    await expect(page.getByText(email, { exact: true })).toHaveCount(1);
+    await expect(button(page, "Approve")).toHaveCount(1);
+  } finally {
+    await player.close();
   }
 });
