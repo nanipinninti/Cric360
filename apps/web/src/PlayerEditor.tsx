@@ -11,6 +11,7 @@ import {
   ArrowUp,
   ArrowDown,
   ChevronDown,
+  Ellipsis,
   Plus,
   Trash2,
   Undo2,
@@ -192,7 +193,7 @@ export const PlayerEditor = forwardRef<PlayerEditorHandle, Props>(
               ? "Minimum 2 players"
               : side
                 ? `${playing.length} playing · ${named.length - playing.length} on bench`
-                : "Use Actions to reorder players."}
+                : "Use the three dots to reorder players."}
           </div>
         </div>
         <div className="pe-list">
@@ -296,6 +297,8 @@ export const PlayerEditor = forwardRef<PlayerEditorHandle, Props>(
                   )}
                   <button
                     type="button"
+                    className={side ? undefined : "pe-more"}
+                    title={side ? undefined : "Actions for " + label}
                     aria-label={"Actions for " + label}
                     aria-expanded={expanded}
                     aria-controls={expanded ? id + "-actions" : undefined}
@@ -309,7 +312,13 @@ export const PlayerEditor = forwardRef<PlayerEditorHandle, Props>(
                           ?.scrollIntoView({ block: "nearest" });
                     }}
                   >
-                    Actions <ChevronDown size={15} aria-hidden="true" />
+                    {side ? (
+                      <>
+                        Actions <ChevronDown size={15} aria-hidden="true" />
+                      </>
+                    ) : (
+                      <Ellipsis size={22} aria-hidden="true" />
+                    )}
                   </button>
                 </div>
                 {error && (

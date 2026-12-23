@@ -21,10 +21,13 @@ async function exercise(page: Page, side?: "A") {
   const form = page.locator(side ? ".qc-setup form" : ".cup-signup form");
   for (const width of [320, 360, 390, 768, 1280, 1440]) {
     await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
-    await expect(order.actions(1)).toHaveText("Actions", {
+    await expect(order.actions(1)).toHaveText(side ? "Actions" : "", {
       useInnerText: true,
     });
     await expect(order.actions(1).locator("svg")).toBeVisible();
+    if (!side) {
+      await expect(order.actions(1).locator("svg circle")).toHaveCount(3);
+    }
     const undersized = () =>
       form
         .locator("button:visible, input:visible, select:visible")

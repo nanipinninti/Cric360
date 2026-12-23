@@ -81,3 +81,4 @@
 | CRIC-28 | DESIGN-ddf152e4-bdc2-4a0e-a21e-294153b0e5c2 • Compare both live forms, typography, grouping and action priority | Retested |
 | CRIC-28 | TEST-357ad59b-53df-4c3a-8f74-705ee31c27b0 • Verify targets, names, interaction geometry and keyboard behavior | Retested |
 | CRIC-28 | QA-d3bebc31-bed8-4898-b738-792c4c7bbc1c • Independent touch, keyboard, validation and recovery review | Retested |
+| CRIC-29 | CEO-01 • Tournament player options and touch and keyboard checks | Verified locally |

@@ -147,6 +147,10 @@
   font: var(--type-helper);
   font-weight: 560;
 }
+.pe .pe-control button.pe-more {
+  padding: 0;
+  border-radius: 50%;
+}
 .pe-control button svg {
   transition: transform var(--motion-base) var(--curve);
 }
@@ -154,7 +158,7 @@
   color: var(--accent);
   background: var(--action-tint);
 }
-.pe-control button[aria-expanded="true"] svg {
+.pe-control button[aria-expanded="true"]:not(.pe-more) svg {
   transform: rotate(180deg);
 }
 .pe button:focus-visible {

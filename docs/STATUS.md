@@ -1,3 +1,7 @@
+# M3 • Tournament team options
+
+CRIC-29 • Team registration uses a centered three-dot player button with an accessible name. Quick Match keeps Actions. Lint, build and seven targeted Chrome journeys passed. Verify the visual change in Team entry. Physical touch and screen readers remain unverified.
+
 # M2 and M3 • Roster presentation review
 
 CRIC-28 • Local candidate 19f3b7f from 79b22ea. Both entry flows group players with separators, expose labelled Actions controls, move role labels below names where needed and separate the count, Add player, Save squad and primary submission. The saved squad picker appears in the team heading only when squads exist. APIs, database and scoring rules are unchanged.
