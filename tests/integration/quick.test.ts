@@ -264,3 +264,37 @@ test("a winning penalty ends the chase before a dismissal can count", () => {
     score(setup, [...innings, ball(4, 0, { extra: "wide" })]).result,
   ).toContain("Owls");
 });
+
+test("saved squads belong to their creator, while public matches freeze the chosen lineup", async () => {
+  const path = "/v1/quick-squads";
+  const owner = await actor("other"),
+    another = await actor("admin");
+  const team = {
+    ...setup.teams[0],
+    players: [...setup.teams[0].players, "Reserve"],
+    captain: 1,
+  };
+  const put = (value: object) =>
+    owner.client.put(path).set(owner.headers).send(value);
+  await request(app).get(path).expect(401);
+  await put({ ...team, captain: 4 }).expect(400);
+  await put({ ...team, contact: "forbidden" }).expect(400);
+  await Promise.all([put(team).expect(200), put(team).expect(200)]);
+  expect((await owner.client.get(path).expect(200)).body).toEqual([team]);
+  expect((await another.client.get(path).expect(200)).body).toEqual([]);
+  const match = await owner
+    .create(randomUUID(), {
+      ...setup,
+      teams: [{ ...setup.teams[0], captain: 1 }, setup.teams[1]],
+    })
+    .expect(200);
+  await put({ ...team, players: ["New", "Squad"] }).expect(200);
+  const publicCard = await request(app)
+    .get(base + "/" + match.body.id)
+    .expect(200);
+  expect(publicCard.body.setup.teams[0]).toEqual({
+    ...setup.teams[0],
+    captain: 1,
+  });
+  expect(publicCard.text).not.toContain("Reserve");
+});

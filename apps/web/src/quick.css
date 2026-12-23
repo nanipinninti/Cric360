@@ -426,3 +426,33 @@
     margin-bottom: 0;
   }
 }
+.qc-lineup summary,
+.qc-lineup > label:not(.field) {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  font: var(--type-nav);
+  border-bottom: var(--rule);
+}
+.qc-lineup summary {
+  display: list-item;
+  line-height: 44px;
+  color: var(--accent);
+}
+.qc-lineup input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  accent-color: var(--accent);
+}
+.qc-lineup .field {
+  margin-top: 12px;
+}
+.qc-roster {
+  align-content: start;
+}
+.qc-board + .qc-meta {
+  margin: 12px 0;
+}

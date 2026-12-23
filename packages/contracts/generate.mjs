@@ -34,40 +34,64 @@ const role = {
 const bounded = (minimum, maximum) => ({ type: "integer", minimum, maximum });
 const nonnegative = { type: "integer", minimum: 0 };
 const displayName = { ...str, minLength: 1, maxLength: 50 };
-const exact = (properties) => ({
+const exact = (properties, optional = {}) => ({
   ...obj(properties),
+  properties: { ...properties, ...optional },
   additionalProperties: false,
 });
 const schemas = {
-  QuickTeam: exact({
-    name: displayName,
-    players: {
-      ...list(displayName),
-      minItems: 2,
-      maxItems: 15,
-      uniqueItems: true,
+  QuickTeam: exact(
+    {
+      name: displayName,
+      players: {
+        ...list(displayName),
+        minItems: 2,
+        maxItems: 15,
+        uniqueItems: true,
+      },
     },
-  }),
-  QuickSetup: exact({
-    teams: {
-      type: "array",
-      prefixItems: [ref("QuickTeam"), ref("QuickTeam")],
-      minItems: 2,
-      maxItems: 2,
+    { captain: bounded(0, 14) },
+  ),
+  QuickSetup: exact(
+    {
+      teams: {
+        type: "array",
+        prefixItems: [ref("QuickTeam"), ref("QuickTeam")],
+        minItems: 2,
+        maxItems: 2,
+      },
+      overs: bounded(1, 50),
+      wide: bounded(1, 5),
+      noBall: bounded(1, 5),
+      lastMan: bool,
+      freeHit: bool,
+      maxOvers: bounded(0, 50),
     },
-    overs: bounded(1, 50),
-    wide: bounded(1, 5),
-    noBall: bounded(1, 5),
-    lastMan: bool,
-    freeHit: bool,
-    maxOvers: bounded(0, 50),
-  }),
-  QuickBall: exact({
-    runs: bounded(0, 6),
-    extra: choice("none", "wide", "noBall", "bye", "legBye"),
-    wicket: choice("none", "bowled", "caught", "runOut", "stumped", "lbw"),
-    bowler: bounded(0, 14),
-  }),
+    {
+      powerplay: bounded(0, 50),
+      powerplayStart: bounded(1, 50),
+      oneTip: bool,
+      retireAt: bounded(0, 999),
+      superOver: bool,
+    },
+  ),
+  QuickBall: exact(
+    {
+      runs: bounded(0, 6),
+      extra: choice("none", "wide", "noBall", "bye", "legBye"),
+      wicket: choice(
+        "none",
+        "bowled",
+        "caught",
+        "runOut",
+        "stumped",
+        "lbw",
+        "oneTip",
+      ),
+      bowler: bounded(0, 14),
+    },
+    { kind: choice("completed", "overthrow") },
+  ),
   QuickChange: exact({ id, index: nonnegative, ball: ref("QuickBall") }),
   QuickMatch: obj({
     id,
@@ -207,6 +231,8 @@ for (const path of ["/profile/photo", guests + "/{id}/photo"]) {
 route("get", "/photos/{id}", "image");
 const quick = "/quick/{id}";
 const match = ref("QuickMatch");
+route("get", "/quick-squads", list(ref("QuickTeam")));
+route("put", "/quick-squads", ref("QuickTeam"), ref("QuickTeam"));
 route("get", "/quick", list(match));
 route("post", "/quick", match, ref("QuickSetup"));
 route("get", quick, match);

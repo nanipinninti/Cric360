@@ -1,6 +1,11 @@
-export type Team = { name: string; players: string[] };
+export type Team = { name: string; players: string[]; captain?: number };
 export type Setup = {
   teams: [Team, Team];
+  oneTip?: boolean;
+  powerplay?: number;
+  powerplayStart?: number;
+  retireAt?: number;
+  superOver?: boolean;
   overs: number;
   wide: number;
   noBall: number;
@@ -9,9 +14,11 @@ export type Setup = {
   maxOvers: number;
 };
 export type Ball = {
+  kind?: "completed" | "overthrow";
   runs: number;
   extra: "none" | "wide" | "noBall" | "bye" | "legBye";
-  wicket: "none" | "bowled" | "caught" | "runOut" | "stumped" | "lbw";
+  wicket:
+    "none" | "bowled" | "caught" | "runOut" | "stumped" | "lbw" | "oneTip";
   bowler: number;
 };
 export type Change = { id: string; index: number; ball: Ball };
@@ -27,10 +34,13 @@ export type Batter = {
   balls: number;
   fours: number;
   sixes: number;
+  retired?: boolean;
   out: Ball["wicket"];
 };
 export type Bowler = { runs: number; balls: number; wickets: number };
 export type Innings = {
+  side: number;
+  retired: number;
   runs: number;
   legal: number;
   wickets: number;
@@ -48,19 +58,20 @@ export type Score = {
   result: string;
   balls: Ball[];
   adjusted?: number;
+  capped?: number;
 };
 
 // The server and the offline scorer use the same rules. Never accept totals from a client.
 function check(ok: unknown, message: string): asserts ok {
   if (!ok) throw new Error(message);
 }
-function exact(obj: object, fields: string) {
+function exact(obj: object, fields: string, optional: string[] = []) {
   const keys = fields.split(" ");
   check(
     obj &&
       typeof obj === "object" &&
       !Array.isArray(obj) &&
-      Object.keys(obj).length === keys.length &&
+      Object.keys(obj).every((k) => keys.includes(k) || optional.includes(k)) &&
       keys.every((k) => Object.hasOwn(obj, k)),
     "Invalid match fields.",
   );
@@ -87,18 +98,49 @@ function uniqueNames(names: string[]) {
     seen.add(key);
   }
 }
+export function validateTeam(team: Team) {
+  exact(team, "name players", ["captain"]);
+  uniqueNames([team.name]);
+  check(
+    Array.isArray(team.players) && numberIn(team.players.length, 2, 15),
+    "Enter 2–15 players per team.",
+  );
+  uniqueNames(team.players);
+  check(
+    team.captain === undefined ||
+      numberIn(team.captain, 0, team.players.length - 1),
+    "Choose a captain from the lineup.",
+  );
+}
 function validate(setup: Setup) {
-  exact(setup, "teams overs wide noBall lastMan freeHit maxOvers");
+  exact(setup, "teams overs wide noBall lastMan freeHit maxOvers", [
+    "oneTip",
+    "retireAt",
+    "powerplay",
+    "powerplayStart",
+    "superOver",
+  ]);
   const { teams, overs, wide, noBall, maxOvers } = setup;
   check(Array.isArray(teams) && teams.length === 2, "Choose two teams.");
-  for (const team of teams) {
-    exact(team, "name players");
-    check(
-      Array.isArray(team.players) && numberIn(team.players.length, 2, 15),
-      "Enter 2–15 players per team.",
-    );
-    uniqueNames(team.players);
-  }
+  teams.forEach(validateTeam);
+  check(
+    (setup.oneTip === undefined || typeof setup.oneTip === "boolean") &&
+      (setup.superOver === undefined || typeof setup.superOver === "boolean"),
+    "Invalid match options.",
+  );
+  check(
+    setup.retireAt === undefined || numberIn(setup.retireAt, 0, 999),
+    "Retirement must be 0–999 runs.",
+  );
+  check(
+    setup.powerplayStart === undefined ||
+      numberIn(setup.powerplayStart, 1, setup.powerplay || 1),
+    "Powerplay start must not exceed the end over.",
+  );
+  check(
+    setup.powerplay === undefined || numberIn(setup.powerplay, 0, overs),
+    "Powerplay must fit the match length.",
+  );
   uniqueNames(teams.map((t) => t.name));
   check(
     numberIn(overs, 1, 50) && numberIn(maxOvers, 0, overs),
@@ -123,6 +165,8 @@ function innings(setup: Setup, side: number, start: number): Innings {
   return {
     runs: 0,
     legal: 0,
+    side,
+    retired: 0,
     wickets: 0,
     extras: 0,
     freeHit: false,
@@ -144,7 +188,13 @@ function innings(setup: Setup, side: number, start: number): Innings {
     })),
   };
 }
-function play(s: Setup, i: Innings, b: Ball, firstInOver: boolean) {
+function play(
+  s: Setup,
+  i: Innings,
+  b: Ball,
+  firstInOver: boolean,
+  winning: boolean,
+) {
   const { extra, wicket, runs, bowler } = b;
   const wide = extra === "wide",
     noBall = extra === "noBall",
@@ -160,6 +210,10 @@ function play(s: Setup, i: Innings, b: Ball, firstInOver: boolean) {
   check(
     !s.maxOvers || bowling.balls < s.maxOvers * 6,
     "Bowler has reached the over limit.",
+  );
+  check(
+    wicket !== "oneTip" || s.oneTip,
+    "Enable one-tip-one-hand to record this catch.",
   );
   if (out) {
     check(runs === 0 && !bye, "Record wickets without additional runs.");
@@ -180,8 +234,8 @@ function play(s: Setup, i: Innings, b: Ball, firstInOver: boolean) {
   if (!wide) batting.balls++;
   if (!wide && !bye) {
     batting.runs += runs;
-    if (runs === 4) batting.fours++;
-    if (runs === 6) batting.sixes++;
+    if (!b.kind && runs === 4) batting.fours++;
+    if (!b.kind && runs === 6) batting.sixes++;
   }
   if (noBall) i.freeHit = s.freeHit;
   if (!wide && !noBall) {
@@ -193,7 +247,14 @@ function play(s: Setup, i: Innings, b: Ball, firstInOver: boolean) {
     batting.out = wicket;
     if (wicket !== "runOut") bowling.wickets++;
     i.wickets++;
-    const next = i.wickets + 1;
+  }
+  const retire = !winning && !out && !!s.retireAt && batting.runs >= s.retireAt;
+  if (retire) {
+    batting.retired = true;
+    i.retired++;
+  }
+  if (out || retire) {
+    const next = i.wickets + i.retired + 1;
     if (i.legal === 6 * s.overs) i.striker = -1;
     else if (next < i.batters.length) i.striker = next;
     else if (s.lastMan) {
@@ -234,20 +295,42 @@ function calculate(s: Setup, changes: Change[], historical: boolean): Score {
     );
     ids.add(id.toLowerCase());
     check(numberIn(index, 0, balls.length), "Delivery does not exist.");
-    exact(ball, "extra runs wicket bowler");
+    exact(ball, "extra runs wicket bowler", ["kind"]);
+    check(
+      ball.kind === undefined ||
+        ball.kind === "completed" ||
+        ball.kind === "overthrow",
+      "Invalid run type.",
+    );
+    check(
+      !ball.kind || ball.wicket === "none",
+      "Choose standard runs for a dismissal.",
+    );
     check(
       numberIn(ball.runs, 0, 6) &&
         ["none", "wide", "noBall", "bye", "legBye"].includes(ball.extra) &&
-        ["none", "bowled", "caught", "runOut", "stumped", "lbw"].includes(
-          ball.wicket,
-        ),
+        [
+          "none",
+          "bowled",
+          "caught",
+          "runOut",
+          "stumped",
+          "lbw",
+          "oneTip",
+        ].includes(ball.wicket),
       "Invalid delivery.",
     );
     if (index < balls.length) {
       // Keep previously recorded balls attached to the same batting side.
-      const before = replay(s, balls, true).innings[1]?.start ?? balls.length;
+      const before = replay(s, balls, true)
+        .innings.filter((i) => i.start < balls.length)
+        .map((i) => i.start)
+        .join(",");
       balls[index] = ball;
-      const after = replay(s, balls, true).innings[1]?.start ?? balls.length;
+      const after = replay(s, balls, true)
+        .innings.filter((i) => i.start < balls.length)
+        .map((i) => i.start)
+        .join(",");
       check(
         before === after,
         "This correction would move recorded deliveries between innings.",
@@ -259,6 +342,14 @@ function calculate(s: Setup, changes: Change[], historical: boolean): Score {
 function replay(s: Setup, balls: Ball[], historical: boolean): Score {
   const state: Score = { innings: [innings(s, 0, 0)], result: "", balls };
   let opening = true;
+  const tieRules = {
+    ...s,
+    overs: 1,
+    maxOvers: 0,
+    lastMan: false,
+    retireAt: 0,
+    powerplay: 0,
+  };
   for (const [index, delivery] of balls.entries()) {
     let ball = delivery;
     check(
@@ -266,54 +357,74 @@ function replay(s: Setup, balls: Ball[], historical: boolean): Score {
       "Correction would leave deliveries after the match ended.",
     );
     const i = state.innings.at(-1)!;
-    if (state.innings.length === 2) {
-      const penalty =
-        ball.extra === "wide" ? s.wide : ball.extra === "noBall" ? s.noBall : 0;
-      if (i.runs + penalty > state.innings[0].runs) {
+    const phase = state.innings.length - 1;
+    const tieBreak = phase >= 2;
+    const rules = tieBreak ? tieRules : s;
+    const chasing = phase % 2 === 1;
+    const target = chasing ? state.innings[phase - 1].runs + 1 : Infinity;
+    const penalty =
+      ball.extra === "wide" ? s.wide : ball.extra === "noBall" ? s.noBall : 0;
+    const needed = target - i.runs - penalty;
+    const boundary = !ball.kind && (ball.runs === 4 || ball.runs === 6);
+    if (needed <= 0) {
+      check(
+        ball.wicket === "none",
+        "The penalty wins the match before this wicket.",
+      );
+      if (ball.runs || ball.kind === "overthrow") {
         check(
-          ball.wicket === "none",
-          "The penalty wins the match before this wicket.",
+          historical,
+          "The penalty wins the match on delivery " +
+            (index + 1) +
+            ". Set its additional runs to zero and choose standard runs.",
         );
-        if (ball.runs) {
-          check(
-            historical,
-            "The penalty wins the match on delivery " +
-              (index + 1) +
-              ". Set its additional runs to zero.",
-          );
-          state.adjusted = index;
-          state.balls = balls.slice();
-          state.balls[index] = ball = { ...ball, runs: 0 };
-        }
+        state.adjusted = index;
+        ball = { ...ball, runs: 0, kind: "completed" };
       }
+    } else if (!boundary && ball.runs >= needed) {
+      if (ball.runs > needed || ball.kind === "overthrow") {
+        state.capped = index;
+        ball = { ...ball, runs: needed, kind: "completed" };
+      }
+    } else if (ball.kind === "overthrow") {
+      ball = { ...ball, runs: ball.runs + 4 };
     }
-    play(s, i, ball, opening);
+    if (ball !== delivery) {
+      if (state.balls === balls) state.balls = balls.slice();
+      state.balls[index] = ball;
+    }
+    play(rules, i, ball, opening, ball.runs >= needed);
     opening =
       ball.extra !== "wide" && ball.extra !== "noBall" && i.legal % 6 === 0;
-    const limit = i.batters.length - (s.lastMan ? 0 : 1);
-    const closed = i.wickets >= limit || i.legal === 6 * s.overs;
-    const target = state.innings[0].runs;
-    if (state.innings.length === 1) {
-      if (closed) {
-        state.innings.push(innings(s, 1, index + 1));
-        opening = true;
-      }
-    } else if (i.runs > target) {
+    const limit = tieBreak
+      ? Math.min(2, i.batters.length - 1)
+      : i.batters.length - (rules.lastMan ? 0 : 1);
+    const closed =
+      i.wickets + i.retired >= limit || i.legal === 6 * rules.overs;
+    if (chasing && i.runs >= target) {
       const left = limit - i.wickets;
       state.result =
-        s.teams[1].name +
+        s.teams[i.side].name +
         " won by " +
         left +
         (left === 1 ? " wicket" : " wickets");
     } else if (closed) {
-      const margin = target - i.runs;
-      state.result = margin
-        ? s.teams[0].name +
-          " won by " +
-          margin +
-          (margin === 1 ? " run" : " runs")
-        : "Match tied";
+      if (!chasing) {
+        state.innings.push(innings(s, 1 - i.side, index + 1));
+      } else if (i.runs === target - 1 && s.superOver && !tieBreak) {
+        state.innings.push(innings(s, 1, index + 1));
+      } else {
+        const margin = target - 1 - i.runs;
+        state.result = margin
+          ? s.teams[1 - i.side].name +
+            " won by " +
+            margin +
+            (margin === 1 ? " run" : " runs")
+          : "Match tied";
+      }
+      opening = true;
     }
+    if (tieBreak && state.result) state.result += " (Super Over)";
   }
   return state;
 }

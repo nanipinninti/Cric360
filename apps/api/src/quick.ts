@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import type { RequestHandler, Router } from 'express'
 import { z } from 'zod'
-import { score, type Change, type Match, type Setup } from '../../../packages/contracts/src/quick.ts'
+import { validateTeam, score, type Change, type Match, type Setup } from '../../../packages/contracts/src/quick.ts'
 import type { Handler, PrivateHandler, audit, check } from './app.js'
 
 type Services = {
@@ -59,6 +59,28 @@ export function registerQuick(api: Router, services: Services) {
     return id
   }
 
+  api.get(
+    '/quick-squads',
+    auth(async ({ db, user }) => {
+      const saved = await db.query('SELECT team FROM quick_squads WHERE owner_id=$1 ORDER BY name', [user.id])
+      return saved.rows.map(row => row.team)
+    }),
+  )
+  api.put(
+    '/quick-squads',
+    auth(async ({ db, user, req }) => {
+      try {
+        validateTeam(req.body)
+      } catch (error) {
+        check(false, 400, error instanceof Error ? error.message : 'Invalid squad')
+      }
+      await db.query(
+        'INSERT INTO quick_squads(owner_id,name,team) VALUES($1,$2,$3) ON CONFLICT(owner_id,name) DO UPDATE SET team=excluded.team',
+        [user.id,req.body.name,req.body],
+      )
+      return req.body
+    }),
+  )
   api.get(
     '/quick',
     auth(async ({ db, user }) => {

@@ -112,7 +112,16 @@ export function useQuickSync(
       running = true;
       try {
         // Check the authoritative prefix first, including after lost acknowledgements.
-        let remote = checkMatch(await api<Match>(path));
+        let remote = checkMatch(
+          await api<Match>(
+            path,
+            "GET",
+            undefined,
+            "",
+            undefined,
+            AbortSignal.timeout(8000),
+          ),
+        );
         while (active) {
           const local = current.current;
           // A lost acknowledgement may be followed by a newer write from another scorer.
@@ -183,6 +192,8 @@ export function useQuickSync(
               "POST",
               { revision: n, change: local.match.changes[n] },
               session.csrf,
+              undefined,
+              AbortSignal.timeout(10000),
             ),
           );
           if (remote.changes.length <= n)

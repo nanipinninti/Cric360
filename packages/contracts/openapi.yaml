@@ -796,6 +796,60 @@ paths:
                     type: string
                 required:
                   - error
+  /quick-squads:
+    get:
+      parameters: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/QuickTeam"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+    put:
+      parameters:
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuickTeam"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuickTeam"
   /quick:
     get:
       parameters: []
@@ -1060,6 +1114,10 @@ components:
           minItems: 2
           maxItems: 15
           uniqueItems: true
+        captain:
+          type: integer
+          minimum: 0
+          maximum: 14
       required:
         - name
         - players
@@ -1094,6 +1152,22 @@ components:
           type: integer
           minimum: 0
           maximum: 50
+        powerplay:
+          type: integer
+          minimum: 0
+          maximum: 50
+        powerplayStart:
+          type: integer
+          minimum: 1
+          maximum: 50
+        oneTip:
+          type: boolean
+        retireAt:
+          type: integer
+          minimum: 0
+          maximum: 999
+        superOver:
+          type: boolean
       required:
         - teams
         - overs
@@ -1127,10 +1201,16 @@ components:
             - runOut
             - stumped
             - lbw
+            - oneTip
         bowler:
           type: integer
           minimum: 0
           maximum: 14
+        kind:
+          type: string
+          enum:
+            - completed
+            - overthrow
       required:
         - runs
         - extra

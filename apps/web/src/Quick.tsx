@@ -83,7 +83,12 @@ export function QuickSetup({ session }: { session: Session }) {
   }
   return (
     <>
-      <SetupView submit={submit} busy={busy} serverError={error} />
+      <SetupView
+        csrf={session.csrf}
+        submit={submit}
+        busy={busy}
+        serverError={error}
+      />
       {loadFailed && (
         <Notice tone="error">
           Could not load your saved matches. Refresh to retry.

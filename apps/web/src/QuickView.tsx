@@ -26,51 +26,19 @@ import {
 } from "../../../packages/contracts/src/quick";
 import "./quick.css";
 
-const names = (s: string) =>
-  s
-    .split(/[,\n]/)
-    .map((v) => v.trim())
-    .filter(Boolean);
-function Roster({ side }: { side: string }) {
-  const [list, setList] = useState("");
-  return (
-    <div className="qc-roster">
-      <Field label={"Team " + side}>
-        <input
-          name={"team" + side}
-          required
-          pattern=".*\S.*"
-          maxLength={50}
-          placeholder={side === "A" ? "e.g. Harbor XI" : "e.g. Ridge CC"}
-        />
-      </Field>
-      <Field label={"Players " + side}>
-        <textarea
-          name={"players" + side}
-          required
-          rows={4}
-          placeholder={"One name per line"}
-          value={list}
-          onChange={(e) => setList(e.target.value)}
-        />
-      </Field>
-      <span className="qc-meta">
-        {names(list).length} / 15 players ·{" "}
-        {side === "A" ? "Bats first" : "Bowls first"}
-      </span>
-    </div>
-  );
-}
-
+import { Roster, useSquads, lineup } from "./QuickRoster";
 export function SetupView({
   submit,
   busy,
   serverError,
+  csrf,
 }: {
   submit: (setup: Setup) => void;
   busy: boolean;
   serverError: string;
+  csrf: string;
 }) {
+  const squads = useSquads();
   const [error, fail] = useState("");
   return (
     <section className="qc qc-setup">
@@ -85,13 +53,14 @@ export function SetupView({
           if (busy) return;
           const data = new FormData(e.currentTarget);
           const field = (key: string) => String(data.get(key)).trim();
-          const squad = (side: string): Team => ({
-            name: field("team" + side),
-            players: names(field("players" + side)),
-          });
-          const teams: [Team, Team] = [squad("A"), squad("B")];
+          const teams: [Team, Team] = [lineup(data, "A"), lineup(data, "B")];
           const setup: Setup = {
             teams,
+            oneTip: data.has("oneTip"),
+            superOver: data.has("superOver"),
+            retireAt: +field("retireAt"),
+            powerplay: +field("powerplay"),
+            powerplayStart: +field("powerplayStart"),
             overs: +field("overs"),
             maxOvers: +field("maxOvers"),
             wide: +field("wide"),
@@ -110,9 +79,15 @@ export function SetupView({
         }}
       >
         <div className="qc-grid">
-          <Roster side="A" />
-          <Roster side="B" />
+          <Roster squads={squads} csrf={csrf} side="A" />
+          <Roster squads={squads} csrf={csrf} side="B" />
         </div>
+        {squads.failed && (
+          <Notice tone="error">
+            Saved squads unavailable. Refresh to retry or enter players
+            manually.
+          </Notice>
+        )}
         <div className="qc-format">
           <Field label="Overs">
             <input
@@ -164,6 +139,44 @@ export function SetupView({
               <Switch name="freeHit" defaultChecked>
                 Free hit after no-ball
               </Switch>
+              <Field label="Retire at runs (0 off, no return)">
+                <input
+                  required
+                  name="retireAt"
+                  type="number"
+                  min="0"
+                  max="999"
+                  defaultValue="0"
+                />
+              </Field>
+              <div className="qc-grid">
+                <Field label="Powerplay start">
+                  <input
+                    required
+                    type="number"
+                    name="powerplayStart"
+                    min="1"
+                    max="50"
+                    defaultValue="1"
+                  />
+                </Field>
+                <Field label="End over (0 off)">
+                  <input
+                    required
+                    name="powerplay"
+                    type="number"
+                    min="0"
+                    max="50"
+                    defaultValue="0"
+                  />
+                </Field>
+              </div>
+              <Switch name="oneTip">One-tip-one-hand catches</Switch>
+              <Switch name="superOver">Super Over on a tie</Switch>
+              <small className="qc-meta">
+                One extra over per side, chasing side first. Two wickets
+                maximum. No retirement or last man. A second tie stands.
+              </small>
               <Switch name="lastMan">Last man standing</Switch>
             </div>
           </details>
@@ -195,6 +208,7 @@ const wickets = {
   none: "None",
   bowled: "Bowled",
   caught: "Caught",
+  oneTip: "One-tip-one-hand",
   runOut: "Run out",
   stumped: "Stumped",
   lbw: "LBW",
@@ -207,12 +221,23 @@ const overs = (n: number) => Math.floor(n / 6) + "." + (n % 6);
 const rate = (runs: number, balls: number, factor = 6) =>
   balls ? ((runs * factor) / balls).toFixed(2) : "–";
 const token = (b: Ball) =>
-  [b.runs || "", short[b.extra], b.wicket === "none" ? "" : "W"].join("") ||
-  "0";
-const describe = (b: Ball, setup: Setup) =>
   [
+    b.runs || "",
+    b.kind === "overthrow" ? "OT" : "",
+    short[b.extra],
+    b.wicket === "none" ? "" : "W",
+  ].join("") || "0";
+const describe = (b: Ball, setup: Setup, effective = false) =>
+  [
+    b.kind === "completed"
+      ? "Completed"
+      : b.kind === "overthrow"
+        ? "Overthrow + 4"
+        : "",
     b.extra !== "none" && extras[b.extra],
-    total(b, setup) + (total(b, setup) === 1 ? " run" : " runs"),
+    total(b, setup) +
+      (!effective && b.kind === "overthrow" ? 4 : 0) +
+      (b.kind !== "overthrow" && total(b, setup) === 1 ? " run" : " runs"),
     b.wicket !== "none" && wickets[b.wicket],
   ]
     .filter(Boolean)
@@ -292,6 +317,29 @@ function Editor({
             </select>
           </Field>
         </div>
+        <Field label="Run type">
+          <select
+            value={ball.kind ?? ""}
+            onChange={(e) => {
+              const { kind, ...other } = ball;
+              set(
+                e.target.value
+                  ? { ...other, kind: e.target.value as Ball["kind"] }
+                  : other,
+              );
+            }}
+          >
+            <option value="">Standard · 4 and 6 are boundaries</option>
+            <option value="completed">Completed runs only</option>
+            <option value="overthrow">Overthrow boundary (+4)</option>
+          </select>
+        </Field>
+        {ball.kind === "overthrow" && (
+          <span className="qc-meta">
+            Enter runs completed at the throw. The boundary adds four only if
+            play is still live.
+          </span>
+        )}
         <Field label="Dismissal">
           <select
             value={ball.wicket}
@@ -299,11 +347,13 @@ function Editor({
               set({ ...ball, wicket: e.target.value as Ball["wicket"] })
             }
           >
-            {Object.entries(wickets).map(([key, v]) => (
-              <option key={key} value={key}>
-                {v}
-              </option>
-            ))}
+            {Object.entries(wickets)
+              .filter(([key]) => key !== "oneTip" || match.setup.oneTip)
+              .map(([key, v]) => (
+                <option key={key} value={key}>
+                  {v}
+                </option>
+              ))}
           </select>
         </Field>
         <span className="qc-meta">
@@ -324,6 +374,7 @@ function Editor({
               stale ||
               (correction &&
                 ball.runs === edit.ball.runs &&
+                ball.kind === edit.ball.kind &&
                 ball.extra === edit.ball.extra &&
                 ball.wicket === edit.ball.wicket)
             }
@@ -343,17 +394,29 @@ export function MatchView({ match, score, record }: CardProps) {
   const [edit, open] = useState<Edit>();
   const inn = score.innings.length - 1,
     current = score.innings[inn];
-  const team = setup.teams[inn],
-    field = setup.teams[1 - inn];
+  const team = setup.teams[current.side],
+    field = setup.teams[1 - current.side];
+  const tieBreak = inn >= 2,
+    chasing = inn % 2 === 1;
+  const length = tieBreak ? 1 : setup.overs;
+  const first = score.innings[tieBreak ? 2 : 0];
+  const powerplay =
+    !tieBreak &&
+    !score.result &&
+    current.legal >= ((setup.powerplayStart ?? 1) - 1) * 6 &&
+    current.legal < (setup.powerplay ?? 0) * 6;
+
   const [choice, choose] = useState({ start: -1, index: 0 });
   const end = score.result !== "";
-  const left = setup.overs * 6 - current.legal;
-  const target = score.innings[0].runs + 1;
+  const left = length * 6 - current.legal;
+  const target = first.runs + 1;
   const atStart =
     score.balls.length === current.start ||
     (current.legal % 6 === 0 && legal(score.balls[score.balls.length - 1]));
   const eligible = (i: number) =>
-    !setup.maxOvers || current.bowlers[i].balls < setup.maxOvers * 6;
+    tieBreak ||
+    !setup.maxOvers ||
+    current.bowlers[i].balls < setup.maxOvers * 6;
   const bowler = atStart
     ? choice.start === score.balls.length
       ? choice.index
@@ -363,7 +426,7 @@ export function MatchView({ match, score, record }: CardProps) {
     open({
       index,
       ball:
-        index === score.adjusted
+        index < score.balls.length
           ? match.changes
               .slice()
               .reverse()
@@ -405,19 +468,28 @@ export function MatchView({ match, score, record }: CardProps) {
             aria-atomic="true"
           >
             <div className="qc-kicker">
-              {end ? "Final" : inn ? "Second innings" : "First innings"} ·{" "}
-              {setup.overs} {setup.overs === 1 ? "over" : "overs"}
+              {tieBreak
+                ? "Super Over"
+                : end
+                  ? "Final"
+                  : chasing
+                    ? "Second innings"
+                    : "First innings"}{" "}
+              ·{" "}
+              {powerplay
+                ? "Powerplay"
+                : length + (length === 1 ? " over" : " overs")}
               {current.freeHit && !end && (
                 <strong className="qc-free">Free hit</strong>
               )}
             </div>
             {end && (
               <div className="qc-opener">
-                <strong>{setup.teams[0].name}</strong>
+                <strong>{setup.teams[first.side].name}</strong>
                 <b>
-                  {score.innings[0].runs}/{score.innings[0].wickets}
+                  {first.runs}/{first.wickets}
                 </b>
-                <span>{overs(score.innings[0].legal)} ov</span>
+                <span>{overs(first.legal)} ov</span>
               </div>
             )}
             <div className="qc-score">
@@ -429,7 +501,7 @@ export function MatchView({ match, score, record }: CardProps) {
             </div>
             <div>
               {score.result ||
-                (inn
+                (chasing
                   ? "Need " +
                     (target - current.runs) +
                     " from " +
@@ -443,6 +515,15 @@ export function MatchView({ match, score, record }: CardProps) {
                     (left === 1 ? " ball left" : " balls left"))}
             </div>
           </div>
+          {score.capped !== undefined && (
+            <p className="qc-meta" role="status">
+              Target reached · only {score.balls[score.capped].runs} completed{" "}
+              {score.balls[score.capped].runs === 1
+                ? "run counts"
+                : "runs count"}{" "}
+              on delivery {score.capped + 1}.
+            </p>
+          )}
           {!end && (
             <div className="qc-bats">
               {[current.striker, current.partner]
@@ -565,8 +646,8 @@ function InningsCard({
 }) {
   const { setup, changes } = match;
   const inn = score.innings[idx],
-    team = setup.teams[idx],
-    field = setup.teams[1 - idx];
+    team = setup.teams[inn.side],
+    field = setup.teams[1 - inn.side];
   const end = score.innings[idx + 1]?.start ?? score.balls.length;
   const groups: { indexes: number[]; runs: number; bowler: number }[] = [];
   let counted = 0;
@@ -591,7 +672,9 @@ function InningsCard({
     <section className="qc-innings">
       <div className="qc-summary">
         <div>
-          <span className="qc-meta">Innings {idx + 1}</span>
+          <span className="qc-meta">
+            {idx >= 2 ? "Super Over " + (idx - 1) : "Innings " + (idx + 1)}
+          </span>
           <h2>{team.name}</h2>
         </div>
         <div>
@@ -611,12 +694,15 @@ function InningsCard({
             rows={inn.batters.map((bat, i) => [
               <span>
                 {team.players[i]}
+                {team.captain === i ? " (c)" : ""}
                 <small>
-                  {bat.out !== "none"
-                    ? wickets[bat.out]
-                    : i === inn.striker || i === inn.partner
-                      ? "Not out"
-                      : "Did not bat"}
+                  {bat.retired
+                    ? "Retired"
+                    : bat.out !== "none"
+                      ? wickets[bat.out]
+                      : i === inn.striker || i === inn.partner
+                        ? "Not out"
+                        : "Did not bat"}
                 </small>
               </span>,
               bat.runs,
@@ -659,6 +745,11 @@ function InningsCard({
                 <div>
                   <span>
                     Over {over + 1} · {field.players[bowler]}
+                    {idx < 2 &&
+                    over + 1 >= (setup.powerplayStart ?? 1) &&
+                    over < (setup.powerplay ?? 0)
+                      ? " · Powerplay"
+                      : ""}
                   </span>
                   <b>
                     {runs} {runs === 1 ? "run" : "runs"}
@@ -676,7 +767,7 @@ function InningsCard({
                             ? "out"
                             : b.extra !== "none"
                               ? "extra"
-                              : b.runs === 6 || b.runs === 4
+                              : !b.kind && (b.runs === 6 || b.runs === 4)
                                 ? "boundary"
                                 : "normal"
                         }
@@ -690,15 +781,15 @@ function InningsCard({
                         key={i}
                         type="button"
                         aria-label={"Edit delivery " + (i + 1)}
-                        aria-description={describe(b, setup)}
-                        title={describe(b, setup)}
+                        aria-description={describe(b, setup, true)}
+                        title={describe(b, setup, true)}
                         onClick={() => edit(i)}
                       >
                         {face}
                       </button>
                     ) : (
-                      <span key={i} title={describe(b, setup)}>
-                        <span className="sr">{describe(b, setup)}</span>
+                      <span key={i} title={describe(b, setup, true)}>
+                        <span className="sr">{describe(b, setup, true)}</span>
                         {face}
                       </span>
                     );

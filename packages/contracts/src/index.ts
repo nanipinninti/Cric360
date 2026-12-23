@@ -980,6 +980,88 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/quick-squads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QuickTeam"][];
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                        };
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["QuickTeam"];
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QuickTeam"];
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                        };
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/quick": {
         parameters: {
             query?: never;
@@ -1317,6 +1399,7 @@ export interface components {
         QuickTeam: {
             name: string;
             players: string[];
+            captain?: number;
         };
         QuickSetup: {
             teams: [
@@ -1329,14 +1412,21 @@ export interface components {
             lastMan: boolean;
             freeHit: boolean;
             maxOvers: number;
+            powerplay?: number;
+            powerplayStart?: number;
+            oneTip?: boolean;
+            retireAt?: number;
+            superOver?: boolean;
         };
         QuickBall: {
             runs: number;
             /** @enum {string} */
             extra: "none" | "wide" | "noBall" | "bye" | "legBye";
             /** @enum {string} */
-            wicket: "none" | "bowled" | "caught" | "runOut" | "stumped" | "lbw";
+            wicket: "none" | "bowled" | "caught" | "runOut" | "stumped" | "lbw" | "oneTip";
             bowler: number;
+            /** @enum {string} */
+            kind?: "completed" | "overthrow";
         };
         QuickChange: {
             /** Format: uuid */

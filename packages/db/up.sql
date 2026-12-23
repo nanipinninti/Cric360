@@ -133,4 +133,11 @@ CREATE TABLE IF NOT EXISTS quick_codes (
   attempts_left smallint NOT NULL DEFAULT 5 CHECK (attempts_left BETWEEN 0 AND 5)
 );
 INSERT INTO schema_migrations(version) VALUES (2) ON CONFLICT DO NOTHING;
+CREATE TABLE IF NOT EXISTS quick_squads (
+  owner_id uuid NOT NULL REFERENCES users,
+  name text NOT NULL CHECK (length(name) BETWEEN 1 AND 50),
+  team jsonb NOT NULL CHECK (jsonb_typeof(team)='object'),
+  PRIMARY KEY(owner_id,name)
+);
+INSERT INTO schema_migrations(version) VALUES (3) ON CONFLICT DO NOTHING;
 COMMIT;
