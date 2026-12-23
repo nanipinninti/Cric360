@@ -267,14 +267,15 @@ export const PlayerEditor = forwardRef<PlayerEditorHandle, Props>(
                   }
 
                   onKeyDown={(e) => {
+                    if (e.key !== "Enter") return;
+                    // A composing Enter can still trigger implicit form submission.
+                    e.preventDefault();
                     if (
-                      e.key !== "Enter" ||
+                      e.repeat ||
                       e.nativeEvent.isComposing ||
                       e.nativeEvent.keyCode === 229
                     )
                       return;
-                    e.preventDefault();
-                    if (e.repeat) return;
                     if (rows[i + 1]) focus(rows[i + 1].id);
                     else if (!atLimit) add();
                     else e.currentTarget.blur();

@@ -134,15 +134,19 @@ test("player validation, composition and fast keyboard entry recover at a full s
   });
   await expect(a.player(2)).toHaveAccessibleDescription(/without line breaks/);
   await expect(a.player(2)).toHaveValue("浜田");
-  await a.player(2).fill("浜");
-  await a.player(2).dispatchEvent("compositionstart");
-  await a
-    .player(2)
-    .dispatchEvent("keydown", { key: "Enter", isComposing: true });
+  await a.player(2).fill("");
+  const ime = await page.context().newCDPSession(page);
+  await ime.send("Input.imeSetComposition", {
+    text: "浜田",
+    selectionStart: 2,
+    selectionEnd: 2,
+  });
+  await page.keyboard.press("Enter");
   await expect(a.player(2)).toBeFocused();
   await expect(a.player(3)).toHaveCount(0);
-  await a.player(2).dispatchEvent("compositionend");
-  await a.player(2).fill("浜田");
+  await ime.send("Input.insertText", { text: "浜田" });
+  await expect(a.player(2)).toHaveValue("浜田");
+  await ime.detach();
   await a.add.click();
   await expect(a.player(3)).toBeFocused();
   const names = [
