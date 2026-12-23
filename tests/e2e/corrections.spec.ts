@@ -122,3 +122,41 @@ for (const [ball, status] of [
       });
     },
   );
+
+test("an older offline winning extra can be reviewed and re-entered without sending invalid changes", async ({
+  page,
+}) => {
+  await openMatch(page);
+  for (let i = 0; i < 11; i++) await button(page, "0").click();
+  await expect(page.getByText("Synced", { exact: true })).toBeVisible();
+  await page.evaluate(() => {
+    const key =
+      "cric-quick:v1:" +
+      localStorage.getItem("cric-quick-active") +
+      ":" +
+      location.pathname.split("/").pop();
+    const journal = JSON.parse(localStorage.getItem(key)!);
+    journal.match.changes.push({
+      id: crypto.randomUUID(),
+      index: 11,
+      ball: { bowler: 0, runs: 3, extra: "wide", wicket: "none" },
+    });
+    localStorage.setItem(key, JSON.stringify(journal));
+  });
+  const posts: string[] = [];
+  page.on("request", (req) => {
+    if (req.url().endsWith("/changes")) posts.push(req.method());
+  });
+  await page.reload();
+  await expect(page.locator(".quickConflict")).toContainText("3 runs wide");
+  await button(page, "Use server score").click();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".quickConflict")).toBeVisible();
+  await button(page, "Use server score").click();
+  await button(page, "Discard draft").click();
+  expect(posts).toHaveLength(0);
+  await button(page, "Wide").click();
+  await expect(page.getByText("Synced", { exact: true })).toBeVisible();
+  await expect(page.locator(".qc-score b")).toHaveText("1/0");
+  expect(posts).toEqual(["POST"]);
+});

@@ -164,6 +164,18 @@ export function useQuickSync(
           }
           if (n > local.ack && !store({ ...local, ack: n, seen: Date.now() }))
             break;
+          // An older offline scorer could queue a now-invalid winner. Validate
+          // each prefix before sending, even if a later edit repairs the draft.
+          try {
+            score(remote.setup, [...remote.changes, local.match.changes[n]]);
+          } catch (error) {
+            block(remote);
+            report(
+              (error as Error).message +
+                " Review your saved draft before using the server score and re-entering pending deliveries.",
+            );
+            break;
+          }
           remote = checkMatch(
             await api<Match>(
               path + "/changes",
