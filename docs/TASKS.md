@@ -63,3 +63,7 @@
 | CRIC-24 | TEST-8bf426e5-1a4d-49d7-a8c6-8ae4db98b693 • Independent rules tests and signed-in regression | Retested |
 | CRIC-24 | QA-075f0c8c-4f98-4f6e-b0a2-5024fbe3b342 • Independent chase, correction and stale score journeys | Retested |
 | CRIC-24 | DESIGN-36bf20c4-335d-4155-bb5b-7be8e76c7e99 • Independent responsive setup and scoring review | Retested |
+| CRIC-25 | CEO-01 • M2 acceptance and integration handoff | Founder merge pending |
+| CRIC-25 | CTO-01 • Configurable retirement return, Super Over lineup choice and repeat tie-breaks | Follow-up |
+| CRIC-25 | QA-01 • Physical device, screen reader, browser coverage and live Google checks | Outstanding |
+| CRIC-26 | CTO-01 • M3 tournament creation, registration, formats, fixtures and standings | Authorized |

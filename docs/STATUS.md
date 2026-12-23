@@ -1,3 +1,9 @@
+# M2 accepted with follow-ups • M3 authorized
+
+CRIC-25 • Founder accepted the reviewed Quick Cricket candidate and authorized the M2 pull request and M3 start. The CRIC-24 results below cover the implementation. Local attribution, private-path, secret and whitespace checks passed. Founder merge pending. Track configurable retirement return, Super Over lineup selection and repeat tie-breaks separately. Powerplays remain visual markers. Carry forward physical device, assistive technology, cross-browser and live Google verification.
+
+CRIC-26 • CTO to start local tournament creation and registration on a separate branch. Verify role limits, account-free entries, duplicate handling and event isolation before connecting fixtures and standings.
+
 # M2 • Local rules and squad review pending
 
 CRIC-24 • Candidate c8301f8. Completed runs stop at the target. The original value remains in history so a later target edit recalculates figures. Creator-owned saved squads use additive schema version 3. Match lineups are independent snapshots. Quick Cricket supports captain labels, retirement at a run threshold, one-tip catches, marked powerplay ranges and a single Super Over pair. Stalled score reads time out after eight seconds.
