@@ -842,8 +842,8 @@ export function Guests({
             <Button tone="primary">Add guest</Button>
           </form>
           <Notice title="Optional photo">
-            Select a player to add a photo. Photos start private and need
-            permission before sharing.
+            {!open && "Select a player to add a photo. "}Photos start private
+            and need permission before sharing.
           </Notice>
         </aside>
       </div>

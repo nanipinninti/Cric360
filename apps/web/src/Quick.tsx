@@ -321,7 +321,7 @@ export function QuickMatch({
           {stale || offline ? " · " + when : ""}
         </span>
         <div className="quickLinks">
-          {!card && <a href={"/card/" + id}>View scorecard</a>}
+          {!card && <a href={"/card/" + id}>Scorecard</a>}
           <button
             type="button"
             className="quickCopy"
@@ -355,7 +355,7 @@ export function QuickMatch({
           ) : session?.user &&
             (match.owner || session.user.admin || !match.canScore) ? (
             <button type="button" onClick={() => open("access")}>
-              <KeyRound size={16} />
+              <KeyRound className="quickKey" size={16} />
               {match.canScore ? "Scorer access" : "Join as scorer"}
             </button>
           ) : !session?.user && !offline ? (

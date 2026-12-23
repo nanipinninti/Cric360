@@ -153,3 +153,8 @@
 .quickRecent[open] summary svg {
   transform: rotate(180deg);
 }
+@media (max-width: 380px) {
+  .quickLinks:has(> :nth-child(3)) .quickKey {
+    display: none;
+  }
+}
