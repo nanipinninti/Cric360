@@ -48,9 +48,10 @@ function delivery(
 async function chase(firstRuns = 0) {
   const owner = request.agent(app);
   const session = async () => (await owner.get("/v1/session").expect(200)).body;
+  const initial = await session();
   await owner
     .post("/v1/auth/demo")
-    .set("X-CSRF-Token", (await session()).csrf)
+    .set("X-CSRF-Token", initial.csrf)
     .send({ identity: "other" })
     .expect(200);
   const { csrf, user } = await session();
