@@ -1,5 +1,6 @@
 import {
   forwardRef,
+  type ReactNode,
   useId,
   useImperativeHandle,
   useRef,
@@ -9,13 +10,12 @@ import { flushSync } from "react-dom";
 import {
   ArrowUp,
   ArrowDown,
-  Ellipsis,
+  ChevronDown,
   Plus,
   Trash2,
   Undo2,
   Star,
   ArrowLeftRight,
-  X,
 } from "lucide-react";
 import type { Team } from "../../../packages/contracts/src/quick";
 import "./playerEditor.css";
@@ -30,6 +30,7 @@ type Props = {
   onChange: () => void;
   side?: string;
   initial?: Team;
+  children?: ReactNode;
 };
 export type PlayerEditorHandle = {
   read: (requireLineup?: boolean) => string[] | null;
@@ -51,7 +52,7 @@ function validate(rows: Row[]) {
 }
 
 export const PlayerEditor = forwardRef<PlayerEditorHandle, Props>(
-  function PlayerEditor({ side, initial, onChange, disabled }, ref) {
+  function PlayerEditor({ side, initial, onChange, disabled, children }, ref) {
     const [rows, setRows] = useState(() =>
       (initial?.players ?? ["", ""]).map((name, i) =>
         player(i, name, initial?.captain === i),
@@ -178,223 +179,233 @@ export const PlayerEditor = forwardRef<PlayerEditorHandle, Props>(
     }
     return (
       <div className="pe" role="group" aria-label={title} ref={root}>
-        <div className="pe-heading">
-          <span>Batting order</span>
-          <span>
-            {named.length} / {limit} players
-          </span>
+        <div className="pe-header">
+          <div className="pe-heading">
+            <span>Batting order</span>
+            <span className="pe-count">
+              <strong>{named.length}</strong> / {limit}
+              <span className="sr"> players</span>
+            </span>
+          </div>
+          <div className="pe-detail">
+            {named.length < 2
+              ? "Minimum 2 players"
+              : side
+                ? `${playing.length} playing · ${named.length - playing.length} on bench`
+                : "Use Actions to reorder players."}
+          </div>
         </div>
-        <div className="pe-detail">
-          {side ? (
-            <>
-              {side === "A" ? "Bats first" : "Bowls first"} · {playing.length}{" "}
-              playing · {named.length - playing.length} on bench
-            </>
-          ) : (
-            "Enter 2–15 players in order."
-          )}
-        </div>
-        {rows.map((row, i) => {
-          const label = side
-            ? `Team ${side} player ${i + 1}`
-            : `Player ${i + 1}`;
-          const expanded = open === row.id;
-          const error =
-            (reviewed || row.pasteError || row.name.trim()) && errors[i];
-          const id = prefix + "-" + row.id;
-          const role = row.captain ? "Captain" : row.bench ? "Bench" : "";
-          return (
-            <div
-              className="pe-row"
-              key={row.id}
-              data-player={row.id}
-
-              onKeyDown={(e) => {
-                if (expanded && e.key === "Escape") {
-                  e.stopPropagation();
-                  setOpen(null);
-                  focus(row.id, true);
-                }
-              }}
-            >
-              {removed && i === Math.min(removed.index, rows.length - 1) && (
-                <div className="pe-undo">
-                  <span role="status">
-                    {removed.row.captain ? "Captain" : "Player"}{" "}
-                    {removed.row.name.trim() || removed.index + 1} removed.
-                  </span>
-                  <button type="button" onClick={undo} disabled={disabled}>
-                    <Undo2 size={16} />
-                    Undo
-                  </button>
-                </div>
-              )}
-              <div className="pe-control">
-                <span className="pe-number" aria-hidden="true">
-                  {String(i + 1).padStart(2, "0")}
-                </span>
-                <input
-                  aria-label={label}
-                  autoComplete="off"
-                  spellCheck={false}
-                  placeholder="Player name"
-                  disabled={disabled}
-                  value={row.name}
-                  aria-required="true"
-                  aria-invalid={!!error}
-                  aria-describedby={
-                    error ? id + "-error" : role ? id + "-role" : undefined
+        <div className="pe-list">
+          {rows.map((row, i) => {
+            const label = side
+              ? `Team ${side} player ${i + 1}`
+              : `Player ${i + 1}`;
+            const expanded = open === row.id;
+            const error =
+              (reviewed || row.pasteError || row.name.trim()) && errors[i];
+            const id = prefix + "-" + row.id;
+            const role = row.captain ? "Captain" : row.bench ? "Bench" : "";
+            return (
+              <div
+                className="pe-row"
+                key={row.id}
+                data-player={row.id}
+                onKeyDown={(e) => {
+                  if (expanded && e.key === "Escape") {
+                    e.stopPropagation();
+                    setOpen(null);
+                    focus(row.id, true);
                   }
-                  enterKeyHint={i === limit - 1 ? "done" : "next"}
-                  onPaste={(e) => {
-                    if (/\p{Cc}/u.test(e.clipboardData.getData("text"))) {
-                      e.preventDefault();
+                }}
+              >
+                {removed && i === Math.min(removed.index, rows.length - 1) && (
+                  <div className="pe-undo">
+                    <span role="status">
+                      {removed.row.captain ? "Captain" : "Player"}{" "}
+                      {removed.row.name.trim() || removed.index + 1} removed.
+                    </span>
+                    <button type="button" onClick={undo} disabled={disabled}>
+                      <Undo2 size={16} />
+                      Undo
+                    </button>
+                  </div>
+                )}
+                <div className="pe-control">
+                  <span className="pe-number" aria-hidden="true">
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
+                  <input
+                    aria-label={label}
+                    autoComplete="off"
+                    spellCheck={false}
+                    placeholder="Player name"
+                    disabled={disabled}
+                    value={row.name}
+                    aria-required="true"
+                    aria-invalid={!!error}
+                    aria-describedby={
+                      error ? id + "-error" : role ? id + "-role" : undefined
+                    }
+                    enterKeyHint={i === limit - 1 ? "done" : "next"}
+                    onPaste={(e) => {
+                      if (/\p{Cc}/u.test(e.clipboardData.getData("text"))) {
+                        e.preventDefault();
+                        change(
+                          rows.map((item) =>
+                            item === row ? { ...item, pasteError: true } : item,
+                          ),
+                        );
+                      }
+                    }}
+                    onChange={(e) =>
                       change(
                         rows.map((item) =>
-                          item === row ? { ...item, pasteError: true } : item,
+                          item === row
+                            ? {
+                                ...item,
+                                name: e.target.value,
+                                pasteError: false,
+                              }
+                            : item,
                         ),
-                      );
+                      )
                     }
-                  }}
-                  onChange={(e) =>
-                    change(
-                      rows.map((item) =>
-                        item === row
-                          ? { ...item, name: e.target.value, pasteError: false }
-                          : item,
-                      ),
-                    )
-                  }
 
-                  onKeyDown={(e) => {
-                    if (e.key !== "Enter") return;
-                    // A composing Enter can still trigger implicit form submission.
-                    e.preventDefault();
-                    if (
-                      e.repeat ||
-                      e.nativeEvent.isComposing ||
-                      e.nativeEvent.keyCode === 229
-                    )
-                      return;
-                    if (rows[i + 1]) focus(rows[i + 1].id);
-                    else if (!atLimit) add();
-                    else e.currentTarget.blur();
-                  }}
-                />
-                {role && (
-                  <span
-                    id={id + "-role"}
-                    className={row.bench ? "pe-bench" : "pe-captain"}
-                  >
-                    {role}
-                  </span>
-                )}
-                <button
-                  type="button"
-                  aria-label={"Actions for " + label}
-                  aria-expanded={expanded}
-                  disabled={disabled}
-                  onClick={(e) => {
-                    e.currentTarget.focus({ preventScroll: true });
-                    flushSync(() => setOpen(expanded ? null : row.id));
-                    if (!expanded)
-                      e.currentTarget
-                        .closest(".pe-row")
-                        ?.scrollIntoView({ block: "nearest" });
-                  }}
-                >
-                  {expanded ? <X size={18} /> : <Ellipsis size={20} />}
-                </button>
-              </div>
-              {error && (
-                <div role="alert" className="pe-error" id={id + "-error"}>
-                  {error}
-                </div>
-              )}
-              {expanded && (
-                <div
-                  className="pe-options"
-                  role="group"
-                  aria-label={label + " options"}
-                >
-                  <button
-                    type="button"
-                    disabled={disabled || !i}
-                    onClick={() => move(i, -1)}
-                  >
-                    <ArrowUp size={16} />
-                    Move up
-                  </button>
-                  <button
-                    type="button"
-                    disabled={disabled || i === rows.length - 1}
-                    onClick={() => move(i, 1)}
-                  >
-                    <ArrowDown size={16} />
-                    Move down
-                  </button>
-                  {side && (
-                    <>
-                      <button
-                        type="button"
-                        disabled={disabled || row.bench}
-                        onClick={() => assign(row, "captain")}
-                      >
-                        <Star size={16} />
-                        {row.captain ? "Clear captain" : "Make captain"}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={disabled}
-                        onClick={() => assign(row, "bench")}
-                      >
-                        <ArrowLeftRight size={16} />
-                        {row.bench ? "Return to play" : "Move to bench"}
-                      </button>
-                    </>
+                    onKeyDown={(e) => {
+                      if (e.key !== "Enter") return;
+                      // A composing Enter can still trigger implicit form submission.
+                      e.preventDefault();
+                      if (
+                        e.repeat ||
+                        e.nativeEvent.isComposing ||
+                        e.nativeEvent.keyCode === 229
+                      )
+                        return;
+                      if (rows[i + 1]) focus(rows[i + 1].id);
+                      else if (!atLimit) add();
+                      else e.currentTarget.blur();
+                    }}
+                  />
+                  {role && (
+                    <span
+                      id={id + "-role"}
+                      className={row.bench ? "pe-bench" : "pe-captain"}
+                    >
+                      {role}
+                    </span>
                   )}
                   <button
                     type="button"
-                    className="pe-remove"
-                    disabled={disabled || rows.length <= 2}
-                    onClick={() => remove(i)}
+                    aria-label={"Actions for " + label}
+                    aria-expanded={expanded}
+                    aria-controls={expanded ? id + "-actions" : undefined}
+                    disabled={disabled}
+                    onClick={(e) => {
+                      e.currentTarget.focus({ preventScroll: true });
+                      flushSync(() => setOpen(expanded ? null : row.id));
+                      if (!expanded)
+                        e.currentTarget
+                          .closest(".pe-row")
+                          ?.scrollIntoView({ block: "nearest" });
+                    }}
                   >
-                    <Trash2 size={16} />
-                    Remove
+                    Actions <ChevronDown size={15} aria-hidden="true" />
                   </button>
                 </div>
-              )}
-              {side && !row.bench && (
-                <input
-                  type="hidden"
-                  name={"playing" + side}
-                  value={row.name.trim()}
-                />
-              )}
-              {side && row.captain && (
-                <input
-                  type="hidden"
-                  name={"captain" + side}
-                  value={row.name.trim()}
-                />
-              )}
-            </div>
-          );
-        })}
+                {error && (
+                  <div role="alert" className="pe-error" id={id + "-error"}>
+                    {error}
+                  </div>
+                )}
+                {expanded && (
+                  <div
+                    className="pe-options"
+                    id={id + "-actions"}
+                    role="group"
+                    aria-label={label + " options"}
+                  >
+                    <button
+                      type="button"
+                      disabled={disabled || !i}
+                      onClick={() => move(i, -1)}
+                    >
+                      <ArrowUp size={16} />
+                      Move up
+                    </button>
+                    <button
+                      type="button"
+                      disabled={disabled || i === rows.length - 1}
+                      onClick={() => move(i, 1)}
+                    >
+                      <ArrowDown size={16} />
+                      Move down
+                    </button>
+                    {side && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={disabled || row.bench}
+                          onClick={() => assign(row, "captain")}
+                        >
+                          <Star size={16} />
+                          {row.captain ? "Clear captain" : "Make captain"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={disabled}
+                          onClick={() => assign(row, "bench")}
+                        >
+                          <ArrowLeftRight size={16} />
+                          {row.bench ? "Return to play" : "Move to bench"}
+                        </button>
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      className="pe-remove"
+                      disabled={disabled || rows.length <= 2}
+                      onClick={() => remove(i)}
+                    >
+                      <Trash2 size={16} />
+                      Remove
+                    </button>
+                  </div>
+                )}
+                {side && !row.bench && (
+                  <input
+                    type="hidden"
+                    name={"playing" + side}
+                    value={row.name.trim()}
+                  />
+                )}
+                {side && row.captain && (
+                  <input
+                    type="hidden"
+                    name={"captain" + side}
+                    value={row.name.trim()}
+                  />
+                )}
+              </div>
+            );
+          })}
+        </div>
         {tooFew && (
           <div role="alert" className="pe-error">
             At least two players must be playing.
           </div>
         )}
-        <button
-          type="button"
-          className="pe-add"
-          disabled={disabled || atLimit}
-          onClick={add}
-        >
-          <Plus size={18} />
-          Add player
-        </button>
+        <div className="pe-footer">
+          <button
+            type="button"
+            className="pe-add"
+            disabled={disabled || atLimit}
+            onClick={add}
+          >
+            <Plus size={18} />
+            Add player
+          </button>
+          {children}
+        </div>
         {atLimit && <div className="pe-detail">15-player limit reached.</div>}
         <span role="status" className="sr">
           {announcement}

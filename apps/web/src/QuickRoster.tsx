@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { Bookmark } from "lucide-react";
 import { validateTeam, type Team } from "../../../packages/contracts/src/quick";
 import { PlayerEditor, type PlayerEditorHandle } from "./PlayerEditor";
 import { api } from "./model";
@@ -155,31 +156,27 @@ export const Roster = forwardRef<
         />
       </Field>
 
-      <Field label={"Reuse squad " + side}>
-        <select
-          value=""
-          disabled={busy || !squads.teams.length}
-          onChange={(e) => {
-            const team = squads.teams.find((t) => t.name === e.target.value);
-            if (!team) return;
-            if (dirty) askToReplace(team);
-            else load(team);
-          }}
-        >
-          <option value="" disabled>
-            {squads.loading
-              ? "Loading squads…"
-              : squads.failed
-                ? "Squads unavailable"
-                : squads.teams.length
-                  ? "Choose saved squad"
-                  : "No saved squads"}
-          </option>
-          {squads.teams.map((t) => (
-            <option key={t.name}>{t.name}</option>
-          ))}
-        </select>
-      </Field>
+      {squads.teams.length > 0 && (
+        <Field label={"Reuse squad " + side}>
+          <select
+            value=""
+            disabled={busy}
+            onChange={(e) => {
+              const team = squads.teams.find((t) => t.name === e.target.value);
+              if (!team) return;
+              if (dirty) askToReplace(team);
+              else load(team);
+            }}
+          >
+            <option value="" disabled>
+              Choose saved squad
+            </option>
+            {squads.teams.map((t) => (
+              <option key={t.name}>{t.name}</option>
+            ))}
+          </select>
+        </Field>
+      )}
       {replacement && (
         <Dialog
           title={"Replace Team " + side + "?"}
@@ -210,18 +207,20 @@ export const Roster = forwardRef<
         side={side}
         disabled={busy}
         onChange={edit}
-      />
-      <Button
-        type="button"
-        disabled={busy || squads.loading || squads.failed}
-        onClick={save}
       >
-        {busy
-          ? "Saving…"
-          : existing
-            ? "Update squad " + side
-            : "Save squad " + side}
-      </Button>
+        <Button
+          type="button"
+          disabled={busy || squads.loading || squads.failed}
+          onClick={save}
+        >
+          <Bookmark size={16} aria-hidden="true" />
+          {busy
+            ? "Saving…"
+            : existing
+              ? "Update squad " + side
+              : "Save squad " + side}
+        </Button>
+      </PlayerEditor>
       {saved && (
         <span role="status" className="qc-meta">
           Full squad saved privately

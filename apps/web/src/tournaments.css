@@ -260,6 +260,9 @@
   display: grid;
   gap: 12px;
 }
+.cup-signup .cup-feedback .btn.primary {
+  min-height: 48px;
+}
 .cup-check {
   margin-bottom: 12px;
 }
