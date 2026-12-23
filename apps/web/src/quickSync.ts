@@ -168,11 +168,12 @@ export function useQuickSync(
           // each prefix before sending, even if a later edit repairs the draft.
           try {
             score(remote.setup, [...remote.changes, local.match.changes[n]]);
-          } catch (error) {
+          } catch {
             block(remote);
             report(
-              (error as Error).message +
-                " Review your saved draft before using the server score and re-entering pending deliveries.",
+              "Delivery " +
+                (local.match.changes[n].index + 1) +
+                " conflicts with the scoring rules. Review the draft, choose Use server score, then re-enter valid pending deliveries. If a penalty wins, record it alone.",
             );
             break;
           }

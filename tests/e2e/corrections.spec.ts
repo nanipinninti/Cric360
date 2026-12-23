@@ -73,6 +73,7 @@ test("winning penalty rejects further runs in the editor and the recovered score
     await expect(page.locator(".qc-score b")).toHaveText("0/0");
   }
   await choose("Runs", "0");
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
   await button(page, "Record ball").click();
   await expect(dialog).toBeHidden();
   await button(page, "Edit delivery 12").click();

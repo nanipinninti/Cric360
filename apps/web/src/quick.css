@@ -375,7 +375,8 @@
 .qc-final strong {
   font: var(--type-nav);
 }
-.qc-final b {
+.qc-final .qc-score b,
+.qc-final .qc-opener b {
   font: var(--type-section);
 }
 .qc-final span {

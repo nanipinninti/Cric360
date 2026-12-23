@@ -65,9 +65,11 @@ function Roster({ side }: { side: string }) {
 export function SetupView({
   submit,
   busy,
+  serverError,
 }: {
   submit: (setup: Setup) => void;
   busy: boolean;
+  serverError: string;
 }) {
   const [error, fail] = useState("");
   return (
@@ -170,7 +172,9 @@ export function SetupView({
           Team and player names will appear on a public scorecard. Use display
           names only.
         </span>
-        {error && <Notice tone="error">{error}</Notice>}
+        {(error || serverError) && (
+          <Notice tone="error">{error || serverError}</Notice>
+        )}
         <Button tone="primary" disabled={busy} aria-busy={busy}>
           {busy ? "Creating match…" : "Create match"}
           <ArrowRight size={18} />
@@ -240,6 +244,7 @@ function Editor({
     >
       <form
         className="qc-edit"
+        onChange={() => fail("")}
         onSubmit={(e) => {
           e.preventDefault();
           if (stale) return;
@@ -435,7 +440,7 @@ export function MatchView({ match, score, record }: CardProps) {
                     rate(current.runs, current.legal) +
                     " · " +
                     left +
-                    " balls left")}
+                    (left === 1 ? " ball left" : " balls left"))}
             </div>
           </div>
           {!end && (

@@ -40,6 +40,7 @@ function total(match: Match) {
 export function QuickSetup({ session }: { session: Session }) {
   const [busy, setBusy] = useState(false);
   const [error, fail] = useState("");
+  const [loadFailed, setLoadFailed] = useState(false);
   const [list, update] = useState<Match[]>([]);
   const last = useRef({ fingerprint: "", key: "" });
   const sending = useRef(false);
@@ -50,7 +51,7 @@ export function QuickSetup({ session }: { session: Session }) {
         if (live) update(ms);
       })
       .catch(() => {
-        if (live) fail("Could not load your saved matches. Refresh to retry.");
+        if (live) setLoadFailed(true);
       });
     return () => {
       live = false;
@@ -82,8 +83,12 @@ export function QuickSetup({ session }: { session: Session }) {
   }
   return (
     <>
-      {error && <Notice tone="error">{error}</Notice>}
-      <SetupView submit={submit} busy={busy} />
+      <SetupView submit={submit} busy={busy} serverError={error} />
+      {loadFailed && (
+        <Notice tone="error">
+          Could not load your saved matches. Refresh to retry.
+        </Notice>
+      )}
       {list.length > 0 && (
         <details className="quickRecent">
           <summary>My matches · {list.length}</summary>
@@ -239,6 +244,7 @@ export function QuickMatch({
   } = useQuickSync(id, session, card ? null : actor);
   const [dialog, open] = useState(""),
     [copy, copied] = useState(false);
+  const [pressed, press] = useState(false);
   const link = location.origin + "/card/" + id;
   useEffect(() => {
     if (copy) {
@@ -283,9 +289,12 @@ export function QuickMatch({
   return (
     <>
       <div className="quickBar">
-        <a href={session?.user ? "/quick" : "/"}>
+        <a
+          className={stale || offline || pending ? "quickBack" : undefined}
+          href={session?.user ? "/quick" : "/"}
+        >
           <ArrowLeft size={16} />
-          {session?.user ? "My matches" : "Home"}
+          <span>{session?.user ? "My matches" : "Home"}</span>
         </a>
         <span
           role="status"
@@ -308,6 +317,14 @@ export function QuickMatch({
             type="button"
             className="quickCopy"
             data-copied={copy}
+            data-pressed={pressed}
+            onPointerDown={(e) => {
+              if (e.pointerType === "touch") {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                press(true);
+              }
+            }}
+            onLostPointerCapture={() => press(false)}
             title={copy ? "Copied" : "Copy link"}
             aria-label={copy ? "Copied" : "Copy link"}
             onClick={async () => {
@@ -339,10 +356,10 @@ export function QuickMatch({
           ) : null}
         </div>
       </div>
-      <span role="status" className="quickFeedback">
+      <span role="status" className="sr">
         {copy && "Link copied"}
       </span>
-      {computed.adjusted !== undefined && (
+      {!conflict && computed.adjusted !== undefined && (
         <Notice>
           Delivery {computed.adjusted + 1} ended the match on a penalty.
           Additional runs are excluded from the score. The original entry is
@@ -361,9 +378,11 @@ export function QuickMatch({
       {problem && (
         <Notice tone="error">
           {problem}{" "}
-          <button className="text" onClick={retry}>
-            Retry
-          </button>
+          {!conflict && (
+            <button className="text" onClick={retry}>
+              Retry
+            </button>
+          )}
         </Notice>
       )}
       {conflict && (
