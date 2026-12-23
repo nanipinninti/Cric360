@@ -66,4 +66,9 @@
 | CRIC-25 | CEO-01 • M2 acceptance and integration handoff | Founder merge pending |
 | CRIC-25 | CTO-01 • Configurable retirement return, Super Over lineup choice and repeat tie-breaks | Follow-up |
 | CRIC-25 | QA-01 • Physical device, screen reader, browser coverage and live Google checks | Outstanding |
-| CRIC-26 | CTO-01 • M3 tournament creation, registration, formats, fixtures and standings | Authorized |
+| CRIC-26 | CTO-01 • M3 tournament creation, registration, formats, fixtures and standings | Founder review pending |
+| CRIC-26 | BE-dc59892b-671d-4658-a37c-f6a500d2bc74 • Event-scoped tournament routes with serialized reviews and fixtures | Implemented |
+| CRIC-26 | WEB-4844cdba-7447-410a-9593-53359f3c135d • Responsive tournament, signup, review and scoring flows | Implemented |
+| CRIC-26 | TEST-8c3a9e72-abae-405e-800b-8c5a1cb13910 • Independent API, race and browser regression tests | Retested |
+| CRIC-26 | QA-31385200-66a1-4c62-aa74-b8d57a9b86f5 • Independent signed-in and anonymous verification | Retested |
+| CRIC-26 | DESIGN-c058d064-0823-42fc-9c7c-7b61414728dc • Independent visual and interaction checks | Retested |
