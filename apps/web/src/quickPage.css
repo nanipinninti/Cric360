@@ -93,7 +93,7 @@
   .quickCopy {
     min-width: 44px;
   }
-  .quickCopy span {
+  .quickLinks:has(> :nth-child(3)) .quickCopy span {
     display: none;
   }
   .quickLinks {
@@ -101,7 +101,7 @@
   }
 }
 .quickRecent {
-  max-width: 790px;
+  max-width: 960px;
   margin: 20px auto;
 }
 .quickBar .quickCopy {
@@ -140,4 +140,16 @@
     height: 1px;
     overflow: hidden;
   }
+}
+.quickRecent summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  list-style: none;
+}
+.quickRecent summary::-webkit-details-marker {
+  display: none;
+}
+.quickRecent[open] summary svg {
+  transform: rotate(180deg);
 }

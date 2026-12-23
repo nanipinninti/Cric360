@@ -1,3 +1,4 @@
+import { roster } from "./roster";
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 
@@ -140,7 +141,7 @@ test("team applications become an M2 fixture and the public table follows a scor
       await visitor.goto(registration);
       await button(visitor, "Team entry").click();
       await field(visitor, "Team name").fill(team);
-      await field(visitor, "Players").fill(team + " One, " + team + " Two");
+      await roster(visitor).enter([team + " One", team + " Two"]);
       await field(visitor, "Email").fill(randomUUID() + "@example.invalid");
       await button(visitor, "Register team").click();
       await expect(
@@ -232,5 +233,111 @@ test("a reconnect and in-page refresh after closure preserve the unconfirmed ent
     await expect(button(page, "Approve")).toHaveCount(1);
   } finally {
     await player.close();
+  }
+});
+
+test("a mobile team draft survives entry changes, offline submission and simultaneous retry without publishing contact data", async ({
+  page,
+  browser,
+}) => {
+  const { url, registration } = await create(page);
+  const visitor = await browser.newPage({
+    viewport: { width: 360, height: 640 },
+    hasTouch: true,
+  });
+  const email = randomUUID() + "@example.invalid";
+  const order = roster(visitor);
+  try {
+    await visitor.goto(registration);
+    await button(visitor, "Team entry").tap();
+    await field(visitor, "Team name").fill("River XI");
+    await field(visitor, "Email").fill(email);
+    await order.enter(["Mira, Jr.", "MIRA, JR."]);
+    const submit = button(visitor, "Register team");
+    await submit.tap();
+    await expect(order.player(2)).toBeFocused();
+    await expect(
+      visitor.getByText("Already listed as player 1.", { exact: true }),
+    ).toBeVisible();
+    await order.player(2).fill("నది");
+    await order.add.tap();
+    await order.player(3).fill("Dawn");
+    await order.actions(3).tap();
+    await button(visitor, "Move up").tap();
+    await order.actions(1).tap();
+    await visitor.keyboard.press("Escape");
+    await expect(order.actions(1)).toBeFocused();
+    await expect(button(visitor, "Remove")).toBeHidden();
+    await button(visitor, "Player entry").tap();
+    await expect(order.player(1)).toBeHidden();
+    await button(visitor, "Team entry").tap();
+    await expect(field(visitor, "Team name")).toHaveValue("River XI");
+    const names = ["Mira, Jr.", "Dawn", "నది"];
+    for (const [i, name] of names.entries())
+      await expect(order.player(i + 1)).toHaveValue(name);
+    await visitor.context().setOffline(true);
+    await submit.tap();
+    await expect(
+      visitor.getByRole("alert").filter({ hasText: "Connection interrupted" }),
+    ).toBeVisible();
+    await button(page, "Close registration").click();
+    await expect(button(page, "Reopen registration")).toBeVisible();
+    await visitor.context().setOffline(false);
+    await visitor.bringToFront();
+    await button(visitor, "Refresh").tap();
+    await expect(
+      visitor.getByText("Registration closed", { exact: true }),
+    ).toBeVisible();
+    await expect(submit).toBeHidden();
+    await expect(button(visitor, "Check submission")).toBeVisible();
+    await button(page, "Reopen registration").click();
+    await expect(button(page, "Close registration")).toBeVisible();
+    await visitor.bringToFront();
+    await button(visitor, "Refresh").tap();
+    await expect(submit).toBeVisible();
+    await expect(field(visitor, "Team name")).toHaveValue("River XI");
+    await expect(field(visitor, "Email")).toHaveValue(email);
+    for (const [i, name] of names.entries())
+      await expect(order.player(i + 1)).toHaveValue(name);
+
+    // Deliver the same browser request twice concurrently, then lose both acknowledgements.
+    const keys: string[] = [];
+    const responses: { id: string }[] = [];
+    await visitor.route("**/v1/tournaments/*/entries", async (route) => {
+      keys.push(route.request().headers()["idempotency-key"]);
+      if (keys.length > 1) return route.continue();
+      const pair = await Promise.all([route.fetch(), route.fetch()]);
+      for (const response of pair) {
+        expect(response.status()).toBe(200);
+        responses.push(await response.json());
+      }
+      await route.abort();
+    });
+    await submit.tap();
+    await expect.poll(() => responses.length).toBe(2);
+    await expect(
+      visitor.getByRole("alert").filter({ hasText: "Connection interrupted" }),
+    ).toBeVisible();
+    await expect(field(visitor, "Email")).toHaveValue(email);
+    for (const [i, name] of names.entries())
+      await expect(order.player(i + 1)).toHaveValue(name);
+    await submit.tap();
+    await expect(
+      visitor.getByRole("heading", { name: "Entry submitted" }),
+    ).toBeVisible();
+    expect(keys).toEqual([expect.any(String), keys[0]]);
+    expect(responses[0].id).toBeTruthy();
+    expect(responses[1].id).toBe(responses[0].id);
+    await page.reload();
+    const entry = page.getByRole("article").filter({ hasText: email });
+    await expect(entry).toHaveCount(1);
+    await expect(entry.locator("ol li")).toHaveText(names);
+    await entry.getByRole("button", { name: "Approve" }).click();
+    await expect(entry).toContainText("Approved");
+    await visitor.goto(url);
+    await expect(visitor.getByText("River XI", { exact: true })).toBeVisible();
+    await expect(visitor.locator("body")).not.toContainText(email);
+  } finally {
+    await visitor.close();
   }
 });

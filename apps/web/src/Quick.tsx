@@ -2,6 +2,7 @@ import { goTo } from "./routes";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
+  ChevronDown,
   Check,
   CloudOff,
   Link2,
@@ -96,7 +97,10 @@ export function QuickSetup({ session }: { session: Session }) {
       )}
       {list.length > 0 && (
         <details className="quickRecent">
-          <summary>My matches · {list.length}</summary>
+          <summary>
+            My matches · {list.length}
+            <ChevronDown size={16} />
+          </summary>
           {list.map((m) => (
             <LinkRow
               key={m.id}

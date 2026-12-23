@@ -1,3 +1,4 @@
+import type { PlayerEditorHandle } from "./PlayerEditor";
 import { useState, useRef, useEffect } from "react";
 import {
   ArrowRight,
@@ -39,6 +40,8 @@ export function SetupView({
   csrf: string;
 }) {
   const squads = useSquads();
+  const first = useRef<PlayerEditorHandle>(null);
+  const second = useRef<PlayerEditorHandle>(null);
   const feedback = useRef<HTMLDivElement>(null);
   const [error, fail] = useState("");
   useEffect(() => {
@@ -50,12 +53,16 @@ export function SetupView({
       <Title
         label="Quick cricket"
         title="Quick match"
-        detail="Add 2–15 guest players per side in batting order. Separate names with commas or line breaks."
+        detail="Set the batting order for both sides. Team A bats first."
       />
       <form
         onSubmit={(e) => {
           e.preventDefault();
           if (busy || squads.saving) return;
+          if (!first.current?.read() || !second.current?.read()) {
+            fail("");
+            return;
+          }
           const data = new FormData(e.currentTarget);
           const field = (key: string) => String(data.get(key)).trim();
           const teams: [Team, Team] = [lineup(data, "A"), lineup(data, "B")];
@@ -84,8 +91,8 @@ export function SetupView({
         }}
       >
         <div className="qc-grid">
-          <Roster squads={squads} csrf={csrf} side="A" />
-          <Roster squads={squads} csrf={csrf} side="B" />
+          <Roster ref={first} squads={squads} csrf={csrf} side="A" />
+          <Roster ref={second} squads={squads} csrf={csrf} side="B" />
         </div>
         {squads.failed && (
           <Notice tone="error">

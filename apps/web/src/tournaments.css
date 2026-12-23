@@ -263,3 +263,31 @@
 .cup-check {
   margin-bottom: 12px;
 }
+.cup-entry > div:first-child {
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.cup-order summary {
+  padding-block: 12px;
+  min-height: 44px;
+  font: var(--type-button);
+  color: var(--accent);
+  cursor: pointer;
+}
+.cup-order ol {
+  margin: 0;
+  padding: 8px 12px 8px 40px;
+  border-radius: 12px;
+  background: var(--soft);
+}
+.cup-order li {
+  padding: 5px;
+  font: var(--type-nav);
+}
+.cup-order li::marker {
+  color: var(--dim);
+  font: var(--type-helper);
+}
+.cup-fold {
+  scroll-margin-top: 76px;
+}

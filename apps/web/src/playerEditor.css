@@ -1,0 +1,200 @@
+.pe {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.pe-heading,
+.pe-undo {
+  display: flex;
+  gap: 4px 10px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  font: var(--type-card);
+}
+.pe-heading span:last-child,
+.pe-detail,
+.pe-undo,
+.pe-error {
+  color: var(--dim);
+  font: var(--type-helper);
+}
+.pe-detail {
+  margin-top: -4px;
+}
+.pe-control {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--edge);
+  background: var(--control-fill);
+  border-radius: 11px;
+  transition:
+    border-color var(--motion-fast),
+    box-shadow var(--motion-fast);
+}
+.pe-number {
+  flex: none;
+  font: var(--type-caption);
+  color: var(--dim);
+  text-align: center;
+  width: 36px;
+  border-inline-end: var(--rule);
+}
+.pe-control input {
+  flex: 1;
+  border: 0;
+  padding: 9px;
+  min-height: 44px;
+  background: none;
+  color: var(--ink);
+  font: var(--type-body);
+  scroll-margin-block: 50px 100px;
+}
+.pe-control input::placeholder {
+  color: var(--dim);
+}
+.pe-control input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.pe-control:has(input:focus) {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 19%, transparent);
+}
+.pe-control:has(input[aria-invalid="true"]) {
+  border-color: var(--danger);
+}
+.pe-error,
+.pe .pe-remove {
+  color: var(--danger);
+}
+.pe-error {
+  padding-block: 4px;
+}
+.pe-bench,
+.pe-captain {
+  color: var(--dim);
+  border-radius: 6px;
+  background: var(--soft);
+  padding: 3px 6px;
+  font: var(--type-caption);
+}
+.pe-captain {
+  background: var(--action-tint);
+  color: var(--accent);
+}
+.pe button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: var(--radius);
+  font: var(--type-label);
+}
+.pe .pe-control button {
+  border-radius: 8px 10px 10px 8px;
+  color: var(--dim);
+  flex: none;
+}
+.pe-control button[aria-expanded="true"] {
+  color: var(--accent);
+  background: var(--action-tint);
+}
+.pe-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 6px;
+  border-radius: 12px;
+  background: var(--soft);
+  padding: 4px;
+  gap: 2px;
+}
+.pe-options button {
+  text-align: start;
+  justify-content: start;
+  padding: 5px 8px;
+}
+.pe-options .pe-remove {
+  grid-column: 1/-1;
+  justify-content: center;
+  border-top: var(--rule);
+  border-radius: 0 0 9px 9px;
+}
+.pe .pe-add,
+.pe-undo button {
+  color: var(--accent);
+  font: var(--type-button);
+}
+.pe .pe-add {
+  background: var(--action-tint);
+}
+@media (hover: hover) {
+  .pe-control:has(
+    input:hover:not(:focus):enabled:valid:not([aria-invalid="true"])
+  ) {
+    border-color: var(--dim);
+  }
+  .pe button:enabled:hover {
+    background-color: color-mix(in srgb, var(--accent) 14%, var(--surface));
+    color: var(--accent);
+  }
+  .pe .pe-remove:enabled:hover {
+    background: color-mix(in srgb, var(--danger) 9%, var(--surface));
+    color: var(--danger);
+  }
+}
+.pe button:enabled:active {
+  transform: scale(0.975);
+  background-color: color-mix(in srgb, currentColor 20%, var(--surface));
+}
+.pe-row {
+  scroll-margin-block: 12px 30px;
+}
+.pe-undo {
+  margin-bottom: 8px;
+  padding-inline: 10px;
+  color: var(--ink);
+  background: var(--soft);
+  border-radius: var(--radius);
+}
+.pe-undo span {
+  flex: 1;
+}
+@container (width < 19rem) {
+  .pe-options button {
+    padding-inline: 3px;
+    gap: 4px;
+  }
+  .pe-options button:not(.pe-remove) svg {
+    display: none;
+  }
+  .pe-options button {
+    justify-content: center;
+    text-align: center;
+  }
+}
+@container (width < 15.5rem) {
+  .pe-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pe-control {
+    flex-wrap: wrap;
+  }
+  .pe-bench,
+  .pe-captain {
+    order: 1;
+    margin: 0 0 5px 36px;
+  }
+  .pe-control:has(:is(.pe-bench, .pe-captain)) input {
+    flex-basis: calc(100% - 80px);
+  }
+}
+@media (forced-colors: active) {
+  .pe-control input:focus-visible {
+    outline: 2px solid Highlight;
+  }
+}

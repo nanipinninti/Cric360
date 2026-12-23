@@ -4,7 +4,7 @@
   text-align: left;
 }
 .qc-setup {
-  max-width: 790px;
+  max-width: 960px;
   margin-inline: auto;
 }
 .qc-grid,
@@ -337,7 +337,7 @@
     align-items: center;
   }
 }
-@media (max-width: 800px) and (max-height: 790px) {
+@media (max-width: 800px) and (max-height: 960px) {
   .qc:has(.qc-pad) .title {
     margin-bottom: 12px;
   }
@@ -426,33 +426,25 @@
     margin-bottom: 0;
   }
 }
-.qc-lineup summary,
-.qc-lineup > label:not(.field) {
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  cursor: pointer;
-  font: var(--type-nav);
-  border-bottom: var(--rule);
-}
-.qc-lineup summary {
-  display: list-item;
-  line-height: 44px;
-  color: var(--accent);
-}
-.qc-lineup input[type="checkbox"] {
-  width: 20px;
-  height: 20px;
-  flex: none;
-  accent-color: var(--accent);
-}
-.qc-lineup .field {
-  margin-top: 12px;
-}
 .qc-roster {
   align-content: start;
 }
 .qc-board + .qc-meta {
   margin: 12px 0;
+}
+@media (max-width: 600px) {
+  .dialog .dialogBody:has(.qc-edit) {
+    padding-bottom: 0;
+    scroll-padding-bottom: 95px;
+  }
+  .qc-edit > .actions {
+    position: sticky;
+    bottom: 0;
+    background: var(--surface);
+    border-top: var(--rule);
+    padding-block: 10px calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+  .qc-edit {
+    gap: 12px;
+  }
 }

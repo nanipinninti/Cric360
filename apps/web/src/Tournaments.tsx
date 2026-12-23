@@ -1,3 +1,4 @@
+import { PlayerEditor, type PlayerEditorHandle } from "./PlayerEditor";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -105,7 +106,17 @@ function useSubmit(csrf: string) {
 function NewTournament({ csrf }: { csrf: string }) {
   const { submit, busy, error } = useSubmit(csrf);
   return (
-    <details className="cup-fold">
+    <details
+      className="cup-fold"
+      onToggle={(e) => {
+        const fold = e.currentTarget;
+        if (
+          fold.open &&
+          fold.getBoundingClientRect().top > window.innerHeight / 2
+        )
+          fold.scrollIntoView({ block: "start" });
+      }}
+    >
       <summary>
         <Plus size={18} />
         New tournament
@@ -233,11 +244,15 @@ function Signup({ t, csrf }: { t: Tournament; csrf: string }) {
   const { submit, busy, error, fail, uncertain } = useSubmit(csrf);
   const [team, switchTeam] = useState(false),
     [sent, confirm] = useState(false);
+  const editor = useRef<PlayerEditorHandle>(null);
+  const closedFeedback = useRef<HTMLDivElement>(null);
   const feedback = useRef<HTMLDivElement>(null);
   const endpoint = "/tournaments/" + t.id + "/entries";
   useEffect(() => {
     if (error || (!t.open && uncertain))
-      feedback.current?.scrollIntoView({ block: "center" });
+      (t.open ? feedback : closedFeedback).current?.scrollIntoView({
+        block: "center",
+      });
   }, [error, t.open, uncertain]);
   const back = <Action to={"tournaments/" + t.id}>View tournament</Action>;
   return (
@@ -258,7 +273,7 @@ function Signup({ t, csrf }: { t: Tournament; csrf: string }) {
         <>
           <Notice>Registration closed</Notice>
           {uncertain ? (
-            <div className="cup-feedback cup-check" ref={feedback}>
+            <div className="cup-feedback cup-check" ref={closedFeedback}>
               <p>
                 Your last submission was not confirmed. Check whether it arrived
                 before registration closed.
@@ -283,8 +298,10 @@ function Signup({ t, csrf }: { t: Tournament; csrf: string }) {
           )}
           {back}
         </>
-      ) : (
-        <>
+      ) : null}
+      {/* Keep drafts in memory during an organizer closure or reconnect. */}
+      {!sent && (
+        <div hidden={!t.open}>
           <div
             className="cup-choice"
             role="group"
@@ -310,24 +327,11 @@ function Signup({ t, csrf }: { t: Tournament; csrf: string }) {
             onChange={() => fail("")}
             onSubmit={(e) => {
               e.preventDefault();
+              if (!t.open || busy) return;
               const fields = new FormData(e.currentTarget);
-              const players = team
-                ? value(fields, "players")
-                    .split(/[,\n]/)
-                    .map((s) => s.trim())
-                    .filter(Boolean)
-                : [];
-              if (
-                team &&
-                (players.length < 2 ||
-                  players.length > 15 ||
-                  players.some((s) => s.length > 50) ||
-                  new Set(players.map((s) => s.normalize().toLowerCase()))
-                    .size !== players.length)
-              ) {
-                fail(
-                  "Enter 2–15 different player names, up to 50 characters each.",
-                );
+              const players = team ? editor.current?.read() : [];
+              if (!players) {
+                fail("");
                 return;
               }
               void submit(
@@ -367,15 +371,11 @@ function Signup({ t, csrf }: { t: Tournament; csrf: string }) {
                   pattern=".*\S.*"
                 />
               </Field>
-              <Field label="Players">
-                <textarea
-                  rows={4}
-                  name="players"
-                  disabled={!team}
-                  required={team}
-                  placeholder="2–15 players in batting order, one per line or separated by commas"
-                />
-              </Field>
+              <PlayerEditor
+                ref={editor}
+                disabled={!team || busy}
+                onChange={() => fail("")}
+              />
             </div>
             <Field label="Email">
               <input
@@ -401,7 +401,7 @@ function Signup({ t, csrf }: { t: Tournament; csrf: string }) {
               </Button>
             </div>
           </form>
-        </>
+        </div>
       )}
     </div>
   );
@@ -418,7 +418,16 @@ function EntryRow({ entry, t, csrf, refresh }: DeskProps & { entry: Entry }) {
         <small>{entry.kind === "team" ? "Team" : "Player"}</small>
         <strong>{entry.name}</strong>
         <p>{entry.email}</p>
-        {entry.players.length > 0 && <small>{entry.players.join(" · ")}</small>}
+        {entry.players.length > 0 && (
+          <details className="cup-order" open={status === "pending"}>
+            <summary>Batting order · {entry.players.length} players</summary>
+            <ol>
+              {entry.players.map((name) => (
+                <li key={name}>{name}</li>
+              ))}
+            </ol>
+          </details>
+        )}
       </div>
       {status === "pending" ? (
         <Actions>
@@ -499,6 +508,8 @@ function Manager(props: DeskProps) {
   const entries = [...t.entries].sort(
     (a, b) => Number(b.status === "pending") - Number(a.status === "pending"),
   );
+  // Leave the last decision visible for confirmation until the next visit.
+  const initiallyPending = useRef(entries.some((e) => e.status === "pending"));
   return (
     <section className="cup-side">
       <h2>Organizer desk</h2>
@@ -520,7 +531,13 @@ function Manager(props: DeskProps) {
       </div>
       {error && <Notice tone="error">{error}</Notice>}
       <Schedule {...props} />
-      <details open className="cup-fold">
+      <details
+        open={
+          initiallyPending.current ||
+          entries.some((e) => e.status === "pending")
+        }
+        className="cup-fold"
+      >
         <summary>
           Review entries ·{" "}
           {entries.filter((e) => e.status === "pending").length} pending
@@ -875,7 +892,7 @@ function TournamentPage({
         "items" in data ? (
           <List directory={data} session={session} />
         ) : kind === "register" ? (
-          <Signup t={data} csrf={session.csrf} />
+          <Signup key={data.id} t={data} csrf={session.csrf} />
         ) : (
           <EventView t={data} csrf={session.csrf} refresh={refresh} />
         )
