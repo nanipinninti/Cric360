@@ -1,0 +1,295 @@
+import { randomUUID } from "node:crypto";
+import { Pool } from "pg";
+import request from "supertest";
+import { afterAll, expect, test } from "vitest";
+import { createApp } from "../../apps/api/src/app.js";
+import type { Tournament } from "../../packages/contracts/src/tournament.js";
+
+if (
+  !process.env.DATABASE_URL?.match(/\/cric_test_\d+_\d+$/) ||
+  process.env.NODE_ENV !== "test" ||
+  process.env.CRIC_DEMO !== "1"
+)
+  throw new Error("Use tooling/test.sh with a disposable database");
+const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+const app = createApp(pool);
+afterAll(() => pool.end());
+
+const root = "/v1/tournaments";
+const settings = () => ({
+  name: "Cup " + randomUUID(),
+  format: "league",
+  overs: 1,
+});
+const player = () => ({
+  kind: "player",
+  name: "River",
+  email: randomUUID() + "@example.invalid",
+  players: [],
+});
+const team = (name: string) => ({
+  ...player(),
+  kind: "team",
+  name,
+  players: [name + " One", name + " Two"],
+});
+
+// Keep M1's player logout and organizer verification fixtures independent.
+async function browser(identity?: "admin" | "other") {
+  const client = request.agent(app);
+  const session = async () =>
+    (await client.get("/v1/session").expect(200)).body;
+  if (identity) {
+    const initial = await session();
+    await client
+      .post("/v1/auth/demo")
+      .set("X-CSRF-Token", initial.csrf)
+      .send({ identity })
+      .expect(200);
+  }
+  const { csrf, user } = await session();
+  if (!identity) expect(user).toBeNull();
+  const headers = { "X-CSRF-Token": csrf };
+  const post = (url: string, data: object) =>
+    client.post(url).set(headers).send(data);
+  const create = (url: string, data: object, key: string = randomUUID()) =>
+    post(url, data).set("Idempotency-Key", key);
+  const read = async (url: string): Promise<Tournament> =>
+    (await client.get(url).expect(200)).body;
+  return { client, headers, post, create, read };
+}
+
+async function competition(
+  identity: "other" | "admin" = "other",
+  format = "league",
+) {
+  const manager = await browser(identity),
+    guest = await browser();
+  const { body } = await manager
+    .create(root, { ...settings(), format })
+    .expect(200);
+  const url = root + "/" + body.id,
+    entries = url + "/entries",
+    guests = "/v1/events/" + body.id + "/guests";
+  const review = (id: string, status = "approved") =>
+    manager.post(entries + "/" + id + "/review", { status });
+  const submit = async (input: object) =>
+    (await guest.create(entries, input).expect(200)).body.id as string;
+  const accept = async (input: object) => {
+    const id = await submit(input);
+    await review(id).expect(200);
+    return id;
+  };
+  return { manager, guest, url, entries, guests, review, submit, accept };
+}
+
+test("anonymous creation is denied and a verified creator's parallel retries create one event", async () => {
+  const visitor = await browser(),
+    owner = await browser("other");
+  const key = randomUUID(),
+    payload = settings();
+  await visitor.create(root, payload).expect(401);
+  await owner.post(root, payload).expect(400);
+  const send = () => owner.create(root, payload, key).expect(200);
+  const [a, b] = await Promise.all([send(), send()]);
+  expect(a.body.id).toBeTruthy();
+  expect(b.body.id).toBe(a.body.id);
+  await owner.create(root, { ...payload, overs: 2 }, key).expect(409);
+  const list = (await owner.client.get(root).expect(200)).body;
+  expect(list.canCreate).toBe(true);
+  expect(
+    list.items.filter((item: { name: string }) => item.name === payload.name),
+  ).toEqual([expect.objectContaining({ id: a.body.id, manager: true })]);
+});
+
+test("lost entry responses survive closure, with contact uniqueness scoped to event and kind", async () => {
+  const { manager, guest, url, entries } = await competition();
+  const input = player(),
+    key = randomUUID();
+  const retry = () => guest.create(entries, input, key).expect(200);
+  const [a, b] = await Promise.all([retry(), retry()]);
+  expect(a.body.id).toBeTruthy();
+  expect(a.body).toEqual(b.body);
+  await guest.create(entries, { ...input, name: "Changed" }, key).expect(409);
+  await guest
+    .create(entries, { ...input, email: input.email.toUpperCase() })
+    .expect(409);
+  await guest
+    .create(entries, { ...team("Dunes"), email: input.email })
+    .expect(200);
+  const other = await competition();
+  await other.guest.create(other.entries, input).expect(200);
+  await manager.post(url + "/open", { open: false }).expect(200);
+  await guest.create(entries, player()).expect(409);
+  expect((await retry()).body).toEqual(a.body);
+  expect((await manager.read(url)).entries).toHaveLength(2);
+  const publicView = await guest.read(url);
+  expect(publicView.open).toBe(false);
+  expect(publicView.entries).toEqual([]);
+  expect(publicView.players).toEqual([]);
+  expect(publicView.teams).toEqual([]);
+  expect(JSON.stringify(publicView)).not.toContain(input.email);
+  await manager.post(url + "/open", { open: true }).expect(200);
+  const raced = player();
+  const outcomes = await Promise.all([
+    guest.create(entries, raced),
+    guest.create(entries, raced),
+  ]);
+  expect(outcomes.map((r) => r.status).sort()).toEqual([200, 409]);
+});
+
+test("opposite review decisions have one winner and create at most one event guest", async () => {
+  const { manager, review, guest, url, guests, submit } = await competition();
+  const input = player(),
+    id = await submit(input);
+  const decisions = await Promise.all([review(id), review(id, "rejected")]);
+  expect(decisions.map((r) => r.status).sort()).toEqual([200, 409]);
+  const winner = decisions[0].status === 200 ? "approved" : "rejected";
+  await review(id, winner).expect(200);
+  expect((await manager.read(url)).entries[0].status).toBe(winner);
+  const expected = winner === "approved" ? 1 : 0;
+  expect((await manager.client.get(guests).expect(200)).body).toHaveLength(
+    expected,
+  );
+  expect((await guest.read(url)).players).toHaveLength(expected);
+});
+
+test("another verified organizer cannot manage the event or access private guest media", async () => {
+  const { manager, guest, url, entries, guests, submit, review } =
+    await competition("admin");
+  const outsider = await browser("other"),
+    unrelated = await competition("admin");
+  const input = player(),
+    id = await submit(input);
+  await outsider.post(url + "/open", { open: false }).expect(403);
+  await outsider
+    .post(entries + "/" + id + "/review", { status: "approved" })
+    .expect(403);
+  expect((await outsider.read(url)).entries).toEqual([]);
+  await unrelated.review(id).expect(404);
+  await Promise.all([review(id).expect(200), review(id).expect(200)]);
+  const approved = await manager.read(url);
+  expect(approved.entries).toHaveLength(1);
+  const guestId = approved.entries[0].guestId;
+  expect(guestId).toBeTruthy();
+  const record = guests + "/" + guestId;
+  const list = await manager.client.get(guests).expect(200);
+  expect(list.body).toHaveLength(1);
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+    "base64",
+  );
+  const upload = async () =>
+    (
+      await manager.client
+        .post(record + "/photo")
+        .set(manager.headers)
+        .attach("photo", png, "pixel.png")
+        .expect(200)
+    ).body.photoUrl;
+  const first = await upload();
+  await outsider.client.get(first).expect(404);
+  await guest.client.get(first).expect(404);
+  const view = async () => {
+    const card = await guest.read(url);
+    expect(JSON.stringify(card)).not.toContain(input.email);
+    expect(card.players).toHaveLength(1);
+    return card.players[0].photoUrl;
+  };
+  expect(await view()).toBeNull();
+  const consent = { name: input.name, photoPublic: true, photoUrl: first };
+  await manager.client
+    .patch(unrelated.guests + "/" + guestId)
+    .set(manager.headers)
+    .send(consent)
+    .expect(404);
+  await manager.client
+    .patch(record)
+    .set(manager.headers)
+    .send(consent)
+    .expect(200);
+  expect(await view()).toBe(first);
+  await guest.client.get(first).expect(200);
+  const second = await upload();
+  await guest.client.get(first).expect(404);
+  await guest.client.get(second).expect(404);
+  expect(await view()).toBeNull();
+  await manager.client
+    .patch(record)
+    .set(manager.headers)
+    .send(consent)
+    .expect(409);
+  await manager.client
+    .delete(record + "/photo")
+    .set(manager.headers)
+    .expect(200);
+  await manager.client.get(second).expect(404);
+});
+
+test("fixtures isolate approved teams, serialize kickoff slots and replay points and net run rate", async () => {
+  const { manager, guest, url, accept, submit } = await competition();
+  const home = await accept(team("Dunes")),
+    away = await accept(team("Waves")),
+    third = await accept(team("Bay"));
+  const pending = await submit(team("Ridge"));
+  const other = await competition(),
+    foreign = await other.accept(team("Fort"));
+  const data = {
+    home,
+    away,
+    startsAt: "2035-05-11T08:00:00.000Z",
+    stage: "League",
+    knockout: false,
+  };
+  const schedule = (fields: object = {}, key?: string) =>
+    manager.create(url + "/fixtures", { ...data, ...fields }, key);
+  for (const opponent of [pending, foreign, home]) {
+    const rejected = await schedule({ away: opponent });
+    expect([400, 404, 409]).toContain(rejected.status);
+  }
+  const key = randomUUID();
+  const [a, b] = await Promise.all([
+    schedule({}, key).expect(200),
+    schedule({}, key).expect(200),
+  ]);
+  expect(a.body.id).toBe(b.body.id);
+  await schedule({ away: third }, key).expect(409);
+  await schedule({ home: third, away: home }).expect(409);
+  const card = async () => guest.read(url);
+  expect((await card()).fixtures).toHaveLength(1);
+  const match = "/v1/quick/" + a.body.id;
+  const ball = (revision: number, index: number, runs: number) =>
+    manager
+      .post(match + "/changes", {
+        revision,
+        change: {
+          id: randomUUID(),
+          index,
+          ball: { bowler: 0, runs, wicket: "none", extra: "none" },
+        },
+      })
+      .expect(200);
+  for (let i = 0; i < 6; i++) await ball(i, i, i === 0 ? 4 : 0);
+  expect((await card()).standings.every((row) => row.played === 0)).toBe(true);
+  await ball(6, 6, 6);
+  // Waves 6 from 1 legal ball = 36 runs per over. Dunes 4 from 6 = 4.
+  const win = await card();
+  expect(win.standings).toMatchObject([
+    { teamId: away, points: 2, nrr: 32, won: 1 },
+    { teamId: home, points: 0, nrr: -32, lost: 1 },
+  ]);
+  await ball(7, 6, 4);
+  expect((await card()).standings.every((row) => row.played === 0)).toBe(true);
+  for (let i = 7; i < 12; i++) await ball(i + 1, i, 0);
+  const tied = await card();
+  expect(tied.standings).toHaveLength(2);
+  for (const row of tied.standings)
+    expect(row).toMatchObject({ tied: 1, played: 1, points: 1, nrr: 0 });
+  await ball(13, 0, 6);
+  const corrected = await card();
+  expect(corrected.standings).toMatchObject([
+    { teamId: home, points: 2, nrr: 2, won: 1 },
+    { teamId: away, points: 0, nrr: -2, lost: 1 },
+  ]);
+  expect(corrected.fixtures[0].result).toContain("Dunes");
+});

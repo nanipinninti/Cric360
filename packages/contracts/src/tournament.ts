@@ -1,0 +1,158 @@
+import type { Setup, Change } from "./quick.ts";
+export const formats = [
+  "league",
+  "round-robin",
+  "groups",
+  "knockout",
+  "custom",
+] as const;
+export type Summary = {
+  id: string;
+  name: string;
+  format: (typeof formats)[number];
+  overs: number;
+  open: boolean;
+  manager: boolean;
+};
+export type Entry = {
+  id: string;
+  kind: "player" | "team";
+  name: string;
+  email: string;
+  players: string[];
+  status: "pending" | "approved" | "rejected";
+  guestId: string | null;
+};
+export type Fixture = {
+  quickId: string;
+  home: string;
+  away: string;
+  startsAt: string;
+  stage: string;
+  knockout: boolean;
+  result: string;
+};
+export type Standing = {
+  teamId: string;
+  stage: string;
+  played: number;
+  won: number;
+  lost: number;
+  tied: number;
+  points: number;
+  nrr: number | null;
+};
+export type Tournament = Summary & {
+  entries: Entry[];
+  teams: { id: string; name: string }[];
+  players: { name: string; photoUrl: string | null }[];
+  fixtures: Fixture[];
+  standings: Standing[];
+};
+export type Game = Omit<Fixture, "result"> & {
+  setup: Setup;
+  changes: Change[];
+};
+
+import { readScore, type Innings } from "./quick.ts";
+
+type Totals = {
+  row: Standing;
+  forRuns: number;
+  forBalls: number;
+  againstRuns: number;
+  againstBalls: number;
+};
+
+// Use aggregate legal balls, never decimal overs or averages of match rates.
+// A side bowled out early consumes its quota. An extras-only chase with no
+// legal balls has no defined rate until the aggregate denominator is positive.
+function denominator(i: Innings, s: Setup) {
+  return i.wickets >= i.batters.length - (s.lastMan ? 0 : 1)
+    ? s.overs * 6
+    : i.legal;
+}
+export function summarize(games: Game[]): {
+  fixtures: Fixture[];
+  standings: Standing[];
+} {
+  const tables = new Map<string, Totals>();
+  function get(stage: string, teamId: string) {
+    const key = JSON.stringify([stage, teamId]);
+    let totals = tables.get(key);
+    if (!totals) {
+      totals = {
+        row: {
+          stage,
+          teamId,
+          played: 0,
+          won: 0,
+          lost: 0,
+          tied: 0,
+          points: 0,
+          nrr: null,
+        },
+        forRuns: 0,
+        forBalls: 0,
+        againstRuns: 0,
+        againstBalls: 0,
+      };
+      tables.set(key, totals);
+    }
+    return totals;
+  }
+  const fixtures = games.map(({ setup, changes, ...fixture }) => {
+    const { result, innings } = readScore(setup, changes);
+    if (!fixture.knockout) {
+      const teams = [fixture.home, fixture.away];
+      const deciding = innings.slice(-2);
+      teams.forEach((id, side) => {
+        const t = get(fixture.stage, id);
+        if (!result) return;
+        const own = innings[side],
+          opponent = innings[1 - side];
+        t.forRuns += own.runs;
+        t.forBalls += denominator(own, setup);
+        t.againstRuns += opponent.runs;
+        t.againstBalls += denominator(opponent, setup);
+        t.row.played++;
+        if (deciding[0].runs === deciding[1].runs) {
+          t.row.tied++;
+          t.row.points++;
+        } else if (
+          (deciding[0].runs > deciding[1].runs ? deciding[0] : deciding[1])
+            .side === side
+        ) {
+          t.row.won++;
+          t.row.points += 2;
+        } else t.row.lost++;
+      });
+    }
+    return { ...fixture, result };
+  });
+  const standings = [...tables.values()]
+    .map((t) => {
+      if (t.forBalls && t.againstBalls)
+        t.row.nrr =
+          6 * (t.forRuns / t.forBalls - t.againstRuns / t.againstBalls);
+      return t.row;
+    })
+    .sort(
+      (a, b) =>
+        a.stage.localeCompare(b.stage) ||
+        b.points - a.points ||
+        (a.nrr === null || b.nrr === null
+          ? Number(a.nrr === null) - Number(b.nrr === null)
+          : b.nrr - a.nrr) ||
+        b.won - a.won ||
+        teamName(a).localeCompare(teamName(b)) ||
+        a.teamId.localeCompare(b.teamId),
+    );
+  function teamName(row: Standing) {
+    const game = games.find(
+      (g) => g.home === row.teamId || g.away === row.teamId,
+    )!;
+    return game.setup.teams[game.home === row.teamId ? 0 : 1].name;
+  }
+  return { fixtures, standings };
+}

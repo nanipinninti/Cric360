@@ -1,0 +1,851 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  CalendarDays,
+  Check,
+  ChevronDown,
+  Copy,
+  Plus,
+  RefreshCw,
+  Trophy,
+  UserRound,
+  Users,
+} from "lucide-react";
+import {
+  formats,
+  type Entry,
+  type Summary,
+  type Tournament,
+} from "../../../packages/contracts/src/tournament";
+import {
+  Action,
+  Actions,
+  Button,
+  DataTable,
+  Dialog,
+  Field,
+  LinkRow,
+  Notice,
+  Skeleton,
+  Status,
+  Title,
+} from "./ui";
+import { api, ApiError, type Session } from "./model";
+import { goTo } from "./routes";
+import "./tournaments.css";
+
+const labels: Record<Summary["format"], string> = {
+  league: "League",
+  "round-robin": "Round robin",
+  groups: "Groups",
+  knockout: "Knockout",
+  custom: "Custom",
+};
+const description = (t: Summary) =>
+  labels[t.format] +
+  " · " +
+  t.overs +
+  (t.overs === 1 ? " over" : " overs") +
+  " per side";
+const value = (f: FormData, key: string) => String(f.get(key) ?? "").trim();
+const message = (err: unknown) =>
+  err instanceof ApiError
+    ? err.message
+    : "Connection interrupted. Check your connection and retry.";
+
+// Keep retry keys in this form only. Never put entry details in browser storage.
+function useSubmit(csrf: string) {
+  const [busy, wait] = useState(false),
+    [error, fail] = useState("");
+  const lock = useRef(false),
+    keys = useRef(new Map<string, string>());
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+  async function submit(
+    path: string,
+    body: object,
+    done: (id: string) => void,
+  ) {
+    if (lock.current) return;
+    lock.current = true;
+    fail("");
+    wait(true);
+    const signature = JSON.stringify([path, body]);
+    const key = keys.current.get(signature) ?? crypto.randomUUID();
+    keys.current.set(signature, key);
+    try {
+      const result = await api<{ id: string }>(
+        path,
+        "POST",
+        body,
+        csrf,
+        key,
+        AbortSignal.timeout(15000),
+      );
+      keys.current.delete(signature);
+      if (alive.current) done(result.id);
+    } catch (err) {
+      fail(message(err));
+    } finally {
+      lock.current = false;
+      wait(false);
+    }
+  }
+  return { submit, busy, error, fail };
+}
+
+function NewTournament({ csrf }: { csrf: string }) {
+  const { submit, busy, error } = useSubmit(csrf);
+  return (
+    <details className="cup-fold">
+      <summary>
+        <Plus size={18} />
+        New tournament
+        <ChevronDown size={16} />
+      </summary>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          const data = new FormData(e.currentTarget);
+          void submit(
+            "/tournaments",
+            {
+              name: value(data, "name"),
+              overs: Number(data.get("overs")),
+              format: data.get("format"),
+            },
+            (id) => goTo("tournaments/" + id),
+          );
+        }}
+      >
+        <Field label="Tournament name">
+          <input
+            name="name"
+            maxLength={80}
+            required
+            pattern=".*\S.*"
+            placeholder="e.g. Marina Cup"
+          />
+        </Field>
+        <div className="cup-pair">
+          <Field label="Format">
+            <select name="format">
+              {formats.map((f) => (
+                <option value={f} key={f}>
+                  {labels[f]}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Overs">
+            <input
+              required
+              name="overs"
+              type="number"
+              min="1"
+              max="50"
+              defaultValue="5"
+            />
+          </Field>
+        </div>
+        <p>
+          Schedule fixtures manually and share a registration link with players
+          and teams.
+        </p>
+        {error && <Notice tone="error">{error}</Notice>}
+        <Button tone="primary" disabled={busy}>
+          {busy ? "Creating…" : "Create tournament"}
+        </Button>
+      </form>
+    </details>
+  );
+}
+type Directory = { canCreate: boolean; items: Summary[] };
+function List({
+  directory,
+  session,
+}: {
+  directory: Directory;
+  session: Session;
+}) {
+  return (
+    <>
+      <Title
+        label="Competition"
+        title="Tournaments"
+        detail="Find a competition, register or follow the results."
+      />
+      <div className="cup-grid">
+        <section>
+          {directory.items.length === 0 ? (
+            <div className="empty">
+              <h2>No tournaments yet</h2>
+              <p>New competitions will appear here.</p>
+            </div>
+          ) : (
+            directory.items.map((t) => (
+              <LinkRow
+                key={t.id}
+                title={t.name}
+                to={"tournaments/" + t.id}
+                icon={Trophy}
+                detail={
+                  description(t) +
+                  (t.open ? " · Registration open" : " · Registration closed") +
+                  (t.manager ? " · Manage" : "")
+                }
+              />
+            ))
+          )}
+        </section>
+        <section className="cup-side">
+          {directory.canCreate ? (
+            <NewTournament csrf={session.csrf} />
+          ) : (
+            <>
+              <h2>Host a tournament</h2>
+              <p>
+                Verified organizers can create tournaments, review entries and
+                schedule matches.
+              </p>
+              <Actions>
+                <Action to={session.user ? "organizer" : "signin"}>
+                  {session.user ? "Organizer verification" : "Sign in"}
+                </Action>
+              </Actions>
+            </>
+          )}
+        </section>
+      </div>
+    </>
+  );
+}
+
+function Signup({ t, csrf }: { t: Tournament; csrf: string }) {
+  const { submit, busy, error, fail } = useSubmit(csrf);
+  const [team, switchTeam] = useState(false),
+    [sent, confirm] = useState(false);
+  const back = <Action to={"tournaments/" + t.id}>View tournament</Action>;
+  return (
+    <div className="cup-signup">
+      <Title
+        label="Competition"
+        title={sent ? "Entry submitted" : "Tournament registration"}
+        detail={t.name + " · " + description(t)}
+      />
+      {sent ? (
+        <>
+          <Notice tone="success">
+            Your {team ? "team" : "player"} entry is awaiting organizer review.
+          </Notice>
+          {back}
+        </>
+      ) : !t.open ? (
+        <>
+          <Notice>Registration closed</Notice>
+          {back}
+        </>
+      ) : (
+        <>
+          <div
+            className="cup-choice"
+            role="group"
+            aria-label="Registration type"
+          >
+            {[false, true].map((v) => (
+              <button
+                key={String(v)}
+                type="button"
+                aria-pressed={v === team}
+                disabled={busy}
+                onClick={() => {
+                  switchTeam(v);
+                  fail("");
+                }}
+              >
+                {v ? <Users size={17} /> : <UserRound size={17} />}
+                {v ? "Team entry" : "Player entry"}
+              </button>
+            ))}
+          </div>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const fields = new FormData(e.currentTarget);
+              const players = team
+                ? value(fields, "players")
+                    .split(/[,\n]/)
+                    .map((s) => s.trim())
+                    .filter(Boolean)
+                : [];
+              if (
+                team &&
+                (players.length < 2 ||
+                  players.length > 15 ||
+                  players.some((s) => s.length > 50) ||
+                  new Set(players.map((s) => s.normalize().toLowerCase()))
+                    .size !== players.length)
+              ) {
+                fail(
+                  "Enter 2–15 different player names, up to 50 characters each.",
+                );
+                return;
+              }
+              void submit(
+                "/tournaments/" + t.id + "/entries",
+                {
+                  kind: team ? "team" : "player",
+                  name: value(fields, team ? "team" : "player"),
+                  email: value(fields, "email"),
+                  players,
+                },
+                () => confirm(true),
+              );
+            }}
+          >
+            <p>
+              No account required. Use display names only. Approved team and
+              player names can appear publicly.
+            </p>
+            <div hidden={team}>
+              <Field label="Display name">
+                <input
+                  name="player"
+                  disabled={team}
+                  maxLength={50}
+                  required={!team}
+                  pattern=".*\S.*"
+                />
+              </Field>
+            </div>
+            <div hidden={!team} className="cup-team">
+              <Field label="Team name">
+                <input
+                  name="team"
+                  maxLength={50}
+                  disabled={!team}
+                  required={team}
+                  pattern=".*\S.*"
+                />
+              </Field>
+              <Field label="Players">
+                <textarea
+                  rows={4}
+                  name="players"
+                  disabled={!team}
+                  required={team}
+                  placeholder="2–15 players in batting order, one per line or separated by commas"
+                />
+              </Field>
+            </div>
+            <Field label="Email">
+              <input
+                name="email"
+                type="email"
+                autoComplete="email"
+                maxLength={254}
+                required
+              />
+            </Field>
+            <p>
+              The organizer uses this address to review your entry. It stays
+              private.
+            </p>
+            {error && <Notice tone="error">{error}</Notice>}
+            <Button tone="primary" disabled={busy}>
+              {busy
+                ? "Submitting…"
+                : team
+                  ? "Register team"
+                  : "Register player"}
+            </Button>
+          </form>
+        </>
+      )}
+    </div>
+  );
+}
+
+type DeskProps = { t: Tournament; csrf: string; refresh: () => void };
+function EntryRow({ entry, t, csrf, refresh }: DeskProps & { entry: Entry }) {
+  const { busy, error, submit } = useSubmit(csrf);
+  const [decision, setDecision] = useState<Entry["status"]>();
+  const status = decision ?? entry.status;
+  return (
+    <article className="cup-entry">
+      <div>
+        <small>{entry.kind === "team" ? "Team" : "Player"}</small>
+        <strong>{entry.name}</strong>
+        <p>{entry.email}</p>
+        {entry.players.length > 0 && <small>{entry.players.join(" · ")}</small>}
+      </div>
+      {status === "pending" ? (
+        <Actions>
+          {(["approved", "rejected"] as const).map((s) => (
+            <Button
+              key={s}
+              tone={s === "approved" ? "primary" : "secondary"}
+              disabled={busy}
+              onClick={() =>
+                submit(
+                  "/tournaments/" + t.id + "/entries/" + entry.id + "/review",
+                  { status: s },
+                  () => {
+                    setDecision(s);
+                    refresh();
+                  },
+                )
+              }
+            >
+              {s === "approved" ? "Approve" : "Reject"}
+            </Button>
+          ))}
+        </Actions>
+      ) : (
+        <Status tone={status === "approved" ? "positive" : "normal"}>
+          {status === "approved" ? "Approved" : "Rejected"}
+        </Status>
+      )}
+      {error && <Notice tone="error">{error}</Notice>}
+    </article>
+  );
+}
+
+function Share({ t }: { t: Tournament }) {
+  const link = location.origin + "/register/" + t.id;
+  const [copy, set] = useState<"ready" | "copied" | "manual">("ready");
+  useEffect(() => {
+    if (copy === "copied") {
+      const timer = setTimeout(() => set("ready"), 2500);
+      return () => clearTimeout(timer);
+    }
+  }, [copy]);
+  return (
+    <>
+      <Button
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(link);
+            set("copied");
+          } catch {
+            set("manual");
+          }
+        }}
+      >
+        {copy === "copied" ? <Check /> : <Copy />}
+        <span aria-live="polite">
+          {copy === "copied" ? "Link copied" : "Copy registration link"}
+        </span>
+      </Button>
+      {copy === "manual" && (
+        <Dialog title="Share registration" onClose={() => set("ready")}>
+          <Field label="Registration link">
+            <input
+              readOnly
+              value={link}
+              onFocus={(e) => e.currentTarget.select()}
+            />
+          </Field>
+        </Dialog>
+      )}
+    </>
+  );
+}
+
+function Manager(props: DeskProps) {
+  const { t, csrf, refresh } = props;
+  const { busy, error, submit } = useSubmit(csrf);
+  const entries = [...t.entries].sort(
+    (a, b) => Number(b.status === "pending") - Number(a.status === "pending"),
+  );
+  return (
+    <section className="cup-side">
+      <h2>Organizer desk</h2>
+      <div className="cup-controls">
+        <Share t={t} />
+        <Button
+          disabled={busy}
+          onClick={() =>
+            submit("/tournaments/" + t.id + "/open", { open: !t.open }, refresh)
+          }
+        >
+          {busy
+            ? "Updating…"
+            : t.open
+              ? "Close registration"
+              : "Reopen registration"}
+        </Button>
+        <Action to={"guests/" + t.id}>Manage guest photos</Action>
+      </div>
+      {error && <Notice tone="error">{error}</Notice>}
+      <Schedule {...props} />
+      <details open className="cup-fold">
+        <summary>
+          Review entries ·{" "}
+          {entries.filter((e) => e.status === "pending").length} pending
+          <ChevronDown size={16} />
+        </summary>
+        {entries.length === 0 ? (
+          <p>Share your registration link to receive entries.</p>
+        ) : (
+          entries.map((e) => <EntryRow {...props} entry={e} key={e.id} />)
+        )}
+      </details>
+    </section>
+  );
+}
+
+function Schedule({ t, csrf, refresh }: DeskProps) {
+  const { submit, error, busy, fail } = useSubmit(csrf);
+  const [added, mark] = useState(false);
+  const flexible = t.format === "groups" || t.format === "custom";
+  return (
+    <details className="cup-fold">
+      <summary>
+        <CalendarDays size={17} />
+        Schedule fixture
+        <ChevronDown size={16} />
+      </summary>
+      {t.teams.length < 2 ? (
+        <p>Approve at least two team entries to schedule a fixture.</p>
+      ) : (
+        <form
+          onChange={() => {
+            mark(false);
+            fail("");
+          }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            const form = e.currentTarget;
+            const data = new FormData(form);
+            const home = value(data, "home"),
+              away = value(data, "away");
+            if (home === away) {
+              fail("Choose two different teams.");
+              return;
+            }
+            const date = new Date(value(data, "time"));
+            if (!Number.isFinite(date.getTime())) {
+              fail("Choose a valid local start time.");
+              return;
+            }
+            void submit(
+              "/tournaments/" + t.id + "/fixtures",
+              {
+                home,
+                away,
+                stage: value(data, "stage"),
+                startsAt: date.toISOString(),
+                knockout: t.format === "knockout" || data.has("knockout"),
+              },
+              () => {
+                mark(true);
+                form.reset();
+                refresh();
+              },
+            );
+          }}
+        >
+          {["home", "away"].map((name, i) => (
+            <Field label={i ? "Second team" : "First team"} key={name}>
+              <select name={name} defaultValue="" required>
+                <option disabled value="">
+                  Choose team
+                </option>
+                {t.teams.map((team) => (
+                  <option value={team.id} key={team.id}>
+                    {team.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          ))}
+          <small>
+            First team bats first. Times shown in{" "}
+            {Intl.DateTimeFormat().resolvedOptions().timeZone}.
+          </small>
+          <Field label="Start time">
+            <input type="datetime-local" name="time" required />
+          </Field>
+          <Field label="Stage">
+            <input
+              required
+              name="stage"
+              maxLength={50}
+              pattern=".*\S.*"
+              defaultValue={
+                t.format === "groups" ? "Group A" : labels[t.format]
+              }
+            />
+          </Field>
+          {flexible && (
+            <label className="toggle">
+              <input name="knockout" type="checkbox" />
+              Knockout · exclude from standings
+            </label>
+          )}
+          {error && <Notice tone="error">{error}</Notice>}
+          {added && <Notice tone="success">Fixture scheduled</Notice>}
+          <Button disabled={busy} tone="primary">
+            {busy ? "Scheduling…" : "Add fixture"}
+          </Button>
+        </form>
+      )}
+    </details>
+  );
+}
+
+function Competition({ t }: { t: Tournament }) {
+  const names = new Map(t.teams.map((team) => [team.id, team.name]));
+  const stages = [...new Set(t.standings.map((s) => s.stage))];
+  return (
+    <div className="cup-stack">
+      <section>
+        <h2>Fixtures</h2>
+        {!t.fixtures.length && (
+          <p>The organizer hasn’t scheduled a match yet.</p>
+        )}
+        {t.fixtures.map((f) => (
+          <article key={f.quickId} className="cup-fixture">
+            <small>
+              {f.stage} ·{" "}
+              <time dateTime={f.startsAt}>
+                {new Date(f.startsAt).toLocaleString(undefined, {
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                })}
+              </time>
+            </small>
+            <strong>
+              {names.get(f.home)} <span>v</span> {names.get(f.away)}
+            </strong>
+            {f.result && <p>{f.result}</p>}
+            <Actions>
+              <Action to={"card/" + f.quickId}>Scorecard</Action>
+              {t.manager && (
+                <Action to={"quick/" + f.quickId} primary>
+                  {f.result ? "Correct score" : "Score match"}
+                </Action>
+              )}
+            </Actions>
+          </article>
+        ))}
+      </section>
+      {t.format !== "knockout" && (
+        <section>
+          <h2>Standings</h2>
+          {stages.length === 0 ? (
+            <p>Points tables will appear here for league and group fixtures.</p>
+          ) : (
+            <>
+              {stages.map((stage) => (
+                <div key={stage} className="cup-stage">
+                  <h3>{stage}</h3>
+                  <DataTable
+                    caption={stage + " standings"}
+                    columns={["Team", "P", "W", "L", "T", "NRR", "Pts"]}
+                    rows={t.standings
+                      .filter((s) => s.stage === stage)
+                      .map((s) => [
+                        names.get(s.teamId),
+                        s.played,
+                        s.won,
+                        s.lost,
+                        s.tied,
+                        s.nrr === null ? "—" : s.nrr.toFixed(3),
+                        <strong>{s.points}</strong>,
+                      ])}
+                  />
+                </div>
+              ))}
+              <details className="cup-fold">
+                <summary>
+                  How standings work
+                  <ChevronDown size={16} />
+                </summary>
+                <p>
+                  Win 2 points, tie 1, loss 0. Equal points are sorted by net
+                  run rate, then wins. Knockout fixtures do not award points.
+                </p>
+              </details>
+            </>
+          )}
+        </section>
+      )}
+      <section>
+        <h2>Teams</h2>
+        {t.teams.length ? (
+          t.teams.map((team) => (
+            <div key={team.id} className="cup-person">
+              <Users size={18} />
+              {team.name}
+            </div>
+          ))
+        ) : (
+          <p>No approved teams yet.</p>
+        )}
+      </section>
+      <section>
+        <h2>Players</h2>
+        {t.players.length ? (
+          t.players.map((player, i) => (
+            <div key={i} className="cup-person">
+              <span aria-hidden>
+                {player.photoUrl ? (
+                  <img src={player.photoUrl} alt="" />
+                ) : (
+                  player.name.slice(0, 1).toUpperCase()
+                )}
+              </span>
+              {player.name}
+            </div>
+          ))
+        ) : (
+          <p>No individual players approved yet.</p>
+        )}
+      </section>
+    </div>
+  );
+}
+function EventView(props: DeskProps) {
+  const { t } = props;
+  return (
+    <>
+      <div className="cup-heading">
+        <Title label="Competition" title={t.name} detail={description(t)} />
+        <div className="cup-links">
+          <Status tone={t.open ? "positive" : "normal"}>
+            {t.open ? "Registration open" : "Registration closed"}
+          </Status>
+          {t.open && (
+            <Action to={"register/" + t.id} primary>
+              Register
+            </Action>
+          )}
+        </div>
+      </div>
+      <dl className="cup-totals">
+        {[
+          ["Teams", t.teams.length],
+          ["Players", t.players.length],
+          ["Fixtures", t.fixtures.length],
+        ].map(([label, count]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{count}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="cup-grid">
+        {t.manager && <Manager {...props} />}
+        <Competition t={t} />
+      </div>
+    </>
+  );
+}
+
+export function Tournaments({
+  session,
+  route,
+}: {
+  session: Session;
+  route: string;
+}) {
+  return (
+    <TournamentPage
+      key={route + session.user?.id}
+      route={route}
+      session={session}
+    />
+  );
+}
+function TournamentPage({
+  session,
+  route,
+}: {
+  session: Session;
+  route: string;
+}) {
+  const [kind, id] = route.split("/");
+  const [data, set] = useState<Directory | Tournament>(),
+    [error, fail] = useState(""),
+    [pending, wait] = useState(false);
+  const latest = useRef(0);
+  const refresh = useCallback(() => {
+    const n = ++latest.current;
+    wait(true);
+    api<Tournament | Directory>(
+      id ? "/tournaments/" + id : "/tournaments",
+      "GET",
+      undefined,
+      "",
+      undefined,
+      AbortSignal.timeout(12000),
+    )
+      .then((result) => {
+        if (n === latest.current) {
+          set(result);
+          fail("");
+        }
+      })
+      .catch((e) => {
+        if (n === latest.current) {
+          if (e instanceof ApiError && [401, 403, 404].includes(e.status))
+            set(undefined);
+          fail(message(e));
+        }
+      })
+      .finally(() => {
+        if (n === latest.current) wait(false);
+      });
+  }, [id]);
+  useEffect(() => {
+    refresh();
+    function visible() {
+      if (!document.hidden) refresh();
+    }
+    document.addEventListener("visibilitychange", visible);
+    window.addEventListener("online", visible);
+    return () => {
+      latest.current++;
+      document.removeEventListener("visibilitychange", visible);
+      window.removeEventListener("online", visible);
+    };
+  }, [refresh]);
+  return (
+    <div className="cup">
+      <div className="cup-bar">
+        <a href={id ? "/tournaments" : "/"}>
+          <ArrowLeft size={16} />
+          {id ? "Tournaments" : "Home"}
+        </a>
+        <button disabled={pending} onClick={refresh}>
+          <RefreshCw size={15} />
+          {pending ? "Refreshing…" : "Refresh"}
+        </button>
+      </div>
+      {error && (
+        <Notice tone="error">
+          {data ? "Showing last known details. " : ""}
+          {error}
+        </Notice>
+      )}
+      {data ? (
+        "items" in data ? (
+          <List directory={data} session={session} />
+        ) : kind === "register" ? (
+          <Signup t={data} csrf={session.csrf} />
+        ) : (
+          <EventView t={data} csrf={session.csrf} refresh={refresh} />
+        )
+      ) : (
+        !error && <Skeleton label="Opening tournament…" />
+      )}
+    </div>
+  );
+}

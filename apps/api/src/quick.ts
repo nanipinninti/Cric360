@@ -17,14 +17,20 @@ const uuid = z.string().uuid()
 
 // This projection also serves anonymous spectators. Never select creator or scorer
 // identities, invitation fields, or the idempotency key into the public response.
+// Fixture authority follows the event role even when the original creator changes.
+const manages = `CASE WHEN f.quick_id IS NULL THEN COALESCE(m.creator_id=$1,false)
+  ELSE r.user_id IS NOT NULL END`
 const projection = `
   SELECT m.id, m.setup,
-    COALESCE(m.creator_id=$1, false) AS owner,
-    ($2::boolean OR COALESCE(m.creator_id=$1, false) OR s.user_id IS NOT NULL) AS "canScore",
+    ${manages} AS owner,
+    ($2::boolean OR ${manages} OR s.user_id IS NOT NULL) AS "canScore",
     COALESCE((SELECT jsonb_agg(jsonb_build_object(
         'id', c.change_id, 'index', c.ball_index, 'ball', c.ball
       ) ORDER BY c.revision) FROM quick_changes c WHERE c.match_id=m.id), '[]') AS changes
-  FROM quick_matches m LEFT JOIN quick_scorers s ON s.match_id=m.id AND s.user_id=$1`
+  FROM quick_matches m
+  LEFT JOIN tournament_fixtures f ON f.quick_id=m.id
+  LEFT JOIN roles r ON r.event_id=f.event_id AND r.user_id=$1 AND r.role='organizer'
+  LEFT JOIN quick_scorers s ON s.match_id=m.id AND s.user_id=$1`
 
 export function registerQuick(api: Router, services: Services) {
   const { route, auth, audit, digest } = services
@@ -55,7 +61,16 @@ export function registerQuick(api: Router, services: Services) {
     const id = uuid.parse(ctx.req.params.id)
     const result = await ctx.db.query('SELECT creator_id FROM quick_matches WHERE id=$1 FOR UPDATE', [id])
     check(result.rowCount, 404, 'Match not found')
-    if (manager) check(ctx.user.admin || result.rows[0].creator_id === ctx.user.id)
+    if (!ctx.user.admin) {
+      const fixture = await ctx.db.query('SELECT event_id FROM tournament_fixtures WHERE quick_id=$1',[id])
+      if (fixture.rowCount) {
+        const grant = await ctx.db.query(
+          "SELECT 1 FROM roles WHERE event_id=$1 AND user_id=$2 AND role='organizer' FOR SHARE",
+          [fixture.rows[0].event_id,ctx.user.id],
+        )
+        if (manager) check(grant.rowCount)
+      } else if (manager) check(result.rows[0].creator_id === ctx.user.id)
+    }
     return id
   }
 
@@ -85,7 +100,7 @@ export function registerQuick(api: Router, services: Services) {
     '/quick',
     auth(async ({ db, user }) => {
       const result = await db.query<Match>(
-        projection + ' WHERE m.creator_id=$1 OR s.user_id IS NOT NULL ORDER BY m.created_at DESC,m.id',
+        projection + ` WHERE ${manages} OR s.user_id IS NOT NULL ORDER BY m.created_at DESC,m.id`,
         [user.id, user.admin],
       )
       return result.rows

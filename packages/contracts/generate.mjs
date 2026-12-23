@@ -156,7 +156,15 @@ function route(method, path, result = obj({ ok: bool }), body) {
       name: "Idempotency-Key",
       schema: { ...str, maxLength: 128 },
     });
-  if (method === "post" && path === "/quick")
+  if (
+    method === "post" &&
+    [
+      "/quick",
+      "/tournaments",
+      "/tournaments/{id}/entries",
+      "/tournaments/{id}/fixtures",
+    ].includes(path)
+  )
     parameters.push({
       in: "header",
       name: "Idempotency-Key",
@@ -245,6 +253,70 @@ route(
 route("post", quick + "/code", obj({ code: str }));
 route("delete", quick + "/code", match);
 route("post", quick + "/join", match, obj({ code: str }));
+const competition = "/tournaments";
+const cup = competition + "/{id}";
+const settings = {
+  name: { ...str, minLength: 1, maxLength: 80 },
+  format: choice("league", "round-robin", "groups", "knockout", "custom"),
+  overs: bounded(1, 50),
+};
+const summary = { id, ...settings, open: bool, manager: bool };
+const decision = choice("approved", "rejected");
+const submission = {
+  kind: choice("player", "team"),
+  name: displayName,
+  email: { ...str, format: "email", maxLength: 254 },
+  players: { ...list(displayName), maxItems: 15 },
+};
+const schedule = {
+  home: id,
+  away: id,
+  stage: displayName,
+  startsAt: { ...str, format: "date-time" },
+  knockout: bool,
+};
+schemas.TournamentSummary = obj(summary);
+schemas.TournamentEntry = obj({
+  ...submission,
+  id,
+  status: choice("pending", "approved", "rejected"),
+  guestId: nullable(id),
+});
+schemas.Fixture = obj({ ...schedule, quickId: id, result: str });
+schemas.Standing = obj({
+  teamId: id,
+  stage: str,
+  played: nonnegative,
+  won: nonnegative,
+  lost: nonnegative,
+  tied: nonnegative,
+  points: nonnegative,
+  nrr: nullable({ type: "number" }),
+});
+schemas.TournamentDetail = obj({
+  ...summary,
+  entries: list(ref("TournamentEntry")),
+  teams: list(obj({ id, name: str })),
+  players: list(obj({ name: str, photoUrl: nullable(str) })),
+  fixtures: list(ref("Fixture")),
+  standings: list(ref("Standing")),
+});
+route(
+  "get",
+  competition,
+  obj({ canCreate: bool, items: list(ref("TournamentSummary")) }),
+);
+route("post", competition, obj({ id }), exact(settings));
+route("get", cup, ref("TournamentDetail"));
+route("post", cup + "/entries", obj({ id }), exact(submission));
+route(
+  "post",
+  cup + "/entries/{entryId}/review",
+  obj({ id }),
+  exact({ status: decision }),
+);
+route("post", cup + "/open", obj({ id }), exact({ open: bool }));
+route("post", cup + "/fixtures", obj({ id }), exact(schedule));
 const spec = {
   openapi: "3.1.0",
   info: { title: "Cric360 local API", version: "1.0.0" },

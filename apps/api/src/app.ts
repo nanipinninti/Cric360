@@ -7,6 +7,7 @@ import multer from 'multer'
 import sharp from 'sharp'
 import { z } from 'zod'
 import { registerQuick } from './quick.js'
+import { registerTournaments } from './tournaments.js'
 
 class Problem extends Error {
   constructor(
@@ -188,6 +189,7 @@ export function createApp(pool: Pool) {
       return fn({ ...ctx, user })
     })
   registerQuick(api, { route, auth, check, audit, digest })
+  registerTournaments(api, { route, auth, audit, check })
   api.get(
     '/session',
     route(async ({ req, res, user }) => {

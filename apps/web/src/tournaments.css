@@ -1,0 +1,258 @@
+.cup {
+  max-width: 1060px;
+  margin-inline: auto;
+  font-variant-numeric: tabular-nums;
+}
+.cup-bar,
+.cup-links,
+.cup-heading,
+.cup-person,
+.cup-fold summary,
+.cup-choice button,
+.cup-bar :is(a, button) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.cup-bar,
+.cup-heading {
+  justify-content: space-between;
+}
+.cup-bar {
+  margin-block: -12px 12px;
+}
+.cup-bar :is(a, button) {
+  min-height: 44px;
+  color: var(--accent);
+  font: var(--type-nav);
+}
+.cup-heading {
+  gap: 18px;
+  flex-wrap: wrap;
+  margin-bottom: var(--s5);
+}
+.cup-heading .title {
+  margin: 0;
+}
+.cup-links {
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.cup-grid,
+.cup-stack,
+.cup-choice,
+.cup-controls,
+.cup-team:not([hidden]),
+.cup-pair {
+  display: grid;
+  gap: var(--s4);
+}
+.cup-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 38%);
+  gap: clamp(26px, 5vw, 72px);
+  align-items: start;
+}
+.cup-grid > .cup-side {
+  grid-column: 2;
+  grid-row: 1;
+}
+.cup-stack {
+  gap: var(--s7, 30px);
+  grid-column: 1;
+}
+.cup-stack:only-child {
+  grid-column: 1/-1;
+  max-width: 780px;
+  width: 100%;
+}
+.cup-pair {
+  grid-template-columns: minmax(0, 2fr) minmax(72px, 1fr);
+}
+.cup-controls {
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.cup-totals {
+  display: flex;
+  gap: clamp(15px, 9vw, 90px);
+  margin: 0 0 var(--s6);
+  padding: 14px 0;
+  border-block: var(--rule);
+}
+.cup-totals dt,
+.cup-fixture small,
+.cup-entry small,
+.cup-fold small {
+  font: var(--type-helper);
+  color: var(--dim);
+}
+.cup-totals dd {
+  font: var(--type-section);
+  margin: 3px 0 0;
+}
+.cup-signup {
+  max-width: 540px;
+  margin: auto;
+}
+.cup-choice {
+  grid-template-columns: 1fr 1fr;
+  background: var(--soft);
+  border-radius: 14px;
+  padding: 4px;
+  gap: 4px;
+  margin: 0 0 20px;
+}
+.cup-choice button {
+  justify-content: center;
+  min-height: 44px;
+  border-radius: 11px;
+  padding: 6px;
+  font: var(--type-nav);
+  color: var(--dim);
+  transition:
+    background-color var(--motion-fast),
+    color var(--motion-fast);
+}
+.cup-choice button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: var(--card-shadow);
+}
+.cup-fold {
+  border-top: var(--rule);
+}
+.cup-fold summary {
+  font: var(--type-button);
+  min-height: 54px;
+  cursor: pointer;
+  list-style: none;
+}
+.cup-fold summary::-webkit-details-marker {
+  display: none;
+}
+.cup-fold summary svg:last-child {
+  margin-left: auto;
+  transition: transform var(--motion-base);
+}
+.cup-fold[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.cup-fold form,
+.cup-fold > p {
+  margin-bottom: 20px;
+}
+.cup :is(form, .cup-controls) .notice {
+  margin: 0;
+}
+.cup :is(input, select, textarea, button, summary, a) {
+  scroll-margin-block: 10px 80px;
+}
+.cup-entry,
+.cup-fixture,
+.cup-person {
+  border-top: var(--rule);
+  padding: 14px 0;
+}
+.cup-entry,
+.cup-fixture {
+  display: grid;
+  gap: 7px;
+  justify-items: start;
+}
+.cup-entry .actions,
+.cup-fixture .actions {
+  margin-top: 3px;
+}
+.cup-entry strong,
+.cup-fixture strong {
+  font: var(--type-nav);
+  font-weight: 650;
+}
+.cup-fixture strong span {
+  font: var(--type-helper);
+  color: var(--dim);
+  padding-inline: 5px;
+}
+.cup-person {
+  font: var(--type-nav);
+  padding: 10px 0;
+  min-height: 50px;
+}
+.cup-person > span {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--action-tint);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  flex: none;
+  color: var(--accent);
+}
+.cup-person > span img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.cup-stage h3 {
+  font: var(--type-nav);
+  margin: 16px 0 6px;
+}
+.cup-stage .data :is(th, td):not(:first-child) {
+  text-align: right;
+  white-space: nowrap;
+}
+.cup-stage .data th:first-child {
+  width: 45%;
+}
+.cup-stage td:last-child {
+  color: var(--accent);
+}
+@media (hover: hover) {
+  .cup-bar :is(button, a):hover,
+  .cup-fold summary:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .cup-choice button:hover {
+    color: var(--accent);
+  }
+}
+@media (max-width: 800px) {
+  .cup-grid {
+    display: flex;
+    flex-direction: column;
+  }
+  .cup-grid > * {
+    width: 100%;
+  }
+  .cup-links {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .cup-heading {
+    gap: 10px;
+  }
+  .cup-bar {
+    margin-block: -16px 6px;
+  }
+}
+@media (max-width: 480px) {
+  .cup-stage .data :is(th, td) {
+    padding: 10px 3px;
+    font-size: 0.82rem;
+  }
+  .cup-choice button {
+    font-size: 0.88rem;
+    gap: 5px;
+  }
+  .cup-entry .actions,
+  .cup-fixture .actions {
+    width: 100%;
+  }
+  .cup-entry .btn,
+  .cup-fixture .btn {
+    flex: 1;
+    padding: 8px;
+  }
+}

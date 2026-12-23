@@ -1,3 +1,4 @@
+import { Tournaments } from "./Tournaments";
 import { currentRoute, followLink, goTo } from "./routes";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -290,7 +291,11 @@ function App() {
       return sessionError || error ? null : (
         <Skeleton label="Loading Cric360…" />
       );
-    if (["home", "matches", "teams", "tournaments", "search"].includes(route))
+    if (/^(tournaments|(register|tournaments)\/[a-f0-9-]{36})$/.test(route))
+      return (
+        <Tournaments key={route + actor} session={session} route={route} />
+      );
+    if (["home", "matches", "teams", "search"].includes(route))
       return <Home session={session} me={me} route={route} />;
     if (route === "auction")
       return (
