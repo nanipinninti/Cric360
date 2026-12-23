@@ -55,7 +55,7 @@ export function SetupView({
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          if (busy) return;
+          if (busy || squads.saving) return;
           const data = new FormData(e.currentTarget);
           const field = (key: string) => String(data.get(key)).trim();
           const teams: [Team, Team] = [lineup(data, "A"), lineup(data, "B")];
@@ -195,7 +195,11 @@ export function SetupView({
             <Notice tone="error">{error || serverError}</Notice>
           </div>
         )}
-        <Button tone="primary" disabled={busy} aria-busy={busy}>
+        <Button
+          tone="primary"
+          disabled={busy || squads.saving}
+          aria-busy={busy || squads.saving}
+        >
           {busy ? "Creating match…" : "Create match"}
           <ArrowRight size={18} />
         </Button>

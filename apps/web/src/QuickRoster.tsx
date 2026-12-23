@@ -4,6 +4,7 @@ import { api } from "./model";
 import { Button, Field, Notice } from "./ui";
 
 export function useSquads() {
+  const [pending, setPending] = useState(0);
   const [teams, set] = useState<Team[]>([]);
   const [failed, fail] = useState(false);
   const [loading, load] = useState(true);
@@ -26,6 +27,8 @@ export function useSquads() {
   return {
     teams,
     loading,
+    saving: pending > 0,
+    setPending,
     failed,
     update: (team: Team) =>
       set((old) => [team, ...old.filter((t) => t.name !== team.name)]),
@@ -78,6 +81,7 @@ export function Roster({
     };
     fail("");
     wait(true);
+    squads.setPending((n) => n + 1);
     try {
       validateTeam(team);
       squads.update(await api<Team>("/quick-squads", "PUT", team, csrf));
@@ -90,6 +94,7 @@ export function Roster({
       );
     } finally {
       wait(false);
+      squads.setPending((n) => n - 1);
     }
   }
   return (
@@ -111,24 +116,29 @@ export function Roster({
           onChange={(e) => rename(e.target.value)}
         />
       </Field>
-      {squads.teams.length > 0 && (
-        <Field label={"Reuse squad " + side}>
-          <select
-            value=""
-            disabled={busy}
-            onChange={(e) =>
-              load(squads.teams.find((t) => t.name === e.target.value))
-            }
-          >
-            <option value="" disabled>
-              Choose saved squad
-            </option>
-            {squads.teams.map((t) => (
-              <option key={t.name}>{t.name}</option>
-            ))}
-          </select>
-        </Field>
-      )}
+
+      <Field label={"Reuse squad " + side}>
+        <select
+          value=""
+          disabled={busy || !squads.teams.length}
+          onChange={(e) =>
+            load(squads.teams.find((t) => t.name === e.target.value))
+          }
+        >
+          <option value="" disabled>
+            {squads.loading
+              ? "Loading squads…"
+              : squads.failed
+                ? "Squads unavailable"
+                : squads.teams.length
+                  ? "Choose saved squad"
+                  : "No saved squads"}
+          </option>
+          {squads.teams.map((t) => (
+            <option key={t.name}>{t.name}</option>
+          ))}
+        </select>
+      </Field>
       <Field label={"Players " + side}>
         <textarea
           name={"players" + side}

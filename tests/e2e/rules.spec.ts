@@ -52,3 +52,35 @@ test("reuse a private squad, select the XI, retire a batter and share a one-tip 
     await card.close();
   }
 });
+
+test("a pending squad save cannot omit a team from creation", async ({
+  page,
+}) => {
+  let finish!: () => void;
+  const release = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  await page.route("**/v1/quick-squads", async (route) => {
+    if (route.request().method() === "PUT") await release;
+    await route.continue();
+  });
+  await page.goto("/quick");
+  await page.getByRole("button", { name: "Other", exact: true }).click();
+  for (const [name, value] of Object.entries({
+    "Team A": "Lake " + randomUUID().slice(0, 6),
+    "Team B": "Park",
+    "Players A": "Blue, Red",
+    "Players B": "Green, Gold",
+  }))
+    await page.getByLabel(name, { exact: true }).fill(value);
+  const create = page.getByRole("button", { name: "Create match" });
+  try {
+    await page.getByRole("button", { name: "Save squad A" }).click();
+    await expect(create).toBeDisabled();
+  } finally {
+    finish();
+  }
+  await expect(create).toBeEnabled();
+  await create.click();
+  await expect(page.locator(".qc-board")).toContainText("Lake");
+});
