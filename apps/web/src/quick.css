@@ -456,3 +456,39 @@
     gap: 12px;
   }
 }
+/* Keep the team input stationary when saved squads arrive. */
+.qc-roster .qc-team {
+  gap: 0;
+  margin-top: -10px;
+}
+.qc-team-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  gap: 8px;
+}
+.qc-team-head label {
+  font: var(--type-card);
+  letter-spacing: -0.02em;
+}
+.qc-roster .qc-team-head select {
+  width: 8.5rem;
+  max-width: 66%;
+  min-height: 44px;
+  padding: 6px 5px;
+  color: var(--accent);
+  font: var(--type-nav);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.qc-roster .qc-team-head select option {
+  color: var(--ink);
+  background: var(--surface);
+}
+@media (hover: hover) {
+  .qc-roster .qc-team-head select:hover {
+    background-color: var(--action-tint);
+  }
+}

@@ -1,5 +1,4 @@
 .pe {
-  container-type: inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--s3);
@@ -85,6 +84,9 @@
   font-weight: 520;
   scroll-margin-block: 64px 100px;
 }
+.pe-control input:not(:focus) {
+  text-overflow: ellipsis;
+}
 .pe-control input::placeholder {
   color: var(--dim);
   font-weight: 430;
@@ -161,7 +163,10 @@
 }
 .pe-options {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, max(46%, 6.6rem)), 1fr)
+  );
   margin-bottom: 10px;
   border-radius: 10px;
   background: var(--soft);
@@ -223,7 +228,7 @@
 .pe button:not(.btn):enabled:active {
   background-color: color-mix(in srgb, currentColor 20%, var(--surface));
 }
-@container (width < 24rem) {
+@media (max-width: 480px), (701px <= width <= 945px) {
   .pe-control {
     grid-template-columns: auto minmax(0, 1fr) auto;
   }
@@ -237,7 +242,7 @@
     margin: -2px 0 5px 9px;
   }
 }
-@container (width < 20rem) {
+@media (max-width: 410px), (701px <= width <= 805px) {
   .pe .pe-options button {
     padding-inline: 3px;
     justify-content: center;
@@ -248,8 +253,8 @@
   }
   .pe-footer .btn,
   .pe .pe-footer .pe-add {
-    padding-inline: 5px;
-    gap: 4px;
+    padding-inline: 9px;
+    gap: 5px;
     font-size: 0.875rem;
   }
   .pe .pe-control button {
@@ -259,7 +264,7 @@
     padding-inline: 9px 4px;
   }
 }
-@container (width < 18rem) {
+@media (max-width: 360px), (701px <= width <= 755px) {
   .pe-footer .btn svg {
     display: none;
   }
@@ -267,7 +272,7 @@
     padding-inline: 10px;
   }
 }
-@container (width < 15rem) {
+@media (max-width: 310px) {
   .pe-options {
     grid-template-columns: minmax(0, 1fr);
   }

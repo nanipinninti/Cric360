@@ -1,6 +1,7 @@
 import {
   forwardRef,
   useEffect,
+  useId,
   useImperativeHandle,
   useRef,
   useState,
@@ -9,7 +10,7 @@ import { Bookmark } from "lucide-react";
 import { validateTeam, type Team } from "../../../packages/contracts/src/quick";
 import { PlayerEditor, type PlayerEditorHandle } from "./PlayerEditor";
 import { api } from "./model";
-import { Actions, Button, Dialog, Field, Notice } from "./ui";
+import { Actions, Button, Dialog, Notice } from "./ui";
 
 export function useSquads() {
   const [pending, setPending] = useState(0);
@@ -66,6 +67,7 @@ export const Roster = forwardRef<
     version: 0,
   });
   const editor = useRef<PlayerEditorHandle>(null);
+  const inputId = useId();
   const teamName = useRef<HTMLInputElement>(null);
   const container = useRef<HTMLDivElement>(null);
   const [error, fail] = useState(""),
@@ -140,8 +142,34 @@ export const Roster = forwardRef<
   }
   return (
     <div ref={container} className="qc-roster">
-      <Field label={"Team " + side}>
+      <div className="field qc-team">
+        <div className="qc-team-head">
+          <label htmlFor={inputId}>Team {side}</label>
+          {squads.teams.length > 0 && (
+            <select
+              aria-label={"Reuse squad " + side}
+              value=""
+              disabled={busy}
+              onChange={(e) => {
+                const team = squads.teams.find(
+                  (t) => t.name === e.target.value,
+                );
+                if (!team) return;
+                if (dirty) askToReplace(team);
+                else load(team);
+              }}
+            >
+              <option value="" disabled>
+                Reuse squad
+              </option>
+              {squads.teams.map((t) => (
+                <option key={t.name}>{t.name}</option>
+              ))}
+            </select>
+          )}
+        </div>
         <input
+          id={inputId}
           ref={teamName}
           required
           name={"team" + side}
@@ -154,29 +182,7 @@ export const Roster = forwardRef<
             edit();
           }}
         />
-      </Field>
-
-      {squads.teams.length > 0 && (
-        <Field label={"Reuse squad " + side}>
-          <select
-            value=""
-            disabled={busy}
-            onChange={(e) => {
-              const team = squads.teams.find((t) => t.name === e.target.value);
-              if (!team) return;
-              if (dirty) askToReplace(team);
-              else load(team);
-            }}
-          >
-            <option value="" disabled>
-              Choose saved squad
-            </option>
-            {squads.teams.map((t) => (
-              <option key={t.name}>{t.name}</option>
-            ))}
-          </select>
-        </Field>
-      )}
+      </div>
       {replacement && (
         <Dialog
           title={"Replace Team " + side + "?"}

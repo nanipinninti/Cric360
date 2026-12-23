@@ -78,3 +78,46 @@ test("both roster forms keep labelled actions reachable by keyboard and touch", 
     await visitor.close();
   }
 });
+
+test("late saved squads leave the active player in place at 125% text", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/v1/quick-squads", async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    await gate;
+    await route.fulfill({
+      json: [{ name: "Falcons", players: ["Ash", "Sky"] }],
+    });
+  });
+  await page.goto("/quick");
+  await page.getByRole("button", { name: "Other", exact: true }).tap();
+  const team = page.getByLabel("Team A", { exact: true });
+  const player = roster(page, "A").player(1);
+  const picker = page.getByRole("combobox", { name: "Reuse squad A" });
+  await team.waitFor();
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "125%";
+  });
+  await team.fill("Kites");
+  await player.fill("Ravi");
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
+  await expect(picker).toHaveCount(0);
+  await expect(player).toBeFocused();
+  const before = await player.boundingBox();
+  release();
+  await expect(picker).toBeVisible();
+  await expect(team).toHaveValue("Kites");
+  await expect(player).toHaveValue("Ravi");
+  await expect(player).toBeFocused();
+  await expect(player).toBeInViewport({ ratio: 1 });
+  expect(await player.boundingBox()).toEqual(before);
+  await player.tap({ trial: true });
+});
