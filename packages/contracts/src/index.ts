@@ -1751,6 +1751,23 @@ export interface paths {
                         /** Format: date-time */
                         startsAt: string;
                         knockout: boolean;
+                    } | {
+                        /** Format: uuid */
+                        home: string;
+                        /** Format: uuid */
+                        away: string;
+                        stage: string;
+                        /** Format: date-time */
+                        startsAt: string;
+                        knockout: boolean;
+                        lineups: {
+                            home: string[];
+                            away: string[];
+                        };
+                        reviewedNames: {
+                            home: string[];
+                            away: string[];
+                        };
                     };
                 };
             };
@@ -2079,6 +2096,15 @@ export interface components {
             open: boolean;
             manager: boolean;
             auction: boolean;
+            auctionFinished: boolean;
+            auctionSquads: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                teamId: string;
+                name: string;
+                retained: boolean;
+            }[];
             entries: components["schemas"]["TournamentEntry"][];
             teams: {
                 /** Format: uuid */

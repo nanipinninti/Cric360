@@ -1,3 +1,4 @@
+import { FixtureLineup } from "./FixtureLineup";
 import { PlayerEditor, type PlayerEditorHandle } from "./PlayerEditor";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -15,6 +16,7 @@ import {
 import {
   formats,
   type Entry,
+  type Lineups,
   type Summary,
   type Tournament,
 } from "../../../packages/contracts/src/tournament";
@@ -72,6 +74,7 @@ function useSubmit(csrf: string) {
     path: string,
     body: object,
     done: (id: string) => void,
+    conflict?: () => void,
   ) {
     if (lock.current) return;
     lock.current = true;
@@ -93,6 +96,7 @@ function useSubmit(csrf: string) {
       keys.current.delete(signature);
       if (alive.current) done(result.id);
     } catch (err) {
+      if (err instanceof ApiError && err.status === 409) conflict?.();
       remember(err instanceof ApiError && err.status < 500 ? undefined : body);
       fail(message(err));
     } finally {
@@ -556,6 +560,49 @@ function Manager(props: DeskProps) {
 function Schedule({ t, csrf, refresh }: DeskProps) {
   const { submit, error, busy, fail } = useSubmit(csrf);
   const [added, mark] = useState(false);
+  const [teams, pick] = useState({ home: "", away: "" });
+  const [orders, order] = useState<Lineups>({ home: [], away: [] });
+  const [review, setReview] = useState<{
+    home: string;
+    away: string;
+    startsAt: string;
+    stage: string;
+    knockout: boolean;
+    lineups: Lineups;
+    reviewedNames: Lineups;
+  }>();
+  const formRef = useRef<HTMLFormElement>(null);
+  const sides = ["home", "away"] as const;
+  const teamName = (id: string) => t.teams.find((team) => team.id === id)?.name;
+  const members = (id: string) =>
+    t.auctionSquads.filter((p) => p.teamId === id);
+  const valid = sides.every((side) => {
+    const names = orders[side].map((id) =>
+      members(teams[side])
+        .find((p) => p.id === id)
+        ?.name.normalize()
+        .toLowerCase(),
+    );
+    return (
+      names.length >= 2 &&
+      !names.includes(undefined) &&
+      new Set(names).size === names.length
+    );
+  });
+  function save(payload: object) {
+    void submit(
+      "/tournaments/" + t.id + "/fixtures",
+      payload,
+      () => {
+        mark(true);
+        formRef.current?.reset();
+        pick({ home: "", away: "" });
+        order({ home: [], away: [] });
+        refresh();
+      },
+      refresh,
+    );
+  }
   const flexible = t.format === "groups" || t.format === "custom";
   return (
     <details className="cup-fold">
@@ -564,10 +611,17 @@ function Schedule({ t, csrf, refresh }: DeskProps) {
         Schedule fixture
         <ChevronDown size={16} />
       </summary>
-      {t.teams.length < 2 ? (
+      {t.auction && !t.auctionFinished ? (
+        <p>
+          Finish the auction before scheduling a new fixture. Existing fixtures
+          keep their lineups.{" "}
+          <Action to={"auction/" + t.id}>Auction room</Action>
+        </p>
+      ) : t.teams.length < 2 ? (
         <p>Approve at least two team entries to schedule a fixture.</p>
       ) : (
         <form
+          ref={formRef}
           onChange={() => {
             mark(false);
             fail("");
@@ -587,26 +641,46 @@ function Schedule({ t, csrf, refresh }: DeskProps) {
               fail("Choose a valid local start time.");
               return;
             }
-            void submit(
-              "/tournaments/" + t.id + "/fixtures",
-              {
-                home,
-                away,
-                stage: value(data, "stage"),
-                startsAt: date.toISOString(),
-                knockout: t.format === "knockout" || data.has("knockout"),
-              },
-              () => {
-                mark(true);
-                form.reset();
-                refresh();
-              },
-            );
+            const payload = {
+              home,
+              away,
+              stage: value(data, "stage"),
+              startsAt: date.toISOString(),
+              knockout: t.format === "knockout" || data.has("knockout"),
+            };
+            if (t.auction) {
+              if (!valid)
+                return fail("Choose 2–15 different players per team.");
+              const names = (side: keyof Lineups) =>
+                orders[side].map(
+                  (id) => members(teams[side]).find((p) => p.id === id)!.name,
+                );
+              setReview({
+                ...payload,
+                lineups: orders,
+                reviewedNames: { home: names("home"), away: names("away") },
+              });
+            } else save(payload);
           }}
         >
-          {["home", "away"].map((name, i) => (
+          {sides.map((name, i) => (
             <Field label={i ? "Second team" : "First team"} key={name}>
-              <select name={name} defaultValue="" required>
+              <select
+                name={name}
+                value={teams[name]}
+                required
+                onChange={(e) => {
+                  const id = e.target.value;
+                  pick({ ...teams, [name]: id });
+                  if (t.auction)
+                    order({
+                      ...orders,
+                      [name]: members(id)
+                        .slice(0, 15)
+                        .map((p) => p.id),
+                    });
+                }}
+              >
                 <option disabled value="">
                   Choose team
                 </option>
@@ -622,6 +696,38 @@ function Schedule({ t, csrf, refresh }: DeskProps) {
             First team bats first. Times shown in{" "}
             {Intl.DateTimeFormat().resolvedOptions().timeZone}.
           </small>
+          {t.auction && (
+            <>
+              <div>
+                <strong>Playing lineups</strong>
+                <br />
+                <small>
+                  Choose 2–15 from each auction squad. The first 15 are selected
+                  in acquisition order. Use the checkmarks to bench players and
+                  arrows to set batting order.
+                </small>
+              </div>
+              {sides.map(
+                (side) =>
+                  teams[side] && (
+                    <FixtureLineup
+                      key={side + teams[side]}
+                      name={teamName(teams[side])!}
+                      squad={members(teams[side])}
+                      order={orders[side]}
+                      change={(next) => {
+                        fail("");
+                        mark(false);
+                        order({ ...orders, [side]: next });
+                      }}
+                    />
+                  ),
+              )}
+              {teams.home && teams.home === teams.away && (
+                <Notice tone="error">Choose two different teams.</Notice>
+              )}
+            </>
+          )}
           <Field label="Start time">
             <input type="datetime-local" name="time" required />
           </Field>
@@ -644,10 +750,54 @@ function Schedule({ t, csrf, refresh }: DeskProps) {
           )}
           {error && <Notice tone="error">{error}</Notice>}
           {added && <Notice tone="success">Fixture scheduled</Notice>}
-          <Button disabled={busy} tone="primary">
-            {busy ? "Scheduling…" : "Add fixture"}
+          <Button
+            disabled={
+              busy || (t.auction && (!valid || teams.home === teams.away))
+            }
+            tone="primary"
+          >
+            {busy
+              ? "Scheduling…"
+              : t.auction
+                ? "Review lineups"
+                : "Add fixture"}
           </Button>
         </form>
+      )}
+      {review && (
+        <Dialog
+          title="Confirm lineups"
+          eyebrow={review.stage}
+          onClose={() => setReview(undefined)}
+        >
+          <p>
+            {new Date(review.startsAt).toLocaleString()} ·{" "}
+            {teamName(review.home)} bats first
+          </p>
+          {sides.map((side) => (
+            <section className="fixture-review" key={side}>
+              <strong>{teamName(review[side])}</strong>
+              <ol>
+                {review.lineups[side].map((id, i) => (
+                  <li key={id}>{review.reviewedNames[side][i]}</li>
+                ))}
+              </ol>
+            </section>
+          ))}
+          <Actions>
+            <Button onClick={() => setReview(undefined)}>Edit lineups</Button>
+            <Button
+              tone="primary"
+              disabled={busy}
+              onClick={() => {
+                setReview(undefined);
+                save(review);
+              }}
+            >
+              Confirm fixture
+            </Button>
+          </Actions>
+        </Dialog>
       )}
     </details>
   );

@@ -24,21 +24,24 @@ afterAll(() => pool.end());
 async function actor(
   identity: "other" | "admin" | "guest" | "member" = "member",
   server = app,
+  resumeToken?: string,
 ) {
   const client = request.agent(server);
   const session = async () =>
     (await client.get("/v1/session").expect(200)).body;
+  const token = resumeToken ?? randomUUID();
   if (identity === "member") {
-    const id = randomUUID(),
-      token = randomUUID();
-    await pool.query(
-      "INSERT INTO users(id,subject,email,name) VALUES($1,$2,$3,'Bidder')",
-      [id, "test:" + id, id + "@example.invalid"],
-    );
-    await pool.query(
-      "INSERT INTO sessions(hash,user_id,expires_at) VALUES($1,$2,now()+interval '1 hour')",
-      [createHash("sha256").update(token).digest("hex"), id],
-    );
+    if (!resumeToken) {
+      const id = randomUUID();
+      await pool.query(
+        "INSERT INTO users(id,subject,email,name) VALUES($1,$2,$3,'Bidder')",
+        [id, "test:" + id, id + "@example.invalid"],
+      );
+      await pool.query(
+        "INSERT INTO sessions(hash,user_id,expires_at) VALUES($1,$2,now()+interval '1 hour')",
+        [createHash("sha256").update(token).digest("hex"), id],
+      );
+    }
     client.set("Cookie", "cric_session=" + token);
   } else if (identity !== "guest") {
     const initial = await session();
@@ -57,7 +60,17 @@ async function actor(
       .send(data);
   const read = async (url: string): Promise<Room> =>
     (await client.get(url).expect(200)).body;
-  return { post, read, id: user?.id };
+  // Resume an existing session with a new client and CSRF token.
+  const reconnect = (next: typeof app) => actor(identity, next, token);
+  return {
+    post,
+    read,
+    id: user?.id,
+    reconnect,
+    patch: (url: string, data: object) =>
+      client.patch(url).set("X-CSRF-Token", csrf).send(data),
+    get: async (url: string) => (await client.get(url).expect(200)).body,
+  };
 }
 type Actor = Awaited<ReturnType<typeof actor>>;
 
@@ -581,3 +594,401 @@ test.each(["online", "physical"] as const)(
     expect((await read()).live?.next).toBe(70);
   },
 );
+
+test.each(["physical", "online", "hybrid"] as const)(
+  "%s concurrent full-purse bids persist once across fresh app and connection pools",
+  async (mode) => {
+    const {
+      id,
+      manager,
+      desk,
+      x,
+      y,
+      X,
+      Y,
+      P,
+      url,
+      setup,
+      grant,
+      run,
+      read,
+      bid,
+      close,
+    } = await fixture(mode);
+    await run(manager, setup).expect(200);
+    await grant(desk, null);
+    await grant(x, X);
+    await grant(y, Y);
+    await run(desk, {
+      action: "present",
+      playerId: P,
+      version: (await read()).version,
+    }).expect(200);
+    const v = (await read()).version;
+    // Two calls from the same desk, two remote owners, or a floor call
+    // racing a remote owner, respectively.
+    const offers = [
+      {
+        who: mode === "online" ? x : desk,
+        team: X,
+        floor: mode !== "online",
+        key: randomUUID(),
+      },
+      {
+        who: mode === "physical" ? desk : y,
+        team: Y,
+        floor: mode === "physical",
+        key: randomUUID(),
+      },
+    ];
+    for (const { who, team, floor } of offers)
+      await run(who, bid(v, team, 105, floor)).expect(409);
+    const [a, b] = offers.map(({ who, team, floor, key }) =>
+      run(who, bid(v, team, 100, floor), key),
+    );
+    const [left, right] = await race(id, a, b, true, read);
+    expect([left.status, right.status].sort()).toEqual([200, 409]);
+    const winner = offers[left.status === 200 ? 0 : 1];
+    const commitKey = randomUUID();
+    // Only the database survives replacement of the request handlers and pool.
+    for (const settled of [false, true]) {
+      const connections = new Pool({
+        connectionString: process.env.DATABASE_URL,
+      });
+      try {
+        const server = createApp(connections);
+        const bidder = await winner.who.reconnect(server);
+        const operator = await desk.reconnect(server);
+        const room = await bidder.read(url);
+        expect(room.version).toBe(v + (settled ? 2 : 1));
+        if (!settled) {
+          expect(room.live).toMatchObject({ amount: 100, teamId: winner.team });
+          expect(room.teams.every((t) => t.remaining === 100)).toBe(true);
+        } else expect(room.live).toBeNull();
+        const retry = await bidder
+          .post(url, bid(v, winner.team, 100, winner.floor), winner.key)
+          .expect(200);
+        expect(retry.body.version).toBe(v + 1);
+        const receipt = await operator
+          .post(url, close(v + 1), commitKey)
+          .expect(200);
+        expect(receipt.body.version).toBe(v + 2);
+      } finally {
+        await connections.end();
+      }
+    }
+    const card = await read();
+    expect(card.history.map((h) => h.action)).toEqual([
+      "sold",
+      "bid",
+      "present",
+    ]);
+    expect(card.players.find((p) => p.id === P)).toMatchObject({
+      teamId: winner.team,
+      price: 100,
+    });
+    for (const team of card.teams)
+      expect(team.remaining).toBe(team.id === winner.team ? 0 : 100);
+  },
+);
+
+async function lineupFixture() {
+  const room = await fixture("physical");
+  const {
+    id,
+    manager,
+    desk,
+    X,
+    Y,
+    P,
+    Q,
+    run,
+    grant,
+    register,
+    setup,
+    read,
+    bid,
+    close,
+  } = room;
+  const R = await register("R"),
+    S = await register("S"),
+    bench = await register("Bench"),
+    unsold = await register("Unsold");
+  const event = "/v1/tournaments/" + id;
+  const path = event + "/fixtures";
+  const match = {
+    home: X,
+    away: Y,
+    startsAt: "2035-01-02T09:00:00.000Z",
+    stage: "League",
+    knockout: false,
+  };
+  const lineups = { home: [Q, P], away: [S, R] };
+  const confirmed = {
+    ...match,
+    lineups,
+    reviewedNames: { home: ["Q", "P"], away: ["S", "R"] },
+  };
+  async function complete() {
+    await run(manager, setup).expect(200);
+    await grant(desk, null);
+    let version = (await read()).version;
+    for (const [teamId, playerId] of [
+      [X, Q],
+      [X, bench],
+      [Y, R],
+      [Y, S],
+    ]) {
+      await run(manager, {
+        action: "retain",
+        amount: 10,
+        version: version++,
+        teamId,
+        playerId,
+      }).expect(200);
+    }
+    await run(desk, {
+      action: "present",
+      version: version++,
+      playerId: P,
+    }).expect(200);
+    await run(desk, close(version++)).expect(200);
+    await run(desk, {
+      action: "present",
+      version: version++,
+      playerId: P,
+    }).expect(200);
+    await run(desk, bid(version++, X, 40, true)).expect(200);
+    await run(desk, close(version++)).expect(200);
+    await run(desk, {
+      action: "present",
+      version: version++,
+      playerId: unsold,
+    }).expect(200);
+    await run(desk, {
+      action: "close",
+      version: version++,
+      playerId: unsold,
+    }).expect(200);
+    await manager.post(path, match).expect(409);
+    await manager.post(path, confirmed).expect(409);
+    await run(desk, { action: "finish", version }).expect(200);
+  }
+  return {
+    ...room,
+    complete,
+    path,
+    event,
+    match,
+    confirmed,
+    R,
+    S,
+    bench,
+    unsold,
+  };
+}
+
+test("confirmed auction order survives scoring and duplicate submission without changing earlier fixture snapshots", async () => {
+  const { manager, complete, path, match, confirmed, P, Q } =
+    await lineupFixture();
+  const old = { ...match, startsAt: "2034-01-02T09:00:00.000Z" };
+  const oldKey = randomUUID();
+  await manager.post(path, confirmed).expect(400);
+  const previous = await manager.post(path, old, oldKey).expect(200);
+  await complete();
+  expect((await manager.post(path, old, oldKey).expect(200)).body).toEqual(
+    previous.body,
+  );
+  const key = randomUUID();
+  const responses = await Promise.all([
+    manager.post(path, confirmed, key).expect(200),
+    manager.post(path, confirmed, key).expect(200),
+  ]);
+  expect(responses[0].body.id).toBe(responses[1].body.id);
+  await manager
+    .post(
+      path,
+      { ...confirmed, lineups: { ...confirmed.lineups, home: [P, Q] } },
+      key,
+    )
+    .expect(409);
+  const card = "/v1/quick/" + responses[0].body.id;
+  const change = {
+    id: randomUUID(),
+    index: 0,
+    ball: { bowler: 0, runs: 4, wicket: "none", extra: "none" },
+  };
+  await manager.post(card + "/changes", { revision: 0, change }).expect(200);
+  const reader = request(createApp(pool));
+  const current = (await reader.get(card).expect(200)).body;
+  expect(current.canScore).toBe(false);
+  expect(current.setup.teams).toEqual([
+    { name: "X", players: ["Q", "P"] },
+    { name: "Y", players: ["S", "R"] },
+  ]);
+  expect(current.changes).toEqual([change]);
+  expect(JSON.stringify(current)).not.toContain(P);
+  expect(JSON.stringify(current)).not.toContain("@example.invalid");
+  const prior = (await reader.get("/v1/quick/" + previous.body.id).expect(200))
+    .body;
+  expect(prior.setup.teams).toEqual([
+    { name: "X", players: ["X One", "X Two"] },
+    { name: "Y", players: ["Y One", "Y Two"] },
+  ]);
+  expect(prior.changes).toEqual([]);
+});
+
+test("finished auction requires an eligible lineup on each side and never substitutes registered players", async () => {
+  const {
+    complete,
+    path,
+    manager,
+    event,
+    match,
+    confirmed,
+    unsold,
+    P,
+    Q,
+    S,
+    Z,
+    X,
+    Y,
+  } = await lineupFixture();
+  await complete();
+  const foreign = await fixture();
+  const { lineups } = confirmed;
+  await manager.post(path, match).expect(400);
+  await manager.post(path, { ...match, lineups }).expect(400);
+  for (const home of [
+    [P],
+    [P, P],
+    [P, S],
+    [P, unsold],
+    [P, foreign.P],
+    [P, X],
+    ["P", "Q"],
+    Array(16).fill(Q),
+  ]) {
+    await manager
+      .post(path, { ...confirmed, lineups: { ...lineups, home } })
+      .expect(400);
+  }
+  await manager.post(path, { ...confirmed, home: Y, away: X }).expect(400);
+  await manager.post(path, { ...confirmed, away: Z }).expect(400);
+  await manager
+    .post(path, { ...confirmed, lineups: { home: lineups.home } })
+    .expect(400);
+  const { body } = await request(app).get(event).expect(200);
+  expect(body.fixtures).toEqual([]);
+  expect(body.auctionSquads).toEqual([]);
+  await manager.post(path, confirmed).expect(200);
+});
+
+test("only verified event managers or admins schedule auction lineups and see selection data", async () => {
+  const { complete, path, event, confirmed, id, desk, x, guest, P, Q, X } =
+    await lineupFixture();
+  await complete();
+  const unverified = await actor();
+  await pool.query(
+    "INSERT INTO roles(user_id,event_id,role) VALUES($1,$2,'organizer')",
+    [unverified.id, id],
+  );
+  await guest.post(path, confirmed).expect(401);
+  for (const viewer of [desk, x, unverified])
+    await viewer.post(path, confirmed).expect(403);
+  const admin = await actor("admin");
+  const { body } = await admin.post(path, confirmed).expect(200);
+  expect(body.id).toBeTruthy();
+  const read = async (who: Actor) => who.get(event);
+  for (const viewer of [guest, desk, x, unverified])
+    expect((await read(viewer)).auctionSquads).toEqual([]);
+  const details = await read(admin);
+  expect(details.auctionFinished).toBe(true);
+  expect(details.auctionSquads).toEqual(
+    expect.arrayContaining([
+      { id: P, name: "P", teamId: X, retained: false },
+      { id: Q, name: "Q", teamId: X, retained: true },
+    ]),
+  );
+});
+
+test("a guest rename racing lineup confirmation requires review and cannot rewrite a retried snapshot", async () => {
+  const { complete, manager, path, event, id, confirmed, P } =
+    await lineupFixture();
+  await complete();
+  const admin = await actor("admin");
+  const review = await manager.get(event);
+  const player = review.entries.find((e: { id: string }) => e.id === P);
+  const rename = (name: string) =>
+    admin
+      .patch("/v1/events/" + id + "/guests/" + player.guestId, {
+        name,
+        photoPublic: false,
+      })
+      .expect(200);
+  expect(review.auctionSquads).toContainEqual(
+    expect.objectContaining({ id: P, name: "P" }),
+  );
+  // Pause the organizer's request before it reads the squad. A second session
+  // saves the name while the reviewed request is in flight.
+  const lock = await pool.connect();
+  const key = randomUUID();
+  let stale: Promise<request.Response>;
+  try {
+    await lock.query("BEGIN");
+    await lock.query("SELECT 1 FROM tournaments WHERE event_id=$1 FOR UPDATE", [
+      id,
+    ]);
+    stale = Promise.resolve(manager.post(path, confirmed, key));
+    await expect
+      .poll(
+        async () =>
+          (
+            await lock.query(
+              "SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND pg_backend_pid()=ANY(pg_blocking_pids(pid))",
+            )
+          ).rowCount,
+        { timeout: 2000, interval: 10 },
+      )
+      .toBe(1);
+    await rename("Updated player");
+  } finally {
+    await lock.query("ROLLBACK");
+    lock.release();
+  }
+  expect((await stale).status).toBe(409);
+  const refreshed = await manager.get(event);
+  expect(refreshed.fixtures).toEqual([]);
+  expect(refreshed.auctionSquads).toContainEqual(
+    expect.objectContaining({ id: P, name: "Updated player" }),
+  );
+  const accepted = {
+    ...confirmed,
+    reviewedNames: {
+      ...confirmed.reviewedNames,
+      home: ["Q", "Updated player"],
+    },
+  };
+  const original = await manager.post(path, accepted, key).expect(200);
+  await rename("Later player");
+  const retry = await manager.post(path, accepted, key).expect(200);
+  expect(retry.body).toEqual(original.body);
+  await manager
+    .post(
+      path,
+      {
+        ...accepted,
+        reviewedNames: {
+          ...accepted.reviewedNames,
+          home: ["Q", "Later player"],
+        },
+      },
+      key,
+    )
+    .expect(409);
+  const card = await request(createApp(pool))
+    .get("/v1/quick/" + original.body.id)
+    .expect(200);
+  expect(card.body.setup.teams[0].players).toEqual(["Q", "Updated player"]);
+  expect((await manager.get(event)).fixtures).toHaveLength(1);
+});

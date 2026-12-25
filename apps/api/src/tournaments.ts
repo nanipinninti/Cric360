@@ -5,6 +5,7 @@ import { score, type Setup, type Team } from '../../../packages/contracts/src/qu
 import {
   formats,
   summarize,
+  type Acquisition,
   type Entry,
   type Game,
   type Summary,
@@ -39,7 +40,11 @@ const submission = z.strictObject({
   email: z.string().trim().max(254).email().toLowerCase(),
   players: z.array(label(50)).max(15),
 })
+const side = z.array(uuid).min(2).max(15)
+const names = z.array(z.string().min(1).max(50)).min(2).max(15)
 const fixture = z.strictObject({
+  reviewedNames: z.strictObject({ home: names, away: names }).optional(),
+  lineups: z.strictObject({ home: side, away: side }).optional(),
   home: uuid,
   away: uuid,
   startsAt: z.iso
@@ -54,6 +59,19 @@ const summary = `
     EXISTS(SELECT 1 FROM auctions a WHERE a.event_id=t.event_id) AS auction,
     ($2::boolean OR EXISTS(SELECT 1 FROM roles WHERE user_id=$1 AND event_id=t.event_id AND role='organizer')) AS manager
   FROM tournaments t JOIN events e ON t.event_id=e.id`
+
+// Both reads and writes hold the tournament lock shared with auction commands.
+async function acquisitions(db: Context['db'], event: string, freeze = false) {
+  return (
+    await db.query<Acquisition>(
+      `SELECT s.player_id AS id,s.team_id AS "teamId",g.name,s.lot_id IS NULL AS retained
+     FROM auction_sales s JOIN tournament_entries e ON e.event_id=s.event_id AND e.id=s.player_id
+     JOIN guests g ON g.event_id=e.event_id AND g.id=e.guest_id
+     WHERE s.event_id=$1 ORDER BY s.version ${freeze ? 'FOR SHARE OF g' : ''}`,
+      [event],
+    )
+  ).rows
+}
 
 async function canCreate({ db, user }: Context) {
   return (
@@ -152,6 +170,12 @@ export function registerTournaments(api: Router, services: Services) {
         ])
       ).rows[0]
       check(event, 404, 'Tournament not found')
+      if (event.auction && event.manager && !user?.admin)
+        event.manager = !!(await db.query('SELECT 1 FROM users WHERE id=$1 AND organizer', [user?.id]))
+          .rowCount
+      const auctionFinished =
+        event.auction &&
+        !!(await db.query('SELECT 1 FROM auctions WHERE event_id=$1 AND finished', [id])).rowCount
       const entries = event.manager
         ? (
             await db.query<Entry>(
@@ -188,6 +212,8 @@ export function registerTournaments(api: Router, services: Services) {
       ).rows
       return {
         ...event,
+        auctionFinished,
+        auctionSquads: auctionFinished && event.manager ? await acquisitions(db, id) : [],
         entries,
         teams,
         players,
@@ -288,17 +314,24 @@ export function registerTournaments(api: Router, services: Services) {
       const { db, user, req } = ctx
       const event = await lock(ctx, true)
       const key = uuid.parse(req.get('Idempotency-Key'))
+      const auction = (await db.query('SELECT finished FROM auctions WHERE event_id=$1', [event.id])).rows[0]
+      if (auction) check(await canCreate(ctx))
       const input = fixture.parse(req.body)
       const { home, away, stage, knockout, startsAt } = input
       const previous = (
         await db.query(
-          `SELECT quick_id AS id,home,away,starts_at AS "startsAt",stage,knockout
-       FROM tournament_fixtures WHERE event_id=$1 AND request_key=$2`,
+          `SELECT quick_id AS id,home,away,starts_at AS "startsAt",stage,knockout,lineups,m.setup
+       FROM tournament_fixtures f JOIN quick_matches m ON m.id=f.quick_id
+       WHERE f.event_id=$1 AND f.request_key=$2`,
           [event.id, key],
         )
       ).rows[0]
       if (previous) {
-        const { id, ...original } = previous
+        const { id, lineups, setup, ...original } = previous
+        if (lineups) {
+          original.lineups = lineups
+          original.reviewedNames = { home: setup.teams[0].players, away: setup.teams[1].players }
+        }
         check(isDeepStrictEqual(input, original), 409, 'Request key already used')
         return { id }
       }
@@ -322,12 +355,26 @@ export function registerTournaments(api: Router, services: Services) {
         [event.id, startsAt, home, away],
       )
       check(!busy.rowCount, 409, 'A team is already scheduled for this start time.')
-      const lineup = (id: string): Team => {
+      const { lineups, reviewedNames } = input
+      if (auction) {
+        check(auction.finished, 409, 'Finish the auction before scheduling a new fixture.')
+        check(lineups && reviewedNames, 400, 'Select and confirm both auction lineups.')
+      } else check(!lineups && !reviewedNames, 400, 'This tournament has no auction.')
+      const pool = lineups ? await acquisitions(db, event.id, true) : []
+      const lineup = (id: string, selected?: string[]): Team => {
         const { name, players } = teams.find((t) => t.id === id)!
-        return { name, players }
+        if (!selected) return { name, players }
+        const squad = new Map(pool.filter((p) => p.teamId === id).map((p) => [p.id, p.name]))
+        check(squad.size >= 2, 400, name + ' needs at least two sold or retained players.')
+        check(
+          new Set(selected).size === selected.length && selected.every((pid) => squad.has(pid)),
+          400,
+          'Choose different players from the auction squad for ' + name + '.',
+        )
+        return { name, players: selected.map((pid) => squad.get(pid)!) }
       }
       const setup: Setup = {
-        teams: [lineup(home), lineup(away)],
+        teams: [lineup(home, lineups?.home), lineup(away, lineups?.away)],
         overs: event.overs,
         wide: 1,
         noBall: 1,
@@ -336,6 +383,15 @@ export function registerTournaments(api: Router, services: Services) {
         maxOvers: 0,
         superOver: knockout,
       }
+      // Compare only after membership validation. A renamed guest must be
+      // reviewed again. Replays above compare the frozen match instead.
+      if (reviewedNames)
+        check(
+          isDeepStrictEqual(reviewedNames.home, setup.teams[0].players) &&
+            isDeepStrictEqual(reviewedNames.away, setup.teams[1].players),
+          409,
+          'Player names changed. Review the updated lineups before confirming.',
+        )
       try {
         score(setup, [])
       } catch (error) {
@@ -348,8 +404,8 @@ export function registerTournaments(api: Router, services: Services) {
         )
       ).rows[0]
       await db.query(
-        'INSERT INTO tournament_fixtures(quick_id,event_id,request_key,home,away,starts_at,stage,knockout) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',
-        [id, event.id, key, home, away, startsAt, stage, knockout],
+        'INSERT INTO tournament_fixtures(quick_id,event_id,request_key,home,away,starts_at,stage,knockout,lineups) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)',
+        [id, event.id, key, home, away, startsAt, stage, knockout, lineups ?? null],
       )
       await audit(db, user, 'Tournament fixture scheduled', id, { eventId: event.id })
       return { id }

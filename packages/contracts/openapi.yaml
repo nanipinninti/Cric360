@@ -1454,30 +1454,103 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                home:
-                  type: string
-                  format: uuid
-                away:
-                  type: string
-                  format: uuid
-                stage:
-                  type: string
-                  minLength: 1
-                  maxLength: 50
-                startsAt:
-                  type: string
-                  format: date-time
-                knockout:
-                  type: boolean
-              required:
-                - home
-                - away
-                - stage
-                - startsAt
-                - knockout
-              additionalProperties: false
+              oneOf:
+                - type: object
+                  properties:
+                    home:
+                      type: string
+                      format: uuid
+                    away:
+                      type: string
+                      format: uuid
+                    stage:
+                      type: string
+                      minLength: 1
+                      maxLength: 50
+                    startsAt:
+                      type: string
+                      format: date-time
+                    knockout:
+                      type: boolean
+                  required:
+                    - home
+                    - away
+                    - stage
+                    - startsAt
+                    - knockout
+                  additionalProperties: false
+                - type: object
+                  properties:
+                    home:
+                      type: string
+                      format: uuid
+                    away:
+                      type: string
+                      format: uuid
+                    stage:
+                      type: string
+                      minLength: 1
+                      maxLength: 50
+                    startsAt:
+                      type: string
+                      format: date-time
+                    knockout:
+                      type: boolean
+                    lineups:
+                      type: object
+                      properties:
+                        home:
+                          type: array
+                          items:
+                            type: string
+                            format: uuid
+                          minItems: 2
+                          maxItems: 15
+                          uniqueItems: true
+                        away:
+                          type: array
+                          items:
+                            type: string
+                            format: uuid
+                          minItems: 2
+                          maxItems: 15
+                          uniqueItems: true
+                      required:
+                        - home
+                        - away
+                      additionalProperties: false
+                    reviewedNames:
+                      type: object
+                      properties:
+                        home:
+                          type: array
+                          items:
+                            type: string
+                            minLength: 1
+                            maxLength: 50
+                          minItems: 2
+                          maxItems: 15
+                        away:
+                          type: array
+                          items:
+                            type: string
+                            minLength: 1
+                            maxLength: 50
+                          minItems: 2
+                          maxItems: 15
+                      required:
+                        - home
+                        - away
+                      additionalProperties: false
+                  required:
+                    - home
+                    - away
+                    - stage
+                    - startsAt
+                    - knockout
+                    - lineups
+                    - reviewedNames
+                  additionalProperties: false
   /auctions/{id}:
     get:
       parameters:
@@ -2171,6 +2244,28 @@ components:
           type: boolean
         auction:
           type: boolean
+        auctionFinished:
+          type: boolean
+        auctionSquads:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              teamId:
+                type: string
+                format: uuid
+              name:
+                type: string
+              retained:
+                type: boolean
+            required:
+              - id
+              - teamId
+              - name
+              - retained
         entries:
           type: array
           items:
@@ -2218,6 +2313,8 @@ components:
         - open
         - manager
         - auction
+        - auctionFinished
+        - auctionSquads
         - entries
         - teams
         - players

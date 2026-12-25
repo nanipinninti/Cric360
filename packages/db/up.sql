@@ -366,3 +366,12 @@ CREATE TABLE IF NOT EXISTS auction_receipts (
 );
 INSERT INTO schema_migrations(version) VALUES (5) ON CONFLICT DO NOTHING;
 COMMIT;
+
+-- Ordered entry IDs for exact fixture replay. The public scorecard keeps its
+-- original name snapshot in quick_matches.setup even after a guest is edited.
+BEGIN;
+SELECT pg_advisory_xact_lock(360001);
+ALTER TABLE tournament_fixtures ADD COLUMN IF NOT EXISTS lineups jsonb
+  CHECK (lineups IS NULL OR jsonb_typeof(lineups)='object');
+INSERT INTO schema_migrations(version) VALUES (6) ON CONFLICT DO NOTHING;
+COMMIT;

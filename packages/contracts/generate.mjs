@@ -296,6 +296,8 @@ schemas.Standing = obj({
 });
 schemas.TournamentDetail = obj({
   ...summary,
+  auctionFinished: bool,
+  auctionSquads: list(obj({ id, teamId: id, name: str, retained: bool })),
   entries: list(ref("TournamentEntry")),
   teams: list(obj({ id, name: str })),
   players: list(obj({ name: str, photoUrl: nullable(str) })),
@@ -317,7 +319,18 @@ route(
   exact({ status: decision }),
 );
 route("post", cup + "/open", obj({ id }), exact({ open: bool }));
-route("post", cup + "/fixtures", obj({ id }), exact(schedule));
+const names = { ...list(displayName), minItems: 2, maxItems: 15 };
+const side = { ...list(id), minItems: 2, maxItems: 15, uniqueItems: true };
+route("post", cup + "/fixtures", obj({ id }), {
+  oneOf: [
+    exact(schedule),
+    exact({
+      ...schedule,
+      lineups: exact({ home: side, away: side }),
+      reviewedNames: exact({ home: names, away: names }),
+    }),
+  ],
+});
 const auctionPath = "/auctions/{id}";
 const points = bounded(1, 100000000);
 const auctionSettings = {
