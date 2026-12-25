@@ -8,6 +8,8 @@ import sharp from 'sharp'
 import { z } from 'zod'
 import { registerAuctions } from './auctions.js'
 import { registerStats } from './stats.js'
+import { registerEngage } from './engage.js'
+import { tellAccount } from './notify.js'
 import { registerQuick } from './quick.js'
 import { registerTournaments } from './tournaments.js'
 
@@ -194,6 +196,7 @@ export function createApp(pool: Pool) {
   registerAuctions(api, { route, auth, audit, check })
   registerTournaments(api, { route, auth, audit, check })
   registerStats(api, { route, auth, audit, check })
+  registerEngage(api, { route, auth, check })
   api.get(
     '/session',
     route(async ({ req, res, user }) => {
@@ -389,6 +392,13 @@ export function createApp(pool: Pool) {
         id,
       ])
       await audit(db, user, 'Organizer ' + status, id, { eventId, note, userId: row.user_id })
+      // The review note stays inside the account page, never in an email.
+      await tellAccount(db, user.id, row.user_id, {
+        key: 'organizer:' + id,
+        title: status === 'approved' ? 'You are now an organizer' : 'Organizer request not approved',
+        body: status === 'approved' ? 'You can create and run tournaments.' : 'Open your account to read the reason.',
+        path: 'organizer',
+      })
     }, true),
   )
   api.put(

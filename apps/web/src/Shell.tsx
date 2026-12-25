@@ -2,6 +2,7 @@ import { routePath } from "./routes";
 import { useEffect, useState } from "react";
 import {
   ArrowRight,
+  Bell,
   ChartNoAxesColumn,
   CirclePlus,
   CalendarDays,
@@ -33,6 +34,8 @@ import {
 } from "./ui";
 import type { Session, Me, Mutate } from "./model";
 
+import { UnreadBell, UpdateList } from "./Updates";
+import { useEngage } from "./Follow";
 import { ThemePicker, type Appearance } from "./Theme";
 const routes = [
   ["home", "Home", Home],
@@ -65,6 +68,7 @@ export function Navigation({
       : route;
   const user = session?.user;
   const [menu, open] = useState("");
+  const { inbox } = useEngage();
   const [top, atTop] = useState(true);
   useEffect(() => {
     const read = () => atTop(scrollY < 24);
@@ -117,15 +121,28 @@ export function Navigation({
             <a className="icon find" aria-label="Search" href="/search">
               <Search size={20} />
             </a>
-            <Notifications key={route + user?.id}>
-              {me?.application ? (
+            <Notifications
+              key={route + user?.id}
+              unread={inbox?.unread}
+              icon={<UnreadBell />}
+            >
+              {me?.application?.status === "pending" && (
                 <LinkRow
                   to="organizer"
                   title="Organizer request"
                   detail={me.application.status}
                 />
+              )}
+              {user ? (
+                <>
+                  <UpdateList limit={5} />
+                  <LinkRow to="updates" title="All updates and choices" />
+                </>
               ) : (
-                <p>No updates right now.</p>
+                <>
+                  <p>Sign in to follow teams, players and tournaments.</p>
+                  <LinkRow to="signin" title="Sign in" />
+                </>
               )}
             </Notifications>
             {(!user || !["settings", "signin"].includes(route)) && (
@@ -192,6 +209,7 @@ export function Navigation({
             {user ? (
               <>
                 <LinkRow icon={CirclePlus} title="Quick match" to="quick" />
+                <LinkRow icon={Bell} title="Updates" to="updates" />
                 <LinkRow icon={UserRound} title="Player profile" to="profile" />
                 <LinkRow
                   icon={Settings}
@@ -226,7 +244,7 @@ export function Navigation({
             ) : (
               <LinkRow icon={UserRound} to="signin" title="Sign in" />
             )}
-            <LinkRow icon={Search} to="search" title="Search teams" />
+            <LinkRow icon={Search} to="search" title="Search" />
             <LinkRow icon={Users} to="teams" title="Teams" />
             <LinkRow icon={Flag} to="auction" title="Auction" />
           </div>
@@ -308,6 +326,12 @@ export function Preferences({
             title="Organizer access"
             detail={me.application?.status || "Apply or check status"}
             to="organizer"
+          />
+          <LinkRow
+            icon={Bell}
+            title="Updates"
+            detail="Following, notifications and email"
+            to="updates"
           />
           {access && <LinkRow title="Guest participants" to="guests" />}
           {user.admin && <LinkRow title="Super Admin dashboard" to="admin" />}

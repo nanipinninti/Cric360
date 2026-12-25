@@ -4,6 +4,7 @@ import type { RequestHandler, Router } from 'express'
 import type { PoolClient } from 'pg'
 import { z } from 'zod'
 import type { AuctionCommand, AuctionReceipt, Settings } from '../../../packages/contracts/src/auction.ts'
+import { auctionFinished, playerSold } from './notify.js'
 import type { Handler, PrivateHandler, audit, check } from './app.js'
 import { lockAuction, openLot, snapshot, nextPrice, type Session } from './auctionState.js'
 
@@ -354,6 +355,8 @@ export function registerAuctions(api: Router, services: Services) {
       )
       const details = c.action === 'claim' ? {} : c
       await audit(db, user, 'auction.' + c.action, id, { ...details, version, admin: user.admin })
+      if (c.action === 'close' || c.action === 'retain') await playerSold(db, user.id, id, c.playerId)
+      if (c.action === 'finish') await auctionFinished(db, user.id, id)
       return grantId ? { version, code: codeFor(grantId, key) } : { version }
     }),
   )

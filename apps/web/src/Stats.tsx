@@ -7,6 +7,7 @@ import {
   bowlingAverage,
   dismissals,
   economy,
+  matchLines,
   strikeRate,
   type AwardKind,
   type Career as CareerData,
@@ -29,6 +30,7 @@ import {
   Title,
 } from "./ui";
 import { api, ApiError, type Session } from "./model";
+import { ShareButton, slug } from "./Share";
 import "./stats.css";
 
 const message = (err: unknown) =>
@@ -193,6 +195,26 @@ function Choose({
   );
 }
 
+// Name only what the player did. Nobody's image shows a row of zeros.
+function playerFigures(l: Line) {
+  const list: { value: string; label: string }[] = [];
+  if (l.innings)
+    list.push({
+      value: l.runs + (l.notOuts ? "*" : ""),
+      label: "off " + plural(l.balls, "ball"),
+    });
+  if (l.spells)
+    list.push({
+      value: best(l),
+      label: "in " + overs(l.legal) + " overs",
+    });
+  if (dismissals(l))
+    list.push({
+      value: String(dismissals(l)),
+      label: "in the field",
+    });
+  return list;
+}
 export function MatchAwardCard({
   match,
   finished,
@@ -263,6 +285,26 @@ export function MatchAwardCard({
           </small>
         )}
       </div>
+      {place && (
+        <ShareButton
+          about="player of the match"
+          card={() => {
+            const name = named(place);
+            const line = matchLines(match.setup, match.changes).lines[
+              place.side
+            ][place.slot];
+            return {
+              kind: "player",
+              file: slug(name, "player of the match"),
+              label: "Player of the match",
+              context: teams.map((t) => t.name).join(" v "),
+              name,
+              team: teams[place.side].name,
+              figures: playerFigures(line),
+            };
+          }}
+        />
+      )}
       {award.manager && (
         <Button onClick={() => show(true)}>
           Change<span className="sr"> player of the match</span>

@@ -54,3 +54,14 @@ All figures are replayed from accepted deliveries on read. See [the shared calcu
 - POST `/me/code` returns the caller's player code. Set `replace` to issue another and stop the old one. DELETE `/me/matches/{id}` removes a match from the caller's own statistics. It cannot be linked again after play starts.
 - GET `/players/{id}/career` accepts `event`, `season` and `overs`. A private profile returns 404 to everyone except its owner.
 - GET `/tournaments/{id}/stats` is public. Organizers and administrators can POST `/tournaments/{id}/awards` with `kind`, `version` and `player`. Send `link: true` with a signed-in individual entry to count its fixtures in that account's statistics. It requires a saved profile.
+
+## Follows, updates and the public feed
+
+- GET `/me/follows` lists what the caller follows. PUT `kind` (event, team or player), `id` and `follow` to state the wanted outcome. A repeat changes nothing. Only public tournaments, approved teams and public profiles can be followed, up to 500.
+- GET `/me/notifications` returns the newest 50 updates and the total unread count. POST `/me/notifications/read` with `ids`, or `through` set to the `createdAt` of the newest update shown. Later updates stay unread.
+- GET and PUT `/me/updates` hold the `matches`, `auctions` and `email` choices. `emailAvailable` is false until the server has mail settings, and turning email on then returns 409.
+- GET `/feed` is public and lists live, upcoming and recent tournament fixtures. `following` is filled only for the signed-in caller. Status is upcoming, live, paused or finished. Poll no faster than every 20 seconds.
+- GET `/search?q=` returns public tournaments and approved teams. Public players appear only for a query of two or more characters.
+- A tournament fixture includes `winner`, the winning team entry ID, or null for a tie or an unfinished match.
+
+Set `CRIC_SMTP_URL`, `CRIC_MAIL_FROM` and `CRIC_PUBLIC_URL` to enable email. Keep the URL out of source control because it can contain a password. Messages are queued with the update and tried at most five times.

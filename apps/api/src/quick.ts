@@ -2,8 +2,9 @@ import { randomBytes } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import type { RequestHandler, Router } from 'express'
 import { z } from 'zod'
-import { validateTeam, score, type Change, type Match, type Setup } from '../../../packages/contracts/src/quick.ts'
+import { validateTeam, readScore, score, type Change, type Match, type Setup } from '../../../packages/contracts/src/quick.ts'
 import type { Handler, PrivateHandler, audit, check } from './app.js'
+import { matchMoved } from './notify.js'
 
 type Services = {
   route: (fn: Handler) => RequestHandler
@@ -165,11 +166,20 @@ export function registerQuick(api: Router, services: Services) {
         409,
         'Score changed. Review the latest scorecard before retrying.',
       )
+      const before = readScore(match.setup, match.changes)
       match.changes.push(change)
       validate(match.setup, match.changes)
       await db.query(
         'INSERT INTO quick_changes(match_id,revision,actor_id,change_id,ball_index,ball) VALUES($1,$2,$3,$4,$5,$6)',
         [id, revision + 1, user.id, change.id, change.index, change.ball],
+      )
+      await matchMoved(
+        db,
+        user.id,
+        id,
+        match.setup.teams.map((t) => t.name),
+        before,
+        readScore(match.setup, match.changes),
       )
       return match
     }),

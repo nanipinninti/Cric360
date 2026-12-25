@@ -12,7 +12,6 @@ import {
 } from "react";
 import {
   X,
-  Bell,
   ChevronRight,
   CheckCircle2,
   Info,
@@ -397,7 +396,11 @@ export function TipButton({
   );
 }
 
-export function Notifications({ children }: Children) {
+export function Notifications({
+  children,
+  unread = 0,
+  icon,
+}: Children & { unread?: number; icon: ReactNode }) {
   const id = useId(),
     panel = useRef<HTMLDivElement>(null),
     trigger = useRef<HTMLButtonElement>(null);
@@ -433,7 +436,7 @@ export function Notifications({ children }: Children) {
     <>
       <button
         type="button"
-        aria-label="Notifications"
+        aria-label={"Notifications" + (unread ? ", " + unread + " unread" : "")}
         ref={trigger}
         className="icon alerts"
         popoverTarget={id}
@@ -445,7 +448,7 @@ export function Notifications({ children }: Children) {
             "px";
         }}
       >
-        <Bell size={19} />
+        {icon}
       </button>
       <div
         className="alertPanel"
@@ -455,7 +458,7 @@ export function Notifications({ children }: Children) {
         id={id}
         popover="auto"
       >
-        <header className="dialogHeader">
+        <div className="dialogHeader">
           <h2>Notifications</h2>
           <button
             type="button"
@@ -468,7 +471,7 @@ export function Notifications({ children }: Children) {
           >
             <X size={18} />
           </button>
-        </header>
+        </div>
         <div className="dialogBody">{children}</div>
       </div>
     </>

@@ -18,6 +18,7 @@ import {
   type MatchPlayer,
   type TournamentStats,
 } from '../../../packages/contracts/src/stats.ts'
+import { tellAccount } from './notify.js'
 import type { Handler, PrivateHandler, audit, check } from './app.js'
 import { lockMatch } from './quick.js'
 
@@ -217,6 +218,12 @@ export function registerStats(api: Router, services: Services) {
         player.user_id,
       ])
       await audit(db, user, 'Match player linked', id, { side, slot })
+      await tellAccount(db, user.id, player.user_id, {
+        key: 'linked:' + id,
+        title: 'You were added to ' + setup.teams.map((t) => t.name).join(' v '),
+        body: 'This match will count in your statistics. You can remove it there.',
+        path: 'card/' + id,
+      })
       return linked(ctx, id)
     }),
   )

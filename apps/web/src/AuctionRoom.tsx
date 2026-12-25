@@ -7,7 +7,8 @@ import type {
 } from "../../../packages/contracts/src/auction.ts";
 import { Actions, Button, Dialog, Field, Notice } from "./ui";
 import { Stage, Recap, Crest, Projector } from "./AuctionCast";
-import { display, pts, teamFor } from "./auctionDisplay";
+import { display, number, pts, teamFor } from "./auctionDisplay";
+import { ShareButton, slug } from "./Share";
 import { ignoreRepeatTap } from "./repeatTap";
 import "./auctionRoom.css";
 
@@ -448,6 +449,21 @@ function Ledger({ room }: { room: Room }) {
                       <small>{p.status}</small>
                     </span>
                     <b>{pts(p.price!)}</b>
+                    <ShareButton
+                      compact
+                      about={p.name}
+                      card={() => ({
+                        kind: "sale",
+                        file: slug(p.name, "auction"),
+                        label: "Auction",
+                        context: room.name,
+                        name: p.name,
+                        team: team.name,
+                        price: number.format(p.price!),
+                        note:
+                          p.status === "retained" ? "Retained by" : "Sold to",
+                      })}
+                    />
                   </div>
                 ))
               ) : (

@@ -3,6 +3,7 @@ import { Pool } from "pg";
 import { resolve } from "node:path";
 import { existsSync } from "node:fs";
 import { createApp } from "./app.js";
+import { startMail } from "./mail.js";
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
   connectionTimeoutMillis: 5000,
@@ -40,5 +41,9 @@ site.get("/{*path}", (_, res) => res.sendFile(resolve(root, "index.html")));
 const server = site.listen(port, "127.0.0.1", () =>
   console.log("Cric360 • http://localhost:" + port),
 );
+const stopMail = startMail(pool);
 for (const event of ["SIGTERM", "SIGINT"])
-  process.once(event, () => server.close(() => void pool.end()));
+  process.once(event, () => {
+    stopMail();
+    server.close(() => void pool.end());
+  });

@@ -423,3 +423,52 @@ CREATE TABLE IF NOT EXISTS tournament_awards (
 );
 INSERT INTO schema_migrations(version) VALUES (7) ON CONFLICT DO NOTHING;
 COMMIT;
+
+-- Personal updates. Follows and settings belong to one account and are never
+-- part of a public response.
+BEGIN;
+SELECT pg_advisory_xact_lock(360001);
+CREATE TABLE IF NOT EXISTS follows (
+  user_id uuid NOT NULL REFERENCES users,
+  kind text NOT NULL CHECK (kind IN ('event','team','player')),
+  target_id uuid NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY(user_id,kind,target_id)
+);
+CREATE INDEX IF NOT EXISTS followers ON follows(target_id,kind,user_id);
+CREATE TABLE IF NOT EXISTS notification_settings (
+  user_id uuid PRIMARY KEY REFERENCES users,
+  matches boolean NOT NULL DEFAULT true,
+  auctions boolean NOT NULL DEFAULT true,
+  email boolean NOT NULL DEFAULT false
+);
+-- One row per account and subject. A retry or a changed result reuses it.
+CREATE TABLE IF NOT EXISTS notifications (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES users,
+  key text NOT NULL CHECK (length(key) BETWEEN 1 AND 120),
+  kind text NOT NULL CHECK (kind IN ('match','auction','account')),
+  title text NOT NULL,
+  body text NOT NULL,
+  path text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  read_at timestamptz,
+  UNIQUE(user_id,key)
+);
+CREATE INDEX IF NOT EXISTS notifications_recent ON notifications(user_id,created_at DESC);
+CREATE INDEX IF NOT EXISTS notifications_by_key ON notifications(key);
+-- Written with the update itself, then delivered by a worker. The text is a
+-- copy so a later correction cannot change a message that is being sent.
+CREATE TABLE IF NOT EXISTS email_outbox (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  notification_id uuid NOT NULL REFERENCES notifications,
+  title text NOT NULL,
+  body text NOT NULL,
+  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','sent','skipped','failed')),
+  attempts integer NOT NULL DEFAULT 0,
+  next_at timestamptz NOT NULL DEFAULT now(),
+  error text
+);
+CREATE INDEX IF NOT EXISTS outbox_due ON email_outbox(next_at) WHERE status='pending';
+INSERT INTO schema_migrations(version) VALUES (8) ON CONFLICT DO NOTHING;
+COMMIT;
