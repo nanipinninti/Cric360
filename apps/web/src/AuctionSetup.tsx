@@ -1,3 +1,6 @@
+import { Crest } from "./AuctionCast";
+import { pts } from "./auctionDisplay";
+import { ignoreRepeatTap } from "./repeatTap";
 import { useState } from "react";
 import { Plus, X, KeyRound } from "lucide-react";
 import type {
@@ -5,7 +8,7 @@ import type {
   AuctionCommand,
   Mode,
 } from "../../../packages/contracts/src/auction";
-import { Button, Dialog, Field, Switch, Notice, Action } from "./ui";
+import { Actions, Button, Dialog, Field, Switch, Notice, Action } from "./ui";
 
 type Props = {
   room: Room;
@@ -29,11 +32,14 @@ export function AuctionSetup({ room, locked, pending, send }: Props) {
   const [mode, setMode] = useState<Mode>("hybrid"),
     [budget, setBudget] = useState("10000"),
     [bands, count] = useState(1),
-    [error, warn] = useState("");
+    [error, warn] = useState(""),
+    [badBand, flag] = useState(0);
+  const opening = error.startsWith("Opening");
   const ready = room.teams.length >= 2 && room.players.length > 0;
   return (
     <form
       className="auc-grid"
+      onChange={() => warn("")}
       onSubmit={(e) => {
         e.preventDefault();
         const data = new FormData(e.currentTarget);
@@ -44,8 +50,13 @@ export function AuctionSetup({ room, locked, pending, send }: Props) {
         const base = Number(data.get("base"));
         if (base > Number(budget))
           return warn("Opening price must fit within the team purse.");
-        if (increments.some((v, i) => i && v.from <= increments[i - 1].from))
+        const unordered = increments.findIndex(
+          (v, i) => i > 0 && v.from <= increments[i - 1].from,
+        );
+        if (unordered > 0) {
+          flag(unordered);
           return warn("Increase each threshold above the previous one.");
+        }
         warn("");
         void send({
           action: "setup",
@@ -64,7 +75,9 @@ export function AuctionSetup({ room, locked, pending, send }: Props) {
       }}
     >
       <div className="auc-stack">
-        <h2>Rules &amp; pricing</h2>
+        <h2>
+          <span>01</span>Rules &amp; pricing
+        </h2>
         <Field label="Bidding mode">
           <select
             value={mode}
@@ -85,10 +98,22 @@ export function AuctionSetup({ room, locked, pending, send }: Props) {
             />
           </Field>
           <Field label="Opening price · pts">
-            <input {...points} name="base" defaultValue="500" />
+            <input
+              {...points}
+              name="base"
+              aria-invalid={opening}
+              aria-describedby={opening ? "openingWarning" : undefined}
+              defaultValue="500"
+            />
           </Field>
         </div>
+        {opening && (
+          <div id="openingWarning">
+            <Notice tone="error">{error}</Notice>
+          </div>
+        )}
         <h3>Bid increments</h3>
+        <p>Each threshold sets the raise for bids at or above that price.</p>
         {Array.from({ length: bands }, (_, i) => (
           <div key={i} className="auc-pair">
             <Field label="From · pts">
@@ -97,6 +122,10 @@ export function AuctionSetup({ room, locked, pending, send }: Props) {
                 readOnly={!i}
                 min={i ? 1 : 0}
                 name={"from" + i}
+                aria-invalid={!!error && !opening && i === badBand}
+                aria-describedby={
+                  error && !opening && i === badBand ? "bandWarning" : undefined
+                }
                 defaultValue={i ? undefined : 0}
               />
             </Field>
@@ -118,6 +147,11 @@ export function AuctionSetup({ room, locked, pending, send }: Props) {
             )}
           </div>
         ))}
+        {error && !opening && (
+          <div id="bandWarning">
+            <Notice tone="error">{error}</Notice>
+          </div>
+        )}
         {bands < 20 && (
           <Button type="button" tone="quiet" onClick={() => count(bands + 1)}>
             <Plus size={16} />
@@ -131,14 +165,19 @@ export function AuctionSetup({ room, locked, pending, send }: Props) {
         </p>
       </div>
       <div className="auc-stack">
-        <h2>Approved pool</h2>
+        <h2>
+          <span>02</span>Approved pool
+        </h2>
         <p>
           {room.teams.length} teams · {room.players.length} individual players
         </p>
         {room.teams.map((t) => (
           <div className="auc-row" key={t.id}>
-            <strong>{t.name}</strong>
-            <span>{Number(budget).toLocaleString()} pts</span>
+            <strong className="auc-lineup">
+              {t.id && <Crest room={room} team={t} />}
+              {t.name}
+            </strong>
+            <b>{pts(Number(budget))}</b>
           </div>
         ))}
         {room.players.length > 0 && <h3>Player categories</h3>}
@@ -167,7 +206,7 @@ export function AuctionSetup({ room, locked, pending, send }: Props) {
             join this auction.
           </p>
         )}
-        {error && <Notice tone="error">{error}</Notice>}
+
         <Button disabled={locked || !ready} tone="primary">
           {pending ? "Creating…" : "Create auction"}
         </Button>
@@ -179,12 +218,20 @@ export function AuctionSetup({ room, locked, pending, send }: Props) {
 function Retain({ room, locked, send }: Props) {
   const [team, choose] = useState(room.teams[0].id),
     [amount, price] = useState(String(room.settings!.base));
-  const [draft, confirm] =
-    useState<Extract<AuctionCommand, { action: "retain" }>>();
+  type Draft = Extract<AuctionCommand, { action: "retain" }>;
+  const [draft, setDraft] = useState<Draft>();
+  function confirm(next?: Draft) {
+    ignoreRepeatTap();
+    setDraft(next);
+  }
   const t = room.teams.find((t) => t.id === team)!;
   return (
     <details>
       <summary>Retain player</summary>
+      <p>
+        Reserve a player before the first lot. This immediately charges the
+        team.
+      </p>
       <form
         className="auc-stack"
         onSubmit={(e) => {
@@ -226,31 +273,40 @@ function Retain({ room, locked, send }: Props) {
             onChange={(e) => price(e.target.value)}
           />
         </Field>
-        <p>
-          {t.remaining} pts available · {t.remaining - Number(amount)} pts after
-          retention
-        </p>
+        {Number(amount) > t.remaining ? (
+          <Notice tone="error">
+            Only {pts(t.remaining)} available for {t.name}.
+          </Notice>
+        ) : (
+          <p>
+            {pts(t.remaining)} available · {pts(t.remaining - Number(amount))}{" "}
+            after retention
+          </p>
+        )}
         <Button disabled={locked || !t.remaining}>Review retention</Button>
       </form>
       {draft && (
         <Dialog title="Confirm retention" onClose={() => confirm(undefined)}>
           <p>
             {room.players.find((p) => p.id === draft.playerId)?.name} joins{" "}
-            {t.name} for {draft.amount} pts. This cannot be reversed.
+            {t.name} for {pts(draft.amount)}. This cannot be reversed.
           </p>
           {room.version !== draft.version ? (
             <Notice>Room changed. Close and review again.</Notice>
           ) : (
-            <Button
-              tone="primary"
-              disabled={locked}
-              onClick={() => {
-                confirm(undefined);
-                void send(draft);
-              }}
-            >
-              Confirm retention
-            </Button>
+            <Actions>
+              <Button onClick={() => confirm(undefined)}>Cancel</Button>
+              <Button
+                tone="primary"
+                disabled={locked}
+                onClick={() => {
+                  confirm(undefined);
+                  void send(draft);
+                }}
+              >
+                Confirm retention
+              </Button>
+            </Actions>
           )}
         </Dialog>
       )}
@@ -260,11 +316,12 @@ function Retain({ room, locked, send }: Props) {
 
 export function Access(props: Props & { signedIn: boolean }) {
   const { room, locked, send, signedIn } = props;
-  const [change, review] = useState<{
-    title: string;
-    cmd: AuctionCommand;
-    version: number;
-  }>();
+  type Change = { title: string; cmd: AuctionCommand; version: number };
+  const [change, setChange] = useState<Change>();
+  function review(next?: Change) {
+    ignoreRepeatTap();
+    setChange(next);
+  }
   return (
     <div className="auc-access">
       {room.manager && (
@@ -284,7 +341,14 @@ export function Access(props: Props & { signedIn: boolean }) {
             return (
               <div className="auc-row" key={t.id ?? "desk"}>
                 <div>
-                  <strong>{t.name}</strong>
+                  <strong className="auc-lineup">
+                    {t.id ? (
+                      <Crest room={room} team={t} />
+                    ) : (
+                      <KeyRound size={20} />
+                    )}
+                    {t.name}
+                  </strong>
                   <p>
                     {grant?.name ||
                       (grant?.expiresAt
@@ -339,25 +403,32 @@ export function Access(props: Props & { signedIn: boolean }) {
           })}
           {change && (
             <Dialog
-              title={"Remove access · " + change.title}
+              title={
+                (change.cmd.action === "invite"
+                  ? "Replace access · "
+                  : "Remove access · ") + change.title
+              }
               onClose={() => review(undefined)}
             >
               <p>This immediately cancels the existing code or assignment.</p>
               {change.version !== room.version ? (
                 <Notice>Room changed. Review access again.</Notice>
               ) : (
-                <Button
-                  disabled={locked}
-                  tone="danger"
-                  onClick={() => {
-                    review(undefined);
-                    void send(change.cmd);
-                  }}
-                >
-                  {change.cmd.action === "invite"
-                    ? "Replace invitation"
-                    : "Revoke access"}
-                </Button>
+                <Actions>
+                  <Button onClick={() => review(undefined)}>Cancel</Button>
+                  <Button
+                    disabled={locked}
+                    tone="danger"
+                    onClick={() => {
+                      review(undefined);
+                      void send(change.cmd);
+                    }}
+                  >
+                    {change.cmd.action === "invite"
+                      ? "Replace invitation"
+                      : "Revoke access"}
+                  </Button>
+                </Actions>
               )}
             </Dialog>
           )}

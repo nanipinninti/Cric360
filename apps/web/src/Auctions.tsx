@@ -101,8 +101,7 @@ function Venue({
     [copied, copy] = useState(false);
   const alert = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (unknown || problem)
-      alert.current?.scrollIntoView({ block: "nearest" });
+    if (unknown || problem) alert.current?.scrollIntoView({ block: "nearest" });
   }, [unknown, problem]);
   const reading = useRef<AbortController | null>(null),
     writing = useRef(false),
@@ -241,7 +240,6 @@ function Venue({
   if (projector && room.settings)
     return (
       <div className="auc-venue">
-        {warning}
         <AuctionRoom {...props} />
       </div>
     );
@@ -260,7 +258,7 @@ function Venue({
           <span className="kicker">
             {room.settings ? room.settings.mode + " auction" : "Auction setup"}
           </span>
-          <h1>{room.name}</h1>
+          <h1 title={room.name}>{room.name}</h1>
         </div>
         <span role="status" className="auc-status" data-fresh={fresh}>
           {connection}
@@ -320,16 +318,12 @@ function Venue({
         )
       ) : (
         <>
-          {!room.finished && !room.conductor && !room.ownerTeamId && (
-            <Access {...props} signedIn={!!session.user} />
-          )}
           <AuctionRoom
             {...props}
             admin={session.user?.admin}
             tools={
               !room.finished &&
-              room.manager &&
-              (room.conductor || room.ownerTeamId) && (
+              (room.manager || (!room.conductor && !room.ownerTeamId)) && (
                 <Access {...props} signedIn={!!session.user} />
               )
             }

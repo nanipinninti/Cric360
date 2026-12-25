@@ -1,12 +1,14 @@
 import { isValidBid } from "../../../packages/contracts/src/auction.ts";
-import { useEffect, useState } from "react";
-import { ArrowLeft, Gavel, Shuffle } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Gavel, Shuffle } from "lucide-react";
 import type {
   AuctionCommand,
   Room,
-  LotPlayer,
 } from "../../../packages/contracts/src/auction.ts";
-import { Actions, Brand, Button, Dialog, Field, Notice } from "./ui";
+import { Actions, Button, Dialog, Field, Notice } from "./ui";
+import { Stage, Recap, Crest, Projector } from "./AuctionCast";
+import { display, pts, teamFor } from "./auctionDisplay";
+import { ignoreRepeatTap } from "./repeatTap";
 import "./auctionRoom.css";
 
 type Props = {
@@ -21,126 +23,6 @@ type Props = {
 };
 type Decision = Extract<AuctionCommand, { action: "bid" | "close" | "finish" }>;
 type Team = Room["teams"][number];
-const number = new Intl.NumberFormat("en-US");
-const pts = (value: number) => number.format(value) + " pts";
-const teamFor = (room: Room, id?: string | null) =>
-  room.teams.find((team) => team.id === id);
-function increment(room: Room) {
-  const bands = room.settings!.bands;
-  return (
-    [...bands]
-      .reverse()
-      .find((band) => band.from <= (room.live?.next ?? room.settings!.base))
-      ?.step ?? bands[0].step
-  );
-}
-
-function Portrait({ player }: { player: LotPlayer }) {
-  const [failed, setFailed] = useState("");
-  return (
-    <div className="lotPortrait" aria-hidden>
-      {player.photoUrl && failed !== player.photoUrl ? (
-        <img
-          src={player.photoUrl}
-          alt=""
-          onError={() => setFailed(player.photoUrl!)}
-        />
-      ) : (
-        player.name
-          .trim()
-          .split(/\s+/)
-          .slice(0, 2)
-          .map((part) => Array.from(part)[0])
-          .join("")
-          .toUpperCase()
-      )}
-    </div>
-  );
-}
-
-function Spotlight({ room, stale = false }: { room: Room; stale?: boolean }) {
-  const { live, players, settings, finished } = room;
-  const result = room.history.find(
-    (entry) => entry.action === "sold" || entry.action === "unsold",
-  );
-  const player = players.find(
-    (p) => p.id === (live?.playerId ?? result?.playerId),
-  );
-  if (!player || finished)
-    return (
-      <div className="lotWaiting" role="status">
-        <Gavel size={36} aria-hidden />
-        <h2>{finished ? "Auction complete" : "Ready for the first player"}</h2>
-        <p>
-          {finished
-            ? players.filter((p) => p.teamId).length + " players assigned"
-            : players.filter((p) => p.status === "available").length +
-              " available"}{" "}
-          · {room.teams.length} teams
-        </p>
-      </div>
-    );
-  const leader = teamFor(room, live ? live.teamId : player.teamId);
-  const price = live ? (leader ? live.amount : live.next) : player.price;
-  return (
-    <div className="lotSpot" aria-live="polite" aria-atomic="true">
-      <div className="lotBio">
-        <Portrait player={player} />
-        <div>
-          <span className="lotLabel">{player.category}</span>
-          <h2>{player.name}</h2>
-          <p>Base {pts(settings!.base)}</p>
-        </div>
-      </div>
-      <div className="lotQuote" data-state={player.status}>
-        <div className="lotQuoteMain">
-          <span className="lotLabel">
-            {stale
-              ? "Last confirmed"
-              : live
-                ? leader
-                  ? "Leading bid"
-                  : "Opening bid"
-                : leader
-                  ? "Sold to"
-                  : "Lot closed"}
-          </span>
-          {leader && <strong>{leader.name}</strong>}
-          <div
-            className="lotValue"
-            key={price}
-            data-short={price != null && price < 100000}
-            data-large={(price ?? 0) >= 10000000}
-          >
-            {price == null || player.status === "unsold" ? (
-              "Unsold"
-            ) : (
-              <>
-                {number.format(price)} <small>pts</small>
-              </>
-            )}
-          </div>
-        </div>
-        <div className="lotStrip">
-          {live ? (
-            <>
-              <span>
-                Next <b>{pts(live.next)}</b>
-              </span>
-              <span>
-                Then +<b>{pts(increment(room))}</b>
-              </span>
-            </>
-          ) : leader ? (
-            "Sale confirmed"
-          ) : (
-            "No bids received"
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
 
 function Present({
   room,
@@ -164,7 +46,9 @@ function Present({
   if (!pool.length) return <Notice>All players have been assigned.</Notice>;
   return (
     <section className="lotControls">
-      <h2>Next player</h2>
+      <h2>
+        Next player <small>{eligible.length} eligible</small>
+      </h2>
       <div className="lotFields">
         <Field label="Category">
           <select
@@ -195,40 +79,42 @@ function Present({
           </select>
         </Field>
       </div>
-      <span className="lotPick" role="status">
-        {pick
-          ? pick.name +
-            " · " +
-            pick.category +
-            (pick.status === "unsold" ? " · Unsold" : "")
-          : "Select another category."}
-      </span>
-      <Actions>
-        <Button
-          disabled={eligible.length < 2}
-          onClick={() =>
-            setSelection(
-              eligible[Math.floor(Math.random() * eligible.length)].id,
-            )
-          }
-        >
-          <Shuffle size={16} aria-hidden />
-          Draw random
-        </Button>
-        <Button
-          tone="primary"
-          disabled={disabled || !pick}
-          onClick={() =>
-            send({
-              action: "present",
-              version: room.version,
-              playerId: pick.id,
-            })
-          }
-        >
-          {pick?.status === "unsold" ? "Re-auction player" : "Present player"}
-        </Button>
-      </Actions>
+      <div className="lotDraw">
+        <span className="lotPick" role="status">
+          {pick
+            ? pick.name +
+              " · " +
+              pick.category +
+              (pick.status === "unsold" ? " · Unsold" : "")
+            : "Select another category."}
+        </span>
+        <Actions>
+          <Button
+            disabled={disabled || eligible.length < 2}
+            onClick={() =>
+              setSelection(
+                eligible[Math.floor(Math.random() * eligible.length)].id,
+              )
+            }
+          >
+            <Shuffle size={16} aria-hidden />
+            Draw random
+          </Button>
+          <Button
+            tone="primary"
+            disabled={disabled || !pick}
+            onClick={() =>
+              send({
+                action: "present",
+                version: room.version,
+                playerId: pick.id,
+              })
+            }
+          >
+            {pick?.status === "unsold" ? "Re-auction player" : "Present player"}
+          </Button>
+        </Actions>
+      </div>
     </section>
   );
 }
@@ -237,11 +123,13 @@ function Bid({
   room,
   owner,
   disabled,
+  changed,
   review,
 }: {
   room: Room;
   owner?: Team;
   disabled: boolean;
+  changed?: string;
   review: (choice: Decision) => void;
 }) {
   const live = room.live!;
@@ -249,11 +137,22 @@ function Bid({
   const [custom, setCustom] = useState<string>();
   const team = owner ?? teamFor(room, floorId);
   const amount = custom === undefined ? live.next : Number(custom);
-  const step = increment(room);
+  const step = display(room).step;
+  const [editing, edit] = useState(false);
+  const leads = !!team && live.teamId === team.id;
+  const amountField = useRef<HTMLInputElement>(null);
+  // Drop an amount once the bidding has reached or passed it. Leave the field
+  // alone during typing, or the next digits would extend the new amount.
+  useEffect(() => {
+    if (document.activeElement === amountField.current) return;
+    setCustom((value) =>
+      value !== undefined && Number(value) < live.next ? undefined : value,
+    );
+  }, [live.next]);
   const error = !team
     ? ""
-    : live.teamId === team.id
-      ? "Already leading this lot."
+    : leads
+      ? "Already leading. Choose another team to raise."
       : team.remaining < live.next
         ? "Insufficient purse for the next bid."
         : !Number.isSafeInteger(amount) ||
@@ -272,56 +171,110 @@ function Bid({
   if (owner && live.teamId === owner.id)
     return (
       <Notice tone="success">
-        Your team is leading. The purse changes when the lot closes.
+        Your team is leading. After sale · {pts(owner.remaining - live.amount!)}
       </Notice>
     );
   return (
-    <section className="lotControls">
-      {!owner && <h2>Floor bid</h2>}
-      <div className="lotFields">
-        {!owner && (
-          <Field label="Floor team">
-            <select
-              value={floorId}
-              onChange={(e) => setFloorId(e.target.value)}
+    <section className="lotControls" data-bidding={owner ? "owner" : "floor"}>
+      {owner && (
+        <div className="lotChoice">
+          <span role="status" className={changed ? "lotError" : ""}>
+            {changed
+              ? changed
+              : editing
+                ? "Minimum · " + pts(live.next)
+                : "Increment · +" + pts(step)}
+          </span>
+          <Button
+            tone="quiet"
+            aria-expanded={editing}
+            onClick={() => {
+              edit(!editing);
+              setCustom(undefined);
+            }}
+          >
+            {editing ? "Use next bid" : "Custom bid"}
+          </Button>
+        </div>
+      )}
+      {(!owner || editing) && (
+        <>
+          <div className="lotFields">
+            {!owner && (
+              <Field label="Floor team">
+                <select
+                  value={floorId}
+                  onChange={(e) => setFloorId(e.target.value)}
+                >
+                  <option value="">Select team</option>
+                  {room.teams.map((t) => (
+                    <option
+                      key={t.id}
+                      value={t.id}
+                      disabled={live.teamId === t.id}
+                    >
+                      {t.name} · {pts(t.remaining)}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
+            <Field label="Bid amount">
+              <input
+                ref={amountField}
+                type="number"
+                inputMode="numeric"
+                min={live.next}
+                step={room.settings!.bands.length === 1 ? step : "any"}
+                max={team?.remaining}
+                value={custom ?? live.next}
+                aria-invalid={!!error && !leads}
+                aria-describedby={owner ? "ownerHelp" : "floorHelp"}
+                onFocus={() => setCustom((value) => value ?? String(live.next))}
+                onBlur={() => amount < live.next && setCustom(undefined)}
+                onChange={(e) => setCustom(e.target.value)}
+              />
+            </Field>
+          </div>
+          {room.settings!.bands.length > 1 && (
+            <details
+              className="lotBands"
+              onKeyDown={(e) => {
+                if (e.key !== "Escape") return;
+                e.currentTarget.open = false;
+                e.currentTarget.querySelector("summary")?.focus();
+              }}
+              onBlur={(e) => {
+                // Wide screens float the list. Inline, closing would move the
+                // control being tapped.
+                if (
+                  matchMedia("(min-width: 961px)").matches &&
+                  !e.currentTarget.contains(e.relatedTarget)
+                )
+                  e.currentTarget.open = false;
+              }}
             >
-              <option value="">Select team</option>
-              {room.teams.map((t) => (
-                <option key={t.id} value={t.id} disabled={live.teamId === t.id}>
-                  {t.name} · {pts(t.remaining)}
-                </option>
-              ))}
-            </select>
-          </Field>
-        )}
-        <Field label="Bid amount">
-          <input
-            type="number"
-            inputMode="numeric"
-            min={live.next}
-            step={room.settings!.bands.length === 1 ? step : "any"}
-            max={team?.remaining}
-            value={custom ?? live.next}
-            aria-invalid={!!error}
-            aria-describedby={owner ? "ownerHelp" : "floorHelp"}
-            onChange={(e) => setCustom(e.target.value)}
-          />
-        </Field>
-      </div>
-      {room.settings!.bands.length > 1 && (
-        <details className="lotBands">
-          <summary>Bid increments</summary>
-          {room.settings!.bands.map((band) => (
-            <div className="lotLine" key={band.from}>
-              <span>From {pts(band.from)}</span>
-              <b>+{pts(band.step)}</b>
-            </div>
-          ))}
-        </details>
+              <summary>Bid increments</summary>
+              <div
+                className="lotBandList"
+                role="group"
+                aria-label="Bid increments"
+                tabIndex={0}
+              >
+                {room.settings!.bands.map((band) => (
+                  <div className="lotLine" key={band.from}>
+                    <span>From {pts(band.from)}</span>
+                    <b>+{pts(band.step)}</b>
+                  </div>
+                ))}
+              </div>
+            </details>
+          )}
+        </>
       )}
       <p
         id={owner ? "ownerHelp" : "floorHelp"}
-        className={error ? "lotError" : ""}
+        className={error && !leads ? "lotError" : ""}
         aria-live="polite"
       >
         {error ||
@@ -395,7 +348,10 @@ function Review({
             <h2>{player?.name}</h2>
             {team ? (
               <>
-                <strong>{team.name}</strong>
+                <strong className="auc-lineup">
+                  <Crest room={room} team={team} />
+                  {team.name}
+                </strong>
                 <div className="lotLine">
                   <span>{bid ? "Bid" : "Sale price"}</span>
                   <b>{pts(amount)}</b>
@@ -434,9 +390,42 @@ function Review({
 }
 
 function Ledger({ room }: { room: Room }) {
-  const bids = room.history.filter((entry) => entry.action === "bid");
+  const current = room.finished ? [] : display(room).bids;
+  const previous = room.history
+    .filter((e) => e.action === "bid")
+    .slice(current.length);
+  function bids(entries: typeof current) {
+    return (
+      <div className="lotList" role="group" aria-label="Bids" tabIndex={0}>
+        {entries.map((entry) => (
+          <div className="lotLine" key={entry.version}>
+            {teamFor(room, entry.teamId) && (
+              <Crest room={room} team={teamFor(room, entry.teamId)!} />
+            )}
+            <span>
+              {teamFor(room, entry.teamId)?.name}
+              <small>
+                {room.players.find((p) => p.id === entry.playerId)?.name}
+              </small>
+            </span>
+            <b>{pts(entry.amount!)}</b>
+          </div>
+        ))}
+      </div>
+    );
+  }
   return (
     <div className="lotLedger">
+      {!room.finished && (
+        <section>
+          <h2>Latest bids</h2>
+          {current.length ? (
+            bids(current)
+          ) : (
+            <p>Confirmed bids for this lot will appear here.</p>
+          )}
+        </section>
+      )}
       <section>
         <h2>Team purses</h2>
         {room.teams.map((team) => {
@@ -444,6 +433,7 @@ function Ledger({ room }: { room: Room }) {
           return (
             <details key={team.id}>
               <summary>
+                <Crest room={room} team={team} />
                 <span>
                   {team.name}
                   <small>{squad.length} in squad</small>
@@ -475,7 +465,12 @@ function Ledger({ room }: { room: Room }) {
             available ·{" "}
             {room.players.filter((p) => p.status === "unsold").length} unsold
           </summary>
-          <div className="lotList">
+          <div
+            className="lotList"
+            role="group"
+            aria-label="Player pool"
+            tabIndex={0}
+          >
             {room.players.map((p) => (
               <div className="lotLine" key={p.id}>
                 <span>
@@ -488,65 +483,14 @@ function Ledger({ room }: { room: Room }) {
           </div>
         </details>
       </section>
-      <section>
-        <h2>Latest bids</h2>
-        {bids.length ? (
-          <div className="lotList">
-            {bids.map((entry) => (
-              <div className="lotLine" key={entry.version}>
-                <span>
-                  {teamFor(room, entry.teamId)?.name}
-                  <small>
-                    {room.players.find((p) => p.id === entry.playerId)?.name}
-                  </small>
-                </span>
-                <b>{pts(entry.amount!)}</b>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <p>Bids will appear here as they’re confirmed.</p>
-        )}
-      </section>
-    </div>
-  );
-}
-
-function Projector({ room, locked, connection }: Props) {
-  return (
-    <div className="lotVenue">
-      <div className="lotVenueTop">
-        <Brand />
-        <h1>
-          {room.name}
-          {room.live &&
-            " · Lot " +
-              room.history.filter((e) => e.action === "present").length}
-        </h1>
-        <span role="status" className={locked ? "lotError" : ""}>
-          {connection}
-        </span>
-        <a href={"/auction/" + room.id}>
-          <ArrowLeft size={18} aria-hidden /> Room
-        </a>
-      </div>
-      {locked && (
-        <Notice tone="error">
-          Updates paused. Showing the last confirmed room.
-        </Notice>
+      {!!previous.length && (
+        <details>
+          <summary>
+            {room.finished ? "Bid history" : "Earlier bids"} · {previous.length}
+          </summary>
+          {bids(previous)}
+        </details>
       )}
-      <Spotlight room={room} stale={locked} />
-      <section>
-        <h2 className="lotLabel">Remaining purses</h2>
-        <div className="lotBalances">
-          {room.teams.map((t) => (
-            <div key={t.id}>
-              {t.name}
-              <b>{pts(t.remaining)}</b>
-            </div>
-          ))}
-        </div>
-      </section>
     </div>
   );
 }
@@ -557,7 +501,8 @@ export function AuctionRoom(props: Props) {
   const owner = teamFor(room, room.ownerTeamId);
   const disabled = locked || pending;
   const [decision, setDecision] = useState<Decision | null>(null);
-  const [changed, setChanged] = useState(false);
+  // Keep the warning for the lot it interrupted, not the next one.
+  const [interrupted, setChanged] = useState<{ lot: number; note: string }>();
   const invalid =
     decision &&
     (disabled ||
@@ -565,29 +510,56 @@ export function AuctionRoom(props: Props) {
       (decision.action === "bid" && !decision.floor
         ? decision.teamId !== owner?.id
         : !conductor));
+  const { bids, lot } = display(room);
+  const changed = interrupted?.lot === lot ? interrupted.note : undefined;
+  const moved = decision?.version !== version;
   useEffect(() => {
     if (invalid) {
       setDecision(null);
-      setChanged(true);
+      setChanged({
+        lot,
+        note: moved
+          ? "Room changed. Check the latest bid."
+          : "Not sent. Review it again.",
+      });
     }
-  }, [invalid]);
+  }, [invalid, lot, moved]);
   function review(choice: Decision) {
-    setChanged(false);
+    ignoreRepeatTap();
+    setChanged(undefined);
     setDecision(choice);
   }
   if (projector) return <Projector {...props} />;
   const mode = room.settings!.mode;
+  const status =
+    live && owner
+      ? live.teamId === owner.id
+        ? "Leading"
+        : bids.some((b) => b.teamId === owner.id)
+          ? "Outbid"
+          : mode === "physical"
+            ? "Floor bidding"
+            : owner.remaining < live.next
+              ? "Purse too low"
+              : "Ready"
+      : null;
   return (
-    <div className="lotDesk">
+    <div
+      className="lotDesk"
+      data-role={
+        conductor
+          ? "desk"
+          : owner
+            ? "owner"
+            : room.manager
+              ? "manager"
+              : "viewer"
+      }
+    >
       <div className="lotStage">
         <div className="lotRole">
           <span className="lotLabel">
-            {room.history.some((e) => e.action === "present") && (
-              <>
-                Lot {room.history.filter((e) => e.action === "present").length}{" "}
-                ·{" "}
-              </>
-            )}
+            {lot > 0 && <>Lot {lot} · </>}
             {conductor
               ? props.admin
                 ? "Admin · Auctioneer"
@@ -598,20 +570,28 @@ export function AuctionRoom(props: Props) {
                   ? "Organizer"
                   : "Watch only"}
           </span>
-          {owner && (
-            <span>
-              {owner.name} · Purse{" "}
-              <b>
-                {number.format(owner.remaining)} / {pts(room.settings!.budget)}
-              </b>
-            </span>
+          {status && (
+            <strong data-status={status} role="status">
+              {status}
+            </strong>
           )}
         </div>
-        <Spotlight room={room} stale={locked && !pending} />
-        {changed && (owner || conductor) && !finished && (
-          <Notice tone="error">
-            The room changed. Check the latest details before confirming again.
-          </Notice>
+        {owner && (
+          <div className="lotOwner">
+            <Crest room={room} team={owner} />
+            <strong>{owner.name}</strong>
+            <span>
+              Available<b>{pts(owner.remaining)}</b>
+            </span>
+          </div>
+        )}
+        {finished ? (
+          <Recap room={room} />
+        ) : (
+          <Stage room={room} stale={locked && !pending} />
+        )}
+        {changed && !live && (owner || conductor) && !finished && (
+          <Notice tone="error">{changed}</Notice>
         )}
         {!finished && live && (
           <>
@@ -621,6 +601,7 @@ export function AuctionRoom(props: Props) {
                 room={room}
                 owner={owner}
                 disabled={disabled}
+                changed={changed}
                 review={review}
               />
             )}
@@ -634,8 +615,12 @@ export function AuctionRoom(props: Props) {
             )}
             {conductor && (
               <div className="lotClose">
-                <span>
-                  {live.teamId ? "Sell to the leading team" : "No bids yet"}
+                <span role="status" className={changed ? "lotError" : ""}>
+                  {changed
+                    ? changed
+                    : live.teamId
+                      ? "Sell to the leading team"
+                      : "No bids yet"}
                 </span>
                 <Button
                   disabled={disabled}
@@ -672,19 +657,28 @@ export function AuctionRoom(props: Props) {
               )}
             </>
           ) : (
-            <p role="status">Waiting for the auctioneer to present a player.</p>
+            <p role="status">
+              {room.manager
+                ? "Assign an auctioneer and team owners in Manage access. Each person claims their role with a private code."
+                : "The auctioneer will present the next player here."}
+            </p>
           ))}
       </div>
       <div className="lotRail">
-        {props.tools}
+        {!conductor && !owner && props.tools}
         <Ledger room={room} />
+        {(conductor || owner) && props.tools}
       </div>
       {decision && !invalid && (
         <Review
           room={room}
           decision={decision}
-          cancel={() => setDecision(null)}
+          cancel={() => {
+            ignoreRepeatTap();
+            setDecision(null);
+          }}
           confirm={() => {
+            ignoreRepeatTap();
             setDecision(null);
             void send(decision);
           }}
