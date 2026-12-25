@@ -8,6 +8,7 @@
     "dev": "bash tooling/start.sh local",
     "typecheck": "tsc -p apps/api && tsc -p apps/web && tsc -p packages/contracts",
     "build": "pnpm typecheck && vite build --config apps/web/vite.config.ts",
+    "images:move": "bash tooling/images.sh",
     "test": "bash tooling/test.sh",
     "browser": "bash tooling/browser.sh",
     "contracts": "node packages/contracts/generate.mjs",

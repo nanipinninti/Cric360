@@ -1,6 +1,7 @@
 import type { Request, RequestHandler, Response, Router } from 'express'
 import type { PoolClient } from 'pg'
 import { z } from 'zod'
+import { Picture } from './images.js'
 import type { Handler, PrivateHandler, audit, check } from './app.js'
 
 type Services = {
@@ -22,7 +23,7 @@ export function registerLogos(api: Router, services: Services) {
   const { route, auth, audit, manage, readPhoto } = services
   const check: Services['check'] = services.check
 
-  const change = auth(async ({ db, user, req, res }) => {
+  const change = auth(async ({ db, user, req, res, save }) => {
     const event = uuid.parse(req.params.id)
     const team = req.params.teamId ? uuid.parse(req.params.teamId) : null
     check((await db.query('SELECT 1 FROM tournaments WHERE event_id=$1', [event])).rowCount, 404, 'Tournament not found')
@@ -39,17 +40,14 @@ export function registerLogos(api: Router, services: Services) {
         'Approve the team before adding a logo.',
       )
     // Read the upload first. A slow connection must not hold up an auction.
-    const image = req.method === 'POST' ? await readPhoto(req, res) : null
+    const image = req.method === 'POST' ? await save(await readPhoto(req, res)) : null
     const old = await db.query('DELETE FROM logos WHERE event_id=$1 AND team_id IS NOT DISTINCT FROM $2::uuid', [event, team])
     // A new address for every version lets browsers keep each one for good.
-    const row = image
-      ? (
-          await db.query('INSERT INTO logos(event_id,team_id,image) VALUES($1,$2,$3) RETURNING id', [event, team, image])
-        ).rows[0]
-      : null
+    if (image)
+      await db.query('INSERT INTO logos(id,event_id,team_id,image) VALUES($1,$2,$3,$4)', [image.id, event, team, image.bytes])
     if (image || old.rowCount)
       await audit(db, user, image ? 'Logo saved' : 'Logo removed', team ?? event, { eventId: event })
-    return { logoUrl: row ? '/v1/logos/' + row.id : null }
+    return { logoUrl: image ? '/v1/logos/' + image.id : null }
   })
   for (const path of ['/tournaments/:id/logo', '/tournaments/:id/teams/:teamId/logo']) {
     api.post(path, change)
@@ -58,10 +56,10 @@ export function registerLogos(api: Router, services: Services) {
   api.get(
     '/logos/:id',
     route(async ({ db, req, res }) => {
-      const row = (await db.query('SELECT image FROM logos WHERE id=$1', [uuid.parse(req.params.id)])).rows[0]
+      const row = (await db.query('SELECT id,image FROM logos WHERE id=$1', [uuid.parse(req.params.id)])).rows[0]
       check(row, 404, 'Logo not found')
       res.set('Cache-Control', 'public, max-age=31536000, immutable')
-      return row.image
+      return new Picture(row.id, row.image)
     }),
   )
 }

@@ -1,6 +1,6 @@
 import express, { type Request, type Response, type ErrorRequestHandler, type RequestHandler } from 'express'
 import cookieParser from 'cookie-parser'
-import { randomBytes, createHash } from 'node:crypto'
+import { randomBytes, randomUUID, createHash } from 'node:crypto'
 import type { Pool, PoolClient } from 'pg'
 import { OAuth2Client } from 'google-auth-library'
 import multer from 'multer'
@@ -10,6 +10,7 @@ import { registerAuctions } from './auctions.js'
 import { registerStats } from './stats.js'
 import { registerEngage } from './engage.js'
 import { registerLogos } from './logos.js'
+import { bucketStore, Picture, type Store } from './images.js'
 import { accessRequested, organizerRemoved, requestReviewed, tellAccount } from './notify.js'
 import { registerQuick } from './quick.js'
 import { registerTournaments } from './tournaments.js'
@@ -76,7 +77,9 @@ function profile(row: Row, publicView = false) {
     photoUrl: publicView && !row.photo_public ? null : photoUrl(row),
   }
 }
-type Context = { db: PoolClient; req: Request; res: Response; user: User | null }
+// save keeps an image under a new ID and returns what belongs in the database.
+type Save = (bytes: Buffer) => Promise<Picture>
+type Context = { db: PoolClient; req: Request; res: Response; user: User | null; save: Save }
 export type Handler = (ctx: Context) => Promise<unknown>
 export type PrivateHandler = (ctx: Context & { user: User }) => Promise<unknown>
 export async function audit(db: PoolClient, user: User, action: string, target: string, details: Row = {}) {
@@ -122,7 +125,7 @@ async function readPhoto(req: Request, res: Response) {
   }
 }
 
-export function createApp(pool: Pool) {
+export function createApp(pool: Pool, store: Store | null = bucketStore()) {
   const app = express()
   const api = express.Router()
   const clientId = process.env.GOOGLE_CLIENT_ID || null
@@ -163,6 +166,15 @@ export function createApp(pool: Pool) {
   function route(fn: Handler): RequestHandler {
     return async (req, res) => {
       const db = await pool.connect()
+      const written: string[] = []
+      const save: Save = async (bytes) => {
+        const id = randomUUID()
+        if (!store) return new Picture(id, bytes)
+        written.push(id)
+        await store.put(id, bytes).catch(() => check(false, 503, 'Images cannot be saved right now. Try again later.'))
+        return new Picture(id, null)
+      }
+      let body: unknown
       try {
         await db.query('BEGIN')
         let user: User | null = null
@@ -174,16 +186,24 @@ export function createApp(pool: Pool) {
           )
           user = result.rows[0] ?? null
         }
-        const body = await fn({ req, res, db, user })
+        body = await fn({ req, res, db, user, save })
         await db.query('COMMIT')
-        if (Buffer.isBuffer(body)) res.type('image/webp').send(body)
-        else res.json(body ?? { ok: true })
       } catch (e) {
         await db.query('ROLLBACK')
+        // Nothing refers to these now. Do not make the person wait for it.
+        for (const id of written)
+          store?.remove(id).catch(() => console.error('An unused image is still in the bucket: ' + id))
         throw e
       } finally {
         db.release()
       }
+      // A bucket can be slow, so the database connection is free by now.
+      if (body instanceof Picture) {
+        const { id, bytes } = body
+        const image = bytes ?? (await store?.get(id).catch(() => null))
+        check(image, 503, 'This image is not available right now.')
+        res.type('image/webp').send(image)
+      } else res.json(body ?? { ok: true })
     }
   }
   const auth = (fn: PrivateHandler, admin = false) =>
@@ -512,20 +532,18 @@ export function createApp(pool: Pool) {
       return guest(row)
     }),
   )
-  const changePhoto = auth(async ({ db, user, req, res }) => {
+  const changePhoto = auth(async ({ db, user, req, res, save }) => {
     const eventId = req.params.eventId ? uuid.parse(req.params.eventId) : null
     const id = eventId ? uuid.parse(req.params.id) : user.id
     if (eventId) await manage(db, user, eventId)
-    const file = req.method === 'POST' ? await readPhoto(req, res) : null
-    const update =
-      ' SET photo=$1,photo_id=CASE WHEN $1::bytea IS NULL THEN NULL ELSE gen_random_uuid() END '
+    const file = req.method === 'POST' ? await save(await readPhoto(req, res)) : null
+    const image = [file?.id ?? null, file?.bytes ?? null]
     const result = eventId
-      ? await db.query('UPDATE guests' + update + ',photo_public=false WHERE id=$2 AND event_id=$3 RETURNING photo_id', [
-          file,
-          id,
-          eventId,
-        ])
-      : await db.query('UPDATE profiles' + update + 'WHERE user_id=$2 RETURNING photo_id', [file, id])
+      ? await db.query(
+          'UPDATE guests SET photo_id=$1,photo=$2,photo_public=false WHERE id=$3 AND event_id=$4 RETURNING photo_id',
+          [...image, id, eventId],
+        )
+      : await db.query('UPDATE profiles SET photo_id=$1,photo=$2 WHERE user_id=$3 RETURNING photo_id', [...image, id])
     check(result.rowCount, 404, eventId ? 'Guest not found' : 'Save your profile first')
     if (eventId) await audit(db, user, file ? 'Guest photo saved' : 'Guest photo removed', id, { eventId })
     return { photoUrl: photoUrl(result.rows[0]) }
@@ -538,20 +556,22 @@ export function createApp(pool: Pool) {
     '/photos/:id',
     route(async ({ db, user, req }) => {
       const result = await db.query(
-        `SELECT photo FROM profiles JOIN users ON id=user_id
+        `SELECT photo_id,photo FROM profiles JOIN users ON id=user_id
       WHERE photo_id=$1 AND NOT suspended AND (user_id=$2 OR (visible AND photo_public))
-      UNION ALL SELECT photo FROM guests g WHERE photo_id=$1 AND
+      UNION ALL SELECT photo_id,photo FROM guests g WHERE photo_id=$1 AND
       (photo_public OR $3 OR EXISTS(SELECT 1 FROM roles r WHERE r.user_id=$2 AND r.event_id=g.event_id AND r.role='organizer'))`,
         [uuid.parse(req.params.id), user?.id ?? null, user?.admin ?? false],
       )
       check(result.rowCount, 404, 'Photo not found')
-      return result.rows[0].photo
+      return new Picture(result.rows[0].photo_id, result.rows[0].photo)
     }),
   )
   api.use((_req, res) => {
     res.status(404).json({ error: 'Not found' })
   })
   const errors: ErrorRequestHandler = (err, _req, res, _next) => {
+    // A handler may have allowed caching before it failed.
+    res.set('Cache-Control', 'private, no-store')
     if (err instanceof Problem) res.status(err.status).json({ error: err.message })
     else if (err instanceof z.ZodError || err.status === 400 || err.status === 413)
       res.status(400).json({ error: 'Check the submitted fields' })

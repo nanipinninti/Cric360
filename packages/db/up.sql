@@ -497,4 +497,42 @@ CREATE TABLE IF NOT EXISTS logos (
   FOREIGN KEY(event_id,team_id,kind,status) REFERENCES tournament_entries(event_id,id,kind,status)
 );
 INSERT INTO schema_migrations(version) VALUES (10) ON CONFLICT DO NOTHING;
+-- An image's bytes may live in a bucket instead. Its ID stays here either way,
+-- so an ID without bytes means the bucket has them.
+DO $$
+BEGIN
+  IF NOT EXISTS(SELECT 1 FROM schema_migrations WHERE version=11) THEN
+    ALTER TABLE profiles DROP CONSTRAINT IF EXISTS profiles_check;
+    ALTER TABLE guests DROP CONSTRAINT IF EXISTS guests_check;
+    ALTER TABLE guests DROP CONSTRAINT IF EXISTS guests_check1;
+    ALTER TABLE profiles ADD CONSTRAINT profiles_photo_id CHECK (photo IS NULL OR photo_id IS NOT NULL);
+    ALTER TABLE guests ADD CONSTRAINT guests_photo_id CHECK (photo IS NULL OR photo_id IS NOT NULL);
+    ALTER TABLE guests ADD CONSTRAINT guests_consent CHECK (NOT photo_public OR photo_id IS NOT NULL);
+    ALTER TABLE logos ALTER COLUMN image DROP NOT NULL;
+    INSERT INTO schema_migrations(version) VALUES (11);
+  END IF;
+END $$;
+CREATE TABLE IF NOT EXISTS image_trash (id uuid PRIMARY KEY);
+CREATE OR REPLACE FUNCTION discard_photo() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  INSERT INTO image_trash(id) VALUES (OLD.photo_id) ON CONFLICT DO NOTHING;
+  RETURN NULL;
+END $$;
+CREATE OR REPLACE FUNCTION discard_logo() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  INSERT INTO image_trash(id) VALUES (OLD.id) ON CONFLICT DO NOTHING;
+  RETURN NULL;
+END $$;
+CREATE OR REPLACE TRIGGER profiles_replaced AFTER UPDATE OF photo_id ON profiles FOR EACH ROW
+  WHEN (OLD.photo_id IS NOT NULL AND OLD.photo IS NULL AND NEW.photo_id IS DISTINCT FROM OLD.photo_id)
+  EXECUTE FUNCTION discard_photo();
+CREATE OR REPLACE TRIGGER profiles_removed AFTER DELETE ON profiles FOR EACH ROW
+  WHEN (OLD.photo_id IS NOT NULL AND OLD.photo IS NULL) EXECUTE FUNCTION discard_photo();
+CREATE OR REPLACE TRIGGER guests_replaced AFTER UPDATE OF photo_id ON guests FOR EACH ROW
+  WHEN (OLD.photo_id IS NOT NULL AND OLD.photo IS NULL AND NEW.photo_id IS DISTINCT FROM OLD.photo_id)
+  EXECUTE FUNCTION discard_photo();
+CREATE OR REPLACE TRIGGER guests_removed AFTER DELETE ON guests FOR EACH ROW
+  WHEN (OLD.photo_id IS NOT NULL AND OLD.photo IS NULL) EXECUTE FUNCTION discard_photo();
+CREATE OR REPLACE TRIGGER logos_removed AFTER DELETE ON logos FOR EACH ROW
+  WHEN (OLD.image IS NULL) EXECUTE FUNCTION discard_logo();
 COMMIT;

@@ -11,5 +11,5 @@ fi
 source tooling/db.sh test
 trap 'psql_in -c "DROP DATABASE $db" >/dev/null' EXIT
 export NODE_ENV=test CRIC_DEMO=1
-unset GOOGLE_CLIENT_ID CRIC_ADMIN_SUB
+unset GOOGLE_CLIENT_ID CRIC_ADMIN_SUB CRIC_S3_BUCKET
 pnpm exec playwright test --config tests/visual/config.ts

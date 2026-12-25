@@ -1,3 +1,11 @@
+# Images • Optional bucket storage
+
+CRIC-54 • Candidate ced11fb on CRIC-53. Photos and logos can be kept in a private S3 bucket, or a service with the same interface. The database keeps the owner, the permission and the image ID. The server still checks permission on every view. Without bucket settings, images stay in PostgreSQL as before. A command moves images saved earlier, and replaced or removed images are deleted from the bucket.
+
+Checks • Lint, build and 101 server cases passed. Three new cases use the real S3 client against a local stand-in, including failures. In Chrome the account, tournament, auction and component files and the image cases passed. There was no independent review.
+
+Limits • Not tried against a real bucket, because that needs the founder's account. If the server stops between saving a file and saving the record, an unused file can stay in the bucket.
+
 # Logos • Tournaments and teams
 
 CRIC-53 • Candidate ea51b2a on CRIC-52. Organizers can add a logo to a tournament and to each approved team, with the same editing as photos. A logo is shown whole first, on white. Logos appear on the tournament, in lists, search, matches, scorecards and the auction room, where franchises are the same teams. Initials return if a logo is missing or cannot load.
