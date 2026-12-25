@@ -444,6 +444,9 @@ export function createApp(pool: Pool, store: Store | null = bucketStore()) {
         if (!input.active) await db.query('DELETE FROM sessions WHERE user_id=$1', [id])
         await audit(db, user, input.active ? 'Account restored' : 'Account suspended', id)
       } else {
+        // Registrations hold this lock while they alert the current organizers.
+        if (input.role === 'organizer')
+          await db.query('SELECT 1 FROM tournaments WHERE event_id=$1 FOR UPDATE', [input.eventId])
         await manage(db, user, input.eventId)
         check(!input.grant || !target.suspended, 409, 'Account unavailable')
         const result = await db.query(

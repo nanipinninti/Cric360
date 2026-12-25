@@ -535,4 +535,5 @@ CREATE OR REPLACE TRIGGER guests_removed AFTER DELETE ON guests FOR EACH ROW
   WHEN (OLD.photo_id IS NOT NULL AND OLD.photo IS NULL) EXECUTE FUNCTION discard_photo();
 CREATE OR REPLACE TRIGGER logos_removed AFTER DELETE ON logos FOR EACH ROW
   WHEN (OLD.image IS NULL) EXECUTE FUNCTION discard_logo();
+CREATE INDEX IF NOT EXISTS outbox_notification ON email_outbox(notification_id);
 COMMIT;

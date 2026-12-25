@@ -131,7 +131,10 @@ export function Editor({
     const form = formRef.current;
     if (form) baseline.current = snapshot(form);
     guard.current = () => {
-      if (document.querySelector("main .cropFrame")) return true;
+      if (
+        document.querySelector("main :is(.cropFrame, .picture[data-opening])")
+      )
+        return true;
       if (!form) return false;
       const draft = snapshot(form);
       return (

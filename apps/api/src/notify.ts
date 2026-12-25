@@ -23,7 +23,7 @@ export async function notify(db: PoolClient, actor: string, note: Note, recipien
   await queueMail(db, sent.rows, note.key)
 }
 // Anyone signed in can ask for access and anyone at all can register, so these
-// alerts send each person at most one email an hour. The app still shows all.
+// alerts send each person at most one email of each kind an hour. The app still shows all.
 const publicAlerts = ['request:', 'entries:']
 // A newer message replaces one that has not left yet.
 async function queueMail(db: PoolClient, rows: { id: string }[], key: string) {
@@ -34,14 +34,23 @@ async function queueMail(db: PoolClient, rows: { id: string }[], key: string) {
     [ids],
   )
   const family = publicAlerts.find((start) => key.startsWith(start))
-  // An outbox row's next_at is never earlier than the moment it was handled.
+  // Two alerts at the same moment take turns, so both cannot pass the limit.
+  if (family)
+    await db.query(
+      `SELECT 1 FROM notification_settings WHERE email AND user_id IN (SELECT user_id FROM notifications WHERE id=ANY($1::uuid[]))
+       ORDER BY user_id FOR UPDATE`,
+      [ids],
+    )
+  // An email still waiting counts however old it is, unless its alert was read
+  // and it will never leave. For the others next_at is when it was last tried.
   await db.query(
     `INSERT INTO email_outbox(notification_id,title,body)
      SELECT n.id,n.title,n.body FROM notifications n JOIN notification_settings s ON s.user_id=n.user_id AND s.email
      WHERE n.id=ANY($1::uuid[]) AND NOT EXISTS(
        SELECT 1 FROM email_outbox o JOIN notifications m ON m.id=o.notification_id
-       WHERE m.user_id=n.user_id AND starts_with(m.key,$2) AND o.status IN ('pending','sent')
-         AND o.next_at>now()-interval '1 hour')`,
+       WHERE m.user_id=n.user_id AND starts_with(m.key,$2)
+         AND ((o.status='pending' AND m.read_at IS NULL)
+           OR (o.status IN ('sent','failed') AND o.next_at>now()-interval '1 hour')))`,
     [ids, family ?? null],
   )
 }
