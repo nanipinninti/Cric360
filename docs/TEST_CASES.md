@@ -1,0 +1,221 @@
+# Test cases
+
+Every automated case, by area. Server cases run with `pnpm test`. Browser cases run with `pnpm browser`.
+
+## Accounts, profiles and administration
+
+- Browser: Home, themes, responsive profile creation, private photo, session recovery and logout
+- Browser: Organizer review updates access and saves guests
+- Browser: Logout clears an open admin tab, including offline and account switch
+- Browser: Mobile preview navigation, keyboard return, scroll clearance and private settings
+- Browser: Guest photo consent resets after replacement, and removal requires confirmation
+- Browser: Production empty state cannot render local match previews
+- Browser: Appearance keyboard, system updates, dismissal, persistence and cross-tab sync
+- Browser: Slow save keeps focus and position, network recovery preserves draft and photo retry
+- Browser: Touch menu opens and closes without clipping at mobile widths
+- Browser: Admin role selection, cancellation and failed confirmation recovery
+- Browser: Compact sign-in keeps role guidance, keyboard focus and appearance controls usable
+- Browser: Failed sign-out from a dirty profile keeps the draft and exposes retry
+- Browser: Route focus skips the page outline and keeps keyboard focus on controls
+- Browser: Legacy bookmarks become clean paths and support refresh and traversal
+- Server: Anonymous, forged and logged-out sessions cannot change protected resources
+- Server: Public profile never leaks birth date or private media, replacement revokes previous URL
+- Server: Guest creation retries, scoped photo consent and wrong-event writes
+- Server: Concurrent approval creates one grant and audit entry, revocation takes effect immediately
+- Server: Rejected applicants retain the decision without receiving organizer access
+- Server: Non-demo login creates one account per verified Google subject and rotates sessions
+
+## Access rules and broken requests
+
+- Server: Every server action has an access rule, and nobody gets past theirs
+- Server: Broken requests are refused politely and never crash the server
+- Server: A match place can be cleared by its owner and stays clear
+- Server: A repeated auction invitation claim answers once and stops after removal
+- Server: Bids follow every price band and equal award points settle in a fixed order
+- Server: The email timer waits for settings, survives a failure and never overlaps
+
+## Scoring
+
+- Browser: Guest match survives offline restart and publishes one corrected score to an anonymous reader
+- Browser: Two tabs converge without a request loop and a conflicting offline ball remains pending
+- Browser: Creator revokes scorer access while online
+- Browser: Creator revokes scorer access with an offline draft
+- Browser: A lost response after commit leaves exactly one delivery on reload
+- Browser: Match controls and correction dialog fit both themes and restore keyboard focus
+- Browser: Reuse a private squad, select the XI, retire a batter and share a one-tip dismissal
+- Browser: A pending squad save cannot omit a team from creation
+- Browser: Player validation, composition and fast keyboard entry recover at a full squad
+- Browser: Reordering, renaming and undo preserve captain and bench, later squad edits leave past matches intact
+- Browser: Winning penalty rejects further runs in the editor and the recovered score persists
+- Browser: Catch on ball 5 shows the next batter as Not out even with zero balls faced
+- Browser: Catch on ball 6 shows the next batter as Did not bat even with zero balls faced
+- Browser: An older offline winning extra can be reviewed and re-entered without sending invalid changes
+- Browser: Both roster forms keep labelled actions reachable by keyboard and touch
+- Browser: Late saved squads leave the active player in place at 125% text
+- Browser: Pointer feedback keeps hover, open and destructive press distinct
+- Server: Match creation and scoring serialize simultaneous requests without losing correction history
+- Server: Anonymous readers, unrelated event scorers, rotating single-use codes and revocation
+- Server: Penalties, free hit across a wide, batting and bowling attribution
+- Server: Over transition and bowler constraints survive correction replay
+- Server: Chase closes on winning delivery and reopens on a historical score correction
+- Server: A correction must not transfer an opposing innings delivery to the first team's totals
+- Server: A winning penalty ends the chase before a dismissal can count
+- Server: Saved squads belong to their creator, while public matches freeze the chosen lineup
+- Server: A single completes the chase even when three runs are entered, without mutating history
+- Server: A winning boundary of 4 is distinct from completed runs
+- Server: A winning boundary of 6 is distinct from completed runs
+- Server: An overthrow boundary counts only when the chase is still live at the throw
+- Server: A chase with a no-ball penalty counts only the additional completed runs needed
+- Server: Lineup captain and opening powerplay must be within the selected lineup and match length
+- Server: One-tip catches are opt-in, credit the bowler and respect free hits
+- Server: Retirement retains the boundary and is reversed by correction without a phantom wicket
+- Server: Replay recalculates strike across overs and rejects illegal bowler or innings shifts
+- Server: A regulation tie starts a separate B then A super over with a two wicket ceiling
+- Server: A tied super over ends the match and cannot admit another delivery
+- Server: Corrections cannot orphan super-over deliveries or move the second super-over start
+- Server: Wide already wins before additional runs, including duplicate requests and corrections
+- Server: NoBall already wins before additional runs, including duplicate requests and corrections
+- Server: A penalty that only ties allows a winning six, but a correction cannot retroactively make the penalty win first
+- Server: A pre-fix match remains readable, retryable and correctable without rewriting history
+
+## Tournaments
+
+- Browser: An unverified player cannot create tournaments through the UI or API
+- Browser: The tournament directory searches, filters and opens an event
+- Browser: A mobile player retries a lost response without login, the organizer closes registration and manages the guest photo
+- Browser: Team applications become an M2 fixture and the public table follows a scorer correction
+- Browser: A reconnect and in-page refresh after closure preserve the unconfirmed entry for a single idempotent check
+- Browser: A mobile team draft survives entry changes, offline submission and simultaneous retry without publishing contact data
+- Server: Anonymous creation is denied and a verified creator's parallel retries create one event
+- Server: Lost entry responses survive closure, with contact uniqueness scoped to event and kind
+- Server: Opposite review decisions have one winner and create at most one event guest
+- Server: Another verified organizer cannot manage the event or access private guest media
+- Server: Fixtures isolate approved teams, serialize kickoff slots and replay points and net run rate
+- Server: Revocation removes fixture write access even for the tournament creator
+- Server: Aggregate NRR uses the full allocation for all-out teams and excludes knockouts and live innings
+- Server: Chase won without a legal delivery assigns points without inventing a run rate
+
+## Auctions
+
+- Browser: Auction invitation, two owners, lost reply, one sale and revoked offline access
+- Browser: A completed auction supplies confirmed batting order through scoring and public reload
+- Browser: Projector fits 2 franchises live and at close in both themes and 16:9 sizes
+- Browser: Projector fits 4 franchises live and at close in both themes and 16:9 sizes
+- Browser: Projector fits 8 franchises live and at close in both themes and 16:9 sizes
+- Browser: Projector fits 12 franchises live and at close in both themes and 16:9 sizes
+- Browser: Twelve-team recap with several purchases stays above the purses
+- Browser: No-sale recap reports retention spend without inventing a top purchase
+- Browser: Projector animates a bid only once and revalidates consent after interruption
+- Browser: A rival bid never rewrites a custom amount during typing
+- Server: Only managers configure approved entrants and photo consent is checked on every read
+- Server: Single-use codes reject expiry, cross-event reuse and concurrent redemption
+- Server: Stale manager actions cannot displace a replacement owner and original receipts are replayable
+- Server: A1 spectators, role spoofing and revoked operators cannot act or replay receipts
+- Server: A2 two owners bid 45 concurrently, read X response last true
+- Server: A2 two owners bid 45 concurrently, read X response last false
+- Server: A3 reject low, off-step and over-budget bids, allow spending the last point
+- Server: A4 lost bid and sale acknowledgements replay exactly once and reject changed arguments
+- Server: A5 bid races close, observe bid acknowledgement last true
+- Server: A5 bid races close, observe bid acknowledgement last false
+- Server: A6 an interrupted debit rolls back the lot, sale and receipt before retry on a fresh app
+- Server: A6 unsold charges nothing, permits re-auction, and finish locks the ledger
+- Server: Online enforces bid source and increment changes across skipped thresholds
+- Server: Physical enforces bid source and increment changes across skipped thresholds
+- Server: Physical concurrent full-purse bids persist once across fresh app and connection pools
+- Server: Online concurrent full-purse bids persist once across fresh app and connection pools
+- Server: Hybrid concurrent full-purse bids persist once across fresh app and connection pools
+- Server: Confirmed auction order survives scoring and duplicate submission without changing earlier fixture snapshots
+- Server: Finished auction requires an eligible lineup on each side and never substitutes registered players
+- Server: Only verified event managers or admins schedule auction lineups and see selection data
+- Server: A guest rename racing lineup confirmation requires review and cannot rewrite a retried snapshot
+
+## Statistics and awards
+
+- Browser: A scorer adds a shot direction and fielder without slowing a basic ball
+- Browser: A spectator reads the analysis with a mouse, keyboard and small screens
+- Browser: An owner overrides player of the match and a spectator cannot
+- Browser: A player shares a code, fills career figures and leaves a match
+- Browser: Tournament leaders and awards update, recover and stay read-only for spectators
+- Server: Player lines reconcile with the replayed innings, extras and credited dismissals
+- Server: A corrected chase changes every derived figure and keeps the run-out off the bowler
+- Server: Missing denominators have no rate and best figures prefer wickets, then fewer runs
+- Server: Super Over deliveries decide the match without entering player figures
+- Server: Same-name players on different teams and in different entries never merge
+- Server: Unrecorded shot directions and fielders are counted as missing, never filled in
+- Server: Fielders and shot directions are rejected when the delivery cannot have them
+- Server: Partnerships follow a retirement and a last batter standing alone
+- Server: A partnership counts the balls its batters faced
+- Server: Projection and required rate appear only while they mean something
+- Server: Award points use published weights and break ties without randomness
+- Server: Match award follows corrections, keeps an override and rejects outsiders
+- Server: A player code links one place before play, stays private and can be removed
+- Server: Tournament leaders, awards and overrides stay scoped to the event
+- Server: A signed-in player entry carries into its auction fixture's statistics
+
+## Following, updates, search and sharing
+
+- Browser: A fan follows a team, gets each update and reaches the match
+- Browser: Follow buttons survive slow answers and explain a failed load
+- Browser: Update choices save, recover and fit every screen
+- Browser: Home shows real matches, refreshes the score and survives a lost connection
+- Browser: Search finds a team and a public player but no private one
+- Browser: Share images download as readable squares for a final and its champion
+- Server: Follows are private, repeatable and limited to public targets
+- Server: One match gives each follower one message per subject, corrected in place
+- Server: A correction that reopens a match withdraws its result
+- Server: A withdrawn result reaches its audience and never stays stale elsewhere
+- Server: Everything up to the newest shown update can be marked read
+- Server: A rejected or repeated delivery sends nothing new
+- Server: Player followers lose updates when the profile becomes private
+- Server: The public feed lists fixtures only and personal matches stay personal
+- Server: Search finds public names and treats wildcards as text
+- Server: Followers hear about a signing once and the auction once
+- Server: Email needs a configured server and explicit consent
+- Server: Failed email is retried later, then stops without leaking the address
+- Server: A newer result replaces an email that has not left
+- Server: The mail adapter speaks to a real SMTP server
+
+## Home, navigation and design
+
+- Browser: A visitor can finish, undo and replay the home page chase
+- Browser: Home fits small and wide screens in both themes without motion
+- Browser: The introduction stays above the skyline hedge at any size
+- Browser: The ground fills the first screen and the headline stays modest
+- Browser: The ground moves gently, rests out of view and respects reduced motion
+- Browser: Slower devices keep the scene without motion or blur
+- Browser: A first screen shows before the app loads and files arrive compressed
+- Browser: Open tournaments show loading, failure, retry and empty states
+- Browser: The bar turns to glass on scroll and stays readable
+- Browser: Home keeps connection notices and failed actions in view
+- Browser: Signed-in navigation stays on one line and sign-out errors are visible
+- Browser: Studio exercises real controls without account writes
+- Browser: Studio mobile sheet, rapid preferences and reduced motion
+- Browser: Desktop tournament hover keeps titles legible and fixture presses keep rows stable
+- Browser: Primary actions settle on press and recover without motion when requested
+- Browser: Notification popover stays anchored and restores keyboard focus
+
+## Whole season from start to finish
+
+- Browser: A tournament runs from registration to champions with every figure agreeing
+- Browser: Screens offer nothing that is outside the first version
+- Browser: Saved deliveries sync after a silent network recovery
+
+## Every page, every role and failure paths
+
+- Browser: Google sign-in sends its answer once and explains a failure
+- Browser: Unknown pages, old links, refused events and the skip link lead somewhere useful
+- Browser: A player controls who sees their page and photo
+- Browser: Unusable photos are refused before upload and Escape clears a choice
+- Browser: Closing the tab warns about unsaved work, and an ended session returns to sign in
+- Browser: Organizers get clear fixture and link messages
+- Browser: Auction setup explains bad prices, then a retained player gets a share image
+- Browser: A floor-only room tells owners who bids, and a lost room hides old prices
+- Browser: Match setup keeps every entry through missing names, bad rules and lost connections
+- Browser: A wrong scorer code is explained and a correction can change the run type
+- Browser: Administration recovers from a failed load and long lists keep keyboard focus
+- Browser: Updates show their age and matches stay until removal is confirmed
+- Browser: Blocked storage does not stop a visitor or a scorer
+- Browser: Every page opens cleanly for guest
+- Browser: Every page opens cleanly for Player
+- Browser: Every page opens cleanly for Other
+- Browser: Every page opens cleanly for Super Admin

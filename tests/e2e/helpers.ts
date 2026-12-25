@@ -82,13 +82,16 @@ export const second = [
   { runs: 0 },
 ];
 export async function noOverflow(page: Page) {
-  expect(
-    await page.evaluate(
-      () =>
-        document.documentElement.scrollWidth -
-        document.documentElement.clientWidth,
-    ),
-  ).toBeLessThanOrEqual(0);
+  // Charts redraw a moment after the window changes size.
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          document.documentElement.scrollWidth -
+          document.documentElement.clientWidth,
+      ),
+    )
+    .toBeLessThanOrEqual(0);
 }
 export async function accessible(page: Page) {
   // Colours fade between themes. Measure them once they have settled.

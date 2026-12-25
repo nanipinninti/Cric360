@@ -529,11 +529,14 @@ test("route focus skips the page outline and keeps keyboard focus on controls", 
   page,
 }) => {
   await page.goto("/");
+  // Tab can only reach the page's controls once the page has loaded.
+  await expect(page.locator(".hm-total")).toBeVisible();
   await page.getByRole("link", { name: "Teams", exact: true }).press("Enter");
   const main = page.getByRole("main");
   await expect(main).toBeFocused();
   await expect(main).toHaveCSS("outline-style", "none");
   await expect(main).toHaveCSS("box-shadow", "none");
+  await expect(page.getByPlaceholder("Search teams")).toBeVisible();
   await page.keyboard.press("Tab");
   await expect(page.getByPlaceholder("Search teams")).toBeFocused();
   await expect(page.getByPlaceholder("Search teams")).not.toHaveCSS(
