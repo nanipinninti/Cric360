@@ -1,3 +1,13 @@
+# Navigation • Glass after scrolling
+
+CRIC-43 • Candidate 0300c7c on CRIC-42. At the top of every page the menu rests on the page without a pane. The glass fades in with the first scroll and leaves again at the top. The light glass is clearer than before, so page colors show through. The phone menu stays glass because content is always under it.
+
+Checks • Lint, build, 88 integration cases and 74 Chrome journeys passed. In Firefox 73 of 74 passed, with the same Chrome-only case as before. Phone menu labels keep 4.5:1 contrast over pure black and white. There was no independent review.
+
+Limits • Safari, physical devices and blur cost on older phones were not checked.
+
+Next • Founder review after the six earlier pull requests.
+
 # Home • Full ground and smaller type
 
 CRIC-42 • Candidate 11234cc on CRIC-41. The cricket ground now fills the whole first screen and runs behind the scoring panel. It grows on tall and wide screens. Large type is smaller across the app. The Home headline on a 1366 pixel laptop went from 96 to about 60 pixels.

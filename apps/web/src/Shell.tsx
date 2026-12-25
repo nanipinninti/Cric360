@@ -71,7 +71,7 @@ export function Navigation({
   const { inbox } = useEngage();
   const [top, atTop] = useState(true);
   useEffect(() => {
-    const read = () => atTop(scrollY < 24);
+    const read = () => atTop(scrollY < 8);
     read();
     addEventListener("scroll", read, { passive: true });
     return () => removeEventListener("scroll", read);
@@ -98,10 +98,7 @@ export function Navigation({
   );
   return (
     <>
-      <header
-        className="mast"
-        data-clear={(route === "home" && top) || undefined}
-      >
+      <header className="mast" data-top={top || undefined}>
         <div className="bar">
           <a href="/" aria-label="Cric360">
             <Brand />

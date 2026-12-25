@@ -178,42 +178,35 @@ test("open tournaments show loading, failure, retry and empty states", async ({
   ).toBeVisible();
 });
 
-test("the bars are glass, clearest over the home sky, and stay readable", async ({
+test("the bar turns to glass on scroll and stays readable", async ({
   page,
 }) => {
   const glass = (bar: string) =>
     page.locator(bar).evaluate((el) => {
       const style = getComputedStyle(el, "::before");
-      return [style.backgroundColor, style.backdropFilter.includes("blur")];
+      return [
+        style.opacity,
+        style.backdropFilter.includes("blur"),
+        parseFloat(style.backgroundColor.split(",")[3]) < 0.8,
+      ];
     });
-  for (const [scheme, tint, sky] of [
-    ["light", "rgba(255, 255, 255, 0.72", "rgba(255, 255, 255, 0.4)"],
-    ["dark", "rgba(10, 27, 51, 0.74", "rgba(10, 27, 51, 0.45"],
-  ] as const) {
-    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+  const top = () => glass("header.mast");
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
     for (const width of [390, 1280]) {
-      await page.setViewportSize({ width, height: 800 });
-      await page.goto("/");
-      await expect(page.locator(".hm-scene")).toBeVisible();
-      const top = async () => JSON.stringify(await glass("header.mast"));
-      await expect.poll(top).toContain(sky);
-      expect(
-        await page
-          .locator(".hm-scene")
-          .evaluate((el) => Math.round(el.getBoundingClientRect().top)),
-      ).toBe(0);
-      await page.evaluate(() => scrollTo(0, 400));
-      await expect.poll(top).toContain(tint);
-      await page.evaluate(() => scrollTo(0, 0));
-      await expect.poll(top).toContain(sky);
-      await page.goto("/matches");
-      await expect.poll(top).toContain(tint);
-      expect((await glass("header.mast"))[1]).toBe(true);
-      if (width === 390) {
-        const [color, blurred] = await glass(".bottom");
-        expect(color).toContain(tint);
-        expect(blurred).toBe(true);
+      await page.setViewportSize({ width, height: 500 });
+      for (const path of ["/", "/matches"]) {
+        await page.goto(path);
+        await expect(page.locator("main h1").first()).toBeVisible();
+        await expect.poll(top).toEqual(["0", true, true]);
+        await page.evaluate(() => scrollTo(0, 60));
+        await expect.poll(top).toEqual(["1", true, true]);
+        await page.evaluate(() => scrollTo(0, 0));
+        await expect.poll(top).toEqual(["0", true, true]);
       }
+      // The phone menu always has content under it, so it is always glass.
+      if (width === 390)
+        expect(await glass(".bottom")).toEqual(["1", true, true]);
     }
   }
   // Even over pure black or white, the tint keeps labels at 4.5:1 or better.
