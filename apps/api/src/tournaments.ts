@@ -39,6 +39,8 @@ const submission = z.strictObject({
   name: label(50),
   email: z.string().trim().max(254).email().toLowerCase(),
   players: z.array(label(50)).max(15),
+  // Asks to count this entry's matches in the signed-in player's statistics.
+  link: z.boolean().optional(),
 })
 const side = z.array(uuid).min(2).max(15)
 const names = z.array(z.string().min(1).max(50)).min(2).max(15)
@@ -240,7 +242,7 @@ export function registerTournaments(api: Router, services: Services) {
     route(async (ctx) => {
       const { db, req } = ctx
       const key = uuid.parse(req.get('Idempotency-Key'))
-      const data = submission.parse(req.body)
+      const { link, ...data } = submission.parse(req.body)
       const { players, kind, name, email } = data
       check(
         kind === 'player'
@@ -249,23 +251,37 @@ export function registerTournaments(api: Router, services: Services) {
         400,
         'Individuals do not need a roster. Enter 2–15 unique display names for a team.',
       )
+      if (link) {
+        check(ctx.user, 401, 'Sign in to add this tournament to your statistics.')
+        check(kind === 'player', 400, 'Only a player entry can use your account.')
+        check(
+          (await db.query('SELECT 1 FROM profiles WHERE user_id=$1', [ctx.user.id])).rowCount,
+          409,
+          'Save your profile first.',
+        )
+      }
+      const account = link ? ctx.user!.id : null
       const event = await lock(ctx, false)
       const previous = (
         await db.query(
-          'SELECT id,kind,name,email,players FROM tournament_entries WHERE event_id=$1 AND request_key=$2',
+          'SELECT id,kind,name,email,players,user_id FROM tournament_entries WHERE event_id=$1 AND request_key=$2',
           [event.id, key],
         )
       ).rows[0]
       if (previous) {
-        const { id, ...original } = previous
-        check(isDeepStrictEqual(data, original), 409, 'Request key already used')
+        const { id, user_id, ...original } = previous
+        check(
+          user_id === account && isDeepStrictEqual(data, original),
+          409,
+          'Request key already used',
+        )
         return { id }
       }
       check(event.open, 409, 'Registration is closed.')
       const result = await db.query(
-        `INSERT INTO tournament_entries(event_id,request_key,kind,name,email,players)
-       VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING RETURNING id`,
-        [event.id, key, kind, name, email, JSON.stringify(players)],
+        `INSERT INTO tournament_entries(event_id,request_key,kind,name,email,players,user_id)
+       VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING RETURNING id`,
+        [event.id, key, kind, name, email, JSON.stringify(players), account],
       )
       check(result.rowCount, 409, 'An entry already exists. Contact the organizer for changes.')
       return result.rows[0]
@@ -407,6 +423,15 @@ export function registerTournaments(api: Router, services: Services) {
         'INSERT INTO tournament_fixtures(quick_id,event_id,request_key,home,away,starts_at,stage,knockout,lineups) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)',
         [id, event.id, key, home, away, startsAt, stage, knockout, lineups ?? null],
       )
+      if (lineups)
+        await db.query(
+          `INSERT INTO match_players(match_id,side,slot,user_id)
+         SELECT $1,p.side,p.slot-1,e.user_id
+         FROM (SELECT 0 AS side,h.id,h.slot FROM unnest($3::uuid[]) WITH ORDINALITY h(id,slot)
+           UNION ALL SELECT 1,a.id,a.slot FROM unnest($4::uuid[]) WITH ORDINALITY a(id,slot)) p
+         JOIN tournament_entries e ON e.id=p.id AND e.event_id=$2 AND e.user_id IS NOT NULL`,
+          [id, event.id, lineups.home, lineups.away],
+        )
       await audit(db, user, 'Tournament fixture scheduled', id, { eventId: event.id })
       return { id }
     }),

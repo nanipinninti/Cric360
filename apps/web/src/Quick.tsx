@@ -8,6 +8,7 @@ import {
   Link2,
   KeyRound,
   RefreshCw,
+  UserRoundCheck,
 } from "lucide-react";
 import {
   readScore,
@@ -26,6 +27,7 @@ import {
   Skeleton,
 } from "./ui";
 import { MatchView, SetupView } from "./QuickView";
+import { LinkPlayers, MatchAwardCard, useMatchPlayers } from "./Stats";
 import { useQuickSync } from "./quickSync";
 import "./quickPage.css";
 
@@ -255,6 +257,7 @@ export function QuickMatch({
     [copy, copied] = useState(false);
   const [pressed, press] = useState(false);
   const link = location.origin + "/card/" + id;
+  const [players, setPlayers] = useMatchPlayers(id, offline);
   useEffect(() => {
     if (copy) {
       const t = setTimeout(() => copied(false), 2200);
@@ -348,6 +351,16 @@ export function QuickMatch({
             {copy ? <Check size={16} /> : <Link2 size={16} />}
             <span>{copy ? "Copied" : "Copy link"}</span>
           </button>
+          {!card &&
+            !offline &&
+            session?.user &&
+            (match.owner || session.user.admin) &&
+            (match.changes.length === 0 || players.length > 0) && (
+              <button type="button" onClick={() => open("players")}>
+                <UserRoundCheck size={16} />
+                Link players
+              </button>
+            )}
           {card && match.canScore && session?.user ? (
             <a href={"/quick/" + id}>
               {computed.result ? "Correct score" : "Score match"}
@@ -418,7 +431,36 @@ export function QuickMatch({
         match={match}
         score={computed}
         record={editable ? record : undefined}
+        profiles={
+          new Map(
+            players.flatMap((p) =>
+              p.playerId ? [[p.side + ":" + p.slot, p.playerId] as const] : [],
+            ),
+          )
+        }
+        award={
+          !offline &&
+          !pending &&
+          !conflict && (
+            <MatchAwardCard
+              match={match}
+              finished={!!computed.result}
+              csrf={session?.csrf ?? ""}
+            />
+          )
+        }
       />
+      {dialog === "players" && session && (
+        <LinkPlayers
+          id={id}
+          setup={match.setup}
+          started={match.changes.length > 0}
+          list={players}
+          update={setPlayers}
+          csrf={session.csrf}
+          close={() => open("")}
+        />
+      )}
       {dialog === "discard" && (
         <Dialog title="Discard pending deliveries?" onClose={() => open("")}>
           <p>Your unsynced changes will be removed from this device.</p>

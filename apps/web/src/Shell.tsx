@@ -2,6 +2,7 @@ import { routePath } from "./routes";
 import { useEffect, useState } from "react";
 import {
   ArrowRight,
+  ChartNoAxesColumn,
   CirclePlus,
   CalendarDays,
   Home,
@@ -295,6 +296,12 @@ export function Preferences({
             title="Profile privacy"
             detail={me.profile?.visible ? "Public · Limited fields" : "Private"}
             to="privacy"
+          />
+          <LinkRow
+            icon={ChartNoAxesColumn}
+            title="My statistics"
+            detail="Career figures and player code"
+            to={"player/" + user.id}
           />
           <LinkRow
             icon={ShieldCheck}

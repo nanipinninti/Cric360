@@ -7,6 +7,7 @@ import multer from 'multer'
 import sharp from 'sharp'
 import { z } from 'zod'
 import { registerAuctions } from './auctions.js'
+import { registerStats } from './stats.js'
 import { registerQuick } from './quick.js'
 import { registerTournaments } from './tournaments.js'
 
@@ -192,6 +193,7 @@ export function createApp(pool: Pool) {
   registerQuick(api, { route, auth, check, audit, digest })
   registerAuctions(api, { route, auth, audit, check })
   registerTournaments(api, { route, auth, audit, check })
+  registerStats(api, { route, auth, audit, check })
   api.get(
     '/session',
     route(async ({ req, res, user }) => {

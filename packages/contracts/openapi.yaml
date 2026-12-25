@@ -1290,6 +1290,8 @@ paths:
                     minLength: 1
                     maxLength: 50
                   maxItems: 15
+                link:
+                  type: boolean
               required:
                 - kind
                 - name
@@ -1621,6 +1623,397 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/AuctionCommand"
+  /quick/{id}/award:
+    get:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MatchAward"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+    post:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MatchAward"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                version:
+                  type: integer
+                  minimum: 0
+                player:
+                  anyOf:
+                    - type: object
+                      properties:
+                        side:
+                          type: integer
+                          enum:
+                            - 0
+                            - 1
+                        slot:
+                          type: integer
+                          minimum: 0
+                          maximum: 14
+                      required:
+                        - side
+                        - slot
+                      additionalProperties: false
+                    - type: "null"
+              required:
+                - version
+                - player
+              additionalProperties: false
+  /quick/{id}/players:
+    get:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MatchPlayer"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+    post:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MatchPlayer"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                side:
+                  type: integer
+                  enum:
+                    - 0
+                    - 1
+                slot:
+                  type: integer
+                  minimum: 0
+                  maximum: 14
+                code:
+                  anyOf:
+                    - type: string
+                    - type: "null"
+              required:
+                - side
+                - slot
+                - code
+              additionalProperties: false
+  /me/matches/{id}:
+    delete:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                required:
+                  - ok
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+  /me/code:
+    post:
+      parameters:
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: string
+                required:
+                  - code
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                replace:
+                  type: boolean
+              required:
+                - replace
+              additionalProperties: false
+  /players/{id}/career:
+    get:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: event
+          schema:
+            anyOf:
+              - type: string
+                format: uuid
+              - type: string
+                enum:
+                  - quick
+        - in: query
+          name: season
+          schema:
+            type: integer
+            minimum: 2000
+            maximum: 2100
+        - in: query
+          name: overs
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Career"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+  /tournaments/{id}/stats:
+    get:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TournamentStats"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+  /tournaments/{id}/awards:
+    post:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TournamentStats"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                kind:
+                  type: string
+                  enum:
+                    - player
+                    - batting
+                    - bowling
+                    - fielding
+                    - allRound
+                version:
+                  type: integer
+                  minimum: 0
+                player:
+                  anyOf:
+                    - type: string
+                    - type: "null"
+              required:
+                - kind
+                - version
+                - player
+              additionalProperties: false
 components:
   schemas:
     QuickTeam:
@@ -1736,6 +2129,21 @@ components:
           enum:
             - completed
             - overthrow
+        fielder:
+          type: integer
+          minimum: 0
+          maximum: 14
+        shot:
+          type: string
+          enum:
+            - fineLeg
+            - squareLeg
+            - midwicket
+            - longOn
+            - longOff
+            - cover
+            - point
+            - third
       required:
         - runs
         - extra
@@ -2742,3 +3150,389 @@ components:
       required:
         - version
       additionalProperties: false
+    StatLine:
+      type: object
+      properties:
+        matches:
+          type: integer
+          minimum: 0
+        innings:
+          type: integer
+          minimum: 0
+        notOuts:
+          type: integer
+          minimum: 0
+        runs:
+          type: integer
+          minimum: 0
+        balls:
+          type: integer
+          minimum: 0
+        fours:
+          type: integer
+          minimum: 0
+        sixes:
+          type: integer
+          minimum: 0
+        fifties:
+          type: integer
+          minimum: 0
+        hundreds:
+          type: integer
+          minimum: 0
+        highest:
+          type: integer
+          minimum: 0
+        spells:
+          type: integer
+          minimum: 0
+        legal:
+          type: integer
+          minimum: 0
+        conceded:
+          type: integer
+          minimum: 0
+        wickets:
+          type: integer
+          minimum: 0
+        threes:
+          type: integer
+          minimum: 0
+        fives:
+          type: integer
+          minimum: 0
+        catches:
+          type: integer
+          minimum: 0
+        runOuts:
+          type: integer
+          minimum: 0
+        stumpings:
+          type: integer
+          minimum: 0
+        highestNotOut:
+          type: boolean
+        best:
+          anyOf:
+            - type: object
+              properties:
+                wickets:
+                  type: integer
+                  minimum: 0
+                runs:
+                  type: integer
+                  minimum: 0
+              required:
+                - wickets
+                - runs
+            - type: "null"
+      required:
+        - matches
+        - innings
+        - notOuts
+        - runs
+        - balls
+        - fours
+        - sixes
+        - fifties
+        - hundreds
+        - highest
+        - spells
+        - legal
+        - conceded
+        - wickets
+        - threes
+        - fives
+        - catches
+        - runOuts
+        - stumpings
+        - highestNotOut
+        - best
+    MatchAward:
+      type: object
+      properties:
+        rules:
+          type: integer
+          minimum: 0
+        version:
+          type: integer
+          minimum: 0
+        finished:
+          type: boolean
+        manager:
+          type: boolean
+        recommended:
+          anyOf:
+            - type: object
+              properties:
+                side:
+                  type: integer
+                  enum:
+                    - 0
+                    - 1
+                slot:
+                  type: integer
+                  minimum: 0
+                  maximum: 14
+                points:
+                  type: integer
+                  minimum: 0
+              required:
+                - side
+                - slot
+                - points
+            - type: "null"
+        chosen:
+          anyOf:
+            - type: object
+              properties:
+                side:
+                  type: integer
+                  enum:
+                    - 0
+                    - 1
+                slot:
+                  type: integer
+                  minimum: 0
+                  maximum: 14
+              required:
+                - side
+                - slot
+            - type: "null"
+      required:
+        - rules
+        - version
+        - finished
+        - manager
+        - recommended
+        - chosen
+    MatchPlayer:
+      type: object
+      properties:
+        side:
+          type: integer
+          enum:
+            - 0
+            - 1
+        slot:
+          type: integer
+          minimum: 0
+          maximum: 14
+        playerId:
+          anyOf:
+            - type: string
+              format: uuid
+            - type: "null"
+        me:
+          type: boolean
+      required:
+        - side
+        - slot
+        - playerId
+        - me
+    Career:
+      type: object
+      properties:
+        own:
+          type: boolean
+        line:
+          $ref: "#/components/schemas/StatLine"
+        matches:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              event:
+                anyOf:
+                  - type: string
+                    format: uuid
+                  - type: "null"
+              tournament:
+                anyOf:
+                  - type: string
+                  - type: "null"
+              season:
+                type: integer
+                minimum: 0
+              overs:
+                type: integer
+                minimum: 1
+                maximum: 50
+              played:
+                type: string
+              team:
+                type: string
+              opponent:
+                type: string
+              result:
+                type: string
+              line:
+                $ref: "#/components/schemas/StatLine"
+            required:
+              - id
+              - event
+              - tournament
+              - season
+              - overs
+              - played
+              - team
+              - opponent
+              - result
+              - line
+        events:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+            required:
+              - id
+              - name
+        quick:
+          type: boolean
+        seasons:
+          type: array
+          items:
+            type: integer
+            minimum: 0
+        overs:
+          type: array
+          items:
+            type: integer
+            minimum: 0
+      required:
+        - own
+        - line
+        - matches
+        - events
+        - quick
+        - seasons
+        - overs
+    TournamentStats:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        manager:
+          type: boolean
+        finished:
+          type: boolean
+        rules:
+          type: integer
+          minimum: 0
+        uncredited:
+          type: integer
+          minimum: 0
+        players:
+          type: array
+          items:
+            type: object
+            properties:
+              key:
+                type: string
+              name:
+                type: string
+              teamId:
+                anyOf:
+                  - type: string
+                    format: uuid
+                  - type: "null"
+              team:
+                type: string
+              line:
+                $ref: "#/components/schemas/StatLine"
+            required:
+              - key
+              - name
+              - teamId
+              - team
+              - line
+        awards:
+          type: array
+          items:
+            type: object
+            properties:
+              kind:
+                type: string
+                enum:
+                  - player
+                  - batting
+                  - bowling
+                  - fielding
+                  - allRound
+              version:
+                type: integer
+                minimum: 0
+              chosen:
+                anyOf:
+                  - type: string
+                  - type: "null"
+              recommended:
+                anyOf:
+                  - type: object
+                    properties:
+                      key:
+                        type: string
+                      points:
+                        type: integer
+                        minimum: 0
+                    required:
+                      - key
+                      - points
+                  - type: "null"
+            required:
+              - kind
+              - version
+              - chosen
+              - recommended
+        matches:
+          type: array
+          items:
+            type: object
+            properties:
+              quickId:
+                type: string
+                format: uuid
+              stage:
+                type: string
+              startsAt:
+                type: string
+              teams:
+                type: array
+                items:
+                  type: string
+                minItems: 2
+                maxItems: 2
+              player:
+                anyOf:
+                  - type: string
+                  - type: "null"
+              chosen:
+                type: boolean
+            required:
+              - quickId
+              - stage
+              - startsAt
+              - teams
+              - player
+              - chosen
+      required:
+        - id
+        - name
+        - manager
+        - finished
+        - rules
+        - uncredited
+        - players
+        - awards
+        - matches

@@ -11,7 +11,7 @@ import "./home.css";
 // A self-contained chase for visitors to play. Nothing here is saved.
 type Hit = 0 | 1 | 2 | 3 | 4 | 6 | "W";
 type Batter = { name: string; runs: number; balls: number };
-type Chase = {
+export type Chase = {
   runs: number;
   wickets: number;
   balls: number;
@@ -83,7 +83,7 @@ export function Hero({
   away: { name: string; badge: ReactNode };
   title: string;
   children: ReactNode;
-  scorecard?: () => void;
+  scorecard?: (chase: Chase) => void;
 }) {
   const [past, record] = useState<Chase[]>([start]);
   const [shot, fire] = useState<Shot>();
@@ -187,7 +187,11 @@ export function Hero({
                 <p>Tap what happens next ball.</p>
               )}
               {scorecard && (
-                <button type="button" className="hm-card" onClick={scorecard}>
+                <button
+                  type="button"
+                  className="hm-card"
+                  onClick={() => scorecard(s)}
+                >
                   Scorecard <ChevronRight size={15} />
                 </button>
               )}
@@ -230,13 +234,25 @@ export function Hero({
 const formats: Record<string, string> = { "round-robin": "round robin" };
 export function OpenEvents() {
   const [items, set] = useState<Summary[]>();
+  const [canCreate, allow] = useState(false);
   const [failed, fail] = useState(false);
   const [attempt, retry] = useState(0);
   useEffect(() => {
     let current = true;
     fail(false);
-    api<{ items: Summary[] }>("/tournaments")
-      .then((r) => current && set(r.items.filter((t) => t.open)))
+    api<{ canCreate: boolean; items: Summary[] }>(
+      "/tournaments",
+      "GET",
+      undefined,
+      "",
+      undefined,
+      AbortSignal.timeout(12000),
+    )
+      .then((r) => {
+        if (!current) return;
+        allow(r.canCreate);
+        set(r.items.filter((t) => t.open));
+      })
       .catch(() => current && fail(true));
     return () => {
       current = false;
@@ -263,8 +279,11 @@ export function OpenEvents() {
             Try again
           </button>
         ) : empty ? (
-          <a className="btn secondary" href="/organizer">
-            Request organizer access
+          <a
+            className="btn secondary"
+            href={canCreate ? "/tournaments" : "/organizer"}
+          >
+            {canCreate ? "Create a tournament" : "Request organizer access"}
           </a>
         ) : (
           <a className="btn secondary" href="/tournaments">

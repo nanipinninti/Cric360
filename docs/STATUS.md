@@ -1,3 +1,13 @@
+# M5 • Statistics, analysis and awards
+
+CRIC-37 • Candidate e02f81c on 27d798c from b71109f. Finished and live scorecards have an Analysis view with score by over, runs per over, partnerships, shot directions, projection and required rate. Scorers can add a fielder and a shot direction, and a basic ball still takes one tap. Tournaments have leaders and awards. Each finished match recommends a player of the match, and the owner or organizer can choose another. A signed-in player can share a player code, so matches linked before the first ball count in their career figures with competition, season and format filters. Everything is replayed from accepted deliveries, so a correction changes the figures without a separate update.
+
+Checks • Lint, contracts, build, 74 integration cases and 59 Chrome journeys passed. The version 6 to 7 upgrade, a repeat run, rollback and reapplication kept existing rows in a disposable database. Independent QA compared 6,000 generated matches with separate sums over the replayed deliveries and found no difference, then checked four by hand. The sums share the product's replay. QA found no authorization or privacy defect and reported fourteen issues. Thirteen were fixed and checked by CTO-01 without a second independent review. The fourteenth is the season rule below.
+
+Limits • Matches played before this change have no fielder or shot data and nothing is guessed for them. Accounts cannot be linked after the first ball and existing guests are not merged. A season is the calendar year in UTC, so a match just after midnight on 1 January in India files under the previous season. Individual deliveries in the charts have no keyboard equivalent. The over table covers over totals. Long 50-over matches, physical devices, screen readers and other browser engines remain unverified.
+
+Next • Founder review and merge. Engagement continues on a stacked branch.
+
 # Home redesign
 
 CRIC-36 • Local candidate cdb4951 from 64b1065. Home opens on a drawn neighbourhood ground, afternoon in the light theme and floodlit in the dark theme. Visitors can play a 21 from 12 chase with undo and replay. It runs in the page and saves nothing. Below it are labelled demo matches and standings, open tournaments from the API with loading, failure and empty states, and an auction section. API, access, bidding and match scoring are unchanged. Navigation is clear over the Home sky, then navy after scrolling and on other pages. Dialogs, menus, notifications, tooltips and toasts share one scoreboard style. CRIC-35 merged in PR 12. Run `pnpm demo`.

@@ -90,7 +90,20 @@ const schemas = {
       ),
       bowler: bounded(0, 14),
     },
-    { kind: choice("completed", "overthrow") },
+    {
+      kind: choice("completed", "overthrow"),
+      fielder: bounded(0, 14),
+      shot: choice(
+        "fineLeg",
+        "squareLeg",
+        "midwicket",
+        "longOn",
+        "longOff",
+        "cover",
+        "point",
+        "third",
+      ),
+    },
   ),
   QuickChange: exact({ id, index: nonnegative, ball: ref("QuickBall") }),
   QuickMatch: obj({
@@ -269,6 +282,7 @@ const submission = {
   email: { ...str, format: "email", maxLength: 254 },
   players: { ...list(displayName), maxItems: 15 },
 };
+const account = { link: bool };
 const schedule = {
   home: id,
   away: id,
@@ -311,7 +325,7 @@ route(
 );
 route("post", competition, obj({ id }), exact(settings));
 route("get", cup, ref("TournamentDetail"));
-route("post", cup + "/entries", obj({ id }), exact(submission));
+route("post", cup + "/entries", obj({ id }), exact(submission, account));
 route(
   "post",
   cup + "/entries/{entryId}/review",
@@ -415,6 +429,124 @@ schemas.AuctionCommand = {
 schemas.AuctionReceipt = exact(versioned, { code: str });
 route("get", auctionPath, ref("AuctionRoom"));
 route("post", auctionPath, ref("AuctionReceipt"), ref("AuctionCommand"));
+const sideIndex = { type: "integer", enum: [0, 1] };
+const place = { side: sideIndex, slot: bounded(0, 14) };
+const awardKind = choice(
+  "player",
+  "batting",
+  "bowling",
+  "fielding",
+  "allRound",
+);
+schemas.StatLine = obj({
+  ...Object.fromEntries(
+    "matches innings notOuts runs balls fours sixes fifties hundreds highest spells legal conceded wickets threes fives catches runOuts stumpings"
+      .split(" ")
+      .map((key) => [key, nonnegative]),
+  ),
+  highestNotOut: bool,
+  best: nullable(obj({ wickets: nonnegative, runs: nonnegative })),
+});
+schemas.MatchAward = obj({
+  rules: nonnegative,
+  version: nonnegative,
+  finished: bool,
+  manager: bool,
+  recommended: nullable(obj({ ...place, points: nonnegative })),
+  chosen: nullable(obj(place)),
+});
+schemas.MatchPlayer = obj({ ...place, playerId: nullable(id), me: bool });
+schemas.Career = obj({
+  own: bool,
+  line: ref("StatLine"),
+  matches: list(
+    obj({
+      id,
+      event: nullable(id),
+      tournament: nullable(str),
+      season: nonnegative,
+      overs: bounded(1, 50),
+      played: str,
+      team: str,
+      opponent: str,
+      result: str,
+      line: ref("StatLine"),
+    }),
+  ),
+  events: list(obj({ id, name: str })),
+  quick: bool,
+  seasons: list(nonnegative),
+  overs: list(nonnegative),
+});
+schemas.TournamentStats = obj({
+  id,
+  name: str,
+  manager: bool,
+  finished: bool,
+  rules: nonnegative,
+  uncredited: nonnegative,
+  players: list(
+    obj({
+      key: str,
+      name: str,
+      teamId: nullable(id),
+      team: str,
+      line: ref("StatLine"),
+    }),
+  ),
+  awards: list(
+    obj({
+      kind: awardKind,
+      version: nonnegative,
+      chosen: nullable(str),
+      recommended: nullable(obj({ key: str, points: nonnegative })),
+    }),
+  ),
+  matches: list(
+    obj({
+      quickId: id,
+      stage: str,
+      startsAt: str,
+      teams: { ...list(str), minItems: 2, maxItems: 2 },
+      player: nullable(str),
+      chosen: bool,
+    }),
+  ),
+});
+route("get", quick + "/award", ref("MatchAward"));
+route(
+  "post",
+  quick + "/award",
+  ref("MatchAward"),
+  exact({ version: nonnegative, player: nullable(exact(place)) }),
+);
+route("get", quick + "/players", list(ref("MatchPlayer")));
+route(
+  "post",
+  quick + "/players",
+  list(ref("MatchPlayer")),
+  exact({ ...place, code: nullable(str) }),
+);
+route("delete", "/me/matches/{id}");
+route("post", "/me/code", obj({ code: str }), exact({ replace: bool }));
+route("get", "/players/{id}/career", ref("Career"));
+for (const [name, schema] of [
+  ["event", { anyOf: [id, choice("quick")] }],
+  ["season", bounded(2000, 2100)],
+  ["overs", bounded(1, 50)],
+])
+  paths["/players/{id}/career"].get.parameters.push({
+    in: "query",
+    name,
+    schema,
+  });
+route("get", cup + "/stats", ref("TournamentStats"));
+route(
+  "post",
+  cup + "/awards",
+  ref("TournamentStats"),
+  exact({ kind: awardKind, version: nonnegative, player: nullable(str) }),
+);
 const spec = {
   openapi: "3.1.0",
   info: { title: "Cric360 local API", version: "1.0.0" },

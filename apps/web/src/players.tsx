@@ -10,6 +10,7 @@ import {
   Switch,
   Loading,
 } from "./ui";
+import { Career } from "./Stats";
 import "./player-interactions.css";
 import { useLayoutEffect, useEffect, useState, useRef, useId } from "react";
 import {
@@ -25,11 +26,14 @@ import {
 } from "lucide-react";
 import {
   api,
+  ApiError,
   type Guest,
+  type Me,
   type Mutate,
   type Photo,
   type Profile,
   type PublicProfile,
+  type Session,
   type Tournament,
 } from "./model";
 
@@ -610,45 +614,84 @@ export function Editor({
     </>
   );
 }
-export function PublicPlayer({ id }: { id: string }) {
-  const [player, setPlayer] = useState<PublicProfile>();
-  const [failed, setFailed] = useState(false);
+export function PublicPlayer({
+  id,
+  session,
+  me,
+}: {
+  id: string;
+  session: Session;
+  me?: Me;
+}) {
+  const own = session.user?.id === id;
+  const [found, setPlayer] = useState<PublicProfile>();
+  // A private profile stays readable to its owner.
+  const player = found ?? (own ? me?.profile : undefined);
+  const [failed, setFailed] = useState<"" | "missing" | "offline">("");
+  const [attempt, retry] = useState(0);
   useEffect(() => {
     let current = true;
+    setFailed("");
     api<PublicProfile>("/players/" + encodeURIComponent(id))
       .then((p) => {
         if (current) setPlayer(p);
       })
-      .catch(() => {
-        if (current) setFailed(true);
+      .catch((err) => {
+        if (current)
+          setFailed(
+            err instanceof ApiError && err.status < 500 ? "missing" : "offline",
+          );
       });
     return () => {
       current = false;
     };
-  }, [id]);
+  }, [id, attempt]);
   if (!player)
     return (
       <p>
-        {failed ? "This profile is private or unavailable." : "Loading player…"}
+        {own && me && !me.profile ? (
+          <>
+            Create your player profile to collect statistics.{" "}
+            <Action to="profile">Create profile</Action>
+          </>
+        ) : failed === "offline" ? (
+          <>
+            This profile could not load. Check your connection.{" "}
+            <button
+              type="button"
+              className="text"
+              onClick={() => retry(attempt + 1)}
+            >
+              Retry
+            </button>
+          </>
+        ) : failed && !(own && !me) ? (
+          "This profile is private or unavailable."
+        ) : (
+          "Loading player…"
+        )}
       </p>
     );
   return (
-    <section className="playerHero">
-      <Avatar photo={player} />
-      <h1>{player.name}</h1>
-      <p>
-        {[
-          player.nickname,
-          player.location,
-          player.playingRole,
-          player.jersey && "#" + player.jersey,
-          player.batting,
-          player.bowling,
-        ]
-          .filter(Boolean)
-          .join(" · ")}
-      </p>
-    </section>
+    <>
+      <section className="playerHero">
+        <Avatar photo={player} />
+        <h1>{player.name}</h1>
+        <p>
+          {[
+            player.nickname,
+            player.location,
+            player.playingRole,
+            player.jersey && "#" + player.jersey,
+            player.batting,
+            player.bowling,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      </section>
+      <Career id={id} session={session} />
+    </>
   );
 }
 export function Guests({

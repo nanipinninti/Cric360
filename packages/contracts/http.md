@@ -43,3 +43,14 @@ POST requires an active session, CSRF header and fresh UUIDv4 `Idempotency-Key`.
 - Managers issue or revoke a team or auctioneer invitation using `expectedVersion`. A null team selects auctioneer. Only issuance returns a single-use code, redeemable for 24 hours. Claim requires a signed-in account. Revocation invalidates the grant. An account can hold one active assignment per event.
 - Presentation, retention, bidding, closure and finish require `version`. Bids identify the displayed player, team, exact amount and whether recorded on the floor. Physical mode takes floor calls, online mode takes owner bids and hybrid takes both. The conductor controls lots. Super Admin intervention is audited.
 - The local implementation orders commands by database lock acquisition. Close awards the leading bid or records unsold. Unsold players may return before finish. Sold and retained players consume one squad slot and debit the purse once. No minimum balance is reserved. These are provisional local rules pending product review.
+
+## Statistics and awards
+
+All figures are replayed from accepted deliveries on read. See [the shared calculations](src/stats.ts). A rate without a denominator is null.
+
+- A ball can carry an optional `fielder` for caught, run-out and stumped dismissals and an optional `shot` direction. Omit both when unknown. Older deliveries stay valid.
+- GET `/quick/{id}/award` returns the recommendation, the current choice and its version. The match owner, an event organizer or an administrator can POST `version` and a `player` place, or null to return to the recommendation. A stale version returns 409. Read the award again before asking for a new decision.
+- GET `/quick/{id}/players` lists linked places. An account ID appears only while that profile is public. A match manager can POST `side`, `slot` and a player `code` before the first ball, or a null code to unlink at any time. An account holds one place per match.
+- POST `/me/code` returns the caller's player code. Set `replace` to issue another and stop the old one. DELETE `/me/matches/{id}` removes a match from the caller's own statistics. It cannot be linked again after play starts.
+- GET `/players/{id}/career` accepts `event`, `season` and `overs`. A private profile returns 404 to everyone except its owner.
+- GET `/tournaments/{id}/stats` is public. Organizers and administrators can POST `/tournaments/{id}/awards` with `kind`, `version` and `player`. Send `link: true` with a signed-in individual entry to count its fixtures in that account's statistics. It requires a saved profile.
