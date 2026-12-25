@@ -1,3 +1,13 @@
+# Sign-in • Google
+
+CRIC-47 • Candidate d5ab60b on main. The founder confirmed that a real Google login works locally. The Google button no longer sits in a white box in dark mode, fills the panel and has a heading above it. Signed-out visitors on public pages are offered the Google account already in their browser. Nobody is signed in without choosing.
+
+Checks • Lint and build passed. 94 server cases passed. 98 Chrome cases passed, one of them on rerun after a fault in the test stand-in was corrected. In Firefox the home, account and complete files passed, 46 cases. The button was checked with the real Google frame in both themes.
+
+Limits • The prompt was tested with a stand-in because it needs a browser with a signed-in Google account. There was no independent review.
+
+Next • Founder tries the prompt, then the first administrator is set up.
+
 # Tests • Every action and page
 
 CRIC-46 • Candidate f12e142 on CRIC-45. New server cases check all 50 server actions against signed-out visitors, unrelated members and forged requests, and send broken data to them. New browser cases cover failure paths and open every page as a guest, player, organizer and administrator. docs/TEST_CASES.md lists every case.
