@@ -28,7 +28,8 @@ import {
   moveChoice,
   LinkRow,
 } from "./ui";
-import { Jersey, PhotoPicker } from "./players";
+import { Jersey } from "./players";
+import { PhotoPicker } from "./photo";
 import { ThemePicker, type Appearance } from "./Theme";
 import "./showroom.css";
 
@@ -43,7 +44,7 @@ function Photograph() {
   return (
     <PhotoPicker
       path=""
-      photo={{ name: "Ravi Das", photoPublic: false, photoUrl: url }}
+      photo={{ name: "Ravi Das", photoUrl: url }}
       save={async (_, data, method) => {
         if (method === "DELETE") set(null);
         else if (data instanceof FormData)

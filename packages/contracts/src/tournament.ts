@@ -12,6 +12,7 @@ export type Summary = {
   format: (typeof formats)[number];
   overs: number;
   open: boolean;
+  logoUrl: string | null;
   manager: boolean;
   auction: boolean;
 };
@@ -56,7 +57,7 @@ export type Tournament = Summary & {
   auctionFinished: boolean;
   auctionSquads: Acquisition[];
   entries: Entry[];
-  teams: { id: string; name: string }[];
+  teams: { id: string; name: string; logoUrl: string | null }[];
   players: { name: string; photoUrl: string | null }[];
   fixtures: Fixture[];
   standings: Standing[];

@@ -4,6 +4,7 @@ import type { RequestHandler, Router } from 'express'
 import { z } from 'zod'
 import { validateTeam, readScore, score, type Change, type Match, type Setup } from '../../../packages/contracts/src/quick.ts'
 import type { Handler, PrivateHandler, audit, check } from './app.js'
+import { logoUrl } from './logos.js'
 import { matchMoved } from './notify.js'
 
 type Services = {
@@ -24,6 +25,8 @@ const manages = `CASE WHEN f.quick_id IS NULL THEN COALESCE(m.creator_id=$1,fals
 const projection = `
   SELECT m.id, m.setup,
     ${manages} AS owner,
+    CASE WHEN f.quick_id IS NOT NULL THEN
+      jsonb_build_array(${logoUrl('f.event_id', 'f.home')},${logoUrl('f.event_id', 'f.away')}) END AS logos,
     ($2::boolean OR ${manages} OR s.user_id IS NOT NULL) AS "canScore",
     COALESCE((SELECT jsonb_agg(jsonb_build_object(
         'id', c.change_id, 'index', c.ball_index, 'ball', c.ball

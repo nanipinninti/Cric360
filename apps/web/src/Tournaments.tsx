@@ -6,7 +6,9 @@ import {
   CalendarDays,
   Check,
   ChevronDown,
+  ChevronRight,
   Copy,
+  Image as ImageIcon,
   Plus,
   RefreshCw,
   Trophy,
@@ -37,7 +39,8 @@ import { EventCards } from "./EventCards";
 import { Mark } from "./identity";
 import { FollowButton } from "./Follow";
 import { ShareButton, slug } from "./Share";
-import { api, ApiError, type Session } from "./model";
+import { PhotoPicker } from "./photo";
+import { api, ApiError, type Mutate, type Session } from "./model";
 import { goTo } from "./routes";
 import "./tournaments.css";
 
@@ -566,6 +569,7 @@ function Manager(props: DeskProps) {
       </div>
       {error && <Notice tone="error">{error}</Notice>}
       <Schedule {...props} />
+      <Logos {...props} />
       <details
         open={
           initiallyPending.current ||
@@ -585,6 +589,95 @@ function Manager(props: DeskProps) {
         )}
       </details>
     </section>
+  );
+}
+
+// The tournament first, then each approved team. Franchises in an auction are
+// these same teams, so their logos follow them into the room.
+function Logos({ t, csrf, refresh }: DeskProps) {
+  const [open, toggle] = useState("");
+  const [error, fail] = useState("");
+  const busy = useRef(false);
+  const save: Mutate = async (path, data, method = "POST") => {
+    if (busy.current) return false;
+    busy.current = true;
+    fail("");
+    try {
+      await api(
+        path,
+        method,
+        data,
+        csrf,
+        undefined,
+        AbortSignal.timeout(60000),
+      );
+      refresh();
+      return true;
+    } catch (e) {
+      fail(message(e));
+      return false;
+    } finally {
+      busy.current = false;
+    }
+  };
+  const path = "/tournaments/" + t.id;
+  const owners = [
+    { ...t, path, what: "Tournament" },
+    ...t.teams.map((team) => ({
+      ...team,
+      path: path + "/teams/" + team.id,
+      what: "Team",
+    })),
+  ];
+  return (
+    <details className="cup-fold">
+      <summary>
+        <ImageIcon size={17} />
+        Logos
+        <ChevronDown size={16} />
+      </summary>
+      <p>Everyone can see these logos. Use only logos you may share.</p>
+      <ul className="cup-logos">
+        {owners.map((o, i) => (
+          <li key={o.id}>
+            <button
+              type="button"
+              className="lineBtn"
+              aria-expanded={open === o.id}
+              onClick={() => {
+                fail("");
+                toggle(open === o.id ? "" : o.id);
+              }}
+            >
+              <Mark
+                name={o.name}
+                index={i ? i - 1 : undefined}
+                logo={o.logoUrl}
+              />
+              <span>
+                {o.name}
+                <small>
+                  {o.what} · {o.logoUrl ? "Change logo" : "Add logo"}
+                </small>
+              </span>
+              <ChevronRight size={16} aria-hidden />
+            </button>
+            {open === o.id && (
+              <>
+                {error && <Notice tone="error">{error}</Notice>}
+                <PhotoPicker
+                  noun="logo"
+                  note="Shown publicly"
+                  photo={{ name: o.name, photoUrl: o.logoUrl }}
+                  path={o.path}
+                  save={save}
+                />
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
@@ -841,6 +934,7 @@ function Competition({ t }: { t: Tournament }) {
     <Mark
       name={names.get(id) ?? "?"}
       index={t.teams.findIndex((team) => team.id === id)}
+      logo={t.teams.find((team) => team.id === id)?.logoUrl}
     />
   );
   // Only one decided match named Final makes a champion. A points table does
@@ -1028,7 +1122,10 @@ function EventView(props: DeskProps) {
     <>
       <div className="cup-hero">
         <div className="cup-heading">
-          <Title label="Competition" title={t.name} detail={description(t)} />
+          <div className="cup-identity">
+            {t.logoUrl && <Mark name={t.name} logo={t.logoUrl} />}
+            <Title label="Competition" title={t.name} detail={description(t)} />
+          </div>
           <div className="cup-links">
             <Status tone={t.open ? "positive" : "normal"}>
               {t.open ? "Registration open" : "Registration closed"}

@@ -12,6 +12,7 @@ import {
   type Tournament,
 } from '../../../packages/contracts/src/tournament.ts'
 import { entriesReviewed, entryReceived, fixtureScheduled } from './notify.js'
+import { logoUrl } from './logos.js'
 import type { Handler, PrivateHandler, audit, check } from './app.js'
 
 type Context = Parameters<Handler>[0]
@@ -58,7 +59,7 @@ const fixture = z.strictObject({
   knockout: z.boolean(),
 })
 const summary = `
-  SELECT t.event_id AS id,e.name,t.format,t.overs,t.open,
+  SELECT t.event_id AS id,e.name,t.format,t.overs,t.open,${logoUrl('t.event_id')} AS "logoUrl",
     EXISTS(SELECT 1 FROM auctions a WHERE a.event_id=t.event_id) AS auction,
     ($2::boolean OR EXISTS(SELECT 1 FROM roles WHERE user_id=$1 AND event_id=t.event_id AND role='organizer')) AS manager
   FROM tournaments t JOIN events e ON t.event_id=e.id`
@@ -190,7 +191,8 @@ export function registerTournaments(api: Router, services: Services) {
         : []
       const teams = (
         await db.query<Tournament['teams'][number]>(
-          "SELECT id,name FROM tournament_entries WHERE event_id=$1 AND kind='team' AND status='approved' ORDER BY name,id",
+          `SELECT id,name,${logoUrl('event_id', 'tournament_entries.id')} AS "logoUrl"
+       FROM tournament_entries WHERE event_id=$1 AND kind='team' AND status='approved' ORDER BY name,id`,
           [id],
         )
       ).rows

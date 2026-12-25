@@ -171,6 +171,7 @@ export function AuctionSetup({ room, locked, pending, send }: Props) {
         <p>
           {room.teams.length} teams · {room.players.length} individual players
         </p>
+        <Action to={"tournaments/" + room.id}>Add team logos</Action>
         {room.teams.map((t) => (
           <div className="auc-row" key={t.id}>
             <strong className="auc-lineup">

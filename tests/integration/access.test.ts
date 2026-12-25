@@ -251,6 +251,17 @@ const rules = (
       `${g}/${guest}/photo`,
     ],
     "get /photos/:id": ["open", "/photos/" + randomUUID()],
+    "post /tournaments/:id/logo": ["owner", e + "/logo"],
+    "delete /tournaments/:id/logo": ["owner", e + "/logo"],
+    "post /tournaments/:id/teams/:teamId/logo": [
+      "owner",
+      `${e}/teams/${entry}/logo`,
+    ],
+    "delete /tournaments/:id/teams/:teamId/logo": [
+      "owner",
+      `${e}/teams/${entry}/logo`,
+    ],
+    "get /logos/:id": ["open", "/logos/" + randomUUID()],
   };
 };
 // Everything a refused request could have changed.
@@ -261,6 +272,7 @@ const record = async (p: Property) =>
         (SELECT jsonb_agg(to_jsonb(x) ORDER BY x.id) FROM tournament_entries x WHERE event_id=$1) AS entries,
         (SELECT count(*) FROM tournament_fixtures WHERE event_id=$1) AS fixtures,
         (SELECT count(*) FROM auctions WHERE event_id=$1) AS auctions,
+        (SELECT count(*) FROM logos WHERE event_id=$1) AS logos,
         (SELECT count(*) FROM quick_changes WHERE match_id=$2) AS changes,
         (SELECT jsonb_agg(to_jsonb(x) ORDER BY x.id) FROM guests x WHERE event_id=$1) AS guests,
         (SELECT suspended FROM users WHERE id=$3) AS suspended`,
@@ -313,6 +325,7 @@ test("every server action has an access rule, and nobody gets past theirs", asyn
     "get /players/:id": 404,
     "get /players/:id/career": 404,
     "get /photos/:id": 404,
+    "get /logos/:id": 404,
     "post /auth/demo": 400,
     "post /auth/google": 503,
   };
@@ -361,7 +374,7 @@ test("broken requests are refused politely and never crash the server", async ()
         const wrong = url.replace(/[a-f0-9]{8}-[a-f0-9-]{27}/g, id);
         const { status } = await admin.call(method, wrong, body);
         expect(status, method + " " + wrong).not.toBe(500);
-        if (id === "nope" && !name.includes("/photo"))
+        if (id === "nope" && !/photo|logo/.test(name))
           expect(status, method + " " + wrong).toBeGreaterThanOrEqual(400);
       }
   }

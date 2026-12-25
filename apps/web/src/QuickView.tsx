@@ -637,7 +637,10 @@ export function MatchView({
             {end && (
               <div className="qc-opener">
                 <strong>
-                  <Mark name={setup.teams[first.side].name} />
+                  <Mark
+                    name={setup.teams[first.side].name}
+                    logo={match.logos?.[first.side]}
+                  />
                   {setup.teams[first.side].name}
                 </strong>
                 <b>
@@ -648,7 +651,7 @@ export function MatchView({
             )}
             <div className="qc-score">
               <strong>
-                <Mark name={team.name} />
+                <Mark name={team.name} logo={match.logos?.[current.side]} />
                 {team.name}
               </strong>
               <b>

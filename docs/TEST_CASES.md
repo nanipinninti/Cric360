@@ -160,6 +160,7 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 - Browser: Home shows real matches, refreshes the score and survives a lost connection
 - Browser: Search finds a team and a public player but no private one
 - Browser: Share images download as readable squares for a final and its champion
+- Server: Only organizers change logos, and everyone sees them wherever teams appear
 - Server: Alert emails stay true, stop once settled and cannot be used to flood
 - Server: Organizers get one running count of waiting entries, never one alert each
 - Server: Administrators hear about an organizer request once, until one of them decides
@@ -217,6 +218,7 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 - Browser: A new player starts public with their photo allowed, and can turn both off
 - Browser: A player controls who sees their page and photo
 - Browser: A photo is moved, zoomed, turned and flipped, and saved exactly as shown
+- Browser: An organizer adds logos that appear on the tournament, lists and auction
 - Browser: A chosen photo is guarded when leaving, and locked while it saves
 - Browser: Unusable photos are refused before upload and Escape clears a choice
 - Browser: Closing the tab warns about unsaved work, and an ended session returns to sign in

@@ -43,6 +43,8 @@ export type Match = {
   changes: Change[];
   canScore: boolean;
   owner: boolean;
+  // Home and away logos. Null when the match is not part of a tournament.
+  logos: [string | null, string | null] | null;
 };
 export type Batter = {
   runs: number;

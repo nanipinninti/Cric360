@@ -26,7 +26,12 @@ export type Room = {
   manager: boolean;
   conductor: boolean;
   ownerTeamId: string | null;
-  teams: { id: string; name: string; remaining: number }[];
+  teams: {
+    id: string;
+    name: string;
+    remaining: number;
+    logoUrl: string | null;
+  }[];
   players: LotPlayer[];
   live: null | {
     playerId: string;

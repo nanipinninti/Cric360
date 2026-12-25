@@ -1,6 +1,7 @@
 -- Destructive rollback for a disposable test database only.
 BEGIN;
 SELECT pg_advisory_xact_lock(360001);
+DROP TABLE IF EXISTS logos;
 DROP TABLE IF EXISTS email_outbox,notifications,notification_settings,follows;
 DROP TABLE IF EXISTS tournament_awards,match_awards,match_players;
 DROP TABLE IF EXISTS auction_receipts,auction_sales,auction_bids,auction_lots,
