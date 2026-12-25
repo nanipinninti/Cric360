@@ -32,8 +32,8 @@ export type ShareCard = {
 );
 const size = 1080,
   edge = 76;
-const figure = '"Archivo Condensed"',
-  text = '"Archivo Variable"';
+const figure = '"Google Sans Flex Condensed"',
+  text = '"Google Sans Flex Variable"';
 
 function draw(canvas: HTMLCanvasElement, card: ShareCard) {
   canvas.width = canvas.height = size;

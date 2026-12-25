@@ -13,7 +13,7 @@ import { UpdatesPage } from "./Updates";
 import { api, ApiError, type Session, type Me, type Mutate } from "./model";
 import { Dashboard, Login, Organizer } from "./access";
 import { Editor, Guests, PublicPlayer } from "./players";
-import "@fontsource-variable/archivo/wdth.css";
+import "@fontsource-variable/google-sans-flex/wdth.css";
 import "./fonts.css";
 import "../../../packages/design-tokens/colors.css";
 import "./styles.css";
