@@ -43,3 +43,4 @@
 - CRIC-46 • Each browser test file runs on its own database, and a new server action fails the tests until its access rule is listed.
 - CRIC-47 • Founder asked for the Google account prompt on opening the site. It appears only on public pages, never signs in without a tap, and stays off in a tab after signing out there.
 - CRIC-49 • Entry alerts are one running count per tournament. Registration is public, so one alert per entry could flood an organizer. Names typed by the public stay out of alerts and emails.
+- CRIC-50 • Founder asked for a fixed photo size with cropping. Photos are saved as one square of up to 768 pixels, cropped on the device, and stay in the database. Move them to file storage only if galleries are added.

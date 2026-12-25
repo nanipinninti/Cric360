@@ -1,3 +1,13 @@
+# Photos • Crop before upload
+
+CRIC-50 • Candidate d956308 on main. Player and guest photos are cropped to one square before upload. People can drag, zoom, pinch, turn, flip and reset. Files up to 20 MB and 50 megapixels are accepted, because only the cropped square leaves the device.
+
+Checks • Lint, build, 96 server cases and 101 Chrome cases passed. In Firefox the account, component and tournament files and the photo cases passed, 28 cases. A Firefox failure under load was traced to a mouse release outside the window. The crop case then passed 20 times in a row under the same load. There was no independent review.
+
+Limits • Safari and real phones were not tested. Photos saved earlier are unchanged. Review comments on CRIC-47 to CRIC-49 about stalled Google loading and outdated emails are open.
+
+Next • Founder review, then the open review comments.
+
 # Alerts • Tournament entries
 
 CRIC-49 • Candidate 08cf6b6 on CRIC-48. Organizers of a tournament are told when a team or player registers. Each tournament has one alert with a running count, which goes quiet once every entry is reviewed.
