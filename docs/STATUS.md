@@ -1,8 +1,8 @@
 # Home • Slow phones
 
-CRIC-45 • Candidate 6f7abe8 on CRIC-44. A sky, ground and panel show at once while the app downloads. Scripts and styles are sent compressed and the photo is sent as WebP. Devices with two or fewer cores, 2 GB of memory or less, a data saver setting or slow measured frames keep the full scene without motion or blur. Cloud tops are no longer cut.
+CRIC-45 • Candidate 9509ee4 on CRIC-44. A sky, ground and panel show at once while the app downloads. Scripts and styles are sent compressed and the photo is sent as WebP. Devices with two or fewer cores, 2 GB of memory or less, a data saver setting or slow measured frames keep the full scene without motion or blur. Cloud tops are no longer cut. A small button on Home pauses the motion and remembers the choice.
 
-Checks • Lint, build, 88 integration cases and 77 Chrome journeys passed. In Firefox 76 of 77 passed, with the same Chrome-only case as before. A simulated phone with a processor six times slower and a 1.6 Mbps network showed its first view after 1.0 second instead of 4.0. Home downloaded about 400 KB instead of 2,400 KB. There was no independent review.
+Checks • Lint, build, 88 integration cases and 77 Chrome journeys passed. In Firefox 76 of 77 passed, with the same Chrome-only case as before. A simulated phone with a processor six times slower and a 1.6 Mbps network showed its first view after 1.0 second instead of 4.0. Home downloaded about 400 KB instead of 2,400 KB. After the pause button was added, the home, engagement, sign-in and integration suites ran again. An automatic review of the motion change led to the pause button and to resting as soon as the ground leaves view. There was no independent review.
 
 Limits • These are simulations. No low-end phone was used. The hosting setup must also send the compressed files.
 
