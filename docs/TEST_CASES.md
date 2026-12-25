@@ -214,6 +214,7 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 - Browser: An answer cut off halfway is a lost connection, never a blank page
 - Browser: An administrator is alerted to an organizer request and can open it
 - Browser: An organizer is alerted to a registration and can approve it
+- Browser: A new player starts public with their photo allowed, and can turn both off
 - Browser: A player controls who sees their page and photo
 - Browser: A photo is moved, zoomed, turned and flipped, and saved exactly as shown
 - Browser: A chosen photo is guarded when leaving, and locked while it saves

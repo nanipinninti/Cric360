@@ -102,16 +102,27 @@ test("public profile never leaks birth date or private media, replacement revoke
   expect(view).not.toHaveProperty("dob");
   expect(view).not.toHaveProperty("email");
   await request(app).get(url).expect(404);
-  await save({ visible: true, photoPublic: true, photoUrl: url }).expect(200);
+  await save({ visible: true, photoPublic: true }).expect(200);
   await request(app).get(url).expect(200);
+  // A replacement follows the choice already made. The old address stops.
   await upload(png).expect(200);
   await request(app).get(url).expect(404);
   const replacement = await me();
   expect(replacement.photoUrl).not.toBe(url);
-  await save({ visible: true, photoPublic: true, photoUrl: url }).expect(409);
+  await request(app).get(replacement.photoUrl).expect(200);
+  await save({ visible: true, photoPublic: false }).expect(200);
   await request(app).get(replacement.photoUrl).expect(404);
+  await upload(png).expect(200);
+  const hidden = await me();
+  expect(hidden.photoPublic).toBe(false);
+  await request(app).get(hidden.photoUrl).expect(404);
+  // Hiding the page hides the photo, and showing it again restores the choice.
+  await save({ visible: false, photoPublic: true }).expect(200);
+  await request(app).get(hidden.photoUrl).expect(404);
+  await save({ visible: true, photoPublic: true }).expect(200);
+  await request(app).get(hidden.photoUrl).expect(200);
   await client.delete("/v1/profile/photo").set(headers).expect(200);
-  await client.get(replacement.photoUrl).expect(404);
+  await client.get(hidden.photoUrl).expect(404);
   expect((await me()).photoUrl).toBeNull();
 });
 

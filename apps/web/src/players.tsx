@@ -64,10 +64,12 @@ export function Avatar({ photo }: { photo: Photo }) {
 export function PhotoPicker({
   photo,
   path,
+  note = "Private on upload",
   save,
 }: {
   photo: Photo;
   path: string;
+  note?: string;
   save: Mutate;
 }) {
   const [selection, choose] = useState<{
@@ -162,7 +164,9 @@ export function PhotoPicker({
         <Avatar photo={photo} />
       )}
       {selection && (
-        <small role="status">{selection.name} · Private on upload</small>
+        <small role="status">
+          {selection.name} · {note}
+        </small>
       )}
       {stage === "opening" && <small role="status">Opening photo…</small>}
       {error && <Notice tone="error">{error}</Notice>}
@@ -391,12 +395,17 @@ export function Editor({
       guard.current = () => false;
     };
   }, [guard, !!profile]);
-  // A photograph upload is saved separately from the identity form.
-  useLayoutEffect(() => {
-    baseline.current.permission = !!profile?.photoPublic;
-  }, [profile?.photoUrl]);
-  const [visible, setVisible] = useState(profile?.visible || false);
-  const photo = <PhotoPicker photo={profile!} save={save} path="/profile" />;
+  const [visible, setVisible] = useState(profile?.visible ?? true);
+  const [sharing, share] = useState(profile?.photoPublic ?? true);
+  const shown = !!profile?.visible && profile.photoPublic;
+  const photo = (
+    <PhotoPicker
+      photo={profile!}
+      save={save}
+      path="/profile"
+      note={shown ? "Shown on your public profile" : "Only you can see it"}
+    />
+  );
   const link = profile?.visible ? (
     <LinkRow
       to={"player/" + id}
@@ -422,8 +431,10 @@ export function Editor({
       <section className="photoPage">
         <Title label="Players" title="Player photo" detail={profile!.name} />
         {photo}
-        <Notice title={profile!.photoPublic ? "Public photo" : "Private photo"}>
-          Replacing your photo resets permission to display it.
+        <Notice title={shown ? "Public photo" : "Private photo"}>
+          {shown
+            ? "Anyone who opens your player page can see it."
+            : "Only you can see it. You can change this in profile privacy."}
         </Notice>
         <LinkRow to="privacy" title="Profile privacy" />
         <Action to="profile">Back to profile</Action>
@@ -438,16 +449,14 @@ export function Editor({
       >
         Show my public player profile
       </Switch>
-      {profile?.photoUrl && (
-        <Switch
-          key={String(visible) + profile.photoUrl}
-          name="photoPublic"
-          disabled={!visible}
-          defaultChecked={visible && profile.photoPublic}
-        >
-          Allow my photo on my public profile
-        </Switch>
-      )}
+      <Switch
+        name="photoPublic"
+        disabled={!visible}
+        checked={visible && sharing}
+        onChange={(e) => share(e.target.checked)}
+      >
+        Allow my photo on my public profile
+      </Switch>
     </div>
   );
   if (route === "privacy")
@@ -469,9 +478,7 @@ export function Editor({
                   {
                     ...profile,
                     visible,
-                    photoPublic:
-                      visible &&
-                      new FormData(e.currentTarget).has("photoPublic"),
+                    photoPublic: sharing,
                   },
                   "PUT",
                   "Privacy settings saved.",
@@ -496,7 +503,7 @@ export function Editor({
             <LinkRow
               title="Player photo"
               to="photo"
-              detail={profile?.photoPublic ? "Public" : "Private"}
+              detail={shown ? "Public" : "Private"}
             />
           </aside>
         </div>
@@ -514,7 +521,9 @@ export function Editor({
           <Avatar photo={profile} />
           <span>
             Player photo
-            <small>{profile.photoPublic ? "Public" : "Private"}</small>
+            <small>
+              {!profile.photoUrl ? "Add a photo" : shown ? "Public" : "Private"}
+            </small>
           </span>
           <Camera size={18} />
         </a>
@@ -532,8 +541,7 @@ export function Editor({
               {
                 ...Object.fromEntries(form),
                 visible,
-                photoPublic: visible && form.has("photoPublic"),
-                photoUrl: profile?.photoUrl || null,
+                photoPublic: sharing,
               },
               "PUT",
               "Player profile saved.",
@@ -632,7 +640,7 @@ export function Editor({
                 detail={
                   !profile.photoUrl
                     ? "Initials only"
-                    : profile.visible && profile.photoPublic
+                    : shown
                       ? "Public photo"
                       : "Private photo"
                 }
