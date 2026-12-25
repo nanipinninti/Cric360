@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "ignoreCommand": "[ \"$VERCEL_ENV\" != production ]",
+  "git": { "deploymentEnabled": { "main": true, "**": false } },
   "buildCommand": "pnpm build:vercel && node --import tsx apps/api/src/migrate.ts",
   "outputDirectory": "apps/web/dist",
   "regions": ["sin1"],
