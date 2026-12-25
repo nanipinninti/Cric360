@@ -1,3 +1,13 @@
+# M4 • Auction redesign
+
+CRIC-34 • Local candidate d9218a3 from bc34cd9. The projector shows the player, leading franchise and price together above a purse strip, then closes with top purchases, spend, unsold count and each team's players. Auctioneers see bid history, floor bidding and Close lot together at 1280×720. Owners get one bid action with purse and balance on a phone. API, bidding rules and lineup confirmation are unchanged. Run `pnpm demo` and open `/auction`.
+
+Checks • Lint, contracts, build, 59 integration cases, 41 core Chrome journeys and 10 auction journeys passed. Independent Design, Testing and QA reproduced and retested defects across three rounds. Fixed a covered bid button on short phones, a double tap that left the room, an offline banner that displaced the projector and a recap overflow with 12 teams. Review also caught and removed an amount reset that could extend a partly typed bid. Eight simultaneous bid rounds each committed one bid and eight close races kept exact budgets. Axe scans reported no tagged violations on 17 screens before the final small fixes. The last fixes to the floor team select, increments list and amount focus passed the automated suites without another independent review.
+
+Limits • At 320px with 125% text the owner scrolls to the bid button. Twelve-team recaps shorten squads to one line. Very long names shorten beside nine-digit prices. Repeated taps more than 500 ms apart count as separate actions. No sponsor artwork, team crests or player statistics exist in the data, so none are shown. Physical phones, a venue projector, screen readers, other browser engines and production load remain unverified.
+
+Next • Founder visual acceptance. M4 stays pending. No publication, deployment, merge or M5.
+
 # M4 • Auction lineup correction
 
 CRIC-33 • Local candidate a78e21c from 574748b. The earlier implementation scheduled both sides with registration names after the auction. New fixtures now use ordered tournament entry IDs validated against sales and retentions. The server checks the reviewed names and preserves the confirmed snapshot through scoring and replay. Run `pnpm demo`, sign in as the verified organizer and open Schedule fixture in a completed auction tournament. The first 15 players per side start selected in acquisition order. Bench or reorder before confirming both sides. The match engine requires 2–15 distinct display names per team.

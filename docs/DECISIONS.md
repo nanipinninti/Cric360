@@ -19,3 +19,4 @@
 - CRIC-29 • Founder prefers a three-dot control for tournament registration to keep each player row compact. Keep Quick Match unchanged.
 - CRIC-31 • Founder requested the M3 pull request and authorized starting M4 locally. Keep outstanding tournament policies and validation visible for review.
 - CRIC-33 • Founder authorized correcting the handoff from completed auctions to new fixtures. Require the organizer to review the chosen players and order so registration names cannot silently replace sold or retained players. Preserve earlier scorecards and the registration path for tournaments without an auction.
+- CRIC-34 • Projector places the player beside the leader and price with purses along the bottom. A side rail made balances easier to compare but shrank the price and separated it from the leader. Founder acceptance pending.
