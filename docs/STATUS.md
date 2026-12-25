@@ -1,3 +1,11 @@
+# Typeface • Archivo
+
+CRIC-40 • Candidate 5829e7d on CRIC-39. Archivo replaces Inter and Barlow Condensed. Text uses its normal width. Scores, prices, navigation and share images use a 68 percent width of the same font files.
+
+Checks • Lint, build, 88 integration cases and 73 Chrome journeys passed. Home, scoring, scorecard, tournaments and auctions were viewed at 1280 and 390 pixels, with a live auction and a champion image. Firefox was not rerun after this change. There was no independent review.
+
+Next • Founder review after the three earlier pull requests.
+
 # Integrated check • Registration to champions
 
 CRIC-39 • Candidate e92b522 on CRIC-38. One browser journey uses four separate sessions. Guests register, the organizer approves them, teams bid in a hybrid auction and the squads become lineups. A match is scored offline, synced and corrected, then a final decides the champions. The test compares purses, standings, tournament totals, a linked player career, updates and the shared champion image, and checks that public responses carry no registration details. Tournaments without an auction and standalone matches keep their own journeys. A second test checks that main screens offer nothing outside the first version.

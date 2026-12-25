@@ -34,3 +34,4 @@
 - CRIC-38 • Email is optional, off by default and needs a server the operator configures. Consent is checked again before sending.
 - CRIC-38 • Share images are drawn on the device without photos. A league table names no champion because the organizer may still plan a knockout stage.
 - CRIC-39 • Founder leads the launch. Engineering stops at integrated checks, without deployment or a pilot.
+- CRIC-40 • Founder asked for a less common typeface, closer to Apple. San Francisco is licensed only for Apple platforms, so the interface uses Archivo under the SIL Open Font License. Mona Sans was tried and rejected because its equal-width zeros are slashed in scores.
