@@ -1,3 +1,13 @@
+# Tournaments • Overs for a single match
+
+CRIC-56 • Candidate 872a00f on main after CRIC-55. The tournament's overs are now a default. Organizers can choose another number when scheduling a match and change it until the first ball. Match cards show the number when it differs. A note warns about net run rate when the match counts in a points table.
+
+Checks • Lint, build, 103 server cases and 107 Chrome cases passed. After a final layout change to the popup, the affected Chrome cases passed again. In Firefox the tournament, auction and journey files and the fixture and logo cases passed. There was no independent review.
+
+Limits • Rain-shortened matches and revised targets are not covered. Followers are not alerted when overs change. League and round robin tournaments still have no knockout matches, so a final there counts in the table.
+
+Next • Founder reviews CRIC-56.
+
 # Alerts, sign-in and photos • Second review fixes
 
 CRIC-55 • Candidate 5a2c080 on CRIC-54. The hourly email limit holds when requests arrive together, and an alert that was already handled no longer blocks the next email. A late Google script cannot replace a newer one. Leaving while a photo is still opening asks first. Removing an organizer waits for a registration in progress.

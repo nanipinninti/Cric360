@@ -32,6 +32,9 @@ export type Fixture = {
   startsAt: string;
   stage: string;
   knockout: boolean;
+  overs: number;
+  // A started match keeps its overs.
+  started: boolean;
   result: string;
   // Null for a tie or an unfinished match.
   winner: string | null;
@@ -62,7 +65,7 @@ export type Tournament = Summary & {
   fixtures: Fixture[];
   standings: Standing[];
 };
-export type Game = Omit<Fixture, "result"> & {
+export type Game = Omit<Fixture, "result" | "winner" | "overs" | "started"> & {
   setup: Setup;
   changes: Change[];
 };
@@ -148,6 +151,8 @@ export function summarize(games: Game[]): {
         : null;
     return {
       ...fixture,
+      overs: setup.overs,
+      started: changes.length > 0,
       result,
       winner: winner === null ? null : winner ? fixture.away : fixture.home,
     };

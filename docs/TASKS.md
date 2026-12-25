@@ -132,3 +132,4 @@
 | CRIC-53 | CTO-01 • Tournament and team logos | Pull request, founder review pending |
 | CRIC-54 | CTO-01 • Optional bucket storage for images | Pull request, founder review pending |
 | CRIC-55 | CTO-01 • Second round of review fixes | Pull request, founder review pending |
+| CRIC-56 | CTO-01 • Overs for a single match | Pull request, founder review pending |

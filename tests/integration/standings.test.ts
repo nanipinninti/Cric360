@@ -64,6 +64,15 @@ test("aggregate NRR uses the full allocation for all-out teams and excludes knoc
     nrr: 0,
   });
 });
+test("matches of different lengths count their own overs in one table", () => {
+  // All out for 1 in a match of two overs counts 12 balls, not 6.
+  const long = game([1, -1, 2]);
+  long.setup.overs = 2;
+  const { standings, fixtures } = summarize([game([1, -1, 2]), long]);
+  expect(fixtures.map((f) => f.overs)).toEqual([1, 2]);
+  expect(standings[0]).toMatchObject({ teamId: "b", points: 4, played: 2 });
+  expect(standings[0].nrr).toBeCloseTo(6 * (4 / 2 - 2 / 18));
+});
 test("chase won without a legal delivery assigns points without inventing a run rate", () => {
   const g = game([-1, 0]);
   g.changes[1].ball.extra = "wide";
