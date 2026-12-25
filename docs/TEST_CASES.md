@@ -162,6 +162,8 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 - Browser: Share images download as readable squares for a final and its champion
 - Server: One match can have its own overs until its first ball
 - Server: Matches of different lengths count their own overs in one table
+- Server: An empty hosted database is prepared, and preparing it again changes nothing
+- Server: The hosted server is secure behind HTTPS and finishes its work after answering
 - Server: Images go to the bucket, and permission is still checked on every view
 - Server: A bucket that fails changes nothing and never shows a broken page
 - Server: Images saved before the bucket was set up are moved once and stay visible

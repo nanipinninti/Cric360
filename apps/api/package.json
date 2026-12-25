@@ -4,13 +4,14 @@
   "type": "module",
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1197.0",
+    "@vercel/functions": "^4.0.8",
     "cookie-parser": "^1.4.7",
     "express": "^5.1.0",
     "google-auth-library": "^10.3.0",
     "multer": "^2.1.1",
     "nodemailer": "^11.1.0",
     "pg": "^8.16.0",
-    "sharp": "^0.34.4",
+    "sharp": "^0.35.6",
     "zod": "^4.1.0"
   },
   "devDependencies": {

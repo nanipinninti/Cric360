@@ -51,6 +51,30 @@ AWS_SECRET_ACCESS_KEY=...
 
 Use a separate bucket for each environment. Once images have moved, the server needs these settings to show them. The demo and the tests never use the bucket. A database backup no longer contains images that are in the bucket, so turn on versioning or backup for it.
 
+## Hosting on Vercel and Neon
+
+Vercel serves the site and runs the API. Neon keeps the database. Images stay in the bucket. vercel.json holds the settings, and only the main branch is deployed.
+
+1. Create a Neon project in Singapore, `aws-ap-southeast-1`. Neon cannot move a project later. Copy the pooled connection string.
+2. Create a second private bucket for the live site, with its own key. See Image storage above.
+3. In Vercel, import this repository. Keep the detected settings and add these variables for **Production** only, marked sensitive.
+
+| Variable | Value |
+| --- | --- |
+| DATABASE_URL | The pooled Neon connection string |
+| GOOGLE_CLIENT_ID | The Google web client ID |
+| CRIC_ADMIN_SUB | The administrator's Google subject identifier |
+| CRIC_S3_BUCKET, CRIC_S3_REGION | The live bucket and its region |
+| AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY | The key for that bucket |
+
+4. Deploy. The build creates or updates the tables first and stops if that fails, which leaves the previous version running.
+5. In Google Cloud, add the site's exact address, such as https://example.vercel.app, to the authorized JavaScript origins. Repeat this for your own domain.
+6. Sign in with the administrator account, upload a photo and check the bucket.
+
+A hosted database starts empty, apart from one event named Practice that is used when approving organizers. Demo accounts never work there. Emails and deleted images are handled after a request is answered, because a hosted server runs no timers. Errors appear in the Vercel logs without personal data. Neon keeps a short restore history that depends on the plan, so take your own backup before a tournament.
+
+`pnpm build:vercel` makes the same files locally.
+
 ## Verification
 
 - `pnpm lint` checks contract drift, TypeScript and unstaged whitespace. `pnpm build` typechecks and builds the browser client.

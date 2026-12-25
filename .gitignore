@@ -10,6 +10,7 @@ node_modules/
 __pycache__/
 
 dist/
+.vercel/
 test-results/
 playwright-report/
 .local/
