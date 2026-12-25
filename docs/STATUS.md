@@ -6,7 +6,9 @@ Checks • Lint, contracts, build, 59 integration cases and 52 Chrome journeys p
 
 Limits • A rejected bid message in the auction room stays until dismissed, even after the next player starts. This predates the change. Admin tab labels wrap at 320px with 125% text. Home, matches and teams still show labelled demo data. QA did not exercise admin suspension, role changes, photo upload or offline scoring by hand. Real Google sign-in, physical devices, screen readers, other browser engines and production load remain unverified.
 
-Next • Founder visual acceptance of CRIC-34 and CRIC-35. M4 stays pending. No publication, deployment or merge.
+Accepted • The founder accepted the CRIC-34 and CRIC-35 redesigns on 2026-12-25 and requested a pull request covering CRIC-32 to CRIC-35. Unverified behavior above stays open.
+
+Next • Founder review and merge. No deployment or M5.
 
 # M4 • Auction redesign
 
@@ -16,7 +18,7 @@ Checks • Lint, contracts, build, 59 integration cases, 41 core Chrome journeys
 
 Limits • At 320px with 125% text the owner scrolls to the bid button. Twelve-team recaps shorten squads to one line. Very long names shorten beside nine-digit prices. Repeated taps more than 500 ms apart count as separate actions. No sponsor artwork, team crests or player statistics exist in the data, so none are shown. Physical phones, a venue projector, screen readers, other browser engines and production load remain unverified.
 
-Next • Founder visual acceptance. M4 stays pending. No publication, deployment, merge or M5.
+Accepted • Founder accepted this redesign on 2026-12-25 with CRIC-35.
 
 # M4 • Auction lineup correction
 

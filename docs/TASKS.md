@@ -98,13 +98,13 @@
 | CRIC-33 | TEST-50cf92a7-8b38-4666-82d5-e2020caeb312 • Validate scoped selection, replay and bid modes with persisted state | Retested a78e21c |
 | CRIC-33 | QA-4fd6ee52-da9e-4afc-a413-87e58ea84d94 • Independently reproduce and verify auction to public scoring and restart recovery | Retested a78e21c |
 | CRIC-33 | DESIGN-d441c6c2-a0c8-4a10-a433-12350cc1591f • Inspect and retest ordered lineup controls in both themes | Retested a78e21c |
-| CRIC-34 | CTO-01 • Deliver broadcast live and recap, role-specific controls, existing authorization and scoring parity | Reviewed, founder acceptance pending |
-| CRIC-34 | DESIGN-6633079d-0097-4469-b943-f6f062ac61b8 • Compare two broadcast layouts and independently retest all roles | Reviewed, founder acceptance pending |
-| CRIC-34 | TEST-9703a0d7-f38f-4699-ab77-14aecb5f0a95 • Projector coverage, regression and interaction verification | Reviewed, founder acceptance pending |
+| CRIC-34 | CTO-01 • Deliver broadcast live and recap, role-specific controls, existing authorization and scoring parity | Reviewed, accepted by founder |
+| CRIC-34 | DESIGN-6633079d-0097-4469-b943-f6f062ac61b8 • Compare two broadcast layouts and independently retest all roles | Reviewed, accepted by founder |
+| CRIC-34 | TEST-9703a0d7-f38f-4699-ab77-14aecb5f0a95 • Projector coverage, regression and interaction verification | Reviewed, accepted by founder |
 | CRIC-34 | QA-fdd8972b-203f-4961-87a7-bd668f5864fa • Independent live role checks, privacy and reconnect | Interrupted, continued by later reviewers |
-| CRIC-34 | DESIGN-6c7e5a7e-d1dd-4ae7-930b-61a38c4de39d • Independent visual and accessibility retest of the integrated candidate | Reviewed, founder acceptance pending |
-| CRIC-34 | TEST-ec6f067f-1942-490a-a62b-9aaaa8563b5f • Independent state, motion, race and recovery retest | Reviewed, founder acceptance pending |
-| CRIC-34 | QA-275bc71f-14e6-43e9-b9ae-4b301bacdd04 • Independent live multi-account journey, privacy and code review | Reviewed, founder acceptance pending |
-| CRIC-35 | CTO-01 • Consistent premium presentation across M1 to M4 with unchanged rules, access and auction layouts | Reviewed, founder acceptance pending |
-| CRIC-35 | DESIGN-2293739a-51fd-405d-aee0-a616c82d5a59 • Independent visual, responsive and accessibility review | Reviewed, founder acceptance pending |
-| CRIC-35 | QA-d408374f-abf4-46a3-bfab-baa37cffd75a • Independent M1 to M4 functionality and diff review | Reviewed, founder acceptance pending |
+| CRIC-34 | DESIGN-6c7e5a7e-d1dd-4ae7-930b-61a38c4de39d • Independent visual and accessibility retest of the integrated candidate | Reviewed, accepted by founder |
+| CRIC-34 | TEST-ec6f067f-1942-490a-a62b-9aaaa8563b5f • Independent state, motion, race and recovery retest | Reviewed, accepted by founder |
+| CRIC-34 | QA-275bc71f-14e6-43e9-b9ae-4b301bacdd04 • Independent live multi-account journey, privacy and code review | Reviewed, accepted by founder |
+| CRIC-35 | CTO-01 • Consistent premium presentation across M1 to M4 with unchanged rules, access and auction layouts | Reviewed, accepted by founder |
+| CRIC-35 | DESIGN-2293739a-51fd-405d-aee0-a616c82d5a59 • Independent visual, responsive and accessibility review | Reviewed, accepted by founder |
+| CRIC-35 | QA-d408374f-abf4-46a3-bfab-baa37cffd75a • Independent M1 to M4 functionality and diff review | Reviewed, accepted by founder |
