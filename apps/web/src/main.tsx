@@ -23,6 +23,9 @@ import "./controls.css";
 import "./overlays.css";
 import "./motion.css";
 import "./site.css";
+import "./home.css";
+import "./nav.css";
+import "./popups.css";
 import { Footer } from "./identity";
 import { usePageMotion } from "./motion";
 import { Skeleton } from "./ui";
@@ -423,7 +426,12 @@ function App() {
             {...{ session, me, route, save, busy, appearance }}
           />
         )}
-        <main id="content" ref={main} tabIndex={-1}>
+        <main
+          id="content"
+          ref={main}
+          tabIndex={-1}
+          data-home={route === "home" || undefined}
+        >
           {quickRoute && shellUnavailable && (
             <Notice tone="error">
               Offline restart unavailable. Keep this tab open.

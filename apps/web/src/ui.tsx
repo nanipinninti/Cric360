@@ -161,10 +161,12 @@ export function Dialog({
   drawer = false,
   title,
   eyebrow,
+  initials,
   children,
   onClose,
 }: {
   drawer?: boolean;
+  initials?: string;
   title: string;
   eyebrow?: string;
   onClose: () => void;
@@ -181,6 +183,13 @@ export function Dialog({
     }
   }
   const ref = useRef<HTMLDialogElement>(null);
+  // Long menus can hold a failed action's message below the visible area.
+  useLayoutEffect(() => {
+    if (error)
+      ref.current
+        ?.querySelector(".dialogBody > .notice:last-child")
+        ?.scrollIntoView({ block: "nearest" });
+  }, [error]);
   useLayoutEffect(() => {
     const dialog = ref.current!;
     const trigger = document.activeElement;
@@ -244,6 +253,11 @@ export function Dialog({
       }}
     >
       <header className="dialogHeader">
+        {initials && (
+          <span className="initials" aria-hidden>
+            {initials}
+          </span>
+        )}
         <div>
           {eyebrow && <span className="kicker">{eyebrow}</span>}
           <h2 id={id}>{title}</h2>

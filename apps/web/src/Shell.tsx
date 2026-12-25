@@ -64,6 +64,13 @@ export function Navigation({
       : route;
   const user = session?.user;
   const [menu, open] = useState("");
+  const [top, atTop] = useState(true);
+  useEffect(() => {
+    const read = () => atTop(scrollY < 24);
+    read();
+    addEventListener("scroll", read, { passive: true });
+    return () => removeEventListener("scroll", read);
+  }, []);
   const guests = user?.admin || me?.roles.some((r) => r.role === "organizer");
   const name = me?.profile?.name || user?.name || "Account";
   const initials = name
@@ -86,7 +93,10 @@ export function Navigation({
   );
   return (
     <>
-      <header className="mast">
+      <header
+        className="mast"
+        data-clear={(route === "home" && top) || undefined}
+      >
         <div className="bar">
           <a href="/" aria-label="Cric360">
             <Brand />
@@ -170,6 +180,7 @@ export function Navigation({
           drawer
           title={user ? name : "Explore Cric360"}
           eyebrow={user ? "My cricket" : "Menu"}
+          initials={user ? initials : undefined}
           onClose={() => open("")}
         >
           <div

@@ -126,8 +126,9 @@ function RoleEditor({
               : "The account will be able to sign in again."}
           </p>
           <Actions>
+            <Button onClick={() => set(false)}>Cancel</Button>
             <Button
-              tone="primary"
+              tone={user.active ? "danger" : "primary"}
               onClick={async () => {
                 if (
                   await save(
@@ -142,7 +143,6 @@ function RoleEditor({
             >
               {user.active ? "Confirm suspension" : "Restore access"}
             </Button>
-            <Button onClick={() => set(false)}>Cancel</Button>
           </Actions>
         </Dialog>
       )}

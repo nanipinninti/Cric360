@@ -1,0 +1,236 @@
+import { expect, test, type Page } from "@playwright/test";
+import { AxeBuilder } from "@axe-core/playwright";
+
+const key = (page: Page, name: string) =>
+  page.getByRole("button", { name, exact: true });
+
+test("a visitor can finish, undo and replay the home page chase", async ({
+  page,
+}) => {
+  const writes: string[] = [];
+  page.on("request", (r) => {
+    if (r.method() !== "GET") writes.push(r.url());
+  });
+  await page.goto("/");
+  const chase = page.getByRole("group", { name: "Play the chase" });
+  const status = chase.getByRole("status");
+  const total = chase.locator(".hm-total");
+  await expect(status).toHaveText("21 runs needed from 12 balls");
+  await key(page, "1 run").click();
+  await expect(chase.locator('[data-facing="true"]')).toContainText("S. Khan");
+  await key(page, "Wicket").click();
+  await expect(total).toContainText("85/4");
+  await expect(status).toContainText("Wicket. 85 for 4.");
+  await expect(chase.locator('[data-facing="true"]')).toContainText(
+    "New batter",
+  );
+  await key(page, "Undo last ball").click();
+  await expect(total).toContainText("85/3");
+  await expect(status).toHaveText("20 runs needed from 11 balls");
+  for (let i = 0; i < 3; i++) await key(page, "6 runs").press("Enter");
+  await key(page, "2 runs").press("Enter");
+  await expect(status).toHaveText(
+    "Harbor XI win by 7 wickets with 7 balls left",
+  );
+  // A finished match ignores further keys.
+  await key(page, "6 runs").press("Enter");
+  await expect(total).toContainText("105/3");
+  await key(page, "Undo last ball").click();
+  await expect(status).toHaveText("2 runs needed from 8 balls");
+  await key(page, "2 runs").click();
+  await key(page, "Play again").click();
+  await expect(key(page, "0 runs")).toBeFocused();
+  await expect(total).toContainText("84/3");
+
+  // Strike changes for the new over, and a scoreless finish loses the match.
+  for (let i = 0; i < 6; i++) await key(page, "0 runs").click();
+  await expect(total).toContainText("9.0 ov");
+  await expect(chase.locator('[data-facing="true"]')).toContainText("S. Khan");
+  for (let i = 0; i < 6; i++) await key(page, "0 runs").click();
+  await expect(status).toHaveText("Ridge CC win by 20 runs");
+  await key(page, "Play again").click();
+  for (let i = 0; i < 5; i++) await key(page, "4 runs").click();
+  for (let i = 0; i < 7; i++) await key(page, "0 runs").click();
+  await expect(status).toHaveText("Scores level. It’s a tie");
+  await key(page, "Play again").click();
+  for (let i = 0; i < 7; i++) await key(page, "Wicket").click();
+  await expect(status).toContainText("Ridge CC win by 20 runs");
+  await expect(chase.locator('[data-facing="true"]')).toHaveCount(0);
+  await key(page, "Play again").click();
+  for (let i = 0; i < 5; i++) await key(page, "4 runs").click();
+  for (let i = 0; i < 6; i++) await key(page, "0 runs").click();
+  await key(page, "1 run").click();
+  await expect(status).toHaveText("Harbor XI win by 7 wickets");
+  expect(writes).toEqual([]);
+});
+
+test("home fits small and wide screens in both themes without motion", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const [width, colorScheme] of [
+    [320, "light"],
+    [390, "dark"],
+    [768, "light"],
+    [1280, "dark"],
+    [1920, "light"],
+  ] as const) {
+    await page.emulateMedia({ colorScheme });
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/");
+    await key(page, "4 runs").click();
+    await expect(page.locator(".gr-shot")).toBeHidden();
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - innerWidth,
+      ),
+    ).toBeLessThanOrEqual(0);
+    const issues = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+      .analyze();
+    expect(issues.violations.map((v) => v.id)).toEqual([]);
+  }
+});
+
+test("the introduction stays above the skyline hedge at any size", async ({
+  page,
+}) => {
+  for (const [width, size, title] of [
+    [1280, 16, ""],
+    [1280, 16, "Welcome back, Venkatanarasimharajuvaripeta"],
+    [1920, 24, ""],
+    [2560, 16, ""],
+    [768, 20, ""],
+    [390, 20, ""],
+  ] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    await expect(page.locator(".hm-copy p")).toBeVisible();
+    const gap = await page.evaluate(
+      ([size, title]) => {
+        document.documentElement.style.fontSize = size + "px";
+        if (title)
+          document.querySelector(".hm-copy h1")!.textContent = String(title);
+        const text = document.querySelector(".hm-copy p")!;
+        const hedge = document.querySelector(".gr-hedge")!;
+        return (
+          hedge.getBoundingClientRect().top -
+          text.getBoundingClientRect().bottom
+        );
+      },
+      [size, title] as const,
+    );
+    expect(gap, `${width}px at ${size}px text`).toBeGreaterThanOrEqual(0);
+  }
+});
+
+test("open tournaments show loading, failure, retry and empty states", async ({
+  page,
+}) => {
+  let mode = "fail";
+  await page.route("**/v1/tournaments", (route) =>
+    mode === "fail"
+      ? route.fulfill({ status: 500, json: { error: "down" } })
+      : route.fulfill({ json: { items: [], canCreate: false } }),
+  );
+  await page.goto("/");
+  await expect(page.getByText(/Tournaments could not load/)).toBeVisible();
+  mode = "empty";
+  await key(page, "Try again").click();
+  await expect(
+    page.getByRole("link", { name: "Request organizer access" }),
+  ).toBeVisible();
+});
+
+test("the bar joins the home sky, then turns solid on scroll and elsewhere", async ({
+  page,
+}) => {
+  const clear = "rgba(0, 0, 0, 0)";
+  const board = "rgb(7, 26, 54)";
+  const bar = page.locator("header.mast");
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/");
+    await expect(page.locator(".hm-scene")).toBeVisible();
+    await expect(bar).toHaveCSS("background-color", clear);
+    expect(
+      await page
+        .locator(".hm-scene")
+        .evaluate((el) => Math.round(el.getBoundingClientRect().top)),
+    ).toBe(0);
+    await page.evaluate(() => scrollTo(0, 400));
+    await expect(bar).toHaveCSS("background-color", board);
+    await page.evaluate(() => scrollTo(0, 0));
+    await expect(bar).toHaveCSS("background-color", clear);
+    await page.goto("/matches");
+    await expect(bar).toHaveCSS("background-color", board);
+  }
+});
+
+test("home keeps connection notices and failed actions in view", async ({
+  page,
+  context,
+}) => {
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 740 });
+    await page.goto("/");
+    await expect(page.locator(".hm-scene")).toBeVisible();
+    await context.setOffline(true);
+    const notice = page.locator("main > .notice").first();
+    await expect(notice).toBeVisible();
+    expect(
+      await notice.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const at = document.elementFromPoint(
+          r.left + r.width / 2,
+          r.bottom - 6,
+        );
+        return el.contains(at);
+      }),
+    ).toBe(true);
+    await context.setOffline(false);
+  }
+});
+
+test("signed-in navigation stays on one line and sign-out errors are visible", async ({
+  page,
+}) => {
+  await page.goto("/signin");
+  await key(page, "Player").click();
+  const account = page.getByRole("button", { name: /Open account for/ });
+  await expect(account).toBeVisible();
+  for (const width of [951, 1024, 1140, 1160, 1280]) {
+    await page.setViewportSize({ width, height: 740 });
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "20px";
+    });
+    const nav = page.getByRole("navigation", { name: "Primary" });
+    expect(
+      await nav.evaluate((el) => {
+        const box = (e: Element) => e.getBoundingClientRect();
+        const wraps = [...el.children].some((a) => {
+          const range = document.createRange();
+          range.selectNodeContents(a);
+          return range.getClientRects().length > 1;
+        });
+        return {
+          wraps,
+          over: document.documentElement.scrollWidth > innerWidth,
+          clash:
+            box(el).right > box(el.nextElementSibling!).left ||
+            box(el.previousElementSibling!).right > box(el).left,
+        };
+      }),
+      `${width}px`,
+    ).toEqual({ wraps: false, over: false, clash: false });
+  }
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.route("**/v1/logout", (route) =>
+    route.fulfill({ status: 500, json: { error: "Try again shortly." } }),
+  );
+  await account.click();
+  await page.getByRole("dialog").getByText("Sign out").click();
+  await expect(page.getByRole("dialog").locator(".notice")).toBeInViewport({
+    ratio: 0.95,
+  });
+});
