@@ -50,3 +50,4 @@
 - CRIC-54 • Founder asked for images in S3 with the address in the database. The database keeps an image ID instead of a public address, so private photos stay private and the bucket can be changed. The bucket is optional and needs an account the founder sets up.
 - CRIC-55 • The hourly email limit applies to each kind of public alert, so entries in a tournament never hide a request for access.
 - CRIC-56 • Founder approved overs per match. The tournament number is the default, an organizer may change one match until its first ball, and matches of different lengths may share a table with a warning.
+- CRIC-57 • Founder chose Vercel and Neon for the first deployment, with images in S3. This replaces the deferral in CRIC-11. Neon has no Mumbai region, so the database and the server are in Singapore. EC2 remains an option if auctions outgrow the free plan.
