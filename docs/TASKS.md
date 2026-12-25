@@ -115,3 +115,4 @@
 | CRIC-37 | QA-fef9f39d-cbaa-43a5-9cdf-443ff9f4511b • Independent arithmetic, access and interface review | Reviewed, fixes checked by CTO-01 |
 | CRIC-38 | CTO-01 • Follows, updates, live matches and share images | Pull request, founder review pending |
 | CRIC-38 | QA-f811345d-7540-41d2-9e36-7a124e7dbece • Independent access, concurrency, load and interface review | Reviewed, fixes checked by CTO-01 |
+| CRIC-39 | CTO-01 • Integrated journey, Firefox run and recovery fix | Pull request, founder review pending |

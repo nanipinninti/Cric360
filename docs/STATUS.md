@@ -1,3 +1,15 @@
+# Integrated check • Registration to champions
+
+CRIC-39 • Candidate e92b522 on CRIC-38. One browser journey uses four separate sessions. Guests register, the organizer approves them, teams bid in a hybrid auction and the squads become lineups. A match is scored offline, synced and corrected, then a final decides the champions. The test compares purses, standings, tournament totals, a linked player career, updates and the shared champion image, and checks that public responses carry no registration details. Tournaments without an auction and standalone matches keep their own journeys. A second test checks that main screens offer nothing outside the first version.
+
+Fixed • If the session check failed and the network returned without a browser event, saved deliveries stayed on the device until the tab was reopened. The page now checks again every five seconds. An auction test that clicked faster than the repeat-tap guard allows now uses the keyboard.
+
+Checks • Lint, contracts, build, 88 integration cases and 73 Chrome journeys passed. Three integration cases timed out when run beside fourteen browser suites, then all 88 passed twice alone. In Firefox 72 of the same 73 journeys passed. The other simulates pasting and typing with Chrome-only controls, so that behavior is unverified in Firefox.
+
+Limits • This change had no separate independent review. Safari needs system packages that are not installed. Android, push, a real email provider, real Google sign-in, physical devices, screen readers, production load, the community pilot and deployment remain unverified.
+
+Next • Founder review, then launch preparation led by the founder.
+
 # M6 • Follows, updates and sharing
 
 CRIC-38 • Candidate 6e1a97b on 78dbb74. Signed-in people follow tournaments, teams and public players. They get one update for each fixture, first ball, result, signing and finished auction, in the bell and on an Updates page with choices. A corrected result replaces the earlier message, and a reopened match withdraws it. Home and Matches show real fixtures from tournaments and refresh every 20 seconds. Demo content appears only in a demo session that has no real fixtures. Teams and Search use real names. Results, player of the match, auction signings, standings and champions can be saved as an image drawn on the device.

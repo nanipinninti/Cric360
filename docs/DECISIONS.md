@@ -33,3 +33,4 @@
 - CRIC-38 • The public feed lists tournament fixtures only. A quick match stays reachable by its link because its creator never agreed to a listing. A match without a ball for six hours is shown as not finished.
 - CRIC-38 • Email is optional, off by default and needs a server the operator configures. Consent is checked again before sending.
 - CRIC-38 • Share images are drawn on the device without photos. A league table names no champion because the organizer may still plan a knockout stage.
+- CRIC-39 • Founder leads the launch. Engineering stops at integrated checks, without deployment or a pilot.
