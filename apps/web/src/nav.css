@@ -1,0 +1,193 @@
+/* The site bars share the scoreboard's navy, gold and condensed lettering. */
+:root {
+  --bar-h: 70px;
+  --board: #071a36;
+  --board-dim: #b9cbe4;
+  --board-gold: #ffce59;
+}
+.mast {
+  --nav-ink: #fff;
+  --nav-dim: #d3e0f2;
+  --nav-on: var(--board-gold);
+  --nav-wash: #ffffff1f;
+  border: 0;
+  color: var(--nav-ink);
+  background: var(--board);
+  backdrop-filter: none;
+  box-shadow: 0 1px #ffffff14;
+}
+/* On Home the bar is part of the sky until the page scrolls. */
+.mast[data-clear] {
+  --nav-ink: #06203f;
+  --nav-dim: #06203f;
+  --nav-on: #06203f;
+  --nav-wash: #ffffff59;
+  background: transparent;
+  box-shadow: none;
+}
+[data-theme="dark"] .mast[data-clear] {
+  --nav-ink: #fff;
+  --nav-dim: #e2ebf8;
+  --nav-on: var(--board-gold);
+  --nav-wash: #ffffff1f;
+}
+.mast nav a,
+.mast nav a[aria-current] {
+  color: var(--nav-dim);
+  font: 700 1.34rem/1 var(--fig);
+  letter-spacing: 0.005em;
+  white-space: nowrap;
+}
+.mast nav a[aria-current] {
+  color: var(--nav-on);
+}
+.mast nav a::after {
+  bottom: 15px;
+  height: 4px;
+  border-radius: 0;
+  transform: skewX(-19deg) scaleX(0);
+}
+.mast nav a[aria-current]::after {
+  transform: skewX(-19deg) scaleX(1);
+}
+/* Direct controls only: menus and panels opened from the bar keep the page theme. */
+.mast .tools > .icon,
+.mast .appearance > .icon.themeButton,
+.mast .logout > .signout {
+  color: var(--nav-ink);
+}
+.mast .appearance > .themeButton[aria-expanded="true"] {
+  color: var(--nav-ink);
+  background: var(--nav-wash);
+}
+.mast .tools > .initials,
+.mast .signin span {
+  color: var(--board);
+  background: #fff;
+  box-shadow: none;
+}
+.mast[data-clear] .tools > .initials,
+.mast[data-clear] .signin span {
+  color: #fff;
+  background: #06203f;
+}
+[data-theme="dark"] .mast[data-clear] .tools > .initials,
+[data-theme="dark"] .mast[data-clear] .signin span {
+  color: var(--board);
+  background: #fff;
+}
+.mast .bar > a:focus-visible,
+.mast nav a:focus-visible,
+.mast .tools > :is(.icon, .initials):focus-visible,
+.mast .appearance > .icon:focus-visible,
+.mast .logout > .signout:focus-visible,
+.mast .signin:focus-visible span {
+  outline: 3px solid var(--nav-on);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+@media (hover: hover) {
+  .mast .bar > a:hover {
+    color: var(--nav-ink);
+  }
+  .mast nav a:not([aria-current]):hover {
+    color: var(--nav-ink);
+  }
+  .mast nav a:not([aria-current]):hover::after {
+    transform: skewX(-19deg) scaleX(0.5);
+  }
+  .mast .tools > .icon:not(:disabled):hover,
+  .mast .appearance > .icon.themeButton:hover,
+  .mast .logout > .signout:not(:disabled):hover {
+    color: var(--nav-ink);
+    background: var(--nav-wash);
+  }
+  .mast .tools > .initials:not(:disabled):hover,
+  .mast .signin:hover span {
+    color: #14203a;
+    background: var(--board-gold);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mast {
+    transition: background-color var(--motion-base) var(--ease-out);
+  }
+}
+.hm-scene {
+  margin-top: calc(-1 * var(--bar-h));
+}
+/* A connection or session notice sits above the scene, never under it. */
+main[data-home]:has(> .notice) .hm-scene {
+  margin-top: 0;
+}
+/* Sign out stays in the account menu when the bar gets tight. */
+@media (max-width: 1150px) {
+  .mast .logout {
+    display: none;
+  }
+  .mast nav {
+    gap: clamp(10px, 1.6vw, 18px);
+  }
+  .mast nav a,
+  .mast nav a[aria-current] {
+    font-size: min(1.34rem, 2.35vw);
+  }
+}
+@media (max-width: 950px) {
+  :root {
+    --bar-h: calc(54px + env(safe-area-inset-top, 0px));
+  }
+  .bar {
+    min-height: 54px;
+  }
+  .bottom {
+    border: 0;
+    background: var(--board);
+    box-shadow: 0 -1px #ffffff1f;
+  }
+  .bottom :is(a, button) {
+    position: relative;
+    color: var(--board-dim);
+  }
+  .bottom :is(a, button)[aria-current] {
+    color: var(--board-gold);
+  }
+  .bottom [aria-current]::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    width: 34px;
+    height: 4px;
+    transform: skewX(-19deg);
+    background: currentColor;
+  }
+  .bottom [aria-current] svg {
+    fill: #ffce5930;
+  }
+  .bottom :is(a, button):focus-visible {
+    outline-color: var(--board-gold);
+    box-shadow: none;
+  }
+}
+@media (max-width: 950px) and (hover: hover) {
+  .bottom :is(a, button):hover {
+    color: #fff;
+    background: #ffffff14;
+  }
+  .bottom :is(a, button)[aria-current]:hover {
+    color: var(--board-gold);
+  }
+}
+@media (forced-colors: active) {
+  .mast nav a[aria-current]::after,
+  .bottom [aria-current]::before {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+  .mast {
+    border-bottom: 1px solid CanvasText;
+  }
+  .bottom {
+    border-top: 1px solid CanvasText;
+  }
+}

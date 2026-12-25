@@ -141,3 +141,96 @@ test("open tournaments show loading, failure, retry and empty states", async ({
     page.getByRole("link", { name: "Request organizer access" }),
   ).toBeVisible();
 });
+
+test("the bar joins the home sky, then turns solid on scroll and elsewhere", async ({
+  page,
+}) => {
+  const clear = "rgba(0, 0, 0, 0)";
+  const board = "rgb(7, 26, 54)";
+  const bar = page.locator("header.mast");
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/");
+    await expect(page.locator(".hm-scene")).toBeVisible();
+    await expect(bar).toHaveCSS("background-color", clear);
+    expect(
+      await page
+        .locator(".hm-scene")
+        .evaluate((el) => Math.round(el.getBoundingClientRect().top)),
+    ).toBe(0);
+    await page.evaluate(() => scrollTo(0, 400));
+    await expect(bar).toHaveCSS("background-color", board);
+    await page.evaluate(() => scrollTo(0, 0));
+    await expect(bar).toHaveCSS("background-color", clear);
+    await page.goto("/matches");
+    await expect(bar).toHaveCSS("background-color", board);
+  }
+});
+
+test("home keeps connection notices and failed actions in view", async ({
+  page,
+  context,
+}) => {
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 740 });
+    await page.goto("/");
+    await expect(page.locator(".hm-scene")).toBeVisible();
+    await context.setOffline(true);
+    const notice = page.locator("main > .notice").first();
+    await expect(notice).toBeVisible();
+    expect(
+      await notice.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const at = document.elementFromPoint(
+          r.left + r.width / 2,
+          r.bottom - 6,
+        );
+        return el.contains(at);
+      }),
+    ).toBe(true);
+    await context.setOffline(false);
+  }
+});
+
+test("signed-in navigation stays on one line and sign-out errors are visible", async ({
+  page,
+}) => {
+  await page.goto("/signin");
+  await key(page, "Player").click();
+  const account = page.getByRole("button", { name: /Open account for/ });
+  await expect(account).toBeVisible();
+  for (const width of [951, 1024, 1140, 1160, 1280]) {
+    await page.setViewportSize({ width, height: 740 });
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "20px";
+    });
+    const nav = page.getByRole("navigation", { name: "Primary" });
+    expect(
+      await nav.evaluate((el) => {
+        const box = (e: Element) => e.getBoundingClientRect();
+        const wraps = [...el.children].some((a) => {
+          const range = document.createRange();
+          range.selectNodeContents(a);
+          return range.getClientRects().length > 1;
+        });
+        return {
+          wraps,
+          over: document.documentElement.scrollWidth > innerWidth,
+          clash:
+            box(el).right > box(el.nextElementSibling!).left ||
+            box(el.previousElementSibling!).right > box(el).left,
+        };
+      }),
+      `${width}px`,
+    ).toEqual({ wraps: false, over: false, clash: false });
+  }
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.route("**/v1/logout", (route) =>
+    route.fulfill({ status: 500, json: { error: "Try again shortly." } }),
+  );
+  await account.click();
+  await page.getByRole("dialog").getByText("Sign out").click();
+  await expect(page.getByRole("dialog").locator(".notice")).toBeInViewport({
+    ratio: 0.95,
+  });
+});
