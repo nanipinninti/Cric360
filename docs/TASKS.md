@@ -94,3 +94,7 @@
 | CRIC-32 | WEB-2b111499-e600-448e-a9eb-3ee32167bb68 • Live room and projector presentation | Integrated |
 | CRIC-32 | TEST-518c99e2-0aa3-4537-9315-0dfb9533dc54 • Independent transactional, race and recovery regression suite | Retested 0d8c43a |
 | CRIC-32 | QA-5f1eb160-1e0d-468e-87ae-2994054ced73 • Independent end-to-end browser verification across roles | Retested 0d8c43a |
+| CRIC-33 | CTO-01 • Confirm ordered auction selections for new fixtures and preserve prior scorecards | Local founder review pending |
+| CRIC-33 | TEST-50cf92a7-8b38-4666-82d5-e2020caeb312 • Validate scoped selection, replay and bid modes with persisted state | Retested a78e21c |
+| CRIC-33 | QA-4fd6ee52-da9e-4afc-a413-87e58ea84d94 • Independently reproduce and verify auction to public scoring and restart recovery | Retested a78e21c |
+| CRIC-33 | DESIGN-d441c6c2-a0c8-4a10-a433-12350cc1591f • Inspect and retest ordered lineup controls in both themes | Retested a78e21c |

@@ -1,3 +1,13 @@
+# M4 • Auction lineup correction
+
+CRIC-33 • Local candidate a78e21c from 574748b. The earlier implementation scheduled both sides with registration names after the auction. New fixtures now use ordered tournament entry IDs validated against sales and retentions. The server checks the reviewed names and preserves the confirmed snapshot through scoring and replay. Run `pnpm demo`, sign in as the verified organizer and open Schedule fixture in a completed auction tournament. The first 15 players per side start selected in acquisition order. Bench or reorder before confirming both sides. The match engine requires 2–15 distinct display names per team.
+
+Checks • Lint, contract generation, build and 59 integration cases passed. Of 21 auction tests, seven were added for three bidding modes and four fixture scenarios. The browser run passed 41 existing core journeys and two auction journeys including one new end-to-end test of seven deliveries and a reloaded public scorecard. The V5 to V6 upgrade, repeat migration, M4 rollback and reapplication preserved a pre-existing fixture in a disposable database. Independent QA checked six API process restarts across physical, online and hybrid modes, a lost fixture acknowledgment and a concurrent guest rename. The stale review returned 409 with no new fixture. A refreshed confirmation and later replay preserved the intended names.
+
+Interaction • Independent Design reviewed both themes at 320, 360, 390, 768, 1280 and 1440px. Touch, keyboard, reduced motion, short squad guidance, order and focus recovery passed. Four scoped axe scans reported no tagged violations. At 320px with enlarged text, scroll or Tab to reach confirmation. Eight review openings in local Chrome 156 at 390px took 23–32 ms from click to the second animation frame callback with no observed long tasks or layout shifts.
+
+Next • Founder review. Scheduling waits for a started auction to finish. Fixture creation without an auction is unchanged. Existing cards remain frozen, including any incorrect fixtures made on an earlier build. No automatic squad supplementation. Physical devices, screen readers, other engines, database process crashes and production load remain unverified. Prior auction policy and presentation decisions and the independent hover follow-up remain open. No merge, publication, deployment or M5.
+
 # M4 • Local auction review
 
 CRIC-32 • Candidate 0d8c43a on the M3 PR head 9192ea5. Run `pnpm demo` and open `/auction`. Use separate browser profiles for each demo role. The organizer creates a room from approved entries, assigns roles and can retain players. A conductor presents and closes lots. Owners and floor operators bid according to mode. Projector reads use public state.
