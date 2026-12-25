@@ -1,3 +1,13 @@
+# Alerts, sign-in and photos • Second review fixes
+
+CRIC-55 • Candidate 5a2c080 on CRIC-54. The hourly email limit holds when requests arrive together, and an alert that was already handled no longer blocks the next email. A late Google script cannot replace a newer one. Leaving while a photo is still opening asks first. Removing an organizer waits for a registration in progress.
+
+Checks • This is the full check of CRIC-51 to CRIC-55 together. Lint, build, 101 server cases and 106 Chrome cases passed. In Firefox the complete, tournament, engagement and account files passed, 53 cases, and the touch case is skipped there. There was no independent review.
+
+Limits • Safari and real phones were not tested. If two tabs save the profile, the last one wins, including its privacy choices.
+
+Next • Founder merges CRIC-50 to CRIC-55 in order, then provides a bucket if S3 is wanted.
+
 # Images • Optional bucket storage
 
 CRIC-54 • Candidate ced11fb on CRIC-53. Photos and logos can be kept in a private S3 bucket, or a service with the same interface. The database keeps the owner, the permission and the image ID. The server still checks permission on every view. Without bucket settings, images stay in PostgreSQL as before. A command moves images saved earlier, and replaced or removed images are deleted from the bucket.
