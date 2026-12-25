@@ -209,8 +209,19 @@ test("the ground moves gently, rests out of view and respects reduced motion", a
   await expect.poll(running).toBe(0);
   await page.evaluate(() => scrollTo(0, 0));
   await expect.poll(running).toBeGreaterThan(5);
+  // Anyone can stop it, and the choice is remembered.
+  await key(page, "Pause background motion").click();
+  await expect.poll(running).toBe(0);
+  await page.reload();
+  await expect(key(page, "Play background motion")).toBeVisible();
+  await expect(page.locator(".gr-shot")).toHaveCount(0);
+  // The score itself settles for a moment after loading.
+  await expect.poll(running).toBe(0);
+  await key(page, "Play background motion").click();
+  await expect.poll(running).toBeGreaterThan(5);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect.poll(running).toBe(0);
+  await expect(key(page, "Pause background motion")).toBeHidden();
 });
 
 test("slower devices keep the scene without motion or blur", async ({

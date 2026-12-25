@@ -414,6 +414,39 @@ main[data-home] + .siteFoot {
   background: #06142dcc;
   border-color: #ffffff80;
 }
+/* A quiet control on the grass, above the panel. */
+.hm-pause {
+  position: absolute;
+  right: 10px;
+  bottom: 138px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #fff;
+}
+.hm-pause svg {
+  box-sizing: content-box;
+  padding: 7px;
+  border-radius: 50%;
+  background: #06203fb3;
+}
+.hm-pause:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: -2px;
+  border-radius: 50%;
+}
+[data-lite] .hm-pause {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hm-pause {
+    display: none;
+  }
+}
 /* The scoring panel */
 .hm-chase {
   position: relative;
@@ -847,6 +880,10 @@ main[data-home] + .siteFoot {
   }
   .hm-actions .btn {
     flex: 1 1 140px;
+  }
+  .hm-pause {
+    right: 4px;
+    bottom: 94px;
   }
   .hm-chase {
     margin-top: -92px;
