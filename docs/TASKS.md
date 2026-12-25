@@ -111,3 +111,5 @@
 | CRIC-36 | CTO-01 • Redesign Home with a playable ground, real open tournaments and complete states | Local founder review pending |
 | CRIC-36 | QA-be0c297c-3435-4e92-9291-f0c0eca18894 • Independent visual, accessibility, scoring and state review | Reviewed, fixes checked by CTO-01 |
 | CRIC-36 | QA-a53e57e1-39fe-481d-a9d8-8f888473b83d • Independent navigation and popup review | Reviewed, fixes checked by CTO-01 |
+| CRIC-37 | CTO-01 • Statistics, match analysis and awards | Pull request, founder review pending |
+| CRIC-37 | QA-fef9f39d-cbaa-43a5-9cdf-443ff9f4511b • Independent arithmetic, access and interface review | Reviewed, fixes checked by CTO-01 |

@@ -24,3 +24,7 @@
 - CRIC-35 • Founder requested one pull request for the local M4 work through CRIC-35. Founder controls the merge. No deployment approved.
 - CRIC-36 • Home uses a drawn ground because the available match photo is too small for a full-width header. The chase is labelled Demo or Practice and saves nothing, so it cannot be mistaken for a real match.
 - CRIC-36 • Founder asked for navigation and popups that match the new Home. Both use the score panel navy, gold and condensed lettering in light and dark themes. Destructive dialogs carry a red mark.
+- CRIC-37 • Founder authorized the remaining modules in order with one pull request each and keeps the launch and merges.
+- CRIC-37 • Provisional statistics rules pending product review. Figures are replayed from accepted deliveries and never stored. Super Overs are excluded, live matches are included and a retired batter counts as not out. A season is the UTC calendar year and a format is the number of overs per side.
+- CRIC-37 • Award recommendations use published version 1 weights, shown beside the award. An organizer choice stays after corrections and is kept as history, because a recommendation alone cannot judge a match.
+- CRIC-37 • Accounts join a match only before the first ball, through a code the player shares or their own signed-in entry. This prevents someone from claiming finished figures. Shot direction is optional so it never slows scoring.
