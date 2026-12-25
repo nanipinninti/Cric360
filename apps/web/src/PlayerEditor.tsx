@@ -298,7 +298,6 @@ export const PlayerEditor = forwardRef<PlayerEditorHandle, Props>(
                   <button
                     type="button"
                     className={side ? undefined : "pe-more"}
-                    title={side ? undefined : "Actions for " + label}
                     aria-label={"Actions for " + label}
                     aria-expanded={expanded}
                     aria-controls={expanded ? id + "-actions" : undefined}

@@ -82,3 +82,8 @@
 | CRIC-28 | TEST-357ad59b-53df-4c3a-8f74-705ee31c27b0 • Verify targets, names, interaction geometry and keyboard behavior | Retested |
 | CRIC-28 | QA-d3bebc31-bed8-4898-b738-792c4c7bbc1c • Independent touch, keyboard, validation and recovery review | Retested |
 | CRIC-29 | CEO-01 • Tournament player options and touch and keyboard checks | Verified locally |
+| CRIC-30 | CTO-01 • Stable pointer feedback in both themes, distinct active and destructive states, no layout movement, reduced motion, touch and keyboard parity across M2 and M3 | Changes recovered after interruption |
+| CRIC-30 | DESIGN-2db01d9e-76c5-4370-89f8-7f149a43d6b3 • Independent slow and fast visual passes, exits and clicks | Baseline only, final review unconfirmed |
+| CRIC-30 | QA-0ad7a01e-afef-4b56-871c-7555c7fbbc19 • Independent hover, press, selected, touch, reduced motion and keyboard retests | Baseline only, final review unconfirmed |
+| CRIC-31 | CEO-01 • Validate recovered changes and prepare M3 PR | Founder merge pending |
+| CRIC-32 | CTO-01 • Local M4 auction implementation and independent reviews | Authorized |

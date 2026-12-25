@@ -60,13 +60,6 @@
 .quickRecent {
   padding-block: 4px;
 }
-@media (hover: hover) {
-  .quickBar a:hover,
-  .quickBar button:hover {
-    text-decoration: underline;
-    text-underline-offset: 4px;
-  }
-}
 @media (max-width: 600px) {
   .quickBar {
     margin-block: -14px 8px;
@@ -107,8 +100,8 @@
 .quickBar .quickCopy {
   border-radius: 12px;
   transition:
-    background-color 130ms,
-    transform 100ms;
+    background-color var(--motion-fast) var(--ease-out),
+    box-shadow var(--motion-fast) var(--ease-out);
 }
 @media (hover: hover) {
   .quickBar .quickCopy:hover {
@@ -118,16 +111,11 @@
 }
 .quickBar .quickCopy:is(:active, [data-pressed="true"]) {
   background: var(--soft);
-  transform: scale(0.94);
+  box-shadow: inset 0 0 0 1px var(--interaction-edge);
 }
 .quickBar .quickCopy[data-copied="true"] {
   color: var(--success);
   background: var(--soft);
-}
-@media (prefers-reduced-motion: reduce) {
-  .quickBar .quickCopy:is(:active, [data-pressed="true"]) {
-    transform: none;
-  }
 }
 @media (max-width: 380px) {
   .quickBack {

@@ -176,10 +176,10 @@
     .mast a.icon:hover svg {
       transform: scale(1.08);
     }
-    .btn:hover .lucide-arrow-left {
+    .btn:not(:disabled, [aria-busy="true"]):hover .lucide-arrow-left {
       transform: translateX(-2px);
     }
-    .btn:hover .lucide-chevron-right {
+    .btn:not(:disabled, [aria-busy="true"]):hover .lucide-chevron-right {
       transform: translateX(2px);
     }
     .withTip:hover > span {

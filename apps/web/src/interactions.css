@@ -46,13 +46,12 @@
 }
 .themeMenu button[aria-checked="true"] {
   color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 11%, var(--surface));
+  background: var(--open-wash);
 }
 .themeMenu button:focus-visible {
   outline-offset: -3px;
 }
 @media (hover: hover) {
-  .themeMenu button:hover,
   .themeButton:hover,
   .bottom :is(a, button):hover {
     color: var(--accent);
@@ -172,4 +171,34 @@ button[aria-busy="true"] {
   .themeButton svg {
     animation: glyph-in var(--motion-base) var(--ease-out);
   }
+}
+
+/* Keep link text and icon positions fixed while the underline fades. */
+:is(.quickBar, .cup-bar) :is(a, button:not(.quickCopy)) {
+  text-decoration: underline transparent;
+  text-underline-offset: 4px;
+  transition:
+    color var(--motion-fast) var(--ease-out),
+    text-decoration-color var(--motion-fast) var(--ease-out);
+}
+:is(.qc-format, .quickRecent, .cup-fold, .cup-order) > summary {
+  border-radius: var(--radius);
+  transition:
+    background-color var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  :is(.quickBar, .cup-bar) :is(a, button:not(.quickCopy)):not(:disabled):hover {
+    text-decoration-color: currentColor;
+  }
+  :is(.qc-format, .quickRecent, .cup-fold, .cup-order) > summary:hover {
+    background-color: var(--hover-wash);
+  }
+}
+:is(.qc-format, .quickRecent, .cup-fold, .cup-order) > summary:active,
+:is(.quickBar, .cup-bar) :is(a, button:enabled):active,
+.themeMenu button:enabled:active,
+.linkRow:active,
+.lineBtn:enabled:active {
+  background-color: var(--press-wash);
 }

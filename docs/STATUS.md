@@ -1,3 +1,9 @@
+# M3 pull request requested • M4 authorized
+
+CRIC-31 • PR #10 merged at a405e47. Recovered the interrupted CRIC-30 hover changes and verified lint, contracts, type checks, 38 integration cases and 41 Chrome journeys including the pointer regression. Final independent hover review remains unconfirmed. Tournament policy choices, short-screen zoom, physical devices, assistive technology and live Google verification remain open. Founder controls the M3 merge.
+
+CRIC-32 • Begin local auction work on a separate branch from the M3 candidate. Verify owner authorization, simultaneous bids, budget limits, duplicate requests, sale finalization and reconnects.
+
 # M3 • Tournament team options
 
 CRIC-29 • Team registration uses a centered three-dot player button with an accessible name. Quick Match keeps Actions. Lint, build and seven targeted Chrome journeys passed. Verify the visual change in Team entry. Physical touch and screen readers remain unverified.

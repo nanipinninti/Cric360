@@ -149,14 +149,18 @@
 }
 .pe .pe-control button.pe-more {
   padding: 0;
+  /* A 34px highlight within the unchanged 44px hit area. */
+  border: 5px solid transparent;
+  background-clip: padding-box;
   border-radius: 50%;
 }
 .pe-control button svg {
   transition: transform var(--motion-base) var(--curve);
 }
-.pe-control button[aria-expanded="true"] {
+.pe .pe-control button[aria-expanded="true"] {
   color: var(--accent);
-  background: var(--action-tint);
+  background-color: var(--open-wash);
+  box-shadow: inset 0 0 0 1px var(--interaction-edge);
 }
 .pe-control button[aria-expanded="true"]:not(.pe-more) svg {
   transform: rotate(180deg);
@@ -176,6 +180,12 @@
   background: var(--soft);
   padding: 4px;
   gap: 3px;
+  animation: pe-reveal var(--motion-fast) var(--ease-out);
+}
+@keyframes pe-reveal {
+  from {
+    opacity: 0.75;
+  }
 }
 .pe .pe-options button {
   justify-content: start;
@@ -187,6 +197,9 @@
   justify-content: center;
   border-top: var(--rule);
   border-radius: 0 0 9px 9px;
+  --hover-wash: color-mix(in srgb, var(--danger) 6%, transparent);
+  --press-wash: color-mix(in srgb, var(--danger) 12%, transparent);
+  --interaction-edge: color-mix(in srgb, var(--danger) 34%, transparent);
 }
 .pe .pe-footer .pe-add,
 .pe-undo button {
@@ -216,21 +229,31 @@
   flex: 1;
   overflow-wrap: anywhere;
 }
-@media (hover: hover) {
-  .pe-control:has(input:hover:enabled:not(:focus)) {
-    background: var(--soft);
+/* The input and the trigger are neighbours. Highlight only the one in use. */
+.pe button:not(.btn) {
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out),
+    box-shadow var(--motion-fast) var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .pe-control input:enabled:hover:not(:focus, [aria-invalid="true"]) {
+    box-shadow: inset 0 -2px var(--interaction-edge);
   }
-  .pe button:not(.btn):enabled:hover {
-    background-color: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  .pe button:not(.btn):enabled:hover:where(:not([aria-expanded="true"])) {
+    background-color: var(--hover-wash);
+  }
+  .pe
+    :is(.pe-control, .pe-options)
+    button:enabled:hover:where(:not(.pe-remove)) {
     color: var(--accent);
-  }
-  .pe .pe-options .pe-remove:enabled:hover {
-    background: color-mix(in srgb, var(--danger) 9%, var(--surface));
-    color: var(--danger);
   }
 }
 .pe button:not(.btn):enabled:active {
-  background-color: color-mix(in srgb, currentColor 20%, var(--surface));
+  background-color: var(--press-wash);
+  box-shadow: inset 0 0 0 1px var(--interaction-edge);
+  transition-duration: var(--motion-press);
 }
 @media (max-width: 480px), (701px <= width <= 945px) {
   .pe-control {
@@ -290,6 +313,10 @@
   }
 }
 @media (forced-colors: active) {
+  .pe .pe-control button[aria-expanded="true"] {
+    outline: 1px solid Highlight;
+    outline-offset: -5px;
+  }
   .pe-control input:focus-visible {
     outline: 2px solid Highlight;
   }

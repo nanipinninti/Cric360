@@ -42,7 +42,6 @@ async function exercise(page: Page, side?: "A") {
                 el.getAttribute("aria-label") || el.textContent || el.outerHTML,
             ),
         );
-    // Measure after the brief pressed-state transform settles.
     await expect.poll(undersized, "Touch targets at " + width).toEqual([]);
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
@@ -123,4 +122,55 @@ test("late saved squads leave the active player in place at 125% text", async ({
   await expect(player).toBeInViewport({ ratio: 1 });
   expect(await player.boundingBox()).toEqual(before);
   await player.tap({ trial: true });
+});
+
+test("pointer feedback keeps hover, open and destructive press distinct", async ({
+  browser,
+}) => {
+  const page = await browser.newPage({
+    viewport: { width: 1280, height: 960 },
+    hasTouch: false,
+  });
+  try {
+    await page.goto("/quick");
+    await page.getByRole("button", { name: "Other", exact: true }).click();
+    const order = roster(page, "A");
+    await order.enter(["Ravi", "Maya", "Sky"]);
+    const trigger = order.actions(2);
+    const remove = page.getByRole("button", { name: "Remove", exact: true });
+    const fill = (el: typeof trigger) =>
+      el.evaluate(async (node) => {
+        const style = getComputedStyle(node);
+        void style.backgroundColor;
+        await Promise.allSettled(node.getAnimations().map((a) => a.finished));
+        return getComputedStyle(node).backgroundColor;
+      });
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      await page.mouse.move(1, 1);
+      const initial = await fill(trigger);
+      const bounds = await trigger.boundingBox();
+      await trigger.hover();
+      const hovered = await fill(trigger);
+      expect(hovered).not.toBe(initial);
+      await trigger.click();
+      const opened = await fill(trigger);
+      expect(opened).not.toBe(hovered);
+      await remove.hover();
+      expect(await fill(trigger)).toBe(opened);
+      const danger = await fill(remove);
+      await page.mouse.down();
+      expect(await fill(remove)).not.toBe(danger);
+      await page.mouse.move(1, 1);
+      await page.mouse.up();
+      await page.keyboard.press("Escape");
+      await expect(trigger).toBeFocused();
+      await expect(trigger).toHaveAttribute("aria-expanded", "false");
+      expect(await fill(trigger)).toBe(initial);
+      expect(await trigger.boundingBox()).toEqual(bounds);
+      await expect(order.player(2)).toHaveValue("Maya");
+    }
+  } finally {
+    await page.close();
+  }
 });

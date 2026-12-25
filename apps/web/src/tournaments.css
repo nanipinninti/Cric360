@@ -208,15 +208,14 @@
 .cup-stage td:last-child {
   color: var(--accent);
 }
-@media (hover: hover) {
-  .cup-bar :is(button, a):hover,
-  .cup-fold summary:hover {
-    text-decoration: underline;
-    text-underline-offset: 4px;
-  }
-  .cup-choice button:hover {
+@media (hover: hover) and (pointer: fine) {
+  .cup-choice button:enabled[aria-pressed="false"]:hover {
     color: var(--accent);
+    background-color: var(--hover-wash);
   }
+}
+.cup-choice button:enabled:active {
+  box-shadow: inset 0 0 0 1px var(--interaction-edge);
 }
 @media (max-width: 800px) {
   .cup-grid {

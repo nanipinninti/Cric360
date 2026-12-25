@@ -278,12 +278,11 @@
   font: var(--type-label);
 }
 @media (hover: hover) {
-  .qc-format summary:hover,
-  .qc-balls button:hover {
-    background: var(--action-tint);
+  .qc-balls button:enabled:hover {
+    box-shadow: inset 0 0 0 1px var(--interaction-edge);
   }
 }
-.qc-balls button:active {
+.qc-balls button:enabled:active {
   box-shadow: inset 0 0 0 1px var(--accent);
 }
 @media (max-width: 800px) {

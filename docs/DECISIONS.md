@@ -17,3 +17,4 @@
 - CRIC-27 • Founder requires individual player controls for Quick Cricket and tournament teams. Preserve order and names containing punctuation, and review the running flows before M3 acceptance.
 - CRIC-28 • Founder authorized five roster refinements across Quick Match and tournament Team entry. Reduce repeated outlines, label row actions, improve spacing, clarify counts and distinguish adding, saving and submitting. Keep the review local.
 - CRIC-29 • Founder prefers a three-dot control for tournament registration to keep each player row compact. Keep Quick Match unchanged.
+- CRIC-31 • Founder requested the M3 pull request and authorized starting M4 locally. Keep outstanding tournament policies and validation visible for review.
