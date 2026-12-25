@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 500" fill="none">
+<defs>
+<linearGradient id="face" x2="1" y2=".4"><stop stop-color="#143974"/><stop offset="1" stop-color="#091e42"/></linearGradient>
+<linearGradient id="body" x2="1" y2=".8"><stop stop-color="#235baa"/><stop offset=".55" stop-color="#12366c"/><stop offset="1" stop-color="#061532"/></linearGradient>
+<linearGradient id="bat"><stop stop-color="#7dd5fa"/><stop offset=".25" stop-color="#3e85d1"/><stop offset="1" stop-color="#12336b"/></linearGradient>
+</defs>
+<path d="M185 423 77 95Q72 80 93 73L126 63Q144 57 147 72L211 323 206 363 221 413Z" fill="url(#bat)"/>
+<path d="M94 73 112 67 185 343Z" fill="#bdefff"/><path d="M107 175 160 160 171 205 122 220Z" fill="#06285a"/>
+<path d="M235 149 353 116 364 160 379 185Q382 191 370 193L370 218Q368 244 349 244L321 246 330 285 199 278Q248 246 245 196Z" fill="url(#face)"/>
+<path d="M321 246 271 218 324 274Z" fill="#050f25"/>
+<path d="M209 179Q186 72 267 44 353 19 377 118L415 133 283 151 260 195 225 202Z" fill="url(#body)"/>
+<path d="M209 179Q186 72 267 44 353 19 377 118L415 133" stroke="#a8e4ff" stroke-width="5"/>
+<path d="M226 137 375 118 415 133 283 151 266 174" fill="#0b2550"/>
+<path d="M228 134 376 115" stroke="#498dda" stroke-width="3"/>
+<path d="M287 151 389 137 401 202Q405 224 385 236L357 253 270 196M292 166 393 157M292 183 398 179M297 201 401 201M323 224 397 221M292 153 303 213M325 148 337 237M362 143 376 241" stroke="#74bade" stroke-width="3.6" stroke-linejoin="round"/>
+<circle cx="254" cy="166" r="24" fill="#0a2144" stroke="#33609f" stroke-width="6"/>
+<path d="m232 215 62 58 25-12 21 18Q393 281 413 322L474 500H76L121 336Q135 290 203 258Z" fill="url(#body)"/>
+<path d="m232 215 62 58 25-12 21 18-34 68-98-97Z" fill="#0a2144"/>
+<path d="m208 250 98 97 34-68M76 500 121 336Q135 290 203 258" stroke="#4e9ccd" stroke-width="5"/>
+<path d="M90 425 119 336Q142 281 198 301T231 463Z" fill="url(#body)"/><path d="M110 377 239 411 236 433 104 401Z" fill="#3568b1"/>
+<path d="M340 279Q393 281 413 322L474 500" stroke="#61d6fa" stroke-width="5"/>
+</svg>

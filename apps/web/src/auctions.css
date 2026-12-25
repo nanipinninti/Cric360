@@ -1,0 +1,296 @@
+.auc-page,
+.auc-directory,
+.auc-stack,
+.auc-access {
+  display: grid;
+  gap: var(--s4);
+  align-content: start;
+}
+.auc-page {
+  gap: var(--s5);
+}
+.auc-directory {
+  max-width: 760px;
+  margin: auto;
+}
+.auc-page :is(p, h1, h2, h3) {
+  margin: 0;
+}
+.auc-page h1 {
+  font-size: clamp(26px, 4vw, 36px);
+  line-height: 1.2;
+}
+.auc-grid p,
+.auc-access p,
+.auc-status,
+.auc-back {
+  font: var(--type-helper);
+  color: var(--dim);
+}
+.auc-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--gap);
+}
+.auc-line,
+.auc-row,
+.auc-back,
+.auc-status,
+.auc-access summary,
+.auc-pair {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.auc-line,
+.auc-row {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.auc-back,
+.auc-access summary {
+  min-height: 44px;
+  font-weight: 600;
+}
+.auc-access summary::after {
+  content: "+";
+  margin-left: auto;
+}
+.auc-access details[open] summary::after {
+  content: "−";
+}
+.auc-status::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--danger);
+}
+.auc-status[data-fresh="true"]::before {
+  background: var(--accent);
+}
+.auc-pair {
+  align-items: end;
+}
+.auc-pair label {
+  flex: 1;
+}
+.auc-access {
+  gap: 0;
+}
+.auc-row,
+.auc-access details {
+  border-bottom: var(--rule);
+  padding-block: 6px;
+}
+.auc-access details[open] {
+  padding-bottom: 16px;
+}
+.auc-access form {
+  max-width: 420px;
+}
+.auc-row img {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.auc-row .field {
+  margin-left: auto;
+  width: min(47%, 210px);
+}
+.auc-access > .btn,
+.auc-grid .quiet {
+  justify-self: start;
+}
+.auc-alert {
+  scroll-margin-top: 12px;
+}
+main:has(.auc-venue) {
+  width: 100%;
+  padding: 0;
+}
+@media (max-width: 800px) {
+  .auc-grid {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
+  .auc-page {
+    gap: 12px;
+  }
+}
+main:has(.auc-page) {
+  padding-top: 16px;
+}
+.auc-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  border-bottom: var(--rule);
+  padding-bottom: 14px;
+}
+.auc-event {
+  flex: 1;
+}
+.auc-back {
+  width: 44px;
+  justify-content: center;
+  border-radius: 50%;
+}
+.auc-head h1 {
+  font-size: clamp(22px, 2.6vw, 32px);
+}
+@media (hover: hover) {
+  .auc-back:hover {
+    background: var(--hover-wash);
+  }
+}
+@media (max-width: 680px) {
+  main:has(.auc-page) {
+    padding-top: 4px;
+  }
+  .auc-head {
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    padding-bottom: 10px;
+  }
+  .auc-head .auc-screen {
+    padding: 0;
+    width: 44px;
+    background: none;
+    box-shadow: none;
+    border: 0;
+  }
+  .auc-screen span {
+    display: none;
+  }
+  .auc-event {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .auc-status {
+    margin-left: auto;
+  }
+  .auc-back {
+    margin-left: -10px;
+  }
+}
+.auc-grid h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: var(--rule);
+  padding-bottom: 14px;
+  font: var(--type-section);
+}
+.auc-grid h2 span {
+  font: 700 1.4rem var(--fig);
+  color: var(--accent);
+}
+.auc-grid h3 {
+  font: var(--type-card);
+  margin-top: 8px;
+}
+.auc-grid h3 + p,
+.auc-stack .field + p {
+  margin-top: -8px;
+}
+.auc-grid .auc-row b {
+  color: var(--accent);
+  font: var(--type-card);
+}
+.auc-grid .auc-row {
+  min-height: 50px;
+}
+.auc-grid .auc-row strong {
+  font: var(--type-label);
+}
+.auc-grid .auc-row .castMark,
+.auc-access .castMark {
+  font-size: 15px;
+}
+.auc-grants .auc-row {
+  padding-block: 12px;
+}
+.auc-grants .auc-row p {
+  margin-top: 3px;
+}
+.auc-grants .auc-row > div:last-child {
+  display: flex;
+  gap: 4px;
+}
+.auc-access summary {
+  min-height: 48px;
+  color: var(--accent);
+}
+.auc-access details > p {
+  margin: 4px 0 12px;
+}
+.auc-access form {
+  gap: 12px;
+}
+@media (max-width: 680px) {
+  .auc-page:has(.lotDesk) .auc-head {
+    flex-wrap: nowrap;
+    gap: 6px;
+    padding-bottom: 4px;
+  }
+  .auc-page:has(.lotDesk) .auc-event {
+    order: 0;
+    flex: 1;
+  }
+  .auc-page:has(.lotDesk) .auc-event h1 {
+    font: var(--type-card);
+  }
+  .auc-page:has(.lotDesk) .kicker {
+    font-size: 0.69rem;
+  }
+  .auc-page:has(.lotDesk) .auc-status {
+    font-size: 0.75rem;
+    gap: 5px;
+  }
+  .auc-page:has(.lotDesk) .auc-screen {
+    flex: none;
+    margin-right: -8px;
+  }
+  .auc-page:has(.lotDesk) .auc-back {
+    flex: none;
+  }
+  .auc-page:has(.lotDesk) .auc-event h1,
+  .lotOwner strong {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+  .auc-grants .auc-row > div:last-child {
+    margin-left: auto;
+  }
+}
+@media (max-width: 400px) and (max-height: 650px) {
+  .auc-page:has(.lotDesk),
+  .lotDesk .lotStage {
+    gap: 6px;
+  }
+  .lotDesk .lotSpot {
+    min-height: 124px;
+  }
+  .lotDesk .lotQuote {
+    padding-block: 10px;
+  }
+  .lotDesk .lotControls[data-bidding="owner"] {
+    gap: 3px;
+  }
+}
+@media (max-width: 680px) {
+  .auc-page:has(.lotDesk) .auc-head {
+    flex-wrap: wrap;
+  }
+  .auc-page:has(.lotDesk) .auc-event {
+    flex: 1 1 5rem;
+  }
+  .auc-page:has(.lotDesk) .auc-screen {
+    margin-left: auto;
+  }
+}

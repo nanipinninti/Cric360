@@ -1454,30 +1454,173 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                home:
-                  type: string
-                  format: uuid
-                away:
-                  type: string
-                  format: uuid
-                stage:
-                  type: string
-                  minLength: 1
-                  maxLength: 50
-                startsAt:
-                  type: string
-                  format: date-time
-                knockout:
-                  type: boolean
-              required:
-                - home
-                - away
-                - stage
-                - startsAt
-                - knockout
-              additionalProperties: false
+              oneOf:
+                - type: object
+                  properties:
+                    home:
+                      type: string
+                      format: uuid
+                    away:
+                      type: string
+                      format: uuid
+                    stage:
+                      type: string
+                      minLength: 1
+                      maxLength: 50
+                    startsAt:
+                      type: string
+                      format: date-time
+                    knockout:
+                      type: boolean
+                  required:
+                    - home
+                    - away
+                    - stage
+                    - startsAt
+                    - knockout
+                  additionalProperties: false
+                - type: object
+                  properties:
+                    home:
+                      type: string
+                      format: uuid
+                    away:
+                      type: string
+                      format: uuid
+                    stage:
+                      type: string
+                      minLength: 1
+                      maxLength: 50
+                    startsAt:
+                      type: string
+                      format: date-time
+                    knockout:
+                      type: boolean
+                    lineups:
+                      type: object
+                      properties:
+                        home:
+                          type: array
+                          items:
+                            type: string
+                            format: uuid
+                          minItems: 2
+                          maxItems: 15
+                          uniqueItems: true
+                        away:
+                          type: array
+                          items:
+                            type: string
+                            format: uuid
+                          minItems: 2
+                          maxItems: 15
+                          uniqueItems: true
+                      required:
+                        - home
+                        - away
+                      additionalProperties: false
+                    reviewedNames:
+                      type: object
+                      properties:
+                        home:
+                          type: array
+                          items:
+                            type: string
+                            minLength: 1
+                            maxLength: 50
+                          minItems: 2
+                          maxItems: 15
+                        away:
+                          type: array
+                          items:
+                            type: string
+                            minLength: 1
+                            maxLength: 50
+                          minItems: 2
+                          maxItems: 15
+                      required:
+                        - home
+                        - away
+                      additionalProperties: false
+                  required:
+                    - home
+                    - away
+                    - stage
+                    - startsAt
+                    - knockout
+                    - lineups
+                    - reviewedNames
+                  additionalProperties: false
+  /auctions/{id}:
+    get:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuctionRoom"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+    post:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuctionReceipt"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuctionCommand"
 components:
   schemas:
     QuickTeam:
@@ -1951,6 +2094,8 @@ components:
           type: boolean
         manager:
           type: boolean
+        auction:
+          type: boolean
       required:
         - id
         - name
@@ -1958,6 +2103,7 @@ components:
         - overs
         - open
         - manager
+        - auction
     TournamentEntry:
       type: object
       properties:
@@ -2096,6 +2242,30 @@ components:
           type: boolean
         manager:
           type: boolean
+        auction:
+          type: boolean
+        auctionFinished:
+          type: boolean
+        auctionSquads:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              teamId:
+                type: string
+                format: uuid
+              name:
+                type: string
+              retained:
+                type: boolean
+            required:
+              - id
+              - teamId
+              - name
+              - retained
         entries:
           type: array
           items:
@@ -2142,8 +2312,433 @@ components:
         - overs
         - open
         - manager
+        - auction
+        - auctionFinished
+        - auctionSquads
         - entries
         - teams
         - players
         - fixtures
         - standings
+    AuctionRoom:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        version:
+          type: integer
+          minimum: 0
+        settings:
+          anyOf:
+            - type: object
+              properties:
+                mode:
+                  type: string
+                  enum:
+                    - physical
+                    - online
+                    - hybrid
+                budget:
+                  type: integer
+                  minimum: 1
+                  maximum: 100000000
+                base:
+                  type: integer
+                  minimum: 1
+                  maximum: 100000000
+                bands:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      from:
+                        type: integer
+                        minimum: 0
+                        maximum: 100000000
+                      step:
+                        type: integer
+                        minimum: 1
+                        maximum: 100000000
+                    required:
+                      - from
+                      - step
+                    additionalProperties: false
+                  minItems: 1
+                  maxItems: 20
+                retention:
+                  type: boolean
+              required:
+                - mode
+                - budget
+                - base
+                - bands
+                - retention
+            - type: "null"
+        finished:
+          type: boolean
+        manager:
+          type: boolean
+        conductor:
+          type: boolean
+        ownerTeamId:
+          anyOf:
+            - type: string
+              format: uuid
+            - type: "null"
+        teams:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+              remaining:
+                type: integer
+                minimum: 0
+            required:
+              - id
+              - name
+              - remaining
+        players:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+              photoUrl:
+                anyOf:
+                  - type: string
+                  - type: "null"
+              category:
+                type: string
+              status:
+                type: string
+                enum:
+                  - available
+                  - live
+                  - sold
+                  - unsold
+                  - retained
+              teamId:
+                anyOf:
+                  - type: string
+                    format: uuid
+                  - type: "null"
+              price:
+                anyOf:
+                  - type: integer
+                    minimum: 0
+                  - type: "null"
+            required:
+              - id
+              - name
+              - photoUrl
+              - category
+              - status
+              - teamId
+              - price
+        live:
+          anyOf:
+            - type: object
+              properties:
+                playerId:
+                  type: string
+                  format: uuid
+                teamId:
+                  anyOf:
+                    - type: string
+                      format: uuid
+                    - type: "null"
+                amount:
+                  type: integer
+                  minimum: 0
+                next:
+                  type: integer
+                  minimum: 0
+              required:
+                - playerId
+                - teamId
+                - amount
+                - next
+            - type: "null"
+        history:
+          type: array
+          items:
+            type: object
+            properties:
+              version:
+                type: integer
+                minimum: 0
+              action:
+                type: string
+                enum:
+                  - present
+                  - bid
+                  - sold
+                  - unsold
+                  - retain
+                  - finish
+              playerId:
+                anyOf:
+                  - type: string
+                    format: uuid
+                  - type: "null"
+              teamId:
+                anyOf:
+                  - type: string
+                    format: uuid
+                  - type: "null"
+              amount:
+                anyOf:
+                  - type: integer
+                    minimum: 0
+                  - type: "null"
+            required:
+              - version
+              - action
+              - playerId
+              - teamId
+              - amount
+        access:
+          type: array
+          items:
+            type: object
+            properties:
+              teamId:
+                anyOf:
+                  - type: string
+                    format: uuid
+                  - type: "null"
+              name:
+                anyOf:
+                  - type: string
+                  - type: "null"
+              expiresAt:
+                anyOf:
+                  - type: string
+                  - type: "null"
+            required:
+              - teamId
+              - name
+              - expiresAt
+      required:
+        - id
+        - name
+        - version
+        - settings
+        - finished
+        - manager
+        - conductor
+        - ownerTeamId
+        - teams
+        - players
+        - live
+        - history
+        - access
+    AuctionCommand:
+      oneOf:
+        - type: object
+          properties:
+            action:
+              type: string
+              enum:
+                - setup
+            mode:
+              type: string
+              enum:
+                - physical
+                - online
+                - hybrid
+            budget:
+              type: integer
+              minimum: 1
+              maximum: 100000000
+            base:
+              type: integer
+              minimum: 1
+              maximum: 100000000
+            bands:
+              type: array
+              items:
+                type: object
+                properties:
+                  from:
+                    type: integer
+                    minimum: 0
+                    maximum: 100000000
+                  step:
+                    type: integer
+                    minimum: 1
+                    maximum: 100000000
+                required:
+                  - from
+                  - step
+                additionalProperties: false
+              minItems: 1
+              maxItems: 20
+            retention:
+              type: boolean
+            categories:
+              type: array
+              items:
+                type: object
+                properties:
+                  playerId:
+                    type: string
+                    format: uuid
+                  category:
+                    type: string
+                    minLength: 1
+                    maxLength: 50
+                required:
+                  - playerId
+                  - category
+                additionalProperties: false
+          required:
+            - action
+            - mode
+            - budget
+            - base
+            - bands
+            - retention
+            - categories
+          additionalProperties: false
+        - type: object
+          properties:
+            action:
+              type: string
+              enum:
+                - invite
+                - revoke
+            expectedVersion:
+              type: integer
+              minimum: 0
+            teamId:
+              anyOf:
+                - type: string
+                  format: uuid
+                - type: "null"
+          required:
+            - action
+            - expectedVersion
+            - teamId
+          additionalProperties: false
+        - type: object
+          properties:
+            action:
+              type: string
+              enum:
+                - claim
+            code:
+              type: string
+          required:
+            - action
+            - code
+          additionalProperties: false
+        - type: object
+          properties:
+            action:
+              type: string
+              enum:
+                - present
+                - close
+            version:
+              type: integer
+              minimum: 0
+            playerId:
+              type: string
+              format: uuid
+          required:
+            - action
+            - version
+            - playerId
+          additionalProperties: false
+        - type: object
+          properties:
+            action:
+              type: string
+              enum:
+                - bid
+            version:
+              type: integer
+              minimum: 0
+            playerId:
+              type: string
+              format: uuid
+            teamId:
+              type: string
+              format: uuid
+            amount:
+              type: integer
+              minimum: 1
+              maximum: 100000000
+            floor:
+              type: boolean
+          required:
+            - action
+            - version
+            - playerId
+            - teamId
+            - amount
+            - floor
+          additionalProperties: false
+        - type: object
+          properties:
+            action:
+              type: string
+              enum:
+                - retain
+            version:
+              type: integer
+              minimum: 0
+            playerId:
+              type: string
+              format: uuid
+            teamId:
+              type: string
+              format: uuid
+            amount:
+              type: integer
+              minimum: 1
+              maximum: 100000000
+          required:
+            - action
+            - version
+            - playerId
+            - teamId
+            - amount
+          additionalProperties: false
+        - type: object
+          properties:
+            action:
+              type: string
+              enum:
+                - finish
+            version:
+              type: integer
+              minimum: 0
+          required:
+            - action
+            - version
+          additionalProperties: false
+    AuctionReceipt:
+      type: object
+      properties:
+        version:
+          type: integer
+          minimum: 0
+        code:
+          type: string
+      required:
+        - version
+      additionalProperties: false

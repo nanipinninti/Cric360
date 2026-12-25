@@ -87,3 +87,24 @@
 | CRIC-30 | QA-0ad7a01e-afef-4b56-871c-7555c7fbbc19 • Independent hover, press, selected, touch, reduced motion and keyboard retests | Baseline only, final review unconfirmed |
 | CRIC-31 | CEO-01 • Validate recovered changes and prepare M3 PR | Founder merge pending |
 | CRIC-32 | CTO-01 • Local M4 auction implementation and independent reviews | Authorized |
+| CRIC-32 | CTO-01 • Integrate authorized setup, owner access, ordered bids, single settlement, consistent reconnect and read-only presentation | Local review pending |
+| CRIC-32 | BE-c7aaf851-8e20-4806-8787-9424f3642be3 • Event-scoped transactional API, invites and current public state | Integrated |
+| CRIC-32 | DB-51adaba5-b9db-445f-93eb-32815e9e45f3 • Reversible schema, constrained assignments, ledger and purse | Rollback and race verified |
+| CRIC-32 | DESIGN-08b63edb-7c5a-4167-ae37-b05e32f23c39 • Review role flows and independently retest visual quality | Retested 0d8c43a |
+| CRIC-32 | WEB-2b111499-e600-448e-a9eb-3ee32167bb68 • Live room and projector presentation | Integrated |
+| CRIC-32 | TEST-518c99e2-0aa3-4537-9315-0dfb9533dc54 • Independent transactional, race and recovery regression suite | Retested 0d8c43a |
+| CRIC-32 | QA-5f1eb160-1e0d-468e-87ae-2994054ced73 • Independent end-to-end browser verification across roles | Retested 0d8c43a |
+| CRIC-33 | CTO-01 • Confirm ordered auction selections for new fixtures and preserve prior scorecards | Local founder review pending |
+| CRIC-33 | TEST-50cf92a7-8b38-4666-82d5-e2020caeb312 • Validate scoped selection, replay and bid modes with persisted state | Retested a78e21c |
+| CRIC-33 | QA-4fd6ee52-da9e-4afc-a413-87e58ea84d94 • Independently reproduce and verify auction to public scoring and restart recovery | Retested a78e21c |
+| CRIC-33 | DESIGN-d441c6c2-a0c8-4a10-a433-12350cc1591f • Inspect and retest ordered lineup controls in both themes | Retested a78e21c |
+| CRIC-34 | CTO-01 • Deliver broadcast live and recap, role-specific controls, existing authorization and scoring parity | Reviewed, accepted by founder |
+| CRIC-34 | DESIGN-6633079d-0097-4469-b943-f6f062ac61b8 • Compare two broadcast layouts and independently retest all roles | Reviewed, accepted by founder |
+| CRIC-34 | TEST-9703a0d7-f38f-4699-ab77-14aecb5f0a95 • Projector coverage, regression and interaction verification | Reviewed, accepted by founder |
+| CRIC-34 | QA-fdd8972b-203f-4961-87a7-bd668f5864fa • Independent live role checks, privacy and reconnect | Interrupted, continued by later reviewers |
+| CRIC-34 | DESIGN-6c7e5a7e-d1dd-4ae7-930b-61a38c4de39d • Independent visual and accessibility retest of the integrated candidate | Reviewed, accepted by founder |
+| CRIC-34 | TEST-ec6f067f-1942-490a-a62b-9aaaa8563b5f • Independent state, motion, race and recovery retest | Reviewed, accepted by founder |
+| CRIC-34 | QA-275bc71f-14e6-43e9-b9ae-4b301bacdd04 • Independent live multi-account journey, privacy and code review | Reviewed, accepted by founder |
+| CRIC-35 | CTO-01 • Consistent premium presentation across M1 to M4 with unchanged rules, access and auction layouts | Reviewed, accepted by founder |
+| CRIC-35 | DESIGN-2293739a-51fd-405d-aee0-a616c82d5a59 • Independent visual, responsive and accessibility review | Reviewed, accepted by founder |
+| CRIC-35 | QA-d408374f-abf4-46a3-bfab-baa37cffd75a • Independent M1 to M4 functionality and diff review | Reviewed, accepted by founder |

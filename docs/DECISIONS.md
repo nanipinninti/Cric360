@@ -18,3 +18,7 @@
 - CRIC-28 • Founder authorized five roster refinements across Quick Match and tournament Team entry. Reduce repeated outlines, label row actions, improve spacing, clarify counts and distinguish adding, saving and submitting. Keep the review local.
 - CRIC-29 • Founder prefers a three-dot control for tournament registration to keep each player row compact. Keep Quick Match unchanged.
 - CRIC-31 • Founder requested the M3 pull request and authorized starting M4 locally. Keep outstanding tournament policies and validation visible for review.
+- CRIC-33 • Founder authorized correcting the handoff from completed auctions to new fixtures. Require the organizer to review the chosen players and order so registration names cannot silently replace sold or retained players. Preserve earlier scorecards and the registration path for tournaments without an auction.
+- CRIC-34 • Projector places the player beside the leader and price with purses along the bottom. A side rail made balances easier to compare but shrank the price and separated it from the leader. Founder accepted the redesign on 2026-12-25.
+- CRIC-35 • Team crest colours follow the team's place in its tournament. Scorecards use a neutral crest because a match record has no tournament position and a guessed colour would contradict the tournament page. Founder accepted the redesign on 2026-12-25.
+- CRIC-35 • Founder requested one pull request for the local M4 work through CRIC-35. Founder controls the merge. No deployment approved.

@@ -1,0 +1,729 @@
+import type { Room } from "../../packages/contracts/src/auction";
+import { test, expect, type Page } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+const button = (p: Page, name: string) =>
+  p.getByRole("button", { name, exact: true });
+async function client(page: Page, identity?: string) {
+  const session = async () =>
+    (await (await page.request.get("/v1/session")).json()).csrf;
+  let csrf = await session();
+  async function post(path: string, data: object) {
+    const res = await page.request.post("/v1" + path, {
+      data,
+      headers: { "X-CSRF-Token": csrf, "Idempotency-Key": randomUUID() },
+    });
+    expect(res.ok()).toBeTruthy();
+    return res.json();
+  }
+  if (identity) {
+    await post("/auth/demo", { identity });
+    csrf = await session();
+  }
+  return post;
+}
+test("auction invitation, two owners, lost reply, one sale and revoked offline access", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const second = await browser.newPage({
+      baseURL,
+      viewport: { width: 390, height: 844 },
+    }),
+    first = await browser.newPage({
+      baseURL,
+      viewport: { width: 360, height: 780 },
+      hasTouch: true,
+    }),
+    screen = await browser.newPage({ baseURL });
+  try {
+    const manage = await client(page, "other"),
+      enter = await client(screen);
+    await client(first, "player");
+    await client(second, "organizer");
+    const { id } = await manage("/tournaments", {
+      name: "Auction " + randomUUID().slice(0, 8),
+      format: "league",
+      overs: 5,
+    });
+    const path = "/tournaments/" + id,
+      room = "/auction/" + id;
+    for (const name of ["Sky", "Hill", "Ravi"]) {
+      const team = name !== "Ravi";
+      const entry = await enter(path + "/entries", {
+        name,
+        email: randomUUID() + "@example.invalid",
+        kind: team ? "team" : "player",
+        players: team ? ["Sam", "Jay"] : [],
+      });
+      await manage(path + "/entries/" + entry.id + "/review", {
+        status: "approved",
+      });
+    }
+    await page.goto(path);
+    await page.getByRole("link", { name: "Set up auction" }).click();
+    await button(page, "Create auction").click();
+    await page.getByText("Manage access", { exact: true }).click();
+    for (const [p, label] of [
+      [first, "Sky"],
+      [second, "Hill"],
+      [page, "Auctioneer"],
+    ] as const) {
+      await button(page, "Invite " + label).click();
+      const code = await page
+        .getByRole("dialog")
+        .getByLabel("Invitation code", { exact: true })
+        .inputValue();
+      await page.keyboard.press("Escape");
+      if (p !== page) await p.goto(room);
+      await p.getByText("Enter invitation code").click();
+      await p.getByLabel("Invitation code", { exact: true }).fill(code);
+      await button(p, "Claim role").click();
+      await expect(button(p, "Claim role")).toHaveCount(0);
+      if (p !== page) await expect(page.getByText(/^Expires /)).toHaveCount(0);
+    }
+    await button(page, "Present player").click();
+    await screen.goto("/projector/" + id);
+    await expect(
+      screen.getByText("Ravi", { exact: true }).first(),
+    ).toBeVisible();
+    await expect(button(screen, "Close lot")).toHaveCount(0);
+    await button(first, "Bid 500 pts").tap();
+    await button(second, "Bid 500 pts").click();
+    let lost = false;
+    await first.route("**/v1/auctions/*", async (route) => {
+      if (route.request().method() === "POST" && !lost) {
+        lost = true;
+        await route.fetch();
+        await route.abort();
+      } else await route.continue();
+    });
+    await button(first, "Confirm bid").tap();
+    await button(first, "Retry same request").tap();
+    await expect(first.getByText(/Your team is leading/)).toBeVisible();
+    await expect(second.getByRole("dialog")).toHaveCount(0);
+    // The interruption is explained beside the controls and does not move them.
+    await expect(
+      second.getByText("Room changed. Check the latest bid."),
+    ).toBeVisible();
+    await button(second, "Bid 600 pts").click();
+    // A second tap must not reach whatever the closing dialog uncovers.
+    await button(second, "Confirm bid").dblclick();
+    await expect(second).toHaveURL(new RegExp(room + "$"));
+    await expect(screen.locator(".lotValue")).toContainText("600");
+    // Projector and manager poll independently. Review access on the same revision.
+    await expect(page.locator(".lotValue")).toContainText("600");
+    await first.context().setOffline(true);
+    await expect(first.getByText(/Offline/).first()).toBeVisible();
+    await page.getByText("Manage access", { exact: true }).click();
+    await button(page, "Revoke Sky").click();
+    await button(page, "Revoke access").dblclick();
+    await expect(page).toHaveURL(new RegExp(room + "$"));
+    await expect(button(page, "Invite Sky")).toBeVisible();
+    await first.context().setOffline(false);
+    await expect(first.getByText(/Watch only/)).toBeVisible();
+    await expect(first.getByLabel("Bid amount")).toHaveCount(0);
+    await button(page, "Close lot").click();
+    await button(page, "Confirm sale").click();
+    await expect(button(page, "End auction")).toBeVisible();
+    await screen.reload();
+    const state = await (await screen.request.get("/v1/auctions/" + id)).json();
+    expect(state.history.map((h: { action: string }) => h.action)).toEqual([
+      "sold",
+      "bid",
+      "bid",
+      "present",
+    ]);
+    expect(
+      state.teams.find((t: { name: string }) => t.name === "Hill").remaining,
+    ).toBe(9400);
+    expect(state.access).toEqual([]);
+  } finally {
+    await Promise.all([first, second, screen].map((p) => p.close()));
+  }
+});
+
+test("a completed auction supplies confirmed batting order through scoring and public reload", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(90000);
+  const viewer = await browser.newPage({
+    baseURL,
+    viewport: { width: 390, height: 844 },
+  });
+  try {
+    const manage = await client(page, "other"),
+      enter = await client(viewer);
+    const { id } = await manage("/tournaments", {
+      name: "Cup " + randomUUID().slice(0, 8),
+      format: "league",
+      overs: 1,
+    });
+    const path = "/tournaments/" + id,
+      auction = "/auctions/" + id;
+    const entries: Record<string, string> = {};
+    for (const name of [
+      "Alpha",
+      "Beta",
+      "Cove",
+      "Ira",
+      "Leo",
+      "Jay",
+      "Uma",
+      "Vic",
+      "Zoe",
+    ]) {
+      const team = ["Alpha", "Beta", "Cove"].includes(name);
+      const entry = await enter(path + "/entries", {
+        kind: team ? "team" : "player",
+        name,
+        email: randomUUID() + "@example.invalid",
+        players: team ? ["Ava", "Tim"] : [],
+      });
+      entries[name] = entry.id;
+      await manage(path + "/entries/" + entry.id + "/review", {
+        status: "approved",
+      });
+    }
+    const original = await manage(path + "/fixtures", {
+      home: entries.Alpha,
+      away: entries.Beta,
+      stage: "League",
+      knockout: false,
+      startsAt: "2035-01-02T09:00:00.000Z",
+    });
+    await manage(auction, {
+      action: "setup",
+      mode: "physical",
+      budget: 10000,
+      base: 500,
+      bands: [{ from: 0, step: 100 }],
+      categories: [],
+      retention: true,
+    });
+    const { code } = await manage(auction, {
+      action: "invite",
+      teamId: null,
+      expectedVersion: 1,
+    });
+    await manage(auction, { action: "claim", code });
+    let version = 3;
+    for (const [team, player] of [
+      ["Alpha", "Ira"],
+      ["Alpha", "Leo"],
+      ["Beta", "Uma"],
+      ["Beta", "Vic"],
+    ]) {
+      await manage(auction, {
+        action: "retain",
+        version: version++,
+        playerId: entries[player],
+        teamId: entries[team],
+        amount: 500,
+      });
+    }
+    await page.goto(path);
+    await page.getByText("Schedule fixture", { exact: true }).click();
+    await expect(
+      page.getByText(/Finish the auction before scheduling/),
+    ).toBeVisible();
+    await manage(auction, {
+      action: "present",
+      playerId: entries.Jay,
+      version: version++,
+    });
+    await page.goto("/auction/" + id);
+    await page.getByLabel("Floor team").selectOption(entries.Alpha);
+    for (const name of [
+      "Call floor bid",
+      "Confirm bid",
+      "Close lot",
+      "Confirm sale",
+      "Present player",
+      "Close lot",
+      "Mark unsold",
+      "End auction",
+      "Confirm finish",
+    ])
+      await button(page, name).click();
+    await expect(
+      page.getByText("Auction complete", { exact: true }),
+    ).toBeVisible();
+    await page.getByRole("link", { name: "Back to tournament" }).click();
+    await page.getByText("Schedule fixture", { exact: true }).click();
+    await page
+      .getByRole("combobox", { name: "First team" })
+      .selectOption(entries.Alpha);
+    const away = page.getByRole("combobox", { name: "Second team" });
+    await away.selectOption(entries.Cove);
+    await expect(page.getByText(/Cove has 0 auction players/)).toBeVisible();
+    await expect(button(page, "Review lineups")).toBeDisabled();
+    await away.selectOption(entries.Beta);
+    await button(page, "Play Leo").click();
+    await button(page, "Move Jay up").click();
+    await button(page, "Move Vic up").click();
+    await page.getByLabel("Start time").fill("2035-04-14T09:00");
+    await button(page, "Review lineups").click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("listitem")).toHaveText([
+      "Jay",
+      "Ira",
+      "Vic",
+      "Uma",
+    ]);
+    await page.keyboard.press("Escape");
+    await expect(button(page, "Review lineups")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await button(page, "Confirm fixture").click();
+    await expect(
+      page.getByText("Fixture scheduled", { exact: true }),
+    ).toBeVisible();
+    await expect(page.getByRole("link", { name: "Score match" })).toHaveCount(
+      2,
+    );
+    await page.getByRole("link", { name: "Score match" }).last().click();
+    for (const runs of ["4", "0", "0", "0", "0", "0", "6"])
+      await button(page, runs).click();
+    await expect(page.getByText("Synced", { exact: true })).toBeVisible();
+    const match = page.url().split("/").pop();
+    await page.reload();
+    await expect(page.locator("main")).toContainText("Jay");
+    await viewer.goto("/card/" + match);
+    await viewer.reload();
+    await expect(viewer.locator("main")).toContainText("Jay");
+    await expect(viewer.locator("main")).not.toContainText(/Ava|Tim\b|Leo|Zoe/);
+    const card = async (key: string) =>
+      (await viewer.request.get("/v1/quick/" + key)).json();
+    const saved = await card(match!);
+    expect(saved.canScore).toBe(false);
+    expect(
+      saved.setup.teams.map((t: { players: string[] }) => t.players),
+    ).toEqual([
+      ["Jay", "Ira"],
+      ["Vic", "Uma"],
+    ]);
+    for (const [team, first, second, runs] of [
+      ["Alpha", "Jay", "Ira", "4"],
+      ["Beta", "Vic", "Uma", "6"],
+    ]) {
+      const rows = viewer
+        .getByRole("table", { name: team + " batting" })
+        .locator("tbody tr");
+      await expect(rows).toHaveCount(2);
+      await expect(rows.first()).toContainText(first);
+      await expect(rows.first().locator("td").first()).toHaveText(runs);
+      await expect(rows.last()).toContainText(second);
+    }
+    expect(saved.changes).toHaveLength(7);
+    expect(saved.changes[0].ball.runs).toBe(4);
+    expect((await card(original.id)).setup.teams[0].players).toEqual([
+      "Ava",
+      "Tim",
+    ]);
+  } finally {
+    await viewer.close();
+  }
+});
+
+// These synthetic snapshots isolate layout and motion. The journeys above
+// exercise the same projector and room against real sessions and PostgreSQL.
+function broadcast(count: number, amount: number, finished = false): Room {
+  const teams = Array.from({ length: count }, (_, i) => ({
+    id: randomUUID(),
+    name:
+      i === count - 1
+        ? "South Harbour Championship Cricket Association"
+        : "Club " + (i + 1) + " Coastal District Challengers",
+    remaining: 10000,
+  }));
+  const leader = teams[count - 1],
+    keeper = teams[0];
+  const batter = randomUUID(),
+    retained = randomUUID(),
+    unsold = randomUUID();
+  const history: Room["history"] = [];
+  function event(
+    action: Room["history"][number]["action"],
+    playerId: string | null,
+    teamId: string | null = null,
+    price: number | null = null,
+  ) {
+    history.unshift({
+      version: history.length + 2,
+      action,
+      playerId,
+      teamId,
+      amount: price,
+    });
+  }
+  // Retention costs more than the winning bid. It belongs in total spend
+  // but must not be ranked as a purchase.
+  keeper.remaining -= 3100;
+  event("retain", retained, keeper.id, 3100);
+  event("present", unsold);
+  event("unsold", unsold);
+  event("present", batter);
+  if (amount) event("bid", batter, leader.id, amount);
+  if (finished) {
+    leader.remaining -= amount;
+    if (amount) event("sold", batter, leader.id, amount);
+    else event("unsold", batter);
+    event("finish", null);
+  }
+  return {
+    id: randomUUID(),
+    name: "Coastal Interdistrict Premier League Championship",
+    version: history[0].version,
+    manager: false,
+    conductor: false,
+    ownerTeamId: null,
+    access: [],
+    teams,
+    finished,
+    history,
+    settings: {
+      mode: "hybrid",
+      retention: true,
+      budget: 10000,
+      base: 500,
+      bands: [{ from: 0, step: 100 }],
+    },
+    players: [
+      {
+        id: batter,
+        name: "Arjun Narayanan Krishnamurthy",
+        category: "All-rounder",
+        photoUrl: null,
+        status: !finished ? "live" : amount ? "sold" : "unsold",
+        teamId: finished && amount ? leader.id : null,
+        price: finished && amount ? amount : null,
+      },
+      {
+        id: retained,
+        name: "Meera Rao",
+        category: "Bowler",
+        photoUrl: null,
+        status: "retained",
+        teamId: keeper.id,
+        price: 3100,
+      },
+      {
+        id: unsold,
+        name: "Riya Sen",
+        category: "Keeper",
+        photoUrl: null,
+        status: "unsold",
+        teamId: null,
+        price: null,
+      },
+    ],
+    live: finished
+      ? null
+      : {
+          playerId: batter,
+          amount,
+          teamId: amount ? leader.id : null,
+          next: amount ? amount + 100 : 500,
+        },
+  };
+}
+
+for (const count of [2, 4, 8, 12]) {
+  test(`projector fits ${count} franchises live and at close in both themes and 16:9 sizes`, async ({
+    page,
+  }) => {
+    let room: Room;
+    await page.route("**/v1/auctions/*", (route) =>
+      route.fulfill({ json: room }),
+    );
+    for (const finished of [false, true]) {
+      room = broadcast(count, 2400, finished);
+      await page.goto("/projector/" + room.id);
+      const venue = page.locator(".lotVenue");
+      const stage = venue.locator(finished ? ".castRecap" : ".lotSpot");
+      await expect(stage).toContainText(room.players[0].name);
+      await expect(stage).toContainText(room.teams[count - 1].name);
+      await expect(stage).toContainText("2,400");
+      if (finished) {
+        await expect(stage).toContainText(/top purchases/i);
+        await expect(stage.locator(".castRank strong")).toHaveText([
+          room.players[0].name,
+        ]);
+        await expect(stage.locator(".castTotal")).toContainText("5,500");
+        await expect(stage.locator(".castStats strong")).toHaveText([
+          "1",
+          "1",
+          "1",
+        ]);
+        await expect(stage.locator(".castStats span")).toHaveText([
+          "Sold",
+          "Retained",
+          "Unsold",
+        ]);
+      } else {
+        await expect(stage.locator(".castPortrait .castArt")).toBeVisible();
+        await expect(
+          venue.locator(".castTeam[data-leader=true] .castName"),
+        ).toHaveText(room.teams[count - 1].name);
+      }
+      for (const colorScheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+        await expect(page.locator("html")).toHaveAttribute(
+          "data-theme",
+          colorScheme,
+        );
+        for (const width of [1280, 1920]) {
+          await page.setViewportSize({ width, height: (width * 9) / 16 });
+          await page.evaluate(() => document.fonts.ready);
+          const rail = venue.locator(".lotBalances");
+          const layout = await rail.evaluate((el) => {
+            const root = document.documentElement;
+            const stage = document.querySelector(".lotSpot,.castRecap")!;
+            const bounds = stage.getBoundingClientRect();
+            return {
+              outsideStage: Array.from(
+                stage.querySelectorAll(
+                  ".castCaption,.castLeader,.lotValue,.castNext,.castStats,.castRank,.castTotal,.castEyebrow",
+                ),
+              )
+                .filter((part) => {
+                  const rect = part.getBoundingClientRect();
+                  return (
+                    rect.top < bounds.top - 1 ||
+                    rect.bottom > bounds.bottom + 1 ||
+                    rect.left < bounds.left - 1 ||
+                    rect.right > bounds.right + 1
+                  );
+                })
+                .map((part) => part.className),
+              overflowX: root.scrollWidth - innerWidth,
+              overflowY: root.scrollHeight - innerHeight,
+              railOverflow: Math.max(
+                el.scrollWidth - el.clientWidth,
+                el.scrollHeight - el.clientHeight,
+              ),
+              teams: Array.from(el.querySelectorAll(".castTeam"), (button) => {
+                const funds = button.querySelector(".castFunds")!;
+                const rect = funds.getBoundingClientRect();
+                return {
+                  name: button.querySelector(".castName")?.textContent,
+                  amount: funds.textContent,
+                  visible:
+                    rect.width > 0 &&
+                    rect.height > 0 &&
+                    rect.left >= 0 &&
+                    rect.right <= innerWidth &&
+                    rect.bottom <= innerHeight &&
+                    rect.top >= 0 &&
+                    funds.scrollWidth <= funds.clientWidth + 1,
+                };
+              }),
+            };
+          });
+          const context = `${width}px ${colorScheme} finished=${finished}`;
+          expect(layout.outsideStage, context).toEqual([]);
+          expect(layout.overflowX, context).toBeLessThanOrEqual(0);
+          expect(layout.overflowY, context).toBeLessThanOrEqual(0);
+          expect(layout.railOverflow, context).toBeLessThanOrEqual(1);
+          expect(layout.teams, context).toEqual(
+            room.teams.map((team) => ({
+              name: team.name,
+              amount: team.remaining.toLocaleString("en-US"),
+              visible: true,
+            })),
+          );
+        }
+      }
+    }
+  });
+}
+
+test("twelve-team recap with several purchases stays above the purses", async ({
+  page,
+}) => {
+  const room = broadcast(12, 2400, true);
+  for (const team of room.teams.slice(1, 5)) {
+    room.players.push({
+      ...room.players[0],
+      id: randomUUID(),
+      teamId: team.id,
+      price: 1500,
+    });
+    team.remaining -= 1500;
+  }
+  await page.route("**/v1/auctions/*", (route) =>
+    route.fulfill({ json: room }),
+  );
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/projector/" + room.id);
+  await expect(page.locator(".castRank")).toHaveCount(3);
+  for (const width of [1280, 1920]) {
+    await page.setViewportSize({ width, height: (width * 9) / 16 });
+    await page.evaluate(() => document.fonts.ready);
+    const overlap = await page.evaluate(() => {
+      const box = (name: string) =>
+        document.querySelector(name)!.getBoundingClientRect();
+      return Math.max(
+        box(".castRecap").bottom - box(".castRail").top,
+        box(".castRail").bottom - innerHeight,
+      );
+    });
+    expect(overlap).toBeLessThanOrEqual(1);
+  }
+});
+
+test("no-sale recap reports retention spend without inventing a top purchase", async ({
+  page,
+}) => {
+  const room = broadcast(4, 0, true);
+  await page.route("**/v1/auctions/*", (route) =>
+    route.fulfill({ json: room }),
+  );
+  await page.goto("/projector/" + room.id);
+  const recap = page.locator(".castRecap");
+  await expect(recap).toContainText("3,100");
+  await expect(
+    page.locator(".castTeam").first().locator(".castFunds"),
+  ).toHaveText("6,900");
+  await expect(recap).toContainText(/no purchases/i);
+  await expect(page.locator(".castPicks").first()).toHaveText(
+    "Meera Rao (kept)",
+  );
+  await expect(page.locator(".castPicks").nth(1)).toHaveText(
+    "No players acquired",
+  );
+});
+
+test("projector animates a bid only once and revalidates consent after interruption", async ({
+  page,
+}) => {
+  const room = broadcast(4, 0),
+    player = room.players[0];
+  player.photoUrl = "/v1/photos/" + randomUUID();
+  await page.route("**/v1/photos/*", (route) =>
+    route.fulfill({
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><circle cx="40" cy="40" r="30"/></svg>',
+    }),
+  );
+  let polls = 0;
+  await page.route("**/v1/auctions/*", (route) => {
+    polls++;
+    return route.fulfill({ json: room });
+  });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/projector/" + room.id);
+  const stage = page.locator(".lotSpot"),
+    value = stage.locator(".lotValue");
+  await expect(value).toContainText("500");
+  const portrait = stage.locator(".castPortrait img:not(.castArt)");
+  await expect(portrait).toBeVisible();
+  await expect(portrait).toHaveAttribute("src", player.photoUrl);
+  expect((await stage.innerText()).match(/500/g)).toHaveLength(1);
+  await page.evaluate(() => {
+    document.addEventListener("animationstart", (event) => {
+      if (
+        event.animationName === "castPrice" &&
+        event.target instanceof Element &&
+        event.target.matches(".lotValue") &&
+        !event.target.textContent?.includes("500")
+      )
+        performance.mark("price-animation");
+    });
+  });
+  const motions = () =>
+    page.evaluate(() => performance.getEntriesByName("price-animation").length);
+  function bid(amount: number, index: number) {
+    const teamId = room.teams[index].id;
+    room.live = { playerId: player.id, teamId, amount, next: amount + 100 };
+    room.history.unshift({
+      action: "bid",
+      version: ++room.version,
+      playerId: player.id,
+      teamId,
+      amount,
+    });
+  }
+  bid(600, 1);
+  await expect(value).toContainText("600");
+  await expect.poll(motions).toBe(1);
+  // An invitation changes the room version, not the bid or the price.
+  room.version++;
+  const confirmed = polls;
+  await expect
+    .poll(() => polls, { timeout: 7500 })
+    .toBeGreaterThanOrEqual(confirmed + 2);
+  expect(await motions()).toBe(1);
+  await page.context().setOffline(true);
+  const venue = page.locator(".lotVenue");
+  await expect(venue).toHaveAttribute("data-stale", "true");
+  await expect(venue).toContainText(/offline|paused|last confirmed/i);
+  // Losing the connection must not push the purses off a projected screen.
+  expect(
+    await venue
+      .locator(".lotBalances")
+      .evaluate((el) => el.getBoundingClientRect().bottom - innerHeight),
+  ).toBeLessThanOrEqual(1);
+  await expect(value).toContainText("600");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  player.photoUrl = null;
+  bid(700, 2);
+  await page.context().setOffline(false);
+  await expect(value).toContainText("700");
+  await expect(stage).toContainText(room.teams[2].name);
+  await expect(portrait).toHaveCount(0);
+  await expect(stage.locator(".castArt")).toBeVisible();
+  await expect(venue).not.toHaveAttribute("data-stale", "true");
+  await expect(value).not.toHaveCSS("animation-name", /castPrice/);
+  expect(await motions()).toBe(1);
+});
+
+test("a rival bid never rewrites a custom amount during typing", async ({
+  page,
+}) => {
+  const room = broadcast(4, 0),
+    owner = room.teams[1];
+  room.ownerTeamId = owner.id;
+  for (const team of room.teams) team.remaining = 10000000;
+  await page.route("**/v1/auctions/*", (route) =>
+    route.fulfill({ json: room }),
+  );
+  await page.goto("/auction/" + room.id);
+  await button(page, "Custom bid").click();
+  const field = page.getByLabel("Bid amount");
+  await field.fill("");
+  await field.pressSequentially("1");
+  function rival(amount: number) {
+    const teamId = room.teams[2].id,
+      playerId = room.players[0].id;
+    room.live = { playerId, teamId, amount, next: amount + 100 };
+    room.history.unshift({
+      action: "bid",
+      version: ++room.version,
+      playerId,
+      teamId,
+      amount,
+    });
+  }
+  rival(500);
+  await expect(page.locator(".lotValue")).toContainText("500");
+  await expect(page.locator(".lotRole")).toBeVisible();
+  await expect(page.getByText(/Minimum · 600 pts/)).toBeVisible();
+  await expect(field).toHaveValue("1");
+  await field.pressSequentially("500");
+  await expect(button(page, "Bid 1,500 pts")).toBeEnabled();
+  // Once the field is left, an overtaken amount returns to the next valid bid.
+  await field.blur();
+  rival(1600);
+  await expect(field).toHaveValue("1700");
+  // Focus alone holds the displayed amount. Leaving moves an overtaken one on.
+  await field.focus();
+  rival(1700);
+  await expect(page.getByText(/Minimum · 1,800 pts/)).toBeVisible();
+  await expect(field).toHaveValue("1700");
+  await field.blur();
+  await expect(field).toHaveValue("1800");
+  await expect(button(page, "Bid 1,800 pts")).toBeEnabled();
+});

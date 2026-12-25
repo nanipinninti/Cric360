@@ -13,6 +13,7 @@ export type Summary = {
   overs: number;
   open: boolean;
   manager: boolean;
+  auction: boolean;
 };
 export type Entry = {
   id: string;
@@ -42,7 +43,16 @@ export type Standing = {
   points: number;
   nrr: number | null;
 };
+export type Acquisition = {
+  id: string;
+  teamId: string;
+  name: string;
+  retained: boolean;
+};
+export type Lineups = { home: string[]; away: string[] };
 export type Tournament = Summary & {
+  auctionFinished: boolean;
+  auctionSquads: Acquisition[];
   entries: Entry[];
   teams: { id: string; name: string }[];
   players: { name: string; photoUrl: string | null }[];

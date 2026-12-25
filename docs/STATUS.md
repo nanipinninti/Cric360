@@ -1,3 +1,45 @@
+# M1 to M4 • Premium website pass
+
+CRIC-35 • Local candidate 7859d35. Tournaments and auctions are searchable card directories with filters that survive Back. Tournament pages open on a matchday header with fixtures, standings, teams and players in columns. Scorecards, matches, teams, registration, quick match, settings, account, guests and administration share one card surface, sticky header and footer. No API, access, bidding or scoring rules changed. Run `pnpm demo`.
+
+Checks • Lint, contracts, build, 59 integration cases and 52 Chrome journeys passed. A new journey covers directory search, filters and Back. Auction rooms and the projector match the CRIC-34 layout element by element in five views at three sizes. Axe reported no tagged violations on 51 views. 18 routes at 1280px and 390px and 17 views at 320px had no sideways overflow. Independent Design and QA found no functional break or private data exposure across M1 to M4. Their new defects were fixed and checked by CTO-01, without a second independent review.
+
+Limits • A rejected bid message in the auction room stays until dismissed, even after the next player starts. This predates the change. Admin tab labels wrap at 320px with 125% text. Home, matches and teams still show labelled demo data. QA did not exercise admin suspension, role changes, photo upload or offline scoring by hand. Real Google sign-in, physical devices, screen readers, other browser engines and production load remain unverified.
+
+Accepted • The founder accepted the CRIC-34 and CRIC-35 redesigns on 2026-12-25 and requested a pull request covering CRIC-32 to CRIC-35. Unverified behavior above stays open.
+
+Next • Founder review and merge. No deployment or M5.
+
+# M4 • Auction redesign
+
+CRIC-34 • Local candidate d9218a3 from bc34cd9. The projector shows the player, leading franchise and price together above a purse strip, then closes with top purchases, spend, unsold count and each team's players. Auctioneers see bid history, floor bidding and Close lot together at 1280×720. Owners get one bid action with purse and balance on a phone. API, bidding rules and lineup confirmation are unchanged. Run `pnpm demo` and open `/auction`.
+
+Checks • Lint, contracts, build, 59 integration cases, 41 core Chrome journeys and 10 auction journeys passed. Independent Design, Testing and QA reproduced and retested defects across three rounds. Fixed a covered bid button on short phones, a double tap that left the room, an offline banner that displaced the projector and a recap overflow with 12 teams. Review also caught and removed an amount reset that could extend a partly typed bid. Eight simultaneous bid rounds each committed one bid and eight close races kept exact budgets. Axe scans reported no tagged violations on 17 screens before the final small fixes. The last fixes to the floor team select, increments list and amount focus passed the automated suites without another independent review.
+
+Limits • At 320px with 125% text the owner scrolls to the bid button. Twelve-team recaps shorten squads to one line. Very long names shorten beside nine-digit prices. Repeated taps more than 500 ms apart count as separate actions. No sponsor artwork, team crests or player statistics exist in the data, so none are shown. Physical phones, a venue projector, screen readers, other browser engines and production load remain unverified.
+
+Accepted • Founder accepted this redesign on 2026-12-25 with CRIC-35.
+
+# M4 • Auction lineup correction
+
+CRIC-33 • Local candidate a78e21c from 574748b. The earlier implementation scheduled both sides with registration names after the auction. New fixtures now use ordered tournament entry IDs validated against sales and retentions. The server checks the reviewed names and preserves the confirmed snapshot through scoring and replay. Run `pnpm demo`, sign in as the verified organizer and open Schedule fixture in a completed auction tournament. The first 15 players per side start selected in acquisition order. Bench or reorder before confirming both sides. The match engine requires 2–15 distinct display names per team.
+
+Checks • Lint, contract generation, build and 59 integration cases passed. Of 21 auction tests, seven were added for three bidding modes and four fixture scenarios. The browser run passed 41 existing core journeys and two auction journeys including one new end-to-end test of seven deliveries and a reloaded public scorecard. The V5 to V6 upgrade, repeat migration, M4 rollback and reapplication preserved a pre-existing fixture in a disposable database. Independent QA checked six API process restarts across physical, online and hybrid modes, a lost fixture acknowledgment and a concurrent guest rename. The stale review returned 409 with no new fixture. A refreshed confirmation and later replay preserved the intended names.
+
+Interaction • Independent Design reviewed both themes at 320, 360, 390, 768, 1280 and 1440px. Touch, keyboard, reduced motion, short squad guidance, order and focus recovery passed. Four scoped axe scans reported no tagged violations. At 320px with enlarged text, scroll or Tab to reach confirmation. Eight review openings in local Chrome 156 at 390px took 23–32 ms from click to the second animation frame callback with no observed long tasks or layout shifts.
+
+Next • Founder review. Scheduling waits for a started auction to finish. Fixture creation without an auction is unchanged. Existing cards remain frozen, including any incorrect fixtures made on an earlier build. No automatic squad supplementation. Physical devices, screen readers, other engines, database process crashes and production load remain unverified. Prior auction policy and presentation decisions and the independent hover follow-up remain open. No merge, publication, deployment or M5.
+
+# M4 • Local auction review
+
+CRIC-32 • Candidate 0d8c43a on the M3 PR head 9192ea5. Run `pnpm demo` and open `/auction`. Use separate browser profiles for each demo role. The organizer creates a room from approved entries, assigns roles and can retain players. A conductor presents and closes lots. Owners and floor operators bid according to mode. Projector reads use public state.
+
+Verification • Lint, generated contracts, build, PostgreSQL migration and rollback, 52 integration checks including 14 auction cases and 42 Chrome journeys passed. The first shared browser fixture affected two M1 checks. The runner now uses separate disposable databases for the 41 existing journeys and the auction journey. Independent QA reproduced a delayed invite replacing a newer owner. The fixed request returns 409 and the new owner can still bid. Replayed bids and simultaneous closes produce one committed action. A failed debit rolls back settlement. QA also checked offline revocation, budget errors, an unsold recall and live photo permission changes.
+
+Review • Independent Design checked both themes. At 360×740 the owner can bid above navigation. At 1280×800 the auctioneer can close without scrolling. Closing at 1280×720 needs scrolling. Live and sold projectors fit 1280×720 and 1920×1080 with the four-team fixture. Two samples of ten sequential local snapshot requests took 20–58 ms per request. On local Chrome 156 at 390px, eight bid confirmation openings took 21–42 ms from click to the second animation frame callback with no observed layout shifts or long tasks. Visible rooms poll every 1.5 seconds. Long histories, production concurrency, physical devices, screen readers and other engines remain unverified.
+
+Next • Founder review of the working journey and provisional rules in the HTTP guide. No automatic closure, reserved purse, sponsor artwork, team logos or historical player statistics. Auction allocations are shown as squads in this room. No automatic replacement of existing fixture rosters. M3 merge and final independent hover review remain separate. No publishing, deployment or milestone advancement.
+
 # M3 pull request requested • M4 authorized
 
 CRIC-31 • PR #10 merged at a405e47. Recovered the interrupted CRIC-30 hover changes and verified lint, contracts, type checks, 38 integration cases and 41 Chrome journeys including the pointer regression. Final independent hover review remains unconfirmed. Tournament policy choices, short-screen zoom, physical devices, assistive technology and live Google verification remain open. Founder controls the M3 merge.

@@ -1,0 +1,526 @@
+.lotDesk {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: var(--gap);
+  align-items: start;
+}
+.lotStage,
+.lotLedger,
+.lotControls,
+.lotReview {
+  display: grid;
+  gap: var(--s5);
+  align-content: start;
+}
+.lotDesk h2,
+.lotReview h2 {
+  margin: 0;
+}
+.lotLedger {
+  gap: var(--s8);
+}
+.lotLedger h2 {
+  padding-bottom: var(--s3);
+  border-bottom: var(--rule);
+}
+.lotDesk p,
+.lotReview p,
+.lotRole,
+.lotClose {
+  font: var(--type-helper);
+  color: var(--dim);
+}
+.lotDesk p.lotError,
+.lotError {
+  color: var(--danger);
+}
+.lotRole,
+.lotClose,
+.lotLine,
+.lotLedger summary {
+  display: flex;
+  gap: var(--s3);
+  align-items: center;
+  justify-content: space-between;
+}
+.lotRole,
+.lotClose {
+  flex-wrap: wrap;
+}
+.lotLabel {
+  text-transform: uppercase;
+  letter-spacing: 0.072em;
+  font: var(--type-caption);
+  color: var(--accent);
+}
+.lotControls,
+.lotReview {
+  gap: var(--s3);
+}
+.lotFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
+  gap: var(--s3);
+}
+.lotFields .field {
+  gap: 6px;
+}
+.lotFields select {
+  text-overflow: ellipsis;
+}
+.lotClose {
+  border-top: var(--rule);
+  padding-top: 16px;
+}
+.lotLedger details,
+.lotLedger .lotLine {
+  border-bottom: var(--rule);
+}
+.lotLedger summary {
+  list-style: none;
+  min-height: 54px;
+  font: var(--type-card);
+  color: var(--ink);
+  padding-block: 10px;
+  transition: color var(--motion-fast);
+}
+.lotLedger summary::-webkit-details-marker {
+  display: none;
+}
+.lotLedger summary::after {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+  margin: 0 5px 3px 0;
+}
+.lotLedger details[open] summary::after {
+  transform: rotate(225deg);
+  margin-bottom: -3px;
+}
+.lotLedger summary b,
+.lotLine b {
+  margin-left: auto;
+  white-space: nowrap;
+  color: var(--accent);
+  font: var(--type-card);
+}
+.lotLedger small,
+.lotLedger p {
+  display: block;
+  font: var(--type-helper);
+  color: var(--dim);
+}
+.lotLedger p,
+.lotLine {
+  padding-block: 12px;
+}
+.lotLine {
+  font: var(--type-stat);
+}
+.lotLine .lotStatus,
+.lotLedger details small::first-letter {
+  text-transform: capitalize;
+}
+.lotLedger .lotLine:last-child {
+  border: 0;
+}
+.lotList {
+  max-height: 26rem;
+  overflow: auto;
+}
+.lotReview .lotLine {
+  padding-block: 6px;
+  border-bottom: var(--rule);
+  flex-wrap: wrap;
+}
+.lotBands summary {
+  font: var(--type-label);
+  padding-block: 12px;
+  min-height: 44px;
+}
+.lotPick {
+  font: var(--type-helper);
+  color: var(--dim);
+}
+.lotDesk {
+  grid-template-columns: minmax(0, 1.65fr) minmax(320px, 1fr);
+  gap: clamp(20px, 4vw, 60px);
+}
+.lotRail {
+  display: grid;
+  gap: 22px;
+}
+.lotStage {
+  gap: 14px;
+}
+.lotRole {
+  min-height: 20px;
+}
+.lotRole strong {
+  color: var(--accent);
+}
+.lotRole [data-status="Outbid"] {
+  color: var(--danger);
+}
+.lotOwner,
+.auc-lineup,
+.lotChoice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.lotOwner {
+  font: var(--type-card);
+}
+.lotOwner span:last-child {
+  margin-left: auto;
+  font: var(--type-caption);
+  color: var(--dim);
+  text-align: right;
+  flex: none;
+}
+.lotOwner b {
+  display: block;
+  font: var(--type-card);
+  color: var(--ink);
+}
+.lotChoice {
+  justify-content: space-between;
+  font: var(--type-helper);
+}
+.lotChoice .btn {
+  margin-right: -8px;
+}
+.lotDesk :is(.lotSpot, .castRecap) {
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.lotDesk .lotSpot {
+  min-height: clamp(200px, 18vw, 244px);
+}
+.lotDesk
+  :is(
+    .castCaption span,
+    .castEyebrow,
+    .castNext,
+    .castStats span,
+    .castRanking p,
+    .castRank small,
+    .castResult h2
+  ) {
+  font-size: max(0.78rem, 1.6cqw);
+  letter-spacing: 0.02em;
+}
+.lotDesk .castCaption h2 {
+  font-size: clamp(1.18rem, 4.4cqw, 2.1rem);
+}
+.lotDesk .castLeader {
+  font-size: clamp(1rem, 3.2cqw, 1.6rem);
+  line-height: 1.16;
+}
+.lotDesk .castLeader .castMark {
+  font-size: max(14px, 2.5cqw);
+}
+.lotDesk .lotValue {
+  height: 15cqw;
+  line-height: 14cqw;
+  font-size: 13cqw;
+}
+.lotDesk .lotValue[data-size="lg"] {
+  font-size: 9cqw;
+}
+.lotDesk .lotValue[data-size="xl"] {
+  font-size: 7cqw;
+}
+.lotDesk .lotValue[data-size="text"] {
+  font-size: 10cqw;
+}
+.lotDesk .lotQuote {
+  padding-block: 16px;
+}
+.lotDesk[data-role="owner"] .castNext {
+  display: none;
+}
+.lotDesk .castNext {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.lotDesk .castNext em {
+  margin-left: auto;
+}
+.lotControls h2 small {
+  font: var(--type-helper);
+  color: var(--dim);
+  margin-left: 8px;
+}
+.lotControls[data-bidding="owner"] {
+  gap: 6px;
+}
+.lotControls[data-bidding="owner"] > .primary {
+  font-size: 1.12rem;
+  min-height: 50px;
+  color: #192239;
+  background: #ffce59;
+  border: 1px solid #d5a12c;
+  box-shadow:
+    inset 0 1px #ffe69a,
+    0 3px 8px #66360012;
+}
+.lotControls[data-bidding="owner"] > .primary:active {
+  background: #efb637;
+}
+.lotControls[data-bidding="floor"] {
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 6px 12px;
+}
+.lotControls[data-bidding="floor"] .lotFields {
+  grid-template-columns: 1.5fr 1fr;
+}
+.lotControls[data-bidding="floor"] > .btn {
+  grid-column: 2;
+  grid-row: 1;
+}
+.lotControls[data-bidding="floor"] > p,
+.lotBands {
+  grid-column: 1/-1;
+}
+.lotLedger .lotList {
+  max-height: 14rem;
+  scrollbar-width: thin;
+}
+.lotLedger .lotLine {
+  padding: 8px 0;
+}
+.lotLedger .lotLine:first-child {
+  font-weight: 650;
+}
+.lotLedger section:first-child .lotList > .lotLine:first-child b {
+  font-size: 1.24rem;
+}
+.lotLedger h2 {
+  font-size: 1.16rem;
+}
+.lotLedger summary,
+.lotLine {
+  overflow-wrap: anywhere;
+}
+.lotReview strong + .lotLine b {
+  font-size: 1.4rem;
+}
+@media (hover: hover) {
+  .lotLedger summary:hover {
+    color: var(--accent);
+  }
+  .lotControls[data-bidding="owner"] > .primary:enabled:hover {
+    background: #ffda78;
+  }
+}
+@media (max-width: 960px) {
+  .lotDesk {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lotControls[data-bidding="floor"] {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+@media (max-width: 600px) {
+  .lotStage {
+    gap: 10px;
+  }
+  .lotDesk .lotSpot {
+    min-height: 152px;
+  }
+  .lotDesk .castCaption {
+    width: 85%;
+  }
+  .lotDesk .castCaption h2 {
+    font-size: 1.06rem;
+    overflow-wrap: anywhere;
+  }
+  .lotDesk .castQuote,
+  .lotDesk .castLeader {
+    overflow-wrap: anywhere;
+  }
+  .lotDesk .castLeader {
+    margin-top: 8px;
+    gap: 6px;
+  }
+  .lotDesk .lotValue {
+    margin-top: 6px;
+  }
+  .lotDesk .lotValue small {
+    font-size: 13px;
+  }
+  .lotDesk .castNext em {
+    display: none;
+  }
+  .lotDesk .castRecap {
+    grid-template-columns: 1fr;
+  }
+  .lotDesk :is(.castResult, .castRanking) {
+    clip-path: none;
+    padding: 16px;
+  }
+  .lotDesk .castStats strong,
+  .lotDesk .castRanking h2 {
+    font-size: 1.2rem;
+  }
+  .lotDesk :is(.castRank strong, .castRank b, .castRank .castMark) {
+    font-size: 0.94rem;
+  }
+  .lotDesk .castRank {
+    gap: 8px;
+    padding: 10px 0;
+  }
+  .lotDesk .castRank > span:first-child {
+    display: none;
+  }
+  .lotDesk .castTotal {
+    font-size: 13cqw;
+  }
+  .lotDesk .castTotal small {
+    font-size: 1rem;
+  }
+  .lotClose {
+    padding-top: 10px;
+  }
+  .lotControls .actions .btn {
+    flex: 1 1 auto;
+  }
+}
+.lotRail,
+.lotStage,
+.lotLedger,
+.lotLedger section,
+.lotLedger details,
+.lotList,
+.lotLine span:not(.castMark),
+.lotLedger summary span:not(.castMark) {
+  min-width: 0;
+}
+.lotOwner strong {
+  overflow-wrap: anywhere;
+}
+.lotLine b,
+.lotLedger summary b {
+  flex: none;
+}
+.lotLedger .lotList,
+.lotLedger summary {
+  scroll-margin-bottom: 80px;
+}
+.lotDesk .btn {
+  scroll-margin-block: 80px;
+}
+@media (max-width: 480px) {
+  .lotLedger .lotLine,
+  .lotLedger summary {
+    gap: 8px;
+  }
+  .lotLedger section:first-child .lotList > .lotLine:first-child b {
+    font-size: 1rem;
+  }
+  .lotLedger .lotLine b,
+  .lotLedger summary b {
+    font-size: 0.93rem;
+  }
+  .lotDesk .lotFields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lotDesk .castCaption h2[data-long="true"] {
+    font-size: 1rem;
+  }
+  .lotDesk .castLeader[data-long="true"] {
+    font-size: 0.93rem;
+  }
+}
+@media (min-width: 961px) {
+  .lotControls[data-bidding="floor"] > p {
+    grid-column: 1;
+    align-self: center;
+  }
+  .lotControls[data-bidding="floor"] > .lotBands {
+    position: relative;
+    grid-column: 2;
+    grid-row: 2;
+  }
+}
+.lotClose .btn {
+  color: var(--ink);
+}
+.lotClose .btn.danger {
+  color: var(--danger);
+}
+.lotControls h2 small {
+  display: inline-block;
+}
+.lotDraw {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.lotDraw .actions {
+  margin: 0;
+}
+/* Let amounts drop below a name when text is enlarged. */
+.lotLedger summary,
+.lotLedger .lotLine,
+.lotOwner {
+  flex-wrap: wrap;
+}
+.lotLedger summary > span:not(.castMark),
+.lotLine > span:not(.castMark),
+.lotOwner strong {
+  flex: 1 1 6.2rem;
+}
+/* Open the increments over the helper so Close lot stays in place. */
+@media (min-width: 961px) {
+  .lotControls[data-bidding="floor"] .lotBandList {
+    position: absolute;
+    z-index: 2;
+    top: 0;
+    right: calc(100% + 8px);
+    width: 280px;
+    max-height: 8.5rem;
+    overflow: auto;
+    padding: 4px 14px;
+    background: var(--surface);
+    border: var(--rule);
+    border-radius: 10px;
+  }
+}
+.lotLedger summary {
+  position: relative;
+  padding-right: 24px;
+}
+.lotLedger summary::after {
+  position: absolute;
+  right: 0;
+  top: calc(50% - 6px);
+}
+/* A plain select can shorten a long club name and keep its arrow. */
+.lotDesk .lotFields select {
+  appearance: none;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding-inline-end: 36px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%237489a3' stroke-width='2'%3E%3Cpath d='m1 1 5 5 5-5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  background-size: 12px;
+}
+@media (max-width: 480px) {
+  .lotDesk .lotControls[data-bidding="floor"] .lotFields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

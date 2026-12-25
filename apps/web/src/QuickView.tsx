@@ -1,3 +1,4 @@
+import { Mark } from "./identity";
 import type { PlayerEditorHandle } from "./PlayerEditor";
 import { useState, useRef, useEffect } from "react";
 import {
@@ -513,7 +514,10 @@ export function MatchView({ match, score, record }: CardProps) {
             </div>
             {end && (
               <div className="qc-opener">
-                <strong>{setup.teams[first.side].name}</strong>
+                <strong>
+                  <Mark name={setup.teams[first.side].name} />
+                  {setup.teams[first.side].name}
+                </strong>
                 <b>
                   {first.runs}/{first.wickets}
                 </b>
@@ -521,7 +525,10 @@ export function MatchView({ match, score, record }: CardProps) {
               </div>
             )}
             <div className="qc-score">
-              <strong>{team.name}</strong>
+              <strong>
+                <Mark name={team.name} />
+                {team.name}
+              </strong>
               <b>
                 {current.runs}/{current.wickets}
               </b>

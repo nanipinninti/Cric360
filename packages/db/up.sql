@@ -188,4 +188,190 @@ CREATE TABLE IF NOT EXISTS tournament_fixtures (
 );
 CREATE INDEX IF NOT EXISTS tournament_schedule ON tournament_fixtures(event_id,starts_at);
 INSERT INTO schema_migrations(version) VALUES (4) ON CONFLICT DO NOTHING;
+
+-- Each auction is scoped to one tournament. The service locks that event
+-- before validating the expected version and applying a command.
+CREATE OR REPLACE FUNCTION valid_auction_bands(bands jsonb) RETURNS boolean
+LANGUAGE plpgsql IMMUTABLE STRICT AS $$
+DECLARE
+  band jsonb;
+  previous integer := -1;
+BEGIN
+  IF jsonb_typeof(bands) <> 'array' THEN RETURN false; END IF;
+  IF jsonb_array_length(bands) > 20 THEN RETURN false; END IF;
+  FOR band IN SELECT value FROM jsonb_array_elements(bands) LOOP
+    IF jsonb_typeof(band->'from') IS DISTINCT FROM 'number'
+       OR jsonb_typeof(band->'step') IS DISTINCT FROM 'number'
+       OR band->>'from' !~ '^[0-9]{1,9}$'
+       OR band->>'step' !~ '^[0-9]{1,9}$' THEN RETURN false; END IF;
+    IF (previous = -1 AND (band->>'from')::integer <> 0)
+       OR (band->>'from')::integer NOT BETWEEN previous + 1 AND 100000000
+       OR (band->>'step')::integer NOT BETWEEN 1 AND 100000000 THEN RETURN false; END IF;
+    previous := (band->>'from')::integer;
+  END LOOP;
+  RETURN previous >= 0;
+END $$;
+
+CREATE TABLE IF NOT EXISTS auctions (
+  event_id uuid PRIMARY KEY REFERENCES tournaments,
+  mode text NOT NULL CHECK (mode IN ('physical','online','hybrid')),
+  budget integer NOT NULL CHECK (budget BETWEEN 1 AND 100000000),
+  base integer NOT NULL CHECK (base BETWEEN 1 AND budget),
+  bands jsonb NOT NULL CHECK (valid_auction_bands(bands)),
+  retention boolean NOT NULL,
+  version integer NOT NULL DEFAULT 1 CHECK (version > 0),
+  finished boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- Snapshot membership only. Names and photo permissions stay with M3.
+CREATE TABLE IF NOT EXISTS auction_teams (
+  event_id uuid NOT NULL REFERENCES auctions,
+  team_id uuid NOT NULL,
+  balance integer NOT NULL CHECK (balance BETWEEN 0 AND 100000000),
+  kind text GENERATED ALWAYS AS ('team'::text) STORED,
+  status text GENERATED ALWAYS AS ('approved'::text) STORED,
+  PRIMARY KEY(event_id,team_id),
+  FOREIGN KEY(event_id,team_id,kind,status) REFERENCES tournament_entries(event_id,id,kind,status)
+);
+CREATE TABLE IF NOT EXISTS auction_players (
+  event_id uuid NOT NULL REFERENCES auctions,
+  player_id uuid NOT NULL,
+  category text NOT NULL DEFAULT 'Open' CHECK (length(trim(category)) BETWEEN 1 AND 50),
+  kind text GENERATED ALWAYS AS ('player'::text) STORED,
+  status text GENERATED ALWAYS AS ('approved'::text) STORED,
+  PRIMARY KEY(event_id,player_id),
+  FOREIGN KEY(event_id,player_id,kind,status) REFERENCES tournament_entries(event_id,id,kind,status)
+);
+
+CREATE TABLE IF NOT EXISTS auction_grants (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  event_id uuid NOT NULL REFERENCES auctions,
+  role text NOT NULL CHECK (role IN ('owner','auctioneer')),
+  team_id uuid,
+  digest text NOT NULL UNIQUE CHECK (length(digest)>0),
+  expires_at timestamptz NOT NULL,
+  user_id uuid REFERENCES users,
+  revoked boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CHECK ((role='auctioneer') = (team_id IS NULL)),
+  FOREIGN KEY(event_id,team_id) REFERENCES auction_teams
+);
+-- The null team is the auctioneer slot. A replacement explicitly revokes
+-- the prior invitation or assignment, including an expired unclaimed code.
+CREATE UNIQUE INDEX IF NOT EXISTS auction_active_slots
+  ON auction_grants(event_id,team_id) NULLS NOT DISTINCT WHERE NOT revoked;
+CREATE UNIQUE INDEX IF NOT EXISTS auction_active_users
+  ON auction_grants(event_id,user_id) WHERE NOT revoked AND user_id IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS auction_lots (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  event_id uuid NOT NULL,
+  player_id uuid NOT NULL,
+  opened integer NOT NULL CHECK (opened>0),
+  closed integer CHECK (closed>opened),
+  status text NOT NULL DEFAULT 'open' CHECK (status IN ('open','sold','unsold')),
+  team_id uuid,
+  amount integer CHECK (amount BETWEEN 1 AND 100000000),
+  UNIQUE(event_id,id),
+  UNIQUE(event_id,opened),
+  CHECK ((closed IS NULL) = (status='open')),
+  CHECK ((team_id IS NULL) = (amount IS NULL)),
+  CHECK (status='open' OR (status='sold') = (team_id IS NOT NULL)),
+  FOREIGN KEY(event_id,player_id) REFERENCES auction_players,
+  FOREIGN KEY(event_id,team_id) REFERENCES auction_teams,
+  UNIQUE(event_id,id,player_id,team_id,amount,closed)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS auction_open_lot ON auction_lots(event_id) WHERE status='open';
+
+CREATE TABLE IF NOT EXISTS auction_bids (
+  event_id uuid NOT NULL,
+  version integer NOT NULL CHECK (version>0),
+  lot_id uuid NOT NULL,
+  team_id uuid NOT NULL,
+  amount integer NOT NULL CHECK (amount BETWEEN 1 AND 100000000),
+  actor_id uuid NOT NULL REFERENCES users,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  PRIMARY KEY(event_id,version),
+  FOREIGN KEY(event_id,lot_id) REFERENCES auction_lots(event_id,id),
+  FOREIGN KEY(event_id,team_id) REFERENCES auction_teams,
+  UNIQUE(event_id,lot_id,amount)
+);
+
+-- A non-null lot references the exact winning tuple. A null lot represents
+-- a retention. Both occupy the same unique player slot in the final squad.
+CREATE TABLE IF NOT EXISTS auction_sales (
+  event_id uuid NOT NULL,
+  player_id uuid NOT NULL,
+  team_id uuid NOT NULL,
+  amount integer NOT NULL CHECK (amount BETWEEN 1 AND 100000000),
+  version integer NOT NULL CHECK (version>0),
+  lot_id uuid,
+  actor_id uuid NOT NULL REFERENCES users,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  PRIMARY KEY(event_id,player_id),
+  UNIQUE(event_id,version),
+  FOREIGN KEY(event_id,player_id) REFERENCES auction_players,
+  FOREIGN KEY(event_id,team_id) REFERENCES auction_teams,
+  FOREIGN KEY(event_id,lot_id,player_id,team_id,amount,version)
+    REFERENCES auction_lots(event_id,id,player_id,team_id,amount,closed)
+);
+
+-- AFTER INSERT only fires for a new allocation, including on conflict retries.
+-- The conditional UPDATE locks the purse and checks the latest committed amount.
+CREATE OR REPLACE FUNCTION debit_auction_sale() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW.lot_id IS NULL AND NOT (SELECT retention FROM auctions WHERE event_id=NEW.event_id) THEN
+    RAISE EXCEPTION 'Retention disabled' USING ERRCODE='23514';
+  END IF;
+  UPDATE auction_teams SET balance=balance-NEW.amount
+    WHERE event_id=NEW.event_id AND team_id=NEW.team_id AND balance>=NEW.amount;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Insufficient auction purse' USING ERRCODE='23514';
+  END IF;
+  RETURN NULL;
+END $$;
+CREATE OR REPLACE TRIGGER auction_debit AFTER INSERT ON auction_sales
+  FOR EACH ROW EXECUTE FUNCTION debit_auction_sale();
+
+CREATE OR REPLACE FUNCTION check_auction_close() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+  leader auction_bids%ROWTYPE;
+BEGIN
+  SELECT * INTO leader FROM auction_bids WHERE event_id=NEW.event_id AND lot_id=NEW.id
+    ORDER BY amount DESC LIMIT 1;
+  IF leader.team_id IS DISTINCT FROM NEW.team_id OR leader.amount IS DISTINCT FROM NEW.amount THEN
+    RAISE EXCEPTION 'Lot outcome differs from highest bid' USING ERRCODE='23514';
+  END IF;
+  IF NEW.status='sold' AND NOT EXISTS (
+    SELECT 1 FROM auction_sales WHERE event_id=NEW.event_id AND player_id=NEW.player_id AND lot_id=NEW.id
+  ) THEN
+    RAISE EXCEPTION 'Sold lot requires a settlement' USING ERRCODE='23514';
+  END IF;
+  RETURN NULL;
+END $$;
+-- The application closes a lot then inserts the sale in the same transaction.
+DROP TRIGGER IF EXISTS auction_close ON auction_lots;
+CREATE CONSTRAINT TRIGGER auction_close AFTER INSERT OR UPDATE ON auction_lots
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.status <> 'open')
+  EXECUTE FUNCTION check_auction_close();
+
+CREATE TABLE IF NOT EXISTS auction_receipts (
+  event_id uuid NOT NULL REFERENCES auctions,
+  user_id uuid NOT NULL REFERENCES users,
+  request_key uuid NOT NULL,
+  digest text NOT NULL CHECK (length(digest)>0),
+  result jsonb NOT NULL CHECK (jsonb_typeof(result)='object'),
+  PRIMARY KEY(event_id,user_id,request_key)
+);
+INSERT INTO schema_migrations(version) VALUES (5) ON CONFLICT DO NOTHING;
+COMMIT;
+
+-- Ordered entry IDs for exact fixture replay. The public scorecard keeps its
+-- original name snapshot in quick_matches.setup even after a guest is edited.
+BEGIN;
+SELECT pg_advisory_xact_lock(360001);
+ALTER TABLE tournament_fixtures ADD COLUMN IF NOT EXISTS lineups jsonb
+  CHECK (lineups IS NULL OR jsonb_typeof(lineups)='object');
+INSERT INTO schema_migrations(version) VALUES (6) ON CONFLICT DO NOTHING;
 COMMIT;

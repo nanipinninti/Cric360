@@ -687,9 +687,11 @@ export function Guests({
     return (
       <>
         <Title label="Event" title="Guest participants" />
-        <Notice title="Organizer access required">
-          Ask an administrator for access to your event.
-        </Notice>
+        <div className="blank">
+          <h2>Organizer access required</h2>
+          <p>Ask an administrator for access to your event.</p>
+          <Action to="organizer">Organizer access</Action>
+        </div>
       </>
     );
   return (
@@ -704,7 +706,7 @@ export function Guests({
         title="Guest participants"
         detail="Guest records belong to one event. No account required."
       />
-      <div className="split">
+      <div className="split settings">
         <section>
           <Field label="Event">
             <select

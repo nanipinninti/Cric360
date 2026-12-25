@@ -1,0 +1,360 @@
+import { isValidBid } from '../../../packages/contracts/src/auction.ts'
+import { createHash, randomUUID } from 'node:crypto'
+import type { RequestHandler, Router } from 'express'
+import type { PoolClient } from 'pg'
+import { z } from 'zod'
+import type { AuctionCommand, AuctionReceipt, Settings } from '../../../packages/contracts/src/auction.ts'
+import type { Handler, PrivateHandler, audit, check } from './app.js'
+import { lockAuction, openLot, snapshot, nextPrice, type Session } from './auctionState.js'
+
+type Services = {
+  route: (fn: Handler) => RequestHandler
+  auth: (fn: PrivateHandler) => RequestHandler
+  audit: typeof audit
+  check: typeof check
+}
+const uuid = z.string().uuid().toLowerCase()
+const points = z.number().int().min(1).max(100_000_000)
+const version = z.number().int().positive()
+const category = z
+  .string()
+  .trim()
+  .normalize()
+  .min(1)
+  .max(50)
+  .regex(/^[^\p{Cc}]+$/u)
+const command = z.discriminatedUnion('action', [
+  z.strictObject({
+    action: z.literal('setup'),
+    mode: z.enum(['physical', 'online', 'hybrid']),
+    budget: points,
+    base: points,
+    retention: z.boolean(),
+    bands: z
+      .array(z.strictObject({ from: z.number().int().min(0).max(100_000_000), step: points }))
+      .min(1)
+      .max(20),
+    categories: z.array(z.strictObject({ playerId: uuid, category })).default([]),
+  }),
+  z.strictObject({ action: z.enum(['invite', 'revoke']), expectedVersion: version, teamId: uuid.nullable() }),
+  z.strictObject({
+    action: z.literal('claim'),
+    code: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(/^[A-F0-9]{24}$/),
+  }),
+  z.strictObject({ action: z.enum(['present', 'close']), version, playerId: uuid }),
+  z.strictObject({
+    action: z.literal('bid'),
+    version,
+    playerId: uuid,
+    teamId: uuid,
+    amount: points,
+    floor: z.boolean(),
+  }),
+  z.strictObject({ action: z.literal('retain'), version, playerId: uuid, teamId: uuid, amount: points }),
+  z.strictObject({ action: z.literal('finish'), version }),
+])
+type Action = z.infer<typeof command>
+const hash = (value: string) => createHash('sha256').update(value).digest('hex')
+// Recover a lost invitation response with the original high-entropy request
+// key. Neither the raw key nor the bearer code is stored in the database.
+const codeFor = (grantId: string, key: string) =>
+  hash('invite:' + grantId + ':' + key)
+    .slice(0, 24)
+    .toUpperCase()
+
+function authorize(s: Session, c: AuctionCommand, ensure: typeof check) {
+  switch (c.action) {
+    case 'setup':
+    case 'invite':
+    case 'revoke':
+    case 'retain':
+      return ensure(s.manager)
+    case 'claim':
+      return // Verified against a single active grant at redemption or replay.
+    case 'bid':
+      if (c.floor)
+        ensure(
+          s.conductor && s.auction?.mode !== 'online',
+          403,
+          'Floor bids require a physical or hybrid auctioneer.',
+        )
+      else
+        ensure(
+          s.ownerTeamId === c.teamId && s.auction?.mode !== 'physical',
+          403,
+          'You cannot bid for this team in this auction.',
+        )
+      return
+    default:
+      ensure(s.conductor, 403, 'Auctioneer access required.')
+  }
+}
+
+async function setup(
+  db: PoolClient,
+  id: string,
+  c: Extract<Action, { action: 'setup' }>,
+  ensure: typeof check,
+) {
+  ensure(c.base <= c.budget, 400, 'Opening price exceeds the budget.')
+  ensure(
+    c.bands.every((b, i) => (i === 0 ? b.from === 0 : b.from > c.bands[i - 1].from)),
+    400,
+    'Start increments at zero and increase each threshold.',
+  )
+  ensure(
+    new Set(c.categories.map((x) => x.playerId)).size === c.categories.length,
+    400,
+    'Choose only one category per player.',
+  )
+  await db.query(
+    'INSERT INTO auctions(event_id,mode,budget,base,bands,retention) VALUES($1,$2,$3,$4,$5,$6)',
+    [id, c.mode, c.budget, c.base, JSON.stringify(c.bands), c.retention],
+  )
+  const teams = await db.query(
+    `INSERT INTO auction_teams(event_id,team_id,balance)
+ SELECT event_id,id,$2 FROM tournament_entries WHERE event_id=$1 AND status='approved' AND kind='team'`,
+    [id, c.budget],
+  )
+  ensure((teams.rowCount ?? 0) >= 2, 409, 'Approve at least two teams first.')
+  const players = await db.query(
+    `INSERT INTO auction_players(event_id,player_id,category)
+ SELECT e.event_id,e.id,COALESCE(c.category,'Open') FROM tournament_entries e
+ LEFT JOIN jsonb_to_recordset($2::jsonb) c("playerId" uuid,category text) ON c."playerId"=e.id
+ WHERE e.event_id=$1 AND e.status='approved' AND e.kind='player' RETURNING player_id`,
+    [id, JSON.stringify(c.categories)],
+  )
+  ensure(players.rowCount, 409, 'Approve at least one individual player first.')
+  const ids = new Set(players.rows.map((p) => p.player_id))
+  ensure(
+    c.categories.every((x) => ids.has(x.playerId)),
+    400,
+    'Choose eligible players from this tournament.',
+  )
+}
+
+async function play(
+  db: PoolClient,
+  id: string,
+  userId: string,
+  settings: Settings,
+  c: Extract<Action, { version: number }>,
+  ensure: typeof check,
+) {
+  const lot = await openLot(db, id)
+  const version = c.version + 1
+  if (c.action === 'finish') {
+    ensure(!lot, 409, 'Close the current player first.')
+    const pending = await db.query(
+      `SELECT 1 FROM auction_players p WHERE p.event_id=$1
+  AND NOT EXISTS(SELECT 1 FROM auction_lots l WHERE l.event_id=$1 AND l.player_id=p.player_id)
+  AND NOT EXISTS(SELECT 1 FROM auction_sales s WHERE s.event_id=$1 AND s.player_id=p.player_id) LIMIT 1`,
+      [id],
+    )
+    ensure(!pending.rowCount, 409, 'Present all remaining players before finishing.')
+    return
+  }
+  if (c.action === 'present' || c.action === 'retain') {
+    ensure(!lot, 409, 'Close the current player first.')
+    const available = await db.query(
+      `SELECT 1 FROM auction_players p WHERE p.event_id=$1 AND p.player_id=$2
+  AND NOT EXISTS(SELECT 1 FROM auction_sales WHERE event_id=$1 AND player_id=$2)`,
+      [id, c.playerId],
+    )
+    ensure(available.rowCount, 409, 'Choose an available or unsold player.')
+    if (c.action === 'present') {
+      await db.query('INSERT INTO auction_lots(event_id,player_id,opened) VALUES($1,$2,$3)', [
+        id,
+        c.playerId,
+        version,
+      ])
+      return
+    }
+    ensure(
+      settings.retention &&
+        !(await db.query('SELECT 1 FROM auction_lots WHERE event_id=$1 LIMIT 1', [id])).rowCount,
+      409,
+      'Retention must be enabled and completed before the first player is presented.',
+    )
+  }
+  if (c.action === 'retain' || c.action === 'bid') {
+    const team = (
+      await db.query('SELECT balance FROM auction_teams WHERE event_id=$1 AND team_id=$2', [id, c.teamId])
+    ).rows[0]
+    ensure(team, 400, 'Choose a team in this auction.')
+    ensure(team.balance >= c.amount, 409, 'Insufficient points in this team’s purse.')
+    if (c.action === 'retain') {
+      await db.query(
+        `INSERT INTO auction_sales(event_id,player_id,team_id,amount,version,actor_id)
+   VALUES($1,$2,$3,$4,$5,$6)`,
+        [id, c.playerId, c.teamId, c.amount, version, userId],
+      )
+      return
+    }
+  }
+  ensure(lot && lot.playerId === c.playerId, 409, 'This player is no longer live. Refresh the auction.')
+  if (c.action === 'bid') {
+    ensure(lot.teamId !== c.teamId, 409, 'This team already leads.')
+    ensure(
+      isValidBid(settings, nextPrice(settings, lot.amount), c.amount),
+      409,
+      `Bid ${nextPrice(settings, lot.amount)} or use a higher valid increment.`,
+    )
+    await db.query(
+      `INSERT INTO auction_bids(event_id,version,lot_id,team_id,amount,actor_id)
+  VALUES($1,$2,$3,$4,$5,$6)`,
+      [id, version, lot.id, c.teamId, c.amount, userId],
+    )
+    await db.query('UPDATE auction_lots SET team_id=$3,amount=$4 WHERE event_id=$1 AND id=$2', [
+      id,
+      lot.id,
+      c.teamId,
+      c.amount,
+    ])
+  } else {
+    await db.query('UPDATE auction_lots SET status=$3,closed=$4 WHERE event_id=$1 AND id=$2', [
+      id,
+      lot.id,
+      lot.teamId ? 'sold' : 'unsold',
+      version,
+    ])
+    // The sale trigger debits the purse exactly once, in this transaction.
+    if (lot.teamId)
+      await db.query(
+        `INSERT INTO auction_sales(event_id,player_id,team_id,amount,version,lot_id,actor_id)
+   VALUES($1,$2,$3,$4,$5,$6,$7)`,
+        [id, c.playerId, lot.teamId, lot.amount, version, lot.id, userId],
+      )
+  }
+}
+
+async function access(
+  db: PoolClient,
+  id: string,
+  userId: string,
+  c: Extract<Action, { action: 'invite' | 'claim' | 'revoke' }>,
+  key: string,
+  ensure: typeof check,
+) {
+  if (c.action === 'claim') {
+    const assigned = await db.query(
+      'SELECT 1 FROM auction_grants WHERE event_id=$1 AND user_id=$2 AND NOT revoked',
+      [id, userId],
+    )
+    ensure(!assigned.rowCount, 409, 'You already have a role in this auction.')
+    const claimed = await db.query(
+      `UPDATE auction_grants SET user_id=$3 WHERE event_id=$1 AND digest=$2
+    AND user_id IS NULL AND NOT revoked AND expires_at>clock_timestamp()`,
+      [id, hash(c.code), userId],
+    )
+    ensure(claimed.rowCount, 403, 'This code is invalid, expired or already used.')
+    return
+  }
+  const removed = await db.query(
+    `UPDATE auction_grants SET revoked=true
+ WHERE event_id=$1 AND team_id IS NOT DISTINCT FROM $2::uuid AND NOT revoked`,
+    [id, c.teamId],
+  )
+  if (c.action === 'revoke') {
+    ensure(removed.rowCount, 409, 'There is no active invitation or assignment.')
+    return
+  }
+  if (c.teamId)
+    ensure(
+      (await db.query('SELECT 1 FROM auction_teams WHERE event_id=$1 AND team_id=$2', [id, c.teamId]))
+        .rowCount,
+      400,
+      'Choose a team in this auction.',
+    )
+  const grantId = randomUUID()
+  await db.query(
+    `INSERT INTO auction_grants(id,event_id,role,team_id,digest,expires_at)
+ VALUES($1,$2,$3,$4,$5,clock_timestamp()+interval '24 hours')`,
+    [grantId, id, c.teamId ? 'owner' : 'auctioneer', c.teamId, hash(codeFor(grantId, key))],
+  )
+  return grantId
+}
+
+export function registerAuctions(api: Router, services: Services) {
+  const { route, auth, audit } = services
+  const check: Services['check'] = services.check
+  const path = '/auctions/:id'
+  api.get(
+    path,
+    route(async (ctx) => {
+      const state = await lockAuction(ctx, uuid.parse(ctx.req.params.id), false, check)
+      return snapshot(ctx.db, state)
+    }),
+  )
+  api.post(
+    path,
+    auth(async (ctx): Promise<AuctionReceipt> => {
+      const { db, req, user } = ctx
+      const key = z.uuidv4().toLowerCase().parse(req.get('Idempotency-Key'))
+      const c = command.parse(req.body)
+      const s = await lockAuction(ctx, uuid.parse(req.params.id), true, check)
+      const { id, auction } = s
+      authorize(s, c, check)
+      const keys = [id, user.id, hash('request:' + key).slice(0, 32)]
+      const digest = hash(JSON.stringify(c))
+      const prior = (
+        await db.query(
+          `SELECT digest,result FROM auction_receipts
+   WHERE event_id=$1 AND user_id=$2 AND request_key=$3`,
+          keys,
+        )
+      ).rows[0]
+      if (prior) {
+        check(prior.digest === digest, 409, 'This request ID has already been used for a different action.')
+        if (c.action === 'claim')
+          check(
+            (
+              await db.query(
+                `SELECT 1 FROM auction_grants WHERE event_id=$1
+   AND user_id=$2 AND digest=$3 AND NOT revoked`,
+                [id, user.id, hash(c.code)],
+              )
+            ).rowCount,
+            403,
+            'This assignment was revoked.',
+          )
+        const { version, grantId } = prior.result
+        return grantId ? { version, code: codeFor(grantId, key) } : { version }
+      }
+      let grantId: string | undefined
+      const version = (auction?.version ?? 0) + 1
+      if (c.action === 'setup') {
+        check(!auction, 409, 'This tournament already has an auction.')
+        await setup(db, id, c, check)
+      } else {
+        check(auction, 409, 'Set up the auction first.')
+        check(!auction.finished, 409, 'This auction has finished.')
+        if ('expectedVersion' in c) check(c.expectedVersion === auction.version, 409, 'Access may have changed. Review the latest assignment.')
+        if ('version' in c) {
+          check(
+            c.version === auction.version,
+            409,
+            'The auction changed. Refresh and check the current player and price.',
+          )
+          await play(db, id, user.id, auction, c, check)
+        } else grantId = await access(db, id, user.id, c, key, check)
+        await db.query('UPDATE auctions SET version=$2,finished=$3 WHERE event_id=$1', [
+          id,
+          version,
+          c.action === 'finish',
+        ])
+      }
+      await db.query(
+        'INSERT INTO auction_receipts(event_id,user_id,request_key,digest,result) VALUES($1,$2,$3,$4,$5)',
+        [...keys, digest, { version, grantId }],
+      )
+      const details = c.action === 'claim' ? {} : c
+      await audit(db, user, 'auction.' + c.action, id, { ...details, version, admin: user.admin })
+      return grantId ? { version, code: codeFor(grantId, key) } : { version }
+    }),
+  )
+}

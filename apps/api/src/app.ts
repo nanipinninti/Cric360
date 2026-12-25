@@ -6,6 +6,7 @@ import { OAuth2Client } from 'google-auth-library'
 import multer from 'multer'
 import sharp from 'sharp'
 import { z } from 'zod'
+import { registerAuctions } from './auctions.js'
 import { registerQuick } from './quick.js'
 import { registerTournaments } from './tournaments.js'
 
@@ -189,6 +190,7 @@ export function createApp(pool: Pool) {
       return fn({ ...ctx, user })
     })
   registerQuick(api, { route, auth, check, audit, digest })
+  registerAuctions(api, { route, auth, audit, check })
   registerTournaments(api, { route, auth, audit, check })
   api.get(
     '/session',

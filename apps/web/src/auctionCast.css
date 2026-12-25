@@ -1,0 +1,689 @@
+.lotVenue,
+.lotSpot,
+.castRecap {
+  --night: #081730;
+  --sky: #71d7ff;
+  --cast-ink: #10213c;
+  --cast-dim: #435875;
+  --cast-accent: #0756b5;
+  --cast-base: #f4f8ff;
+  --cast-end: #dcecff;
+  --cast-line: #0c41852b;
+  font-variant-numeric: tabular-nums;
+  color: var(--cast-ink);
+}
+[data-theme="dark"] :is(.lotVenue, .lotSpot, .castRecap) {
+  --cast-ink: #f6fbff;
+  --cast-dim: #bdcfe9;
+  --cast-accent: var(--sky);
+  --cast-base: #081730;
+  --cast-end: #16365a;
+  --cast-line: #c5dfff35;
+}
+.lotVenue {
+  background: var(--cast-base);
+  height: 100svh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  container-type: inline-size;
+}
+.castMast,
+.castProgress,
+.castMast nav,
+.castMast nav > *,
+.castSignal,
+.castLeader,
+.castNext,
+.castRailTitle,
+.castRank,
+.castRanking h2,
+.castNoSale {
+  display: flex;
+  align-items: center;
+}
+.castMast {
+  gap: 2.1cqw;
+  padding: 0 3.2cqw;
+  min-height: max(54px, 5.7cqw);
+  border-bottom: 1px solid var(--cast-line);
+}
+.castMast .brand {
+  font-size: 2.1cqw;
+  flex: none;
+}
+.castMast h1,
+.castName,
+.castRank strong,
+.castRank small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.castMast h1 {
+  font: 700 1.65cqw/1.2 var(--sans);
+  letter-spacing: -0.025em;
+  flex: 1;
+  margin: 0;
+  border-left: 1px solid var(--cast-line);
+  padding-left: 2cqw;
+}
+.castProgress {
+  gap: 1.2cqw;
+  font-size: 1.15cqw;
+  font-weight: 600;
+  color: var(--cast-dim);
+}
+.castProgress b {
+  font-size: 1.35cqw;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--cast-accent);
+}
+.castSignal {
+  font-size: max(13px, 1.08cqw);
+  gap: 0.5em;
+}
+.castSignal:before {
+  content: "";
+  background: #13b885;
+  border-radius: 50%;
+  width: 0.55em;
+  height: 0.55em;
+}
+[data-stale="true"] .castSignal:before {
+  background: var(--danger);
+}
+.castMast nav {
+  flex: none;
+}
+.castMast nav > * {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--cast-dim);
+  justify-content: center;
+}
+.lotSpot,
+.castRecap {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: 45fr 55fr;
+  align-items: stretch;
+  background: radial-gradient(
+    ellipse at 95% 45%,
+    var(--cast-end),
+    var(--cast-base) 70%
+  );
+}
+.lotSpot[data-state="sold"],
+.lotSpot[data-state="retained"] {
+  --cast-accent: #ffe082;
+  --cast-ink: white;
+  --cast-dim: #ceeee5;
+  --cast-base: #042d2d;
+  --cast-end: #0e5a4a;
+  --cast-line: #bfffe844;
+}
+.lotSpot[data-state="unsold"] {
+  --cast-accent: #ae3b2b;
+}
+[data-theme="dark"] .lotSpot[data-state="unsold"] {
+  --cast-accent: #ffab96;
+}
+.castPortrait {
+  position: relative;
+  overflow: hidden;
+  clip-path: polygon(0 0, 100% 0, 90% 100%, 0 100%);
+  background:
+    repeating-radial-gradient(
+      circle at 56% 38%,
+      transparent 0 5.8cqw,
+      #9beaff22 5.82cqw,
+      transparent 5.93cqw
+    ),
+    linear-gradient(130deg, #08275b, #1662b4 60%, #0f3156);
+}
+.castPortrait img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 28%;
+}
+.castPortrait img.castArt {
+  object-fit: contain;
+  object-position: 50% 100%;
+}
+.castPortrait:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, #03132c 0%, #02132ac9 24%, transparent 64%);
+}
+.castCaption {
+  position: absolute;
+  z-index: 1;
+  bottom: 8%;
+  left: 3.3cqw;
+  width: 79%;
+  color: white;
+}
+.castCaption span,
+.castEyebrow,
+.castRailTitle,
+.castResult h2 {
+  font: 700 1.45cqw/1.3 var(--sans);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.castCaption span {
+  color: #a1ecff;
+}
+.castCaption h2 {
+  margin: 0.38cqw 0 0;
+  font: 700 4.45cqw/1.08 var(--sans);
+  letter-spacing: -0.048em;
+  text-wrap: balance;
+}
+.castCaption h2[data-long="true"] {
+  font-size: 2.85cqw;
+}
+.lotQuote {
+  align-self: center;
+  padding: 1.1cqw 4cqw 1.1cqw 1cqw;
+}
+.castEyebrow {
+  color: var(--cast-accent);
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+}
+.castEyebrow:before {
+  content: "";
+  display: inline-block;
+  transform: skew(-19deg);
+  width: 0.31em;
+  height: 0.9em;
+  background: currentColor;
+  box-shadow: 0.48em 0 currentColor;
+  margin-left: 0.15em;
+  margin-right: 0.48em;
+}
+.castLeader {
+  margin-top: 1cqw;
+  min-height: 5cqw;
+  font: 650 3.35cqw/1.05 var(--sans);
+  letter-spacing: -0.035em;
+  gap: 1.2cqw;
+}
+.castLeader strong {
+  font-weight: inherit;
+}
+.castLeader .castMark {
+  font-size: 2.45cqw;
+}
+.castLeader[data-long="true"] {
+  font-size: 2.35cqw;
+}
+.lotValue,
+.castTotal {
+  font: 700 15.6cqw/0.98 var(--fig);
+  letter-spacing: 0;
+  color: var(--cast-accent);
+  white-space: nowrap;
+}
+.lotValue {
+  display: flex;
+  align-items: baseline;
+  height: 17cqw;
+  line-height: 16cqw;
+  gap: 1.15cqw;
+}
+.lotValue small,
+.castTotal small {
+  font: 600 3.4cqw/1 var(--sans);
+  letter-spacing: -0.04em;
+  color: var(--cast-ink);
+}
+.lotValue[data-size="md"] {
+  font-size: 13cqw;
+}
+.lotValue[data-size="lg"] {
+  font-size: 9.35cqw;
+}
+.lotValue[data-size="xl"] {
+  font-size: 7.45cqw;
+}
+.lotValue[data-size="text"] {
+  font-size: 11cqw;
+}
+.castNext {
+  border-top: 0.18cqw solid var(--cast-accent);
+  padding-top: 1.25cqw;
+  gap: 1cqw;
+  font: 550 1.65cqw/1.4 var(--sans);
+}
+.castNext span {
+  color: var(--cast-dim);
+}
+.castNext em {
+  margin-left: auto;
+  font-style: normal;
+}
+:is([data-state="sold"], [data-state="retained"]) .castNext em {
+  background: var(--cast-accent);
+  color: #042d2d;
+  padding: 0.15em 0.6em;
+  font-weight: 800;
+  text-transform: uppercase;
+  transform: skew(-5deg);
+}
+.castRail {
+  border-top: 1px solid var(--cast-line);
+}
+.castRailTitle {
+  padding: 0.55cqw 3.2cqw;
+  justify-content: space-between;
+  font-size: 1cqw;
+  color: var(--cast-dim);
+}
+.castRailTitle span {
+  font-weight: 550;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  font-size: 1.05cqw;
+}
+.lotBalances {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  max-height: 36svh;
+  overflow: auto;
+}
+.castTeam {
+  text-align: left;
+  position: relative;
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto 1fr auto;
+  grid-template-rows: auto auto;
+  gap: 0.18cqw 0.85cqw;
+  border-top: 1px solid var(--cast-line);
+  border-right: 1px solid var(--cast-line);
+  padding: 1cqw 1.8cqw;
+  min-height: 44px;
+}
+.castTeam .castMark {
+  grid-row: 1/3;
+  font-size: 1.9cqw;
+}
+.castName {
+  grid-column: 2/4;
+  font: 650 1.45cqw/1.2 var(--sans);
+}
+.castFunds {
+  grid-row: 2;
+  grid-column: 2;
+  white-space: nowrap;
+  font: 700 2.4cqw/1.05 var(--fig);
+  color: var(--cast-accent);
+}
+.castSize {
+  grid-column: 3;
+  grid-row: 2;
+  color: var(--cast-dim);
+  font-size: 1.15cqw;
+}
+.castTeam[data-leader="true"] {
+  background: var(--cast-end);
+  box-shadow: inset 0 3px var(--cast-accent);
+}
+.castFlag {
+  grid-column: 3;
+  grid-row: 1;
+  font: 750 0.94cqw/1.3 var(--sans);
+  color: var(--cast-accent);
+  text-transform: uppercase;
+}
+.castTeam:has(.castFlag) .castName {
+  grid-column: 2;
+}
+.castTeam:focus-visible {
+  outline-offset: -4px;
+}
+.castRail:not([data-density="single"]) .castTeam {
+  padding: 0.48cqw 1.35cqw;
+}
+.castRail:not([data-density="single"]) .castFunds {
+  font-size: 1.9cqw;
+}
+.castRail[data-density="dense"] .castTeam {
+  padding: 0.25cqw 1.35cqw;
+}
+.castRail[data-density="dense"] .castName {
+  font-size: 1.23cqw;
+}
+.castRail[data-density="dense"] .castFunds {
+  font-size: 1.65cqw;
+}
+.castRail[data-density="dense"] .castMark {
+  font-size: 1.55cqw;
+}
+.castRecap {
+  grid-template-columns: 44fr 56fr;
+}
+.castResult {
+  background: linear-gradient(130deg, #0b3479, #095bbe);
+  color: white;
+  padding: 3cqw;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  clip-path: polygon(0 0, 100% 0, 92% 100%, 0 100%);
+}
+.castResult .castEyebrow {
+  color: #96eaff;
+}
+.castResult h2 {
+  font-size: 1.5cqw;
+  margin: 3cqw 0 0.5cqw;
+}
+.castTotal {
+  display: flex;
+  gap: 0.1em;
+  align-items: baseline;
+  color: white;
+  font-size: 9.5cqw;
+}
+.castTotal[data-long="true"] {
+  font-size: 5.75cqw;
+}
+.castTotal small {
+  font-size: 2.4cqw;
+  color: white;
+}
+.castStats {
+  margin: 2cqw 2cqw 0 0;
+  border-top: 1px solid #c8efff77;
+  display: flex;
+  gap: 4cqw;
+  padding-top: 1.3cqw;
+}
+.castStats strong {
+  display: block;
+  font: 700 3.8cqw/1.15 var(--fig);
+}
+.castStats span {
+  font-size: 1.4cqw;
+}
+.castRanking {
+  padding: 1cqw 3.6cqw 1cqw 1cqw;
+  align-self: center;
+}
+.castRanking h2,
+.castNoSale {
+  gap: 0.6em;
+  font: 700 2.5cqw/1.2 var(--sans);
+  letter-spacing: -0.035em;
+  margin: 0 0 1.25cqw;
+}
+.castRanking h2 svg {
+  color: var(--cast-accent);
+}
+.castRank {
+  border-top: 1px solid var(--cast-line);
+  padding: 1.35cqw 0;
+  gap: 1.2cqw;
+}
+.castRank > * {
+  flex: none;
+}
+.castRank > div {
+  flex: 1;
+}
+.castRank > span:first-child {
+  font: 650 1.25cqw var(--sans);
+  color: var(--cast-dim);
+}
+.castRank .castMark {
+  font-size: 1.8cqw;
+}
+.castRank strong {
+  font: 650 2cqw/1.25 var(--sans);
+  letter-spacing: -0.03em;
+}
+.castRank small,
+.castRanking p {
+  font: 500 1.4cqw var(--sans);
+  color: var(--cast-dim);
+}
+.castRank b {
+  font: 700 2.65cqw var(--fig);
+  color: var(--cast-accent);
+}
+@media (hover: hover) {
+  .castTeam:hover,
+  .castMast nav > *:hover {
+    background: var(--cast-end);
+    color: var(--cast-accent);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lotValue {
+    animation: castPrice 0.24s cubic-bezier(0.2, 0.75, 0.24, 1);
+  }
+  .lotSpot[data-state="sold"] .lotValue,
+  .castRecap {
+    animation: castPrice 0.42s cubic-bezier(0.22, 0.85, 0.2, 1);
+  }
+  @keyframes castPrice {
+    from {
+      opacity: 0.35;
+      transform: translateY(0.06em) scale(0.97);
+      transform-origin: left bottom;
+    }
+  }
+}
+@media (max-width: 760px), (min-aspect-ratio: 2/1) {
+  .lotVenue {
+    height: auto;
+    min-height: 100svh;
+    grid-template-rows: auto auto auto;
+  }
+}
+@media (max-width: 760px) {
+  .lotVenue .lotSpot,
+  .lotVenue .castRecap {
+    grid-template-columns: 1fr;
+  }
+  .lotVenue .castPortrait {
+    height: 56cqw;
+    clip-path: none;
+  }
+  .lotVenue .castCaption h2 {
+    font-size: 7cqw;
+  }
+  .lotVenue .lotQuote,
+  .lotVenue .castRanking,
+  .lotVenue .castResult {
+    padding: 5cqw;
+    clip-path: none;
+  }
+  .castMast {
+    padding: 8px 14px;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .castMast .brand,
+  .castMast h1 {
+    font-size: 18px;
+  }
+  .castProgress,
+  .castProgress b,
+  .castRailTitle,
+  .castRailTitle span {
+    font-size: 12px;
+  }
+  .castMast h1 {
+    order: 1;
+    flex: 1 1 100%;
+  }
+  .castMast nav {
+    margin-left: auto;
+  }
+  .castProgress {
+    order: 2;
+  }
+  .lotVenue
+    :is(
+      .castCaption span,
+      .castEyebrow,
+      .castNext,
+      .castStats span,
+      .castRanking p,
+      .castRank small,
+      .castResult h2
+    ) {
+    font-size: 14px;
+  }
+  .lotVenue :is(.castRank strong, .castRank b, .castRanking h2, .castNoSale) {
+    font-size: 18px;
+  }
+  .lotVenue
+    :is(
+      .castLeader,
+      .castLeader .castMark,
+      .castRank .castMark,
+      .castStats strong
+    ) {
+    font-size: 22px;
+  }
+  .lotVenue .lotValue {
+    font-size: 19cqw;
+    line-height: 24cqw;
+    height: 25cqw;
+  }
+  .lotVenue .lotValue[data-size="xl"] {
+    font-size: 14cqw;
+  }
+  .lotVenue .lotValue small {
+    font-size: 5cqw;
+  }
+  .lotBalances {
+    grid-template-columns: 1fr;
+    max-height: none;
+  }
+  .castRail .lotBalances .castTeam {
+    padding: 10px;
+    gap: 4px 10px;
+  }
+  .castRail .lotBalances :is(.castName, .castFunds, .castMark) {
+    font-size: 18px;
+  }
+  .castSize,
+  .castFlag {
+    font-size: 14px;
+  }
+}
+.castCaption,
+.castLeader {
+  overflow-wrap: anywhere;
+}
+.castCaption span {
+  display: block;
+}
+.castRank > div {
+  min-width: 0;
+}
+.lotDesk .castPortrait {
+  display: flex;
+  align-items: end;
+}
+.lotDesk .castCaption {
+  position: relative;
+  bottom: auto;
+  left: auto;
+  margin: 12px 0 12px 3.3cqw;
+  width: 79%;
+}
+.lotDesk .castPortrait:has(h2[data-long="true"]):after {
+  background: linear-gradient(0deg, #03132c, #02132ac9 75%, #02132a66);
+}
+.castRail .castTeam {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.castTeam:active,
+.castMast nav > *:active {
+  background: var(--cast-line);
+}
+.castPicks {
+  grid-column: 2/4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: 500 1.15cqw/1.35 var(--sans);
+  color: var(--cast-dim);
+}
+.castFlag,
+.castSize {
+  justify-self: end;
+}
+.castRank > span:first-child {
+  width: 1.5em;
+}
+@media (max-width: 760px) {
+  .castPicks {
+    font-size: 14px;
+    white-space: normal;
+  }
+}
+/* The font shorthand resets numeric variants, so set them after it. */
+:is(.lotVenue, .lotSpot, .castRecap)
+  :is(b, strong, .lotValue, .castTotal, .castSize, .castRank > span) {
+  font-variant-numeric: tabular-nums;
+}
+/* Keep a lost connection visible without moving the broadcast. */
+.lotVenue[data-stale="true"] .castSignal {
+  background: #a81f2d;
+  color: white;
+  font-weight: 700;
+  border-radius: 99px;
+  padding: 0.4em 0.9em;
+}
+.lotVenue[data-stale="true"] .castSignal:before {
+  background: white;
+}
+/* Twelve teams leave the recap less height. */
+.lotVenue:has([data-density="dense"]) .castRank {
+  padding: 0.8cqw 0;
+}
+.lotVenue:has([data-density="dense"]) .castRanking h2 {
+  margin-bottom: 0.7cqw;
+}
+.lotVenue:has([data-density="dense"]) .castResult {
+  padding-block: 1cqw;
+}
+.lotVenue:has([data-density="dense"]) .castResult h2 {
+  margin-top: 1.4cqw;
+}
+.lotVenue:has([data-density="dense"]) .castStats {
+  margin-top: 1.2cqw;
+}
+.castRail:not([data-density="dense"]) .castPicks {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.castRanking p {
+  margin: 0 0 1.4cqw;
+}
+@media (min-width: 761px) {
+  .castFlag {
+    font-size: 1.15cqw;
+  }
+}
+.castPortrait:has(img:not(.castArt)):after {
+  background: linear-gradient(0deg, #03132c 0%, #02132ae6 38%, transparent 72%);
+}
