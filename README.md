@@ -29,6 +29,28 @@ Stop the demo first. Use a Google OAuth Web client authorized for the exact Java
 
 For local administrator bootstrap only, set CRIC_ADMIN_SUB to the trusted Google account's subject identifier, restart, then sign in again. Never use an email as the subject. This grants a persistent database role. Removing the variable prevents further bootstrap grants and leaves existing grants intact. No automatic first-user administrator exists.
 
+## Image storage
+
+Photos and logos are kept in PostgreSQL until a bucket is configured. The database always holds the owner, the permission and the image ID, and the server checks permission on every view. It never stores or shows a bucket address, so keep the bucket private with all public access blocked.
+
+1. Create a private bucket in Amazon S3, or in a service with the same interface such as Cloudflare R2.
+2. Create a key that can only read, write and delete in that bucket. For S3 allow `s3:GetObject`, `s3:PutObject` and `s3:DeleteObject` on `arn:aws:s3:::YOUR-BUCKET/images/*`. On AWS servers prefer a role over a key.
+3. Add these to the ignored .env.local file. Never commit them.
+
+```sh
+CRIC_S3_BUCKET=your-bucket
+CRIC_S3_REGION=ap-south-1
+AWS_ACCESS_KEY_ID=...
+AWS_SECRET_ACCESS_KEY=...
+# Only for services other than Amazon S3
+# CRIC_S3_ENDPOINT=https://...
+```
+
+4. Start with `pnpm dev`. The terminal says whether the bucket works. New images go there from now on.
+5. Run `pnpm images:move` once to move images saved earlier. It can be stopped and repeated.
+
+Use a separate bucket for each environment. Once images have moved, the server needs these settings to show them. The demo and the tests never use the bucket. A database backup no longer contains images that are in the bucket, so turn on versioning or backup for it.
+
 ## Verification
 
 - `pnpm lint` checks contract drift, TypeScript and unstaged whitespace. `pnpm build` typechecks and builds the browser client.

@@ -4,6 +4,7 @@ import { Pool } from "pg";
 import { resolve } from "node:path";
 import { existsSync } from "node:fs";
 import { createApp } from "./app.js";
+import { bucketStore, startImages } from "./images.js";
 import { startMail } from "./mail.js";
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
@@ -62,7 +63,8 @@ site.get("/local-art/hero.png", async (req, res) => {
   }
   res.sendFile("hero.png", { root: resolve(".local") });
 });
-const api = createApp(pool);
+const store = bucketStore();
+const api = createApp(pool, store);
 site.use((req, res, next) =>
   req.path.startsWith("/v1/") ? api(req, res, next) : next(),
 );
@@ -71,8 +73,10 @@ const server = site.listen(port, "127.0.0.1", () =>
   console.log("Cric360 • http://localhost:" + port),
 );
 const stopMail = startMail(pool);
+const stopImages = startImages(pool, store);
 for (const event of ["SIGTERM", "SIGINT"])
   process.once(event, () => {
     stopMail();
+    stopImages();
     server.close(() => void pool.end());
   });

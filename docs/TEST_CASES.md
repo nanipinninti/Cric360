@@ -160,6 +160,9 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 - Browser: Home shows real matches, refreshes the score and survives a lost connection
 - Browser: Search finds a team and a public player but no private one
 - Browser: Share images download as readable squares for a final and its champion
+- Server: Images go to the bucket, and permission is still checked on every view
+- Server: A bucket that fails changes nothing and never shows a broken page
+- Server: Images saved before the bucket was set up are moved once and stay visible
 - Server: Only organizers change logos, and everyone sees them wherever teams appear
 - Server: Alert emails stay true, stop once settled and cannot be used to flood
 - Server: Organizers get one running count of waiting entries, never one alert each
