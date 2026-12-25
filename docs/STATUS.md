@@ -1,3 +1,11 @@
+# Alerts and sign-in • Review fixes
+
+CRIC-51 • Candidate 457d6da on CRIC-50. Review comments on CRIC-47 to CRIC-49 are fixed. A Google script that hangs, breaks or belongs to an older client can be retried. Alert emails carry the latest count, are dropped once read or settled, and reach a person at most once an hour. A removed organizer no longer gets entry counts.
+
+Checks • Lint, build and 97 server cases passed. In Chrome the complete, account, engagement and home files passed, 57 cases. In Firefox the Google and alert cases passed, 6 cases. There was no independent review.
+
+Limits • Email was tested without a real mail service. A failed Google prompt on a public page is not reported to operators.
+
 # Photos • Crop before upload
 
 CRIC-50 • Candidate d956308 on main. Player and guest photos are cropped to one square before upload. People can drag, zoom, pinch, turn, flip and reset. Files up to 20 MB and 50 megapixels are accepted, because only the cropped square leaves the device.

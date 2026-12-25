@@ -9,7 +9,7 @@ import { z } from 'zod'
 import { registerAuctions } from './auctions.js'
 import { registerStats } from './stats.js'
 import { registerEngage } from './engage.js'
-import { accessRequested, requestReviewed, tellAccount } from './notify.js'
+import { accessRequested, organizerRemoved, requestReviewed, tellAccount } from './notify.js'
 import { registerQuick } from './quick.js'
 import { registerTournaments } from './tournaments.js'
 
@@ -438,6 +438,7 @@ export function createApp(pool: Pool) {
             "UPDATE users SET organizer=EXISTS(SELECT 1 FROM roles WHERE user_id=$1 AND role='organizer') WHERE id=$1",
             [id],
           )
+        if (!input.grant && input.role === 'organizer') await organizerRemoved(db, input.eventId, id)
         await audit(db, user, input.grant ? 'Role granted' : 'Role revoked', id, input)
       }
     }, true),

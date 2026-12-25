@@ -879,3 +879,111 @@ test("organizers get one running count of waiting entries, never one alert each"
   expect(await alert(admin)).toEqual(expected(one));
   expect(await alert(helper)).toEqual(expected(one, true));
 });
+
+test("alert emails stay true, stop once settled and cannot be used to flood", async () => {
+  const admin = await account("Boss", { admin: true }),
+    helper = await account("Helper"),
+    applicant = await account("Applicant");
+  const { id } = (
+    await admin
+      .send(
+        "post",
+        "/tournaments",
+        { name: "Mail Cup", format: "league", overs: 1 },
+        randomUUID(),
+      )
+      .expect(200)
+  ).body;
+  await pool.query(
+    "INSERT INTO roles(event_id,user_id,role) VALUES($1,$2,'organizer')",
+    [id, helper.id],
+  );
+  await pool.query(
+    "INSERT INTO notification_settings(user_id,email) VALUES($1,true),($2,true)",
+    [helper.id, admin.id],
+  );
+  configure();
+  const sent: Message[] = [];
+  const deliverAll = () => deliver(pool, async (m) => sent.push(m));
+  const to = (who: Account, about: string) =>
+    sent
+      .filter((m) => m.to === who.email && m.subject.includes(about))
+      .map((m) => m.subject);
+  const enter = async (name: string) =>
+    (
+      await applicant
+        .send(
+          "post",
+          `/tournaments/${id}/entries`,
+          {
+            kind: "player",
+            name,
+            players: [],
+            email: randomUUID() + "@example.invalid",
+          },
+          randomUUID(),
+        )
+        .expect(200)
+    ).body.id as string;
+  const review = (entry: string) =>
+    admin
+      .send("post", `/tournaments/${id}/entries/${entry}/review`, {
+        status: "rejected",
+      })
+      .expect(200);
+  const read = (who: Account) =>
+    who
+      .send("post", "/me/notifications/read", {
+        through: new Date(Date.now() + 60_000).toISOString(),
+      })
+      .expect(200);
+
+  // Settled before the email left, so it never leaves.
+  await review(await enter("Gone"));
+  await deliverAll();
+  expect(to(helper, "Mail Cup")).toEqual([]);
+
+  // The waiting email carries the latest count, not the first one.
+  const first = await enter("One");
+  await enter("Two");
+  await enter("Three");
+  await review(first);
+  await deliverAll();
+  expect(to(helper, "Mail Cup")).toEqual(["2 entries are waiting in Mail Cup"]);
+
+  // Reading and more entries bring new alerts, but no second email this hour.
+  await read(helper);
+  await enter("Four");
+  await deliverAll();
+  expect((await helper.inbox()).items[0].title).toBe(
+    "3 entries are waiting in Mail Cup",
+  );
+  expect(to(helper, "Mail Cup")).toHaveLength(1);
+
+  // A removed organizer is left alone.
+  await admin
+    .send("put", "/admin/users/" + helper.id, {
+      eventId: id,
+      role: "organizer",
+      grant: false,
+    })
+    .expect(200);
+  await enter("Five");
+  expect((await helper.inbox()).items[0]).toMatchObject({
+    title: "3 entries are waiting in Mail Cup",
+    read: true,
+  });
+
+  // Many people asking for access still means one email an hour.
+  for (const name of ["Asker A", "Asker B", "Asker C"])
+    await (
+      await account(name)
+    )
+      .send("post", "/applications", { reason: "Please" })
+      .expect(200);
+  await deliverAll();
+  expect(to(admin, "asked for organizer access").length).toBeLessThanOrEqual(1);
+  expect(
+    (await admin.inbox()).items.filter((n) => n.title.startsWith("Asker")),
+  ).toHaveLength(3);
+});

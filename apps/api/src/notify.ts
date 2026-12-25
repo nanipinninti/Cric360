@@ -20,21 +20,29 @@ export async function notify(db: PoolClient, actor: string, note: Note, recipien
      RETURNING id`,
     [note.key, note.kind, note.title, note.body, note.path, actor, ...values],
   )
-  await queueMail(db, sent.rows)
+  await queueMail(db, sent.rows, note.key)
 }
+// Anyone signed in can ask for access and anyone at all can register, so these
+// alerts send each person at most one email an hour. The app still shows all.
+const publicAlerts = ['request:', 'entries:']
 // A newer message replaces one that has not left yet.
-async function queueMail(db: PoolClient, rows: { id: string }[]) {
+async function queueMail(db: PoolClient, rows: { id: string }[], key: string) {
   if (!rows.length || !mailReady()) return
-  const ids = [rows.map((r) => r.id)]
+  const ids = rows.map((r) => r.id)
   await db.query(
     "UPDATE email_outbox SET status='skipped' WHERE notification_id=ANY($1::uuid[]) AND status='pending'",
-    ids,
+    [ids],
   )
+  const family = publicAlerts.find((start) => key.startsWith(start))
+  // An outbox row's next_at is never earlier than the moment it was handled.
   await db.query(
     `INSERT INTO email_outbox(notification_id,title,body)
      SELECT n.id,n.title,n.body FROM notifications n JOIN notification_settings s ON s.user_id=n.user_id AND s.email
-     WHERE n.id=ANY($1::uuid[])`,
-    ids,
+     WHERE n.id=ANY($1::uuid[]) AND NOT EXISTS(
+       SELECT 1 FROM email_outbox o JOIN notifications m ON m.id=o.notification_id
+       WHERE m.user_id=n.user_id AND starts_with(m.key,$2) AND o.status IN ('pending','sent')
+         AND o.next_at>now()-interval '1 hour')`,
+    [ids, family ?? null],
   )
 }
 
@@ -200,28 +208,42 @@ async function waiting(db: PoolClient, event: string) {
 // Anyone can register without an account, so a tournament has one alert with a
 // running count. It rings again only after the last one was read. Names typed
 // by the public stay out of it, because it can also leave as an email.
+const organizers = `
+  SELECT user_id FROM roles WHERE event_id=$EVENT AND role='organizer'
+  UNION SELECT creator_id FROM tournaments JOIN users ON users.id=creator_id AND admin WHERE event_id=$EVENT`
 export async function entryReceived(db: PoolClient, actor: string | undefined, event: string) {
   const { title } = await waiting(db, event)
   const key = 'entries:' + event
   // An organizer who adds an entry sees the new count without an alert.
-  await db.query(
-    'UPDATE notifications SET title=$2,created_at=now() WHERE key=$1 AND (read_at IS NULL OR user_id=$3)',
-    [key, title, actor ?? null],
-  )
+  await recount(db, event, title, '(read_at IS NULL OR user_id=$4::uuid)', actor ?? null)
   await notify(
     db,
     actor ?? '00000000-0000-0000-0000-000000000000',
     { key, kind: 'account', title, body: 'Open the tournament to approve or reject.', path: 'tournaments/' + event },
-    `SELECT user_id FROM roles WHERE event_id=$7 AND role='organizer'
-     UNION SELECT creator_id FROM tournaments JOIN users ON users.id=creator_id AND admin WHERE event_id=$7`,
+    organizers.replaceAll('$EVENT', '$7'),
     [event],
   )
 }
 // Keep the count true for every organizer, and quiet once nothing is left.
 export async function entriesReviewed(db: PoolClient, event: string) {
   const { count, title } = await waiting(db, event)
+  await recount(db, event, title, '$4::text IS NULL', null)
+  if (!count) await db.query('UPDATE notifications SET read_at=now() WHERE key=$1 AND read_at IS NULL', ['entries:' + event])
+}
+// Only today's organizers get the new count, in the app and in waiting email.
+async function recount(db: PoolClient, event: string, title: string, where: string, value: string | null) {
   await db.query(
-    'UPDATE notifications SET title=$2,read_at=CASE WHEN $3 THEN COALESCE(read_at,now()) ELSE read_at END WHERE key=$1',
-    ['entries:' + event, title, count === 0],
+    `WITH changed AS (
+       UPDATE notifications SET title=$2,created_at=CASE WHEN read_at IS NULL THEN now() ELSE created_at END
+       WHERE key='entries:'||$1::text AND user_id IN (${organizers.replaceAll('$EVENT', '$3')}) AND ${where} RETURNING id)
+     UPDATE email_outbox SET title=$2 WHERE status='pending' AND notification_id IN (SELECT id FROM changed)`,
+    [event, title, event, value],
   )
+}
+// Someone who no longer runs a tournament has nothing left to review in it.
+export function organizerRemoved(db: PoolClient, event: string, user: string) {
+  return db.query('UPDATE notifications SET read_at=now() WHERE user_id=$1 AND key=$2 AND read_at IS NULL', [
+    user,
+    'entries:' + event,
+  ])
 }

@@ -16,34 +16,45 @@ type Identity = {
 type GoogleWindow = Window & { google?: { accounts: { id: Identity } } };
 
 // Google accepts one setup per page, so the button and the prompt share it.
-let loading: Promise<Identity> | undefined;
+let loading: { client: string; ready: Promise<Identity> } | undefined;
 let answer: Answer = () => {};
 export function loadGoogle(client: string) {
-  loading ??= new Promise<Identity>((done, stop) => {
-    const script = document.createElement("script");
-    const failed = () => {
-      script.remove();
-      loading = undefined;
-      stop(new Error("Google could not load"));
-    };
+  // The server may have changed its Google client since this page was opened.
+  if (loading?.client === client) return loading.ready;
+  const script = document.createElement("script");
+  const ready = new Promise<Identity>((done, stop) => {
+    // A connection can hang without ever reporting an error.
+    const timer = setTimeout(() => stop(new Error("Google timed out")), 12000);
     script.src = "https://accounts.google.com/gsi/client";
-    script.onerror = failed;
+    script.onerror = () => stop(new Error("Google could not load"));
     script.onload = () => {
-      const id = (window as GoogleWindow).google?.accounts.id;
-      if (!id) return failed();
-      id.initialize({
-        client_id: client,
-        callback: (r) => answer(r.credential),
-        // People always choose. Nobody is signed in without a tap.
-        auto_select: false,
-        use_fedcm_for_prompt: true,
-        context: "signin",
-      });
-      done(id);
+      clearTimeout(timer);
+      try {
+        const id = (window as GoogleWindow).google!.accounts.id;
+        id.initialize({
+          client_id: client,
+          callback: (r) => answer(r.credential),
+          // People always choose. Nobody is signed in without a tap.
+          auto_select: false,
+          use_fedcm_for_prompt: true,
+          context: "signin",
+        });
+        done(id);
+      } catch (error) {
+        stop(error);
+      }
     };
     document.head.append(script);
   });
-  return loading;
+  const mine = { client, ready };
+  loading = mine;
+  // Let the next attempt start again instead of repeating this failure.
+  ready.catch(() => {
+    script.onload = null;
+    script.remove();
+    if (loading === mine) loading = undefined;
+  });
+  return ready;
 }
 export function useGoogleAnswer(save: Answer) {
   const latest = useRef(save);
@@ -55,14 +66,17 @@ export function useGoogleAnswer(save: Answer) {
 
 // Someone who has just signed out should not be asked straight back in.
 const key = "cric-ask";
+let quiet = false;
 export function stopAsking() {
+  quiet = true;
   try {
     sessionStorage.setItem(key, "off");
   } catch {
-    // Google also spaces out its own prompts.
+    // Without storage this lasts until the page is reloaded.
   }
 }
 function mayAsk() {
+  if (quiet) return false;
   try {
     return sessionStorage.getItem(key) !== "off";
   } catch {
