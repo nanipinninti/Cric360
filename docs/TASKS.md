@@ -123,3 +123,4 @@
 | CRIC-44 | CTO-01 • Gentle motion on Home | Pull request, founder review pending |
 | CRIC-45 | CTO-01 • Faster opening and a lighter mode for slow phones | Pull request, founder review pending |
 | CRIC-46 | CTO-01 • Tests for every action, page and failure path | Pull request, founder review pending |
+| CRIC-47 | CTO-01 • Google button design and account prompt | Pull request, founder review pending |

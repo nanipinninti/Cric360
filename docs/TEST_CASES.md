@@ -203,6 +203,8 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 ## Every page, every role and failure paths
 
 - Browser: Google sign-in sends its answer once and explains a failure
+- Browser: The Google prompt appears while browsing, keeps the page and respects sign-out
+- Browser: The Google prompt never interrupts scoring, forms or a projector
 - Browser: Unknown pages, old links, refused events and the skip link lead somewhere useful
 - Browser: A server that never answers does not trap a visitor behind the opening screen
 - Browser: An answer cut off halfway is a lost connection, never a blank page

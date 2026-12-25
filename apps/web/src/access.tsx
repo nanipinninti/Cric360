@@ -18,21 +18,9 @@ import {
 } from "./ui";
 export { Dashboard } from "./Admin";
 import { useEffect, useRef, useState } from "react";
+import { loadGoogle } from "./google";
 import { api, type Me, type Mutate, type Session } from "./model";
 
-type GoogleWindow = Window & {
-  google?: {
-    accounts: {
-      id: {
-        initialize: (options: {
-          client_id: string;
-          callback: (r: { credential: string }) => void;
-        }) => void;
-        renderButton: (target: HTMLElement, options: object) => void;
-      };
-    };
-  };
-};
 const demoAccounts = [
   {
     identity: "player",
@@ -62,33 +50,30 @@ const demoAccounts = [
 
 export function Login({ session, save }: { session: Session; save: Mutate }) {
   const node = useRef<HTMLDivElement>(null);
-  const latest = useRef(save);
-  latest.current = save;
   const [failed, setFailed] = useState(false);
   const client = session.googleClientId;
   useEffect(() => {
     if (!client) return;
-    const script = document.createElement("script");
-    script.src = "https://accounts.google.com/gsi/client";
-    script.onload = () => {
-      const gis = (window as GoogleWindow).google?.accounts.id;
-      if (!gis || !node.current) return setFailed(true);
-      gis.initialize({
-        client_id: client,
-        callback: (r) => {
-          if (node.current)
-            void latest.current("/auth/google", { credential: r.credential });
-        },
-      });
-      gis.renderButton(node.current, {
-        theme: "outline",
-        size: "large",
-        text: "continue_with",
-      });
+    let live = true;
+    loadGoogle(client)
+      .then((google) => {
+        const target = node.current;
+        if (!live || !target) return;
+        target.replaceChildren();
+        google.renderButton(target, {
+          theme: "outline",
+          size: "large",
+          shape: "pill",
+          text: "continue_with",
+          logo_alignment: "center",
+          // Google draws 200 to 400 pixels.
+          width: Math.max(200, Math.min(400, target.clientWidth)),
+        });
+      })
+      .catch(() => live && setFailed(true));
+    return () => {
+      live = false;
     };
-    script.onerror = () => setFailed(true);
-    document.head.append(script);
-    return () => script.remove();
   }, [client]);
   return (
     <section className="login">
@@ -110,7 +95,13 @@ export function Login({ session, save }: { session: Session; save: Mutate }) {
         </div>
       </div>
       <div className="accessPanel">
-        <div ref={node} hidden={!client} />
+        {client && (
+          <div className="googleEntry">
+            <h2>Sign in or create an account</h2>
+            <p>Use your Google account. There is no new password.</p>
+            {!failed && <div ref={node} className="googleButton" />}
+          </div>
+        )}
         {!session.demo && !client && (
           <Notice title="Google Sign-In unavailable">
             Configure a Google client to sign in locally.
