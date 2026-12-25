@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Monitor, Copy } from "lucide-react";
+import { ArrowLeft, Monitor, Copy, Gavel } from "lucide-react";
+import { EventCards } from "./EventCards";
 import type {
   AuctionCommand,
   AuctionReceipt,
@@ -7,16 +8,7 @@ import type {
 } from "../../../packages/contracts/src/auction";
 import type { Summary } from "../../../packages/contracts/src/tournament";
 import { api, ApiError, type Session } from "./model";
-import {
-  Action,
-  Button,
-  Dialog,
-  Field,
-  LinkRow,
-  Notice,
-  Skeleton,
-  Title,
-} from "./ui";
+import { Action, Button, Dialog, Field, Notice, Skeleton, Title } from "./ui";
 import { AuctionRoom } from "./AuctionRoom";
 import { Access, AuctionSetup } from "./AuctionSetup";
 import "./auctions.css";
@@ -44,16 +36,31 @@ function Directory() {
       ) : !items ? (
         <Skeleton label="Finding auctions" />
       ) : items.length ? (
-        items.map((t) => (
-          <LinkRow
-            key={t.id}
-            to={"auction/" + t.id}
-            title={t.name}
-            detail={t.auction ? "View auction" : "Set up auction"}
-          />
-        ))
+        <EventCards
+          items={[...items].sort(
+            (a, b) => Number(b.auction) - Number(a.auction),
+          )}
+          noun="auctions"
+          to="/auction/"
+          filters={[
+            { label: "All", test: () => true },
+            { label: "Rooms", test: (t) => t.auction },
+            { label: "Ready to set up", test: (t) => !t.auction },
+          ]}
+          describe={(t) =>
+            t.overs + (t.overs === 1 ? " over" : " overs") + " per side"
+          }
+          state={(t) => ({
+            text: t.auction ? "View auction" : "Set up auction",
+            tone: "action",
+          })}
+        />
       ) : (
-        <p>No auctions yet. Organizers can create one from their tournament.</p>
+        <div className="blank">
+          <Gavel size={28} />
+          <h2>No auctions yet</h2>
+          <p>Organizers can create one from their tournament.</p>
+        </div>
       )}
       <Action to="tournaments">Browse tournaments</Action>
     </section>

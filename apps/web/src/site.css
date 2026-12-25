@@ -1,0 +1,618 @@
+/* Shared surfaces that carry the matchday stage across the site. */
+:root {
+  --stage:
+    radial-gradient(ellipse at 92% 0%, #1a5fae, transparent 62%),
+    linear-gradient(115deg, #07162f, #0b2c5a);
+  --rise: 0 2px 4px #0a234014, 0 14px 34px #0a234016;
+}
+:root[data-theme="dark"] {
+  --rise: 0 2px 4px #0005, 0 14px 34px #0006;
+}
+
+.castMark {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.75em;
+  height: 1.95em;
+  font: 700 1em/1 var(--fig);
+  color: #091b38;
+  clip-path: polygon(50% 0, 99% 10%, 93% 72%, 50% 100%, 7% 72%, 1% 10%);
+  padding-bottom: 0.16em;
+  box-shadow: inset 0 0 0 1px #00153420;
+  background-image: linear-gradient(105deg, transparent 50%, #0e23421a 50%);
+}
+
+/* Keeps the letters dark and condensed inside headings, tables and boards. */
+:is(.cup, .qc, .events) span.castMark.castMark {
+  color: #08172f;
+  font-family: var(--fig);
+  font-weight: 700;
+}
+.mast {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  background: color-mix(in srgb, var(--surface) 95%, transparent);
+  backdrop-filter: blur(14px) saturate(1.5);
+}
+html {
+  scroll-padding-top: 82px;
+}
+/* The header sits inside that padding, so focusing it must not scroll. */
+.mast :is(a, button) {
+  scroll-margin-top: -82px;
+}
+.kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75em;
+}
+.kicker::before {
+  content: "";
+  width: 0.3em;
+  height: 0.85em;
+  margin-left: 0.12em;
+  margin-right: 0.35em;
+  transform: skew(-19deg);
+  background: currentColor;
+  box-shadow: 0.46em 0 currentColor;
+}
+/* Auction rooms keep their compact header so Bid stays on screen. */
+.auc-page .kicker {
+  display: inline;
+}
+.auc-page .kicker::before {
+  content: none;
+}
+.title h1 {
+  letter-spacing: -0.04em;
+}
+/* Event cards */
+.events,
+.eventTools,
+.eventGrid {
+  display: grid;
+  gap: 16px;
+}
+.eventTools {
+  gap: 12px;
+}
+.eventSearch {
+  position: relative;
+  display: block;
+}
+.eventSearch svg {
+  position: absolute;
+  left: 15px;
+  top: 15px;
+  color: var(--dim);
+}
+.eventSearch input {
+  width: 100%;
+  min-height: var(--control);
+  padding: 10px 14px 10px 44px;
+  border-radius: 12px;
+  border: 1px solid var(--low);
+  background: var(--surface);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chips button {
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 99px;
+  border: var(--rule);
+  background: var(--surface);
+  color: var(--dim);
+  font: var(--type-nav);
+}
+.chips button[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on);
+}
+.eventGrid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+}
+.eventCard {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 18px;
+  border: var(--rule);
+  border-radius: var(--panel);
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+}
+.eventCard .castMark {
+  font-size: 1.45rem;
+}
+.eventCard strong {
+  display: block;
+  font: var(--type-card);
+  letter-spacing: -0.015em;
+}
+.eventCard small {
+  margin-top: 3px;
+}
+.eventCard > svg {
+  color: var(--dim);
+}
+.eventState {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: var(--rule);
+  font: var(--type-caption);
+  color: var(--dim);
+}
+.eventState::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--low);
+}
+.eventState[data-tone="on"] {
+  color: var(--success);
+}
+.eventState[data-tone="on"]::before {
+  background: currentColor;
+}
+.eventState[data-tone="action"] {
+  color: var(--accent);
+}
+.eventState[data-tone="action"]::before {
+  content: none;
+}
+.eventMore {
+  justify-self: center;
+}
+.blank {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 44px 20px;
+  text-align: center;
+  border: 1px dashed var(--low);
+  border-radius: var(--panel);
+}
+.blank svg {
+  color: var(--accent);
+}
+.blank h2 {
+  margin: 0;
+}
+/* Tournament */
+.cup {
+  max-width: none;
+}
+.cup-hero {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(20px, 3.2vw, 40px);
+  margin-bottom: var(--s8);
+  border-radius: 20px;
+  background: var(--stage);
+  color: #fff;
+  box-shadow: var(--rise);
+}
+.cup-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 34%;
+  background: linear-gradient(100deg, transparent, #62c8ff24);
+  clip-path: polygon(34% 0, 100% 0, 100% 100%, 0 100%);
+  pointer-events: none;
+}
+.cup-hero > * {
+  position: relative;
+  z-index: 1;
+}
+.cup-hero h1 {
+  font-size: clamp(1.75rem, 3.9vw, 3rem);
+}
+.cup-hero .kicker {
+  color: #8fe0ff;
+}
+.cup-hero :is(p, .cup-totals dt) {
+  color: #c9dcf5;
+}
+.cup-hero .cup-totals {
+  margin: 0;
+  padding: 20px 0 0;
+  border: 0;
+  border-top: 1px solid #ffffff30;
+}
+.cup-hero .cup-totals dd {
+  font: 700 2.5rem/1 var(--fig);
+}
+.cup-hero .btn.primary {
+  background: #ffce59;
+  border-color: #ffce59;
+  color: #192239;
+  box-shadow: none;
+}
+.cup-hero .btn.secondary {
+  background: #ffffff14;
+  border-color: #ffffff52;
+  color: #fff;
+}
+.cup-hero .statusMark {
+  background: #ffffff1c;
+  color: #fff;
+}
+.cup-stack section > h2,
+.cup-side > h2 {
+  font-size: 1.3rem;
+}
+.cup-fixture {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 18px;
+  padding: 18px;
+  margin-bottom: 12px;
+  border: var(--rule);
+  border-radius: var(--panel);
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+}
+.cup-fixture strong {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  grid-column: 1;
+  font: var(--type-card);
+}
+.cup-fixture small,
+.cup-result {
+  grid-column: 1;
+}
+.cup-fixture .actions {
+  grid-column: 2;
+  grid-row: 1/4;
+  margin: 0;
+}
+.cup-result {
+  color: var(--success);
+  font-weight: 600;
+}
+.cup-stage {
+  padding: 6px 18px 4px;
+  margin-bottom: 14px;
+  border: var(--rule);
+  border-radius: var(--panel);
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+}
+.cup-stage .data tbody tr:last-child > * {
+  border-bottom: 0;
+}
+.cup-side-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.cup-people {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+  gap: 10px;
+}
+.cup-people .cup-person {
+  padding: 10px 14px;
+  border: var(--rule);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.cup-stack section > p,
+.cup-stack section > .cup-fold {
+  color: var(--dim);
+}
+.cup-grid > .cup-side {
+  padding: 22px;
+  border: var(--rule);
+  border-radius: var(--panel);
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+}
+.cup-directory {
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 30%);
+  gap: 28px;
+}
+.cup-host .cup-fold:first-child {
+  border: 0;
+}
+/* Directory and lists */
+.cr-directory {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+  gap: 12px;
+}
+.cr-directory > :is(.cr-search, p) {
+  grid-column: 1/-1;
+  margin: 0 0 4px;
+}
+.cricket .cr-directory .cr-line {
+  min-height: 72px;
+  padding: 14px 16px;
+  border: var(--rule);
+  border-radius: var(--panel);
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+}
+.cr-matches + .cr-feature {
+  margin-top: 28px;
+}
+/* Scorecard */
+.qc-board {
+  background: var(--stage);
+  border-radius: 20px;
+  box-shadow: var(--rise);
+}
+.qc-board strong:has(.castMark) {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.qc-innings {
+  padding: 22px;
+  border: var(--rule);
+  border-radius: var(--panel);
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+}
+.qc-bats {
+  margin-top: 12px;
+  padding: 2px 18px;
+  border: var(--rule);
+  border-radius: var(--panel);
+  background: var(--surface);
+}
+.qc-bats > div:last-child {
+  border: 0;
+}
+/* Account and settings */
+.settings > * {
+  padding: 22px;
+  border: var(--rule);
+  border-radius: var(--panel);
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+}
+.split.settings > aside {
+  padding: 22px;
+  border: var(--rule);
+}
+.settings .linkRow > svg:first-child {
+  color: var(--accent);
+}
+.settings {
+  gap: 24px;
+}
+.accountCard + .actions {
+  margin-top: 20px;
+}
+.accountCard p + h2 {
+  padding-top: 18px;
+  border-top: var(--rule);
+}
+/* Footer */
+.siteFoot {
+  margin-top: 40px;
+  border-top: var(--rule);
+  background: var(--surface);
+}
+.siteFoot > div {
+  width: min(calc(100% - 2 * var(--gutter)), var(--measure));
+  margin: auto;
+  padding: 28px 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 40px;
+}
+.siteFoot p {
+  margin-top: 8px;
+}
+.siteFoot nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 22px;
+}
+.siteFoot a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font: var(--type-nav);
+  color: var(--dim);
+}
+body:has(main) #root {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+}
+#root > main {
+  flex: 1 0 auto;
+}
+#root > main:has(.auc-venue) {
+  flex: none;
+}
+@media (hover: hover) {
+  :is(.eventCard, .cr-directory .cr-line):hover {
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+    box-shadow: var(--rise);
+  }
+  .chips button[aria-pressed="false"]:hover,
+  .siteFoot a:hover {
+    color: var(--accent);
+  }
+  .cup-hero .btn.primary:hover {
+    background: #ffda78;
+  }
+  .cup-hero .btn.secondary:hover {
+    background: #ffffff2b;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.eventCard, .cr-directory .cr-line) {
+    transition:
+      transform var(--motion-base) var(--ease-out),
+      box-shadow var(--motion-base),
+      border-color var(--motion-base);
+  }
+  @media (hover: hover) {
+    :is(.eventCard, .cr-directory .cr-line):hover {
+      transform: translateY(-2px);
+    }
+  }
+}
+@media (max-width: 800px) {
+  .cup-host:has(.cup-fold) {
+    order: -1;
+  }
+  .cup-hero .cup-links {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  }
+  .cup-hero .statusMark {
+    grid-column: 1/-1;
+    justify-self: start;
+  }
+}
+@media (max-width: 760px) {
+  .cup-fixture {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px;
+  }
+  .cup-fixture .actions {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  .cup-stage {
+    padding-inline: 12px;
+  }
+  .cup-stage .castMark {
+    display: none;
+  }
+  .qc-innings {
+    padding: 16px 14px;
+  }
+}
+main .auc-directory {
+  max-width: none;
+}
+.cr-matches:first-child {
+  margin-top: 0;
+}
+.narrow > form {
+  padding: 24px;
+  border: var(--rule);
+  border-radius: var(--panel);
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+}
+@media (max-width: 760px) {
+  .narrow > form {
+    padding: 18px 16px;
+  }
+}
+@media (max-width: 950px) {
+  .siteFoot {
+    margin-top: 0;
+    padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+  }
+  #root > main:has(+ .siteFoot):not(:has(.auc-page)) {
+    padding-bottom: 32px;
+  }
+}
+@media (forced-colors: active) {
+  .chips button[aria-pressed="true"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}
+main .auc-directory > .btn {
+  justify-self: center;
+}
+.capital {
+  text-transform: capitalize;
+}
+/* Tournament columns */
+.cup-column {
+  display: grid;
+  gap: 30px;
+  align-content: start;
+  min-width: 0;
+}
+.cup-stack:only-child {
+  max-width: none;
+  grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+}
+.cup-stack:only-child .cup-column:last-child .cup-people {
+  grid-template-columns: minmax(0, 1fr);
+}
+.cup-side-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: inherit;
+}
+.cup-fixture .cup-side-name {
+  display: inline-flex;
+}
+@media (max-width: 800px) {
+  .cup-stack:only-child {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* Forms and lists on the shared surface */
+.cup-signup form,
+.qc-format,
+.metrics,
+.cr-matches {
+  padding: 20px;
+  border: var(--rule);
+  border-radius: var(--panel);
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+}
+.cr-matches .cr-line:last-child {
+  border-bottom: 0;
+}
+.panel > section:first-child > h2:first-child {
+  margin-top: 0;
+}
+.panel > .btn {
+  margin-top: 16px;
+}
+.panel > .linkRow:last-child {
+  border-bottom: 0;
+}
+.panel summary {
+  padding-block: 11px;
+}
+.opsGrid {
+  align-items: start;
+}
+@media (max-width: 600px) {
+  .cup-signup form,
+  .qc-format,
+  .metrics,
+  .cr-matches {
+    padding: 16px 14px;
+  }
+  .bars span {
+    height: 6em;
+    text-align: right;
+  }
+}

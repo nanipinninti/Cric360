@@ -399,8 +399,8 @@ function Demo({ page, me, session }: Props & { page: string }) {
       <div className="cr-columns">
         <div>
           {directory ? (
-            <section>
-              <h2>Teams</h2>
+            <section className="cr-directory">
+              <h2 className="sr">Teams</h2>
               <label className="cr-search">
                 <Search size={20} />
                 <input
@@ -447,11 +447,12 @@ function Demo({ page, me, session }: Props & { page: string }) {
             <Tournaments open={open} />
           ) : (
             <>
-              <ScoreHero open={open} />
+              {page === "home" && <ScoreHero open={open} />}
               <Matches
                 open={open}
                 initial={page === "matches" ? "Live" : "Upcoming"}
               />
+              {page === "matches" && <ScoreHero open={open} />}
             </>
           )}
         </div>

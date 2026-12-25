@@ -47,6 +47,50 @@ test("an unverified player cannot create tournaments through the UI or API", asy
   expect(denied.status()).toBe(403);
 });
 
+test("the tournament directory searches, filters and opens an event", async ({
+  page,
+}) => {
+  await create(page);
+  const closed = await page.locator("h1").innerText();
+  await button(page, "Close registration").click();
+  await expect(page.getByText("Registration closed")).toBeVisible();
+  await page.goto("/tournaments");
+  await page.getByText("New tournament", { exact: true }).click();
+  const name = "Éclair " + randomUUID().slice(0, 7);
+  await field(page, "Tournament name").fill(name);
+  await field(page, "Overs").fill("1");
+  await button(page, "Create tournament").click();
+  await expect(page).toHaveURL(/\/tournaments\/[0-9a-f-]+$/);
+  const url = page.url();
+  await page.goto("/tournaments");
+  const search = field(page, "Search tournaments");
+  await search.fill(name.replace("É", "e"));
+  const card = page.getByRole("link", { name });
+  await expect(card).toHaveCount(1);
+  await expect(card).toContainText("Registration open");
+  const filters = page.getByRole("group", { name: "Filter tournaments" });
+  await search.fill("");
+  await expect(page.getByRole("link", { name: closed })).toBeVisible();
+  await filters.getByRole("button", { name: "Open", exact: true }).click();
+  await expect(page.getByRole("link", { name: closed })).toHaveCount(0);
+  await expect(card).toBeVisible();
+  await search.fill("No such event");
+  await expect(
+    page.getByRole("heading", { name: "No matching tournaments" }),
+  ).toBeVisible();
+  await expect(page.getByRole("status")).toHaveText("0 tournaments found");
+  await search.fill(name);
+  await card.click();
+  await expect(page).toHaveURL(url);
+  await page.goBack();
+  await expect(search).toHaveValue(name);
+  await expect(
+    filters.getByRole("button", { name: "Open", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(card).toHaveCount(1);
+  await expect(card).toBeFocused();
+});
+
 async function submitWithLostResponse(player: Page, registration: string) {
   await player.goto(registration);
   const email = randomUUID() + "@example.invalid";

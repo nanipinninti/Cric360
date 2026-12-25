@@ -104,19 +104,6 @@
   color: var(--cast-dim);
   justify-content: center;
 }
-.castMark {
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  width: 1.75em;
-  height: 1.95em;
-  font: 700 1em/1 var(--fig);
-  color: #091b38;
-  clip-path: polygon(50% 0, 99% 10%, 93% 72%, 50% 100%, 7% 72%, 1% 10%);
-  padding-bottom: 0.16em;
-  box-shadow: inset 0 0 0 1px #00153420;
-  background-image: linear-gradient(105deg, transparent 50%, #0e23421a 50%);
-}
 .lotSpot,
 .castRecap {
   container-type: inline-size;

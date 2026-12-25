@@ -178,7 +178,7 @@
   padding: 10px 0;
   min-height: 50px;
 }
-.cup-person > span[aria-hidden] {
+.cup-person > span[aria-hidden]:not(.castMark) {
   width: 36px;
   height: 36px;
   border-radius: 50%;

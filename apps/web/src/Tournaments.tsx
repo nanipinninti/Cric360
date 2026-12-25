@@ -27,12 +27,13 @@ import {
   DataTable,
   Dialog,
   Field,
-  LinkRow,
   Notice,
   Skeleton,
   Status,
   Title,
 } from "./ui";
+import { EventCards } from "./EventCards";
+import { Mark } from "./identity";
 import { api, ApiError, type Session } from "./model";
 import { goTo } from "./routes";
 import "./tournaments.css";
@@ -198,30 +199,34 @@ function List({
         title="Tournaments"
         detail="Find a competition, register or follow the results."
       />
-      <div className="cup-grid">
+      <div className="cup-grid cup-directory">
         <section>
           {directory.items.length === 0 ? (
-            <div className="empty">
+            <div className="blank">
+              <Trophy size={28} />
               <h2>No tournaments yet</h2>
               <p>New competitions will appear here.</p>
             </div>
           ) : (
-            directory.items.map((t) => (
-              <LinkRow
-                key={t.id}
-                title={t.name}
-                to={"tournaments/" + t.id}
-                icon={Trophy}
-                detail={
-                  description(t) +
-                  (t.open ? " · Registration open" : " · Registration closed") +
-                  (t.manager ? " · Manage" : "")
-                }
-              />
-            ))
+            <EventCards
+              items={directory.items}
+              noun="tournaments"
+              to="/tournaments/"
+              filters={[
+                { label: "All", test: () => true },
+                { label: "Open", test: (t) => t.open },
+                { label: "With auction", test: (t) => t.auction },
+                { label: "Managed by me", test: (t) => t.manager },
+              ]}
+              describe={(t) => description(t) + (t.manager ? " · Manage" : "")}
+              state={(t) => ({
+                text: t.open ? "Registration open" : "Registration closed",
+                tone: t.open ? "on" : "off",
+              })}
+            />
           )}
         </section>
-        <section className="cup-side">
+        <section className="cup-side cup-host">
           {directory.canCreate ? (
             <NewTournament csrf={session.csrf} />
           ) : (
@@ -806,112 +811,139 @@ function Schedule({ t, csrf, refresh }: DeskProps) {
 function Competition({ t }: { t: Tournament }) {
   const names = new Map(t.teams.map((team) => [team.id, team.name]));
   const stages = [...new Set(t.standings.map((s) => s.stage))];
+  const mark = (id: string) => (
+    <Mark
+      name={names.get(id) ?? "?"}
+      index={t.teams.findIndex((team) => team.id === id)}
+    />
+  );
   return (
     <div className="cup-stack">
-      <section>
-        <h2>Fixtures</h2>
-        {!t.fixtures.length && (
-          <p>The organizer hasn’t scheduled a match yet.</p>
-        )}
-        {t.fixtures.map((f) => (
-          <article key={f.quickId} className="cup-fixture">
-            <small>
-              {f.stage} ·{" "}
-              <time dateTime={f.startsAt}>
-                {new Date(f.startsAt).toLocaleString(undefined, {
-                  dateStyle: "medium",
-                  timeStyle: "short",
-                })}
-              </time>
-            </small>
-            <strong>
-              {names.get(f.home)} <span>v</span> {names.get(f.away)}
-            </strong>
-            {f.result && <p>{f.result}</p>}
-            <Actions>
-              <Action to={"card/" + f.quickId}>Scorecard</Action>
-              {t.manager && (
-                <Action to={"quick/" + f.quickId} primary>
-                  {f.result ? "Correct score" : "Score match"}
-                </Action>
-              )}
-            </Actions>
-          </article>
-        ))}
-      </section>
-      {t.format !== "knockout" && (
+      <div className="cup-column">
         <section>
-          <h2>Standings</h2>
-          {stages.length === 0 ? (
-            <p>Points tables will appear here for league and group fixtures.</p>
-          ) : (
-            <>
-              {stages.map((stage) => (
-                <div key={stage} className="cup-stage">
-                  <h3>{stage}</h3>
-                  <DataTable
-                    caption={stage + " standings"}
-                    columns={["Team", "P", "W", "L", "T", "NRR", "Pts"]}
-                    rows={t.standings
-                      .filter((s) => s.stage === stage)
-                      .map((s) => [
-                        names.get(s.teamId),
-                        s.played,
-                        s.won,
-                        s.lost,
-                        s.tied,
-                        s.nrr === null ? "—" : s.nrr.toFixed(3),
-                        <strong>{s.points}</strong>,
-                      ])}
-                  />
+          <h2>Fixtures</h2>
+          {!t.fixtures.length && (
+            <p>The organizer hasn’t scheduled a match yet.</p>
+          )}
+          {t.fixtures.map((f) => (
+            <article key={f.quickId} className="cup-fixture">
+              <small>
+                {f.stage} ·{" "}
+                <time dateTime={f.startsAt}>
+                  {new Date(f.startsAt).toLocaleString(undefined, {
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                  })}
+                </time>
+              </small>
+              <strong>
+                <b className="cup-side-name">
+                  {mark(f.home)}
+                  {names.get(f.home)}
+                </b>{" "}
+                <span>v</span>{" "}
+                <b className="cup-side-name">
+                  {mark(f.away)}
+                  {names.get(f.away)}
+                </b>
+              </strong>
+              {f.result && <p className="cup-result">{f.result}</p>}
+              <Actions>
+                <Action to={"card/" + f.quickId}>Scorecard</Action>
+                {t.manager && (
+                  <Action to={"quick/" + f.quickId} primary>
+                    {f.result ? "Correct score" : "Score match"}
+                  </Action>
+                )}
+              </Actions>
+            </article>
+          ))}
+        </section>
+        {t.format !== "knockout" && (
+          <section>
+            <h2>Standings</h2>
+            {stages.length === 0 ? (
+              <p>
+                Points tables will appear here for league and group fixtures.
+              </p>
+            ) : (
+              <>
+                {stages.map((stage) => (
+                  <div key={stage} className="cup-stage">
+                    <h3>{stage}</h3>
+                    <DataTable
+                      caption={stage + " standings"}
+                      columns={["Team", "P", "W", "L", "T", "NRR", "Pts"]}
+                      rows={t.standings
+                        .filter((s) => s.stage === stage)
+                        .map((s) => [
+                          <span className="cup-side-name">
+                            {mark(s.teamId)}
+                            {names.get(s.teamId)}
+                          </span>,
+                          s.played,
+                          s.won,
+                          s.lost,
+                          s.tied,
+                          s.nrr === null ? "—" : s.nrr.toFixed(3),
+                          <strong>{s.points}</strong>,
+                        ])}
+                    />
+                  </div>
+                ))}
+                <details className="cup-fold">
+                  <summary>
+                    How standings work
+                    <ChevronDown size={16} />
+                  </summary>
+                  <p>
+                    Win 2 points, tie 1, loss 0. Equal points are sorted by net
+                    run rate, then wins. Knockout fixtures do not award points.
+                  </p>
+                </details>
+              </>
+            )}
+          </section>
+        )}
+      </div>
+      <div className="cup-column">
+        <section>
+          <h2>Teams</h2>
+          {t.teams.length ? (
+            <div className="cup-people">
+              {t.teams.map((team) => (
+                <div key={team.id} className="cup-person">
+                  {mark(team.id)}
+                  <span>{team.name}</span>
                 </div>
               ))}
-              <details className="cup-fold">
-                <summary>
-                  How standings work
-                  <ChevronDown size={16} />
-                </summary>
-                <p>
-                  Win 2 points, tie 1, loss 0. Equal points are sorted by net
-                  run rate, then wins. Knockout fixtures do not award points.
-                </p>
-              </details>
-            </>
+            </div>
+          ) : (
+            <p>No approved teams yet.</p>
           )}
         </section>
-      )}
-      <section>
-        <h2>Teams</h2>
-        {t.teams.length ? (
-          t.teams.map((team) => (
-            <div key={team.id} className="cup-person">
-              <Users size={18} />
-              {team.name}
+        <section>
+          <h2>Players</h2>
+          {t.players.length ? (
+            <div className="cup-people">
+              {t.players.map((player, i) => (
+                <div key={i} className="cup-person">
+                  <span aria-hidden>
+                    {player.photoUrl ? (
+                      <img src={player.photoUrl} alt="" />
+                    ) : (
+                      player.name.slice(0, 1).toUpperCase()
+                    )}
+                  </span>
+                  <span>{player.name}</span>
+                </div>
+              ))}
             </div>
-          ))
-        ) : (
-          <p>No approved teams yet.</p>
-        )}
-      </section>
-      <section>
-        <h2>Players</h2>
-        {t.players.length ? (
-          t.players.map((player, i) => (
-            <div key={i} className="cup-person">
-              <span aria-hidden>
-                {player.photoUrl ? (
-                  <img src={player.photoUrl} alt="" />
-                ) : (
-                  player.name.slice(0, 1).toUpperCase()
-                )}
-              </span>
-              <span>{player.name}</span>
-            </div>
-          ))
-        ) : (
-          <p>No individual players approved yet.</p>
-        )}
-      </section>
+          ) : (
+            <p>No individual players approved yet.</p>
+          )}
+        </section>
+      </div>
     </div>
   );
 }
@@ -919,36 +951,38 @@ function EventView(props: DeskProps) {
   const { t } = props;
   return (
     <>
-      <div className="cup-heading">
-        <Title label="Competition" title={t.name} detail={description(t)} />
-        <div className="cup-links">
-          <Status tone={t.open ? "positive" : "normal"}>
-            {t.open ? "Registration open" : "Registration closed"}
-          </Status>
-          {(t.auction || t.manager) && (
-            <Action to={"auction/" + t.id}>
-              {t.auction ? "Auction room" : "Set up auction"}
-            </Action>
-          )}
-          {t.open && (
-            <Action to={"register/" + t.id} primary>
-              Register
-            </Action>
-          )}
-        </div>
-      </div>
-      <dl className="cup-totals">
-        {[
-          ["Teams", t.teams.length],
-          ["Players", t.players.length],
-          ["Fixtures", t.fixtures.length],
-        ].map(([label, count]) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>{count}</dd>
+      <div className="cup-hero">
+        <div className="cup-heading">
+          <Title label="Competition" title={t.name} detail={description(t)} />
+          <div className="cup-links">
+            <Status tone={t.open ? "positive" : "normal"}>
+              {t.open ? "Registration open" : "Registration closed"}
+            </Status>
+            {(t.auction || t.manager) && (
+              <Action to={"auction/" + t.id}>
+                {t.auction ? "Auction room" : "Set up auction"}
+              </Action>
+            )}
+            {t.open && (
+              <Action to={"register/" + t.id} primary>
+                Register
+              </Action>
+            )}
           </div>
-        ))}
-      </dl>
+        </div>
+        <dl className="cup-totals">
+          {[
+            ["Teams", t.teams.length],
+            ["Players", t.players.length],
+            ["Fixtures", t.fixtures.length],
+          ].map(([label, count]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{count}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
       <div className="cup-grid">
         {t.manager && <Manager {...props} />}
         <Competition t={t} />

@@ -9,41 +9,18 @@ import {
 import type { Room, LotPlayer } from "../../../packages/contracts/src/auction";
 import { display, number, pts, totals, teamFor } from "./auctionDisplay";
 import { Brand, Dialog } from "./ui";
+import { Mark } from "./identity";
 import batter from "./batter.svg";
 import bowler from "./bowler.svg";
 import keeper from "./keeper.svg";
 import "./auctionCast.css";
 
-const colors = [
-  "#72dbff",
-  "#ffbd63",
-  "#9ce5b6",
-  "#b8abff",
-  "#ffaea4",
-  "#8bb9ff",
-  "#f5db72",
-  "#ffade2",
-  "#77e2d7",
-  "#ccd5ff",
-  "#f4ba95",
-  "#c6e07a",
-];
 export function Crest({ team, room }: { team: { name: string }; room: Room }) {
-  const initials = team.name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((p) => p.match(/^\d{1,2}/)?.[0] ?? Array.from(p)[0])
-    .join("")
-    .toUpperCase();
-  const index = room.teams.findIndex((t) => t.name === team.name);
   return (
-    <span
-      className="castMark"
-      style={{ backgroundColor: colors[index % colors.length] }}
-      aria-hidden
-    >
-      {initials}
-    </span>
+    <Mark
+      name={team.name}
+      index={room.teams.findIndex((t) => t.name === team.name)}
+    />
   );
 }
 function art(category = "") {

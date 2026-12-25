@@ -22,6 +22,8 @@ import "./buttons.css";
 import "./controls.css";
 import "./overlays.css";
 import "./motion.css";
+import "./site.css";
+import { Footer } from "./identity";
 import { usePageMotion } from "./motion";
 import { Skeleton } from "./ui";
 const Showroom = lazy(() => import("./Showroom"));
@@ -486,6 +488,7 @@ function App() {
             {content()}
           </fieldset>
         </main>
+        {auctionRoute?.[1] !== "projector" && <Footer signedIn={!!user} />}
       </Submission.Provider>
     </>
   );

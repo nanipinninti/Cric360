@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   LayoutDashboard,
   ShieldCheck,
@@ -224,6 +224,10 @@ function Accounts({
     </section>
   );
 }
+// "auction.finish" reads as "Auction · finish".
+const activity = (action: string) =>
+  action.charAt(0).toUpperCase() +
+  action.slice(1).replace(/[._]/g, (c) => (c === "." ? " · " : " "));
 function Decisions({
   data,
   save,
@@ -308,7 +312,15 @@ export function Dashboard({
 }) {
   const [data, set] = useState<Admin>(),
     [failed, fail] = useState(false),
-    [tab, select] = useState<Tab>("Dashboard");
+    [tab, select] = useState<Tab>("Dashboard"),
+    [listed, list] = useState(8),
+    [logged, log] = useState(25);
+  const events = useRef<HTMLDivElement>(null);
+  const expanded = listed > 8;
+  useEffect(() => {
+    if (expanded)
+      events.current?.querySelectorAll<HTMLElement>("a")[8]?.focus();
+  }, [expanded]);
   useEffect(() => {
     let current = true;
     api<Admin>("/admin")
@@ -431,16 +443,23 @@ export function Dashboard({
                   </details>
                 </Card>
                 <h2 className="spaced">Events</h2>
-                {data.events.map((e) => (
-                  <LinkRow
-                    key={e.id}
-                    title={e.name}
-                    to={"guests/" + e.id}
-                    detail="Guest records"
-                  />
-                ))}
+                <div ref={events} className="panel">
+                  {data.events.slice(0, listed).map((e) => (
+                    <LinkRow
+                      key={e.id}
+                      title={e.name}
+                      to={"guests/" + e.id}
+                      detail="Guest records"
+                    />
+                  ))}
+                  {data.events.length > listed && (
+                    <Button onClick={() => list(data.events.length)}>
+                      Show all events · {data.events.length}
+                    </Button>
+                  )}
+                </div>
               </div>
-              <div>
+              <div className="panel">
                 <Decisions data={data} all={false} save={save} />
                 <h2 className="spaced">People</h2>
                 <button className="lineBtn" onClick={() => select("Accounts")}>
@@ -452,7 +471,7 @@ export function Dashboard({
                 {!data.audit.length && <p>No activity yet.</p>}
                 {data.audit.slice(0, 3).map((a, i) => (
                   <div key={i} className="ruled">
-                    {a.action}
+                    {activity(a.action)}
                   </div>
                 ))}
               </div>
@@ -472,16 +491,33 @@ export function Dashboard({
             {!data.audit.length ? (
               <p>No activity yet.</p>
             ) : (
-              <DataTable
-                caption="Recent administrative activity"
-                columns={["Action", "By", "Time"]}
-                rows={data.audit.map((a) => [
-                  a.action,
-                  data.users.find((u) => u.id === a.actor)?.name ||
-                    "Administrator",
-                  new Date(a.createdAt).toLocaleString(),
-                ])}
-              />
+              <div className="panel">
+                <DataTable
+                  caption="Recent administrative activity"
+                  columns={["Action", "By", "Time"]}
+                  rows={data.audit
+                    .slice(0, logged)
+                    .map((a) => [
+                      activity(a.action),
+                      data.users.find((u) => u.id === a.actor)?.name ||
+                        "Administrator",
+                      new Date(a.createdAt).toLocaleString(),
+                    ])}
+                />
+                {/* The button stays mounted so keyboard focus is not lost. */}
+                {data.audit.length > 25 && (
+                  <Button
+                    aria-disabled={logged >= data.audit.length}
+                    onClick={() =>
+                      log((n) => Math.min(data.audit.length, n + 50))
+                    }
+                  >
+                    {logged < data.audit.length
+                      ? "Show more · " + (data.audit.length - logged)
+                      : "All activity shown"}
+                  </Button>
+                )}
+              </div>
             )}
           </>
         )}

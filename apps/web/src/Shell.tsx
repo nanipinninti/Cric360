@@ -14,6 +14,8 @@ import {
   ShieldCheck,
   LayoutDashboard,
   LockKeyhole,
+  KeyRound,
+  Camera,
   LogOut,
   Flag,
 } from "lucide-react";
@@ -242,21 +244,21 @@ export function Preferences({
     return (
       <div className="narrow">
         <Title label="Security" title="Account" detail={name} />
-        <h2>Access</h2>
-        <p>{session.demo ? "Local demonstration account" : user.email}</p>
-        <h2>Event roles</h2>
-        {user.admin && <p>Super Admin</p>}
-        {!me.roles.length && !user.admin && <p>No event roles assigned.</p>}
-        {me.roles.map((r) => (
-          <div className="between ruled" key={r.role + r.eventId}>
-            <b>{me.events.find((e) => e.id === r.eventId)?.name}</b>
-            {r.role}
-          </div>
-        ))}
+        <div className="panel accountCard">
+          <h2>Access</h2>
+          <p>{session.demo ? "Local demonstration account" : user.email}</p>
+          <h2>Event roles</h2>
+          {user.admin && <p>Super Admin</p>}
+          {!me.roles.length && !user.admin && <p>No event roles assigned.</p>}
+          {me.roles.map((r) => (
+            <div className="between ruled" key={r.role + r.eventId}>
+              <b>{me.events.find((e) => e.id === r.eventId)?.name}</b>
+              {r.role}
+            </div>
+          ))}
+        </div>
         <Actions>
-          <Button tone="primary" onClick={() => void save("/logout", {})}>
-            Sign out
-          </Button>
+          <Button onClick={() => void save("/logout", {})}>Sign out</Button>
           <Action to="settings">Back</Action>
         </Actions>
       </div>
@@ -268,20 +270,23 @@ export function Preferences({
         title="Settings"
         detail={name + " · " + (session.demo ? "Local demo" : "Google account")}
       />
-      <div className="split">
+      <div className="split settings">
         <section>
           <h2>Account</h2>
           <LinkRow
+            icon={KeyRound}
             title="Sign-in and roles"
             detail={(session.demo ? "Demo" : "Google") + " · Active"}
             to="account"
           />
           <LinkRow
+            icon={LockKeyhole}
             title="Profile privacy"
             detail={me.profile?.visible ? "Public · Limited fields" : "Private"}
             to="privacy"
           />
           <LinkRow
+            icon={ShieldCheck}
             title="Organizer access"
             detail={me.application?.status || "Apply or check status"}
             to="organizer"
@@ -300,11 +305,12 @@ export function Preferences({
           <div className="ruled between">
             <div>
               <b>Appearance</b>
-              <small>{appearance.theme}</small>
+              <small className="capital">{appearance.theme}</small>
             </div>
             <ThemePicker {...appearance} />
           </div>
           <LinkRow
+            icon={Camera}
             title="Player photo"
             detail={me.profile?.photoUrl ? "Replace or remove" : "Add a photo"}
             to="photo"
