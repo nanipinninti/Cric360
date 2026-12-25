@@ -160,6 +160,8 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 - Browser: Home shows real matches, refreshes the score and survives a lost connection
 - Browser: Search finds a team and a public player but no private one
 - Browser: Share images download as readable squares for a final and its champion
+- Server: One match can have its own overs until its first ball
+- Server: Matches of different lengths count their own overs in one table
 - Server: Images go to the bucket, and permission is still checked on every view
 - Server: A bucket that fails changes nothing and never shows a broken page
 - Server: Images saved before the bucket was set up are moved once and stay visible
@@ -227,6 +229,7 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 - Browser: Unusable photos are refused before upload and Escape clears a choice
 - Browser: Closing the tab warns about unsaved work, and an ended session returns to sign in
 - Browser: Organizers get clear fixture and link messages
+- Browser: An organizer gives one match its own overs until it starts
 - Browser: Auction setup explains bad prices, then a retained player gets a share image
 - Browser: A floor-only room tells owners who bids, and a lost room hides old prices
 - Browser: Match setup keeps every entry through missing names, bad rules and lost connections

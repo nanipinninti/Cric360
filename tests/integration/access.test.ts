@@ -180,6 +180,12 @@ const rules = (
         startsAt: "2035-01-02T09:00:00.000Z",
       },
     ],
+    // A quick match outside the tournament is not found, even for its organizer.
+    "post /tournaments/:id/fixtures/:matchId/overs": [
+      "owner",
+      `${e}/fixtures/${match}/overs`,
+      { overs: 3 },
+    ],
     "get /quick/:id/award": ["open", q + "/award"],
     "post /quick/:id/award": ["owner", q + "/award", { player: null }],
     "get /quick/:id/players": ["open", q + "/players"],

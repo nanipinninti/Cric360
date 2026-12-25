@@ -48,11 +48,12 @@ async function auction(
   players: string[],
   rules?: object,
   teams = ["Sky", "Hill"],
+  format = "league",
 ) {
   const name = "Room " + randomUUID().slice(0, 6);
   const { id } = await send(owner, "/tournaments", {
     name,
-    format: "league",
+    format,
     overs: 1,
   });
   const ids: Record<string, string> = {};
@@ -900,6 +901,80 @@ test("organizers get clear fixture and link messages", async ({ page }) => {
   await button(page, "Refresh").click();
   await expect(page.getByText("Tournament not found")).toBeVisible();
   await expect(page.getByText("Organizer desk")).toHaveCount(0);
+});
+
+test("an organizer gives one match its own overs until it starts", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await signIn(page, "Other");
+  const { id } = await auction(page, [], undefined, undefined, "custom");
+  await page.goto("/tournaments/" + id);
+  const usual = (await (await page.request.get("/v1/tournaments/" + id)).json())
+    .overs as number;
+  await page.getByText("Schedule fixture", { exact: true }).click();
+  const overs = page.getByLabel("Overs per side");
+  const warning = page.getByText(/make net run rate less fair/);
+  await expect(overs).toHaveValue(String(usual));
+  await page.getByLabel("First team").selectOption({ label: "Sky" });
+  await page.getByLabel("Second team").selectOption({ label: "Hill" });
+  await page.getByLabel("Start time").fill("2035-01-02T09:00");
+  await page.getByLabel("Stage").fill("Final");
+  await overs.fill(String(usual + 5));
+  await expect(warning).toBeVisible();
+  await page.getByLabel(/Knockout/).check();
+  await expect(warning).toHaveCount(0);
+  await button(page, "Add fixture").click();
+  await expect(page.getByText("Fixture scheduled")).toBeVisible();
+  await expect(overs).toHaveValue(String(usual));
+
+  // Visitors see the different length, but cannot change it.
+  const card = page.locator(".cup-fixture");
+  await expect(card).toContainText(usual + 5 + " overs");
+  const context = await browser.newContext({ baseURL });
+  const guest = await context.newPage();
+  await guest.goto("/tournaments/" + id);
+  const seen = guest.locator(".cup-fixture");
+  await expect(seen).toContainText(usual + 5 + " overs");
+  await expect(button(guest, "Change overs")).toHaveCount(0);
+
+  await button(card, "Change overs").click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Overs per side").fill(String(usual + 7));
+  await button(dialog, "Save overs").click();
+  await expect(dialog).toHaveCount(0);
+  await expect(card).toContainText(usual + 7 + " overs");
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await button(card, "Change overs").click();
+    await noOverflow(page);
+    await accessible(page);
+    await button(dialog, "Cancel").click();
+  }
+
+  // Somebody scores the first ball while the box is open.
+  await button(card, "Change overs").click();
+  const { fixtures } = await (
+    await page.request.get("/v1/tournaments/" + id)
+  ).json();
+  await send(page, `/quick/${fixtures[0].quickId}/changes`, {
+    revision: 0,
+    change: {
+      id: crypto.randomUUID(),
+      index: 0,
+      ball: { bowler: 0, runs: 1, wicket: "none", extra: "none" },
+    },
+  });
+  await dialog.getByLabel("Overs per side").fill(String(usual));
+  await button(dialog, "Save overs").click();
+  await expect(dialog.getByText(/This match has started/)).toBeVisible();
+  await expect(button(dialog, "Save overs")).toBeDisabled();
+  await button(dialog, "Cancel").click();
+  await expect(button(card, "Change overs")).toHaveCount(0);
+  await guest.goto("/card/" + fixtures[0].quickId);
+  await expect(guest.getByText(usual + 7 + " overs").first()).toBeVisible();
+  await context.close();
 });
 
 test("auction setup explains bad prices, then a retained player gets a share image", async ({

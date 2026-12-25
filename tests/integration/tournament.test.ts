@@ -294,6 +294,78 @@ test("fixtures isolate approved teams, serialize kickoff slots and replay points
   expect(corrected.fixtures[0].result).toContain("Dunes");
 });
 
+test("one match can have its own overs until its first ball", async () => {
+  const { manager, guest, url, accept } = await competition();
+  const home = await accept(team("Reef")),
+    away = await accept(team("Cape"));
+  const usual = (await manager.read(url)).overs;
+  const data = {
+    home,
+    away,
+    startsAt: "2035-06-01T08:00:00.000Z",
+    stage: "League",
+    knockout: false,
+  };
+  const key = randomUUID();
+  const schedule = (fields: object, id = randomUUID() as string) =>
+    manager.create(url + "/fixtures", { ...data, ...fields }, id);
+  for (const overs of [0, 51, 2.5, "3"]) await schedule({ overs }).expect(400);
+  const { id } = (await schedule({}, key).expect(200)).body;
+  // Leaving overs out and sending the usual number are the same request.
+  expect((await schedule({ overs: usual }, key).expect(200)).body.id).toBe(id);
+  await schedule({ overs: usual + 1 }, key).expect(409);
+  const second = { startsAt: "2035-06-02T08:00:00.000Z", overs: 3 };
+  const long = (await schedule(second).expect(200)).body.id;
+  const fixtures = async () =>
+    Object.fromEntries(
+      (await guest.read(url)).fixtures.map((f) => [f.quickId, f]),
+    );
+  let list = await fixtures();
+  expect(list[id]).toMatchObject({ overs: usual, started: false });
+  expect(list[long]).toMatchObject({ overs: 3, started: false });
+
+  const change = (overs: unknown, match = id, by = manager, on = url) =>
+    by.post(`${on}/fixtures/${match}/overs`, { overs });
+  await change(4, id, guest).expect(401);
+  const other = await competition();
+  await change(4, id, other.manager, other.url).expect(404);
+  await change(0).expect(400);
+  await change(2).expect(200);
+  list = await fixtures();
+  expect([list[id].overs, list[long].overs]).toEqual([2, 3]);
+  expect((await manager.read(url)).overs).toBe(usual);
+
+  // The match is really that long, and then stays so.
+  const path = "/v1/quick/" + id;
+  let revision = 0;
+  const ball = (runs: number) =>
+    manager.post(path + "/changes", {
+      revision,
+      change: {
+        id: randomUUID(),
+        index: revision++,
+        ball: {
+          bowler: revision > 6 && revision <= 12 ? 1 : 0,
+          runs,
+          wicket: "none",
+          extra: "none",
+        },
+      },
+    });
+  // The first ball and a late change cannot both win.
+  const [bowled, late] = await Promise.all([ball(1), change(5)]);
+  expect(bowled.status).toBe(200);
+  expect([200, 409]).toContain(late.status);
+  const settled = (await fixtures())[id];
+  expect(settled).toMatchObject({
+    overs: late.status === 200 ? 5 : 2,
+    started: true,
+  });
+  await change(settled.overs === 5 ? 2 : 5).expect(409);
+  await change(settled.overs).expect(200);
+  expect((await fixtures())[id].overs).toBe(settled.overs);
+});
+
 test("revocation removes fixture write access even for the tournament creator", async () => {
   const { manager, accept, url, guest } = await competition(
     "other",

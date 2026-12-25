@@ -31,10 +31,11 @@ const label = (limit: number) =>
     .max(limit)
     .regex(/^[^\p{Cc}]+$/u)
     .normalize()
+const length = z.number().int().min(1).max(50)
 const creation = z.strictObject({
   name: label(80),
   format: z.enum(formats),
-  overs: z.number().int().min(1).max(50),
+  overs: length,
 })
 const submission = z.strictObject({
   kind: z.enum(['player', 'team']),
@@ -57,6 +58,8 @@ const fixture = z.strictObject({
     .pipe(z.date()),
   stage: label(50),
   knockout: z.boolean(),
+  // Leave this out to use the tournament's own number.
+  overs: length.optional(),
 })
 const summary = `
   SELECT t.event_id AS id,e.name,t.format,t.overs,t.open,${logoUrl('t.event_id')} AS "logoUrl",
@@ -337,7 +340,8 @@ export function registerTournaments(api: Router, services: Services) {
       const key = uuid.parse(req.get('Idempotency-Key'))
       const auction = (await db.query('SELECT finished FROM auctions WHERE event_id=$1', [event.id])).rows[0]
       if (auction) check(await canCreate(ctx))
-      const input = fixture.parse(req.body)
+      const sent = fixture.parse(req.body)
+      const input = { ...sent, overs: sent.overs ?? (event.overs as number) }
       const { home, away, stage, knockout, startsAt } = input
       const previous = (
         await db.query(
@@ -349,6 +353,7 @@ export function registerTournaments(api: Router, services: Services) {
       ).rows[0]
       if (previous) {
         const { id, lineups, setup, ...original } = previous
+        original.overs = setup.overs
         if (lineups) {
           original.lineups = lineups
           original.reviewedNames = { home: setup.teams[0].players, away: setup.teams[1].players }
@@ -396,7 +401,7 @@ export function registerTournaments(api: Router, services: Services) {
       }
       const setup: Setup = {
         teams: [lineup(home, lineups?.home), lineup(away, lineups?.away)],
-        overs: event.overs,
+        overs: input.overs,
         wide: 1,
         noBall: 1,
         freeHit: true,
@@ -439,6 +444,32 @@ export function registerTournaments(api: Router, services: Services) {
         )
       await audit(db, user, 'Tournament fixture scheduled', id, { eventId: event.id })
       await fixtureScheduled(db, user.id, id, setup.teams.map((t) => t.name), event.id, stage)
+      return { id }
+    }),
+  )
+
+  // Once a ball is recorded the length decides targets and results, so it stays.
+  api.post(
+    path + '/fixtures/:matchId/overs',
+    auth(async (ctx) => {
+      const { db, user, req } = ctx
+      const event = await lock(ctx, true)
+      const id = uuid.parse(req.params.matchId)
+      const { overs } = z.strictObject({ overs: length }).parse(req.body)
+      // Scoring takes this same lock, so a first ball cannot slip in between.
+      const match = (
+        await db.query<{ setup: Setup }>(
+          `SELECT m.setup FROM quick_matches m JOIN tournament_fixtures f ON f.quick_id=m.id
+       WHERE m.id=$1 AND f.event_id=$2 FOR UPDATE OF m`,
+          [id, event.id],
+        )
+      ).rows[0]
+      check(match, 404, 'Match not found')
+      if (match.setup.overs === overs) return { id }
+      const started = await db.query('SELECT 1 FROM quick_changes WHERE match_id=$1 LIMIT 1', [id])
+      check(!started.rowCount, 409, 'This match has started, so its overs cannot change.')
+      await db.query('UPDATE quick_matches SET setup=$1 WHERE id=$2', [{ ...match.setup, overs }, id])
+      await audit(db, user, `Match overs changed from ${match.setup.overs} to ${overs}`, id, { eventId: event.id })
       return { id }
     }),
   )

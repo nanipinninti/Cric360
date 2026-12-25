@@ -51,12 +51,9 @@ const labels: Record<Summary["format"], string> = {
   knockout: "Knockout",
   custom: "Custom",
 };
+const length = (overs: number) => overs + (overs === 1 ? " over" : " overs");
 const description = (t: Summary) =>
-  labels[t.format] +
-  " · " +
-  t.overs +
-  (t.overs === 1 ? " over" : " overs") +
-  " per side";
+  labels[t.format] + " · " + length(t.overs) + " per side";
 const value = (f: FormData, key: string) => String(f.get(key) ?? "").trim();
 const message = (err: unknown) =>
   err instanceof ApiError
@@ -681,9 +678,92 @@ function Logos({ t, csrf, refresh }: DeskProps) {
   );
 }
 
+// Net run rate compares runs per over, so it favours nobody only while the
+// matches in one table are equally long.
+function UnevenNote({ usual }: { usual: number }) {
+  return (
+    <Notice>
+      This tournament normally plays {length(usual)}. Different lengths in one
+      points table make net run rate less fair.
+    </Notice>
+  );
+}
+function OversField({ value }: { value: number }) {
+  return (
+    <Field label="Overs per side">
+      <input
+        name="overs"
+        type="number"
+        inputMode="numeric"
+        min={1}
+        max={50}
+        required
+        defaultValue={value}
+      />
+    </Field>
+  );
+}
+function MatchOvers({
+  t,
+  f,
+  csrf,
+  refresh,
+  close,
+}: DeskProps & { f: Tournament["fixtures"][number]; close: () => void }) {
+  const { submit, error, busy, fail } = useSubmit(csrf);
+  const [overs, set] = useState(f.overs);
+  return (
+    <Dialog
+      title="Change overs"
+      eyebrow={f.stage}
+      onClose={() => {
+        if (!busy) close();
+      }}
+    >
+      <form
+        onChange={(e) => {
+          fail("");
+          set(Number(new FormData(e.currentTarget).get("overs")));
+        }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          void submit(
+            "/tournaments/" + t.id + "/fixtures/" + f.quickId + "/overs",
+            { overs },
+            () => {
+              close();
+              refresh();
+            },
+            refresh,
+          );
+        }}
+      >
+        <p>
+          Only this match changes. The number is fixed once the first ball is
+          recorded.
+        </p>
+        <OversField value={f.overs} />
+        {!f.knockout && overs > 0 && overs !== t.overs && (
+          <UnevenNote usual={t.overs} />
+        )}
+        {error && <Notice tone="error">{error}</Notice>}
+        <Actions>
+          <Button type="button" disabled={busy} onClick={close}>
+            Cancel
+          </Button>
+          <Button tone="primary" disabled={busy || f.started}>
+            {busy ? "Saving…" : "Save overs"}
+          </Button>
+        </Actions>
+      </form>
+    </Dialog>
+  );
+}
+
 function Schedule({ t, csrf, refresh }: DeskProps) {
   const { submit, error, busy, fail } = useSubmit(csrf);
   const [added, mark] = useState(false);
+  const [uneven, warn] = useState(false);
   const [teams, pick] = useState({ home: "", away: "" });
   const [orders, order] = useState<Lineups>({ home: [], away: [] });
   const [review, setReview] = useState<{
@@ -692,6 +772,7 @@ function Schedule({ t, csrf, refresh }: DeskProps) {
     startsAt: string;
     stage: string;
     knockout: boolean;
+    overs: number;
     lineups: Lineups;
     reviewedNames: Lineups;
   }>();
@@ -720,6 +801,7 @@ function Schedule({ t, csrf, refresh }: DeskProps) {
       () => {
         mark(true);
         formRef.current?.reset();
+        warn(false);
         pick({ home: "", away: "" });
         order({ home: [], away: [] });
         refresh();
@@ -746,9 +828,17 @@ function Schedule({ t, csrf, refresh }: DeskProps) {
       ) : (
         <form
           ref={formRef}
-          onChange={() => {
+          onChange={(e) => {
             mark(false);
             fail("");
+            const data = new FormData(e.currentTarget);
+            const overs = Number(data.get("overs"));
+            warn(
+              t.format !== "knockout" &&
+                !data.has("knockout") &&
+                overs > 0 &&
+                overs !== t.overs,
+            );
           }}
           onSubmit={(e) => {
             e.preventDefault();
@@ -771,6 +861,7 @@ function Schedule({ t, csrf, refresh }: DeskProps) {
               stage: value(data, "stage"),
               startsAt: date.toISOString(),
               knockout: t.format === "knockout" || data.has("knockout"),
+              overs: Number(value(data, "overs")),
             };
             if (t.auction) {
               if (!valid)
@@ -872,6 +963,8 @@ function Schedule({ t, csrf, refresh }: DeskProps) {
               Knockout · exclude from standings
             </label>
           )}
+          <OversField value={t.overs} />
+          {uneven && <UnevenNote usual={t.overs} />}
           {error && <Notice tone="error">{error}</Notice>}
           {added && <Notice tone="success">Fixture scheduled</Notice>}
           <Button
@@ -896,7 +989,7 @@ function Schedule({ t, csrf, refresh }: DeskProps) {
         >
           <p>
             {new Date(review.startsAt).toLocaleString()} ·{" "}
-            {teamName(review.home)} bats first
+            {length(review.overs)} · {teamName(review.home)} bats first
           </p>
           {sides.map((side) => (
             <section className="fixture-review" key={side}>
@@ -927,7 +1020,10 @@ function Schedule({ t, csrf, refresh }: DeskProps) {
   );
 }
 
-function Competition({ t }: { t: Tournament }) {
+function Competition(props: DeskProps) {
+  const { t } = props;
+  const [editing, edit] = useState("");
+  const edited = t.fixtures.find((f) => f.quickId === editing);
   const names = new Map(t.teams.map((team) => [team.id, team.name]));
   const stages = [...new Set(t.standings.map((s) => s.stage))];
   const mark = (id: string) => (
@@ -973,7 +1069,7 @@ function Competition({ t }: { t: Tournament }) {
           {t.fixtures.map((f) => (
             <article key={f.quickId} className="cup-fixture">
               <small>
-                {f.stage} ·{" "}
+                {f.stage} · {f.overs !== t.overs && <b>{length(f.overs)} · </b>}
                 <time dateTime={f.startsAt}>
                   {new Date(f.startsAt).toLocaleString(undefined, {
                     dateStyle: "medium",
@@ -1000,9 +1096,20 @@ function Competition({ t }: { t: Tournament }) {
                     {f.result ? "Correct score" : "Score match"}
                   </Action>
                 )}
+                {t.manager && !f.started && (
+                  <Button onClick={() => edit(f.quickId)}>Change overs</Button>
+                )}
               </Actions>
             </article>
           ))}
+          {t.manager && edited && (
+            <MatchOvers
+              key={editing}
+              {...props}
+              f={edited}
+              close={() => edit("")}
+            />
+          )}
         </section>
         {t.format !== "knockout" && (
           <section>
@@ -1161,7 +1268,7 @@ function EventView(props: DeskProps) {
       </div>
       <div className="cup-grid">
         {t.manager && <Manager {...props} />}
-        <Competition t={t} />
+        <Competition {...props} />
       </div>
     </>
   );
