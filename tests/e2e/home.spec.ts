@@ -1,6 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { AxeBuilder } from "@axe-core/playwright";
 
+// A busy test machine must not be mistaken for a slow device.
+const fastDevice = (page: Page) =>
+  page.addInitScript(() => sessionStorage.setItem("cric-pace", "full"));
 const key = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });
 
@@ -160,6 +163,153 @@ test("the ground fills the first screen and the headline stays modest", async ({
   }
 });
 
+test("the ground moves gently, rests out of view and respects reduced motion", async ({
+  page,
+}) => {
+  await fastDevice(page);
+  const running = () =>
+    page.evaluate(
+      () =>
+        document
+          .querySelector(".hm-hero")!
+          .getAnimations({ subtree: true })
+          .filter((a) => a.playState === "running").length,
+    );
+  await page.goto("/");
+  await expect(page.locator(".hm-total")).toContainText("84/3");
+  const cloud = page.locator(".sky svg").nth(2);
+  const x = () => cloud.evaluate((el) => el.getBoundingClientRect().left);
+  const start = await x();
+  await expect.poll(x).toBeGreaterThan(start + 3);
+  expect(await running()).toBeGreaterThan(5);
+  // One shared beat keeps the cost low: eight steps a second, whole-second delays.
+  const beats = await page.evaluate(() =>
+    document
+      .querySelector(".hm-scene")!
+      .getAnimations({ subtree: true })
+      .filter((a) => a.effect!.getTiming().iterations === Infinity)
+      .map((a) => {
+        const { duration, delay } = a.effect!.getTiming();
+        const easing = getComputedStyle(
+          (a.effect as KeyframeEffect).target!,
+        ).animationTimingFunction;
+        const steps = Number(easing.match(/steps\((\d+)/)?.[1]);
+        return [steps / (Number(duration) / 1000), Number(delay) % 1000];
+      }),
+  );
+  expect(beats.length).toBeGreaterThan(5);
+  for (const [rate, offset] of beats) {
+    expect(rate).toBe(8);
+    expect(Math.abs(offset)).toBe(0);
+  }
+  // The opening shot is only decoration.
+  await expect(page.locator(".gr-shot")).toHaveCount(1);
+  await expect(page.locator(".hm-total")).toContainText("84/3");
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  await expect.poll(running).toBe(0);
+  await page.evaluate(() => scrollTo(0, 0));
+  await expect.poll(running).toBeGreaterThan(5);
+  // Anyone can stop it, and the choice is remembered.
+  await key(page, "Pause background motion").click();
+  await expect.poll(running).toBe(0);
+  await page.reload();
+  await expect(key(page, "Play background motion")).toBeVisible();
+  await expect(page.locator(".gr-shot")).toHaveCount(0);
+  // The score itself settles for a moment after loading.
+  await expect.poll(running).toBe(0);
+  await key(page, "Play background motion").click();
+  await expect.poll(running).toBeGreaterThan(5);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect.poll(running).toBe(0);
+  await expect(key(page, "Pause background motion")).toBeHidden();
+});
+
+test("slower devices keep the scene without motion or blur", async ({
+  browser,
+  baseURL,
+}) => {
+  for (const reason of ["few cores", "slow frames"]) {
+    const context = await browser.newContext({
+      baseURL,
+      viewport: { width: 360, height: 720 },
+    });
+    await context.addInitScript((reason) => {
+      Object.defineProperty(navigator, "hardwareConcurrency", {
+        get: () => (reason === "few cores" ? 2 : 8),
+      });
+      if (reason === "slow frames")
+        window.requestAnimationFrame = (run) =>
+          window.setTimeout(() => run(performance.now()), 45);
+    }, reason);
+    const page = await context.newPage();
+    await page.goto("/");
+    await expect(page.locator("html"), reason).toHaveAttribute(
+      "data-lite",
+      "",
+      { timeout: 15000 },
+    );
+    await expect(page.locator(".hm-total")).toContainText("84/3");
+    const seen = await page.evaluate(() => ({
+      moving: document
+        .querySelector(".hm-scene")!
+        .getAnimations({ subtree: true })
+        .filter((a) => a.effect!.getTiming().iterations === Infinity).length,
+      clouds: [...document.querySelectorAll(".sky svg")].filter((c) => {
+        const box = c.getBoundingClientRect();
+        return box.right > 0 && box.left < innerWidth;
+      }).length,
+      blur: getComputedStyle(document.querySelector(".bottom")!, "::before")
+        .backdropFilter,
+    }));
+    expect(seen).toMatchObject({ moving: 0, blur: "none" });
+    // The opening shot is skipped. Slow frames are only known after it.
+    if (reason === "few cores")
+      await expect(page.locator(".gr-shot")).toHaveCount(0);
+    expect(seen.clouds).toBeGreaterThanOrEqual(3);
+    // The choice holds on the next page of the same visit.
+    await page.goto("/matches");
+    await expect(page.locator("html")).toHaveAttribute("data-lite", "");
+    await context.close();
+  }
+});
+
+test("a first screen shows before the app loads and files arrive compressed", async ({
+  page,
+}) => {
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  await page.route("**/assets/index-*.js", async (route) => {
+    await held;
+    await route.continue();
+  });
+  const script = page.waitForResponse("**/assets/index-*.js");
+  await page.goto("/", { waitUntil: "commit" });
+  const first = page.locator("#first");
+  await expect(first).toBeVisible();
+  await expect(first).toContainText("Cric360");
+  release();
+  await expect(page.locator(".hm-total")).toContainText("84/3");
+  await expect(first).toHaveCount(0);
+  const response = await script;
+  const path = new URL(response.url()).pathname;
+  for (const [accept, encoding] of [
+    ["br, gzip", "br"],
+    ["gzip", "gzip"],
+    ["identity", undefined],
+  ] as const) {
+    const reply = await page.request.get(path, {
+      headers: { "Accept-Encoding": accept },
+    });
+    expect(reply.headers()["content-encoding"]).toBe(encoding);
+    expect(reply.headers()["content-type"]).toContain("javascript");
+    expect(reply.headers()["cache-control"]).toContain("immutable");
+    expect(await reply.text()).toContain("Cric360");
+  }
+  // A missing file must never be remembered as if it were one.
+  const missing = await page.request.get("/assets/index-missing.js");
+  expect(missing.headers()["cache-control"]).not.toContain("immutable");
+});
+
 test("open tournaments show loading, failure, retry and empty states", async ({
   page,
 }) => {
@@ -181,6 +331,7 @@ test("open tournaments show loading, failure, retry and empty states", async ({
 test("the bar turns to glass on scroll and stays readable", async ({
   page,
 }) => {
+  await fastDevice(page);
   const glass = (bar: string) =>
     page.locator(bar).evaluate((el) => {
       const style = getComputedStyle(el, "::before");

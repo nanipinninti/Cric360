@@ -82,24 +82,27 @@ export const second = [
   { runs: 0 },
 ];
 export async function noOverflow(page: Page) {
-  expect(
-    await page.evaluate(
-      () =>
-        document.documentElement.scrollWidth -
-        document.documentElement.clientWidth,
-    ),
-  ).toBeLessThanOrEqual(0);
+  // Charts redraw a moment after the window changes size.
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          document.documentElement.scrollWidth -
+          document.documentElement.clientWidth,
+      ),
+    )
+    .toBeLessThanOrEqual(0);
 }
 export async function accessible(page: Page) {
   // Colours fade between themes. Measure them once they have settled.
   await page.waitForFunction(() =>
-    document
-      .getAnimations()
-      .every(
-        (a) =>
-          a.playState !== "running" ||
-          a.effect?.getComputedTiming().iterations === Infinity,
-      ),
+    document.getAnimations().every(
+      (a) =>
+        a.playState !== "running" ||
+        // Scroll-linked motion follows the page and never finishes by itself.
+        a.timeline !== document.timeline ||
+        a.effect?.getComputedTiming().iterations === Infinity,
+    ),
   );
   const { violations } = await new AxeBuilder({ page }).analyze();
   expect(violations.map((v) => [v.id, v.nodes[0].html])).toEqual([]);

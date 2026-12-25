@@ -1,3 +1,35 @@
+# Tests • Every action and page
+
+CRIC-46 • Candidate f12e142 on CRIC-45. New server cases check all 50 server actions against signed-out visitors, unrelated members and forged requests, and send broken data to them. New browser cases cover failure paths and open every page as a guest, player, organizer and administrator. docs/TEST_CASES.md lists every case.
+
+Checks • Lint and build passed. 94 server cases passed. 96 browser cases passed in Chrome with the standard command. In Firefox 95 of 96 passed, with the same Chrome-only case as before. The first 17 new browser cases also passed three times in a row. Tests now reach 98 percent of server lines and 94 percent of screen statements.
+
+Found • The standard browser command failed seven cases because most files shared one database. Each file now gets its own. Two product defects were found and fixed. An answer cut off halfway blanked the page, and a server that never answered left the opening screen from CRIC-45 in place. The lighter mode also skips the opening shot now, and the opening screen tells screen readers that it is loading.
+
+Limits • Google sign-in was tested with a stand-in, not a real account. Safari, real phones, a real mail server and heavy traffic were not tested. There was no independent review.
+
+Next • Founder review after the nine earlier pull requests.
+
+# Home • Slow phones
+
+CRIC-45 • Candidate 9509ee4 on CRIC-44. A sky, ground and panel show at once while the app downloads. Scripts and styles are sent compressed and the photo is sent as WebP. Devices with two or fewer cores, 2 GB of memory or less, a data saver setting or slow measured frames keep the full scene without motion or blur. Cloud tops are no longer cut. A small button on Home pauses the motion and remembers the choice.
+
+Checks • Lint, build, 88 integration cases and 77 Chrome journeys passed. In Firefox 76 of 77 passed, with the same Chrome-only case as before. A simulated phone with a processor six times slower and a 1.6 Mbps network showed its first view after 1.0 second instead of 4.0. Home downloaded about 400 KB instead of 2,400 KB. After the pause button was added, the home, engagement, sign-in and integration suites ran again. An automatic review of the motion change led to the pause button and to resting as soon as the ground leaves view. There was no independent review.
+
+Limits • These are simulations. No low-end phone was used. The hosting setup must also send the compressed files.
+
+Next • Founder review after the eight earlier pull requests.
+
+# Home • Gentle motion
+
+CRIC-44 • Candidate f54b0f5 on CRIC-43. One six flies over the ground when Home opens, without changing the demo score. After that clouds drift, palms sway and fielders shift slowly. Stars twinkle in the dark theme. The auction figures step up as they scroll into view. Motion rests when the ground is out of view and is off for people who ask for less motion.
+
+Checks • Lint, build, 88 integration cases and 75 Chrome journeys passed. Two Chrome journeys first failed under heavy load. One waited for scroll-linked motion to finish, which the test helper now ignores. The other ran out of time and passed when run again. In Firefox 74 of 75 passed, with the same Chrome-only case as before. Chrome held 60 frames a second. Motion on Home used about 36 percent of one core in Firefox without a graphics card, down from 55 percent in the first version. There was no independent review.
+
+Limits • There is no on-page pause button. Safari, battery use and physical devices were not checked.
+
+Next • Founder review after the seven earlier pull requests.
+
 # Navigation • Glass after scrolling
 
 CRIC-43 • Candidate 0300c7c on CRIC-42. At the top of every page the menu rests on the page without a pane. The glass fades in with the first scroll and leaves again at the top. The light glass is clearer than before, so page colors show through. The phone menu stays glass because content is always under it.

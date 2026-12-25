@@ -4,12 +4,24 @@ pnpm exec vite build --config apps/web/vite.config.ts
 export NODE_ENV=test CRIC_DEMO=1
 unset GOOGLE_CLIENT_ID CRIC_ADMIN_SUB
 
-# Auction setup persists a tournament and changes the organizer's event list.
-# Keep the seeded guest and empty-directory checks independent of file order.
+# Journeys leave tournaments, profiles and matches behind. A fresh database for
+# each file keeps empty-state and first-use checks independent of file order.
 run_fixture() (
   source tooling/db.sh test
   trap 'psql_in -c "DROP DATABASE $db" >/dev/null' EXIT
-  pnpm exec playwright test "$@"
+  pnpm exec playwright test "/$1.spec.ts" --output "test-results/$1"
 )
-run_fixture --grep-invert 'auctions\.spec\.ts' --output test-results/core
-run_fixture auctions.spec.ts --output test-results/auctions
+failed=()
+for spec in tests/e2e/*.spec.ts; do
+  name=$(basename "$spec" .spec.ts)
+  # Testing the call directly would switch off -e inside it.
+  set +e
+  run_fixture "$name"
+  code=$?
+  set -e
+  if ((code)); then failed+=("$name"); fi
+done
+if ((${#failed[@]})); then
+  echo "Failed: ${failed[*]}" >&2
+  exit 1
+fi

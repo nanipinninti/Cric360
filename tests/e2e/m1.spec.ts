@@ -37,6 +37,13 @@ test("home, themes, responsive profile creation, private photo, session recovery
     const hero = await page.request.get("/local-art/hero.png");
     expect(hero.status()).toBe(200);
     expect(hero.headers()["content-type"]).toBe("image/png");
+    const small = await page.request.get("/local-art/hero.png", {
+      headers: { Accept: "image/webp,*/*" },
+    });
+    expect(small.headers()["content-type"]).toBe("image/webp");
+    expect((await small.body()).length).toBeLessThan(
+      (await hero.body()).length / 4,
+    );
   }
   await check(page, "home");
   await page.setViewportSize({ width: 320, height: 720 });
@@ -522,11 +529,14 @@ test("route focus skips the page outline and keeps keyboard focus on controls", 
   page,
 }) => {
   await page.goto("/");
+  // Tab can only reach the page's controls once the page has loaded.
+  await expect(page.locator(".hm-total")).toBeVisible();
   await page.getByRole("link", { name: "Teams", exact: true }).press("Enter");
   const main = page.getByRole("main");
   await expect(main).toBeFocused();
   await expect(main).toHaveCSS("outline-style", "none");
   await expect(main).toHaveCSS("box-shadow", "none");
+  await expect(page.getByPlaceholder("Search teams")).toBeVisible();
   await page.keyboard.press("Tab");
   await expect(page.getByPlaceholder("Search teams")).toBeFocused();
   await expect(page.getByPlaceholder("Search teams")).not.toHaveCSS(

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronRight, Undo2 } from "lucide-react";
+import { ChevronRight, Pause, Play, Undo2 } from "lucide-react";
 import type { Summary } from "../../../packages/contracts/src/tournament";
 import { api } from "./model";
-import { Ground, type Shot } from "./Ground";
+import { Ground, Sky, type Shot } from "./Ground";
+import { measurePace } from "./pace";
 import batter from "./batter.svg";
 import bowler from "./bowler.svg";
 import keeper from "./keeper.svg";
@@ -86,7 +87,31 @@ export function Hero({
   scorecard?: (chase: Chase) => void;
 }) {
   const [past, record] = useState<Chase[]>([start]);
-  const [shot, fire] = useState<Shot>();
+  const [paused, pause] = useState(() => {
+    try {
+      return localStorage.getItem("cric-motion") === "off";
+    } catch {
+      return false;
+    }
+  });
+  const [seen, see] = useState(true);
+  // One six over the ropes opens the page. It does not touch the score.
+  const [shot, fire] = useState<Shot | undefined>(
+    paused || document.documentElement.hasAttribute("data-lite")
+      ? undefined
+      : { id: 0, hit: 6 },
+  );
+  const scene = useRef<HTMLDivElement>(null);
+  // Nothing moves while the ground is out of view.
+  useEffect(() => {
+    const watch = new IntersectionObserver(([e]) => see(e.isIntersecting));
+    watch.observe(scene.current!);
+    const stop = measurePace();
+    return () => {
+      watch.disconnect();
+      stop();
+    };
+  }, []);
   const s = past[past.length - 1];
   const done = over(s);
   const first = useRef<HTMLButtonElement>(null);
@@ -99,12 +124,34 @@ export function Hero({
   }
   return (
     <section className="hm-hero">
-      <div className="hm-scene">
+      <div
+        className="hm-scene"
+        ref={scene}
+        data-still={paused || !seen || undefined}
+      >
+        <Sky />
         <Ground shot={shot} />
         <div className="hm-wrap hm-copy">
           <h1>{title}</h1>
           {children}
         </div>
+        <button
+          type="button"
+          className="hm-pause"
+          aria-label={
+            paused ? "Play background motion" : "Pause background motion"
+          }
+          onClick={() => {
+            pause(!paused);
+            try {
+              localStorage.setItem("cric-motion", paused ? "on" : "off");
+            } catch {
+              // The choice still holds until the page closes.
+            }
+          }}
+        >
+          {paused ? <Play size={15} /> : <Pause size={15} />}
+        </button>
       </div>
       <div className="hm-wrap">
         <div className="hm-chase" role="group" aria-label="Play the chase">

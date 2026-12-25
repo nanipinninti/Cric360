@@ -120,3 +120,6 @@
 | CRIC-41 | CTO-01 • Glass navigation bars | Pull request, founder review pending |
 | CRIC-42 | CTO-01 • Full-screen ground and smaller type | Pull request, founder review pending |
 | CRIC-43 | CTO-01 • Glass bar after scrolling | Pull request, founder review pending |
+| CRIC-44 | CTO-01 • Gentle motion on Home | Pull request, founder review pending |
+| CRIC-45 | CTO-01 • Faster opening and a lighter mode for slow phones | Pull request, founder review pending |
+| CRIC-46 | CTO-01 • Tests for every action, page and failure path | Pull request, founder review pending |

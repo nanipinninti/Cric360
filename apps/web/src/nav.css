@@ -61,6 +61,16 @@
   opacity: 0;
   transform: translateY(-8px);
 }
+/* Blurring a moving page is the costliest effect, so slower devices skip it. */
+[data-lite] {
+  --glass: #f4f9fff2;
+}
+[data-theme="dark"][data-lite] {
+  --glass: #0a1b33f2;
+}
+[data-lite] :is(.mast, .bottom)::before {
+  backdrop-filter: none;
+}
 @media (prefers-reduced-transparency: reduce) {
   :root {
     --glass: var(--surface);

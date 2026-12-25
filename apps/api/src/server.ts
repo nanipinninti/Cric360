@@ -1,4 +1,5 @@
 import express from "express";
+import sharp from "sharp";
 import { Pool } from "pg";
 import { resolve } from "node:path";
 import { existsSync } from "node:fs";
@@ -26,13 +27,41 @@ site.use((req, res, next) => {
   next();
 });
 const root = resolve("apps/web/dist");
-site.use(express.static(root));
-const art = resolve(".local/hero.png");
-site.get("/local-art/hero.png", (_, res) =>
-  existsSync(art)
-    ? res.sendFile("hero.png", { root: resolve(".local") })
-    : res.sendStatus(404),
+// Send the compressed copy made at build time when the browser accepts it.
+site.get(/^\/assets\/[\w.-]+\.(js|css)$/, (req, res, next) => {
+  res.vary("Accept-Encoding");
+  const encoding = req.acceptsEncodings("br", "gzip");
+  const copy =
+    req.path + (encoding === "br" ? ".br" : encoding === "gzip" ? ".gz" : "");
+  if (copy === req.path || !existsSync(root + copy)) return next();
+  res.type(req.path.endsWith(".js") ? "js" : "css");
+  res.set("Content-Encoding", encoding as string);
+  req.url = copy;
+  next();
+});
+site.use(
+  express.static(root, {
+    // Names under assets change with their content.
+    setHeaders: (res, path) => {
+      if (path.startsWith(resolve(root, "assets")))
+        res.set("Cache-Control", "public, max-age=31536000, immutable");
+    },
+  }),
 );
+const art = resolve(".local/hero.png");
+let small: Promise<Buffer> | undefined;
+site.get("/local-art/hero.png", async (req, res) => {
+  if (!existsSync(art)) return res.sendStatus(404);
+  res.vary("Accept");
+  res.set("Cache-Control", "public, max-age=86400");
+  // Browsers that name WebP get a copy about a tenth of the size.
+  if (/image\/webp/.test(req.headers.accept ?? "")) {
+    small ??= sharp(art).webp({ quality: 78 }).toBuffer();
+    const image = await small.catch(() => (small = undefined));
+    if (image) return res.type("webp").send(image);
+  }
+  res.sendFile("hero.png", { root: resolve(".local") });
+});
 const api = createApp(pool);
 site.use((req, res, next) =>
   req.path.startsWith("/v1/") ? api(req, res, next) : next(),

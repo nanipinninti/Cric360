@@ -85,6 +85,53 @@ main[data-home] + .siteFoot {
   height: calc(var(--field) * 2.25);
   overflow: visible;
 }
+/* Clouds by day, stars by night. */
+.sky {
+  position: absolute;
+  inset: 0 0 45%;
+  overflow: clip;
+  overflow-clip-margin: 40px;
+}
+.sky svg {
+  position: absolute;
+  top: 16%;
+  left: 0;
+  width: 210px;
+  overflow: visible;
+  fill: #fff;
+  opacity: calc(var(--sun) * 0.6 + 0.05);
+  transform: translateX(8vw);
+}
+.sky svg:nth-of-type(2) {
+  top: 44%;
+  width: 130px;
+  transform: translateX(47vw);
+}
+.sky svg:nth-of-type(3) {
+  top: 9%;
+  width: 280px;
+  transform: translateX(63vw);
+}
+.sky svg:nth-of-type(4) {
+  top: 34%;
+  width: 160px;
+  transform: translateX(88vw);
+}
+.sky i {
+  position: absolute;
+  inset: 0;
+  opacity: calc(var(--glow) * 0.75);
+  background:
+    radial-gradient(1.5px 1.5px at 40px 60px, #fff, #fff0),
+    radial-gradient(1px 1px at 150px 120px, #fff, #fff0),
+    radial-gradient(1.5px 1.5px at 260px 30px, #dbe9ff, #fff0),
+    radial-gradient(1px 1px at 330px 170px, #fff, #fff0);
+  background-size: 380px 210px;
+}
+.sky i + i {
+  background-position: 170px 90px;
+  background-size: 460px 250px;
+}
 .gr-grass1 {
   stop-color: var(--grass1);
 }
@@ -186,6 +233,53 @@ main[data-home] + .siteFoot {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
+  /* Everything moves on one shared beat of eight small steps a second. That
+     looks the same at this speed and lets the browser rest in between. Keep
+     each step count at eight times its seconds, and delays in whole seconds. */
+  .sky svg {
+    animation: sky-drift 150s steps(1200) -20s infinite;
+  }
+  .sky svg:nth-of-type(2) {
+    animation-duration: 190s;
+    animation-timing-function: steps(1520);
+    animation-delay: -95s;
+  }
+  .sky svg:nth-of-type(3) {
+    animation-duration: 125s;
+    animation-timing-function: steps(1000);
+    animation-delay: -82s;
+  }
+  .sky svg:nth-of-type(4) {
+    animation-duration: 170s;
+    animation-timing-function: steps(1360);
+    animation-delay: -150s;
+  }
+  [data-theme="dark"] .sky i {
+    animation: sky-twinkle 5s steps(40) infinite alternate;
+  }
+  [data-theme="dark"] .sky i + i {
+    animation-delay: -5s;
+  }
+  .gr-sway {
+    transform-origin: 0 0;
+    animation: gr-sway 5s steps(40) infinite alternate;
+  }
+  .gr-tree + .gr-tree .gr-sway {
+    animation-duration: 6s;
+    animation-timing-function: steps(48);
+    animation-delay: -3s;
+  }
+  .gr-walk {
+    animation: gr-walk 9s steps(72) infinite alternate;
+  }
+  .gr-player:nth-of-type(even) .gr-walk {
+    animation-duration: 12s;
+    animation-timing-function: steps(96);
+    animation-direction: alternate-reverse;
+  }
+  [data-still] :is(.sky *, .gr-sway, .gr-walk) {
+    animation-play-state: paused;
+  }
   .gr-shot path {
     animation: gr-trail 1.5s var(--ease-out) both;
   }
@@ -202,6 +296,42 @@ main[data-home] + .siteFoot {
   }
   .hm-total strong {
     animation: hm-tick 0.28s var(--ease-out);
+  }
+}
+/* Slower devices keep the whole scene, standing still. */
+[data-lite] :is(.sky *, .gr-sway, .gr-walk, .hm-squad img) {
+  animation: none !important;
+}
+@keyframes sky-drift {
+  from {
+    transform: translateX(-300px);
+  }
+  to {
+    transform: translateX(calc(100vw + 40px));
+  }
+}
+@keyframes sky-twinkle {
+  from {
+    opacity: 0.25;
+  }
+  to {
+    opacity: 0.85;
+  }
+}
+@keyframes gr-sway {
+  from {
+    transform: rotate(-1.6deg);
+  }
+  to {
+    transform: rotate(2.2deg);
+  }
+}
+@keyframes gr-walk {
+  from {
+    transform: translateX(-9px);
+  }
+  to {
+    transform: translateX(11px);
   }
 }
 @keyframes gr-trail {
@@ -283,6 +413,39 @@ main[data-home] + .siteFoot {
 [data-theme="dark"] .btn.hm-clear {
   background: #06142dcc;
   border-color: #ffffff80;
+}
+/* A quiet control on the grass, above the panel. */
+.hm-pause {
+  position: absolute;
+  right: 10px;
+  bottom: 138px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #fff;
+}
+.hm-pause svg {
+  box-sizing: content-box;
+  padding: 7px;
+  border-radius: 50%;
+  background: #06203fb3;
+}
+.hm-pause:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: -2px;
+  border-radius: 50%;
+}
+[data-lite] .hm-pause {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hm-pause {
+    display: none;
+  }
 }
 /* The scoring panel */
 .hm-chase {
@@ -593,7 +756,7 @@ main[data-home] + .siteFoot {
 }
 /* Auction */
 .hm-auction {
-  overflow: hidden;
+  overflow: clip;
   background: #071a38;
   color: #fff;
 }
@@ -629,6 +792,27 @@ main[data-home] + .siteFoot {
   left: 19%;
   width: 66%;
 }
+/* The squad steps up as the auction scrolls into view. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .hm-squad {
+      view-timeline: --squad;
+    }
+    .hm-squad img {
+      animation: hm-rise linear both;
+      animation-timeline: --squad;
+      animation-range: entry 10% entry 100%;
+    }
+    .hm-squad img:last-child {
+      --rise: 26%;
+    }
+  }
+}
+@keyframes hm-rise {
+  from {
+    transform: translateY(var(--rise, 12%));
+  }
+}
 @media (max-width: 960px) {
   /* The words get clear sky, with the ground below them. */
   .hm-scene {
@@ -663,6 +847,14 @@ main[data-home] + .siteFoot {
   }
 }
 @media (max-width: 640px) {
+  /* Small clouds stay out of the way of the words. */
+  .sky svg:nth-of-type(n) {
+    width: 84px;
+    opacity: calc(var(--sun) * 0.4 + 0.05);
+  }
+  .sky svg:nth-of-type(3) {
+    width: 116px;
+  }
   .hm-scene {
     --field: 288px;
     padding: calc(var(--bar-h) + 24px) 0 260px;
@@ -688,6 +880,10 @@ main[data-home] + .siteFoot {
   }
   .hm-actions .btn {
     flex: 1 1 140px;
+  }
+  .hm-pause {
+    right: 4px;
+    bottom: 94px;
   }
   .hm-chase {
     margin-top: -92px;

@@ -47,7 +47,11 @@ export async function api<T>(
     },
     body: data instanceof FormData ? data : JSON.stringify(data),
   });
-  const result = await response.json().catch(() => null);
+  const result = await response.json().catch(() => {
+    // The connection dropped partway. The outcome is unknown, not empty.
+    if (response.ok) throw new TypeError("Incomplete response");
+    return null;
+  });
   if (!response.ok)
     throw new ApiError(
       result?.error || "Service unavailable. Please try again.",

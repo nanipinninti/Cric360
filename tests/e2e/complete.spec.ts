@@ -1,0 +1,848 @@
+import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { expect, test, type Browser, type Page } from "@playwright/test";
+import {
+  accessible,
+  button,
+  first,
+  noOverflow,
+  record,
+  send,
+  setup,
+  signIn,
+} from "./helpers";
+
+const session = async (page: Page) =>
+  (await page.request.get("/v1/session")).json();
+const profile = (name: string, visible = false) => ({
+  name,
+  nickname: "",
+  location: "",
+  batting: "",
+  bowling: "",
+  playingRole: "",
+  jersey: "",
+  dob: "",
+  visible,
+  photoPublic: false,
+});
+async function other(browser: Browser, baseURL?: string, role = "Other") {
+  const context = await browser.newContext({ baseURL });
+  const page = await context.newPage();
+  await signIn(page, role);
+  return page;
+}
+// Copying needs a permission that some browsers never grant to a test.
+const clipboard = (page: Page) =>
+  page.addInitScript(() =>
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        writeText: async (text: string) => {
+          document.documentElement.dataset.copied = text;
+        },
+      },
+    }),
+  );
+async function auction(
+  owner: Page,
+  players: string[],
+  rules?: object,
+  teams = ["Sky", "Hill"],
+) {
+  const name = "Room " + randomUUID().slice(0, 6);
+  const { id } = await send(owner, "/tournaments", {
+    name,
+    format: "league",
+    overs: 1,
+  });
+  const ids: Record<string, string> = {};
+  for (const entry of [...teams, ...players]) {
+    const team = teams.includes(entry);
+    ids[entry] = (
+      await send(owner, `/tournaments/${id}/entries`, {
+        kind: team ? "team" : "player",
+        name: entry,
+        players: team ? ["Sam", "Jay"] : [],
+        email: randomUUID() + "@example.invalid",
+      })
+    ).id;
+    await send(owner, `/tournaments/${id}/entries/${ids[entry]}/review`, {
+      status: "approved",
+    });
+  }
+  const act = (data: object) => send(owner, "/auctions/" + id, data);
+  if (rules)
+    await act({
+      action: "setup",
+      mode: "hybrid",
+      budget: 10000,
+      base: 500,
+      bands: [{ from: 0, step: 100 }],
+      categories: [],
+      retention: false,
+      ...rules,
+    });
+  return { id, name, ids, act };
+}
+
+test("Google sign-in sends its answer once and explains a failure", async ({
+  page,
+}) => {
+  const now = await session(page);
+  await page.route("**/v1/session", (route) =>
+    route.fulfill({
+      json: { ...now, demo: false, googleClientId: "test-client" },
+    }),
+  );
+  let ready = false;
+  await page.route("https://accounts.google.com/**", (route) =>
+    ready
+      ? route.fulfill({
+          contentType: "text/javascript",
+          body: `window.google = { accounts: { id: {
+            initialize: (o) => (window.pick = o),
+            renderButton: (node) => {
+              const b = document.createElement("button");
+              b.textContent = "Continue with Google";
+              b.onclick = () => window.pick.callback({ credential: "signed-token" });
+              node.append(b);
+            } } } }`,
+        })
+      : route.abort(),
+  );
+  await page.goto("/signin");
+  await expect(page.getByText("Google could not load.")).toBeVisible();
+  await expect(page.getByText("Local demo accounts")).toHaveCount(0);
+  ready = true;
+  await button(page, "Retry").click();
+  const sent: unknown[] = [];
+  await page.route("**/v1/auth/google", (route) => {
+    sent.push(route.request().postDataJSON());
+    return route.fulfill({
+      status: 401,
+      json: { error: "Google Sign-In failed" },
+    });
+  });
+  await button(page, "Continue with Google").click();
+  await expect(page.getByText("Google Sign-In failed").first()).toBeVisible();
+  expect(sent).toEqual([{ credential: "signed-token" }]);
+});
+
+test("unknown pages, old links, refused events and the skip link lead somewhere useful", async ({
+  page,
+}) => {
+  await page.goto("/home?from=old");
+  await expect(page).toHaveURL(/\/\?from=old$/);
+  await page.keyboard.press("Tab");
+  const skip = page.getByRole("link", { name: "Skip to content" });
+  await expect(skip).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("main")).toBeFocused();
+  await signIn(page, "Player");
+  await page.goto("/no-such-page");
+  await expect(
+    page.getByRole("heading", { name: "Page unavailable" }),
+  ).toBeVisible();
+  await page.goto("/guests/" + randomUUID());
+  await expect(
+    page.getByText("Event unavailable or access denied."),
+  ).toBeVisible();
+  await page.goto("/tournaments/" + randomUUID());
+  await expect(page.locator("main").getByRole("alert")).toBeVisible();
+  await expect(page.getByText("Opening tournament…")).toHaveCount(0);
+});
+
+test("a server that never answers does not trap a visitor behind the opening screen", async ({
+  page,
+}) => {
+  let stuck = true;
+  await page.route("**/v1/session", (route) => {
+    if (!stuck) return route.continue();
+  });
+  await page.goto("/");
+  await expect(page.locator("#first")).toHaveRole("status");
+  await expect(page.locator("#first")).toContainText("Loading");
+  await expect(page.locator("#first")).toHaveCount(0, { timeout: 20000 });
+  await expect(page.getByText(/Could not load your session/)).toBeVisible();
+  stuck = false;
+  // The page keeps asking by itself.
+  await expect(page.locator(".hm-total")).toContainText("84/3", {
+    timeout: 20000,
+  });
+});
+
+test("an answer cut off halfway is a lost connection, never a blank page", async ({
+  page,
+}) => {
+  await signIn(page, "Other");
+  await send(page, "/profile", profile("Cut Off"), "put");
+  const { user } = await session(page);
+  const { id } = await auction(page, ["Ravi"], {});
+  const match = (await send(page, "/quick", setup(1))).id;
+  const crashes: string[] = [];
+  let at = "";
+  page.on("pageerror", (e) => crashes.push(at + ": " + e.message));
+  await page.route(
+    (url) => url.pathname.startsWith("/v1/") && url.pathname !== "/v1/session",
+    async (route) => {
+      if (route.request().url().endsWith("/v1/me")) return route.continue();
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: '{"items":[{"id":"',
+      });
+    },
+  );
+  for (at of [
+    "/",
+    "/matches",
+    "/search",
+    "/tournaments",
+    "/tournaments/" + id,
+    "/stats/" + id,
+    "/auction",
+    "/auction/" + id,
+    "/projector/" + id,
+    "/quick",
+    "/quick/" + match,
+    "/card/" + match,
+    "/updates",
+    "/guests",
+    "/player/" + user.id,
+  ]) {
+    await page.goto(at);
+    await expect(page.locator("#first"), at).toHaveCount(0);
+    await page.waitForLoadState("networkidle");
+    // The page itself survives, so there is always something to read or press.
+    await expect(page.locator("main"), at).toHaveText(/\S/);
+  }
+  expect(crashes).toEqual([]);
+});
+
+test("a player controls who sees their page and photo", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await signIn(page, "Player");
+  await send(page, "/profile", profile("Privacy Test"), "put");
+  const { user } = await session(page);
+  const guest = await browser.newPage({ baseURL });
+  await guest.goto("/player/" + user.id);
+  await expect(guest.getByText(/private or unavailable/)).toBeVisible();
+  await page.goto("/privacy");
+  await expect(
+    page.getByText("Your player page is currently private."),
+  ).toBeVisible();
+  await page.getByLabel("Show my public player profile").check();
+  await button(page, "Save visibility").click();
+  await expect(page.getByText("Privacy settings saved.")).toBeVisible();
+  await accessible(page);
+  await guest.reload();
+  await expect(guest.locator("h1")).toContainText("Privacy Test");
+  await expect(guest.getByText(user.email)).toHaveCount(0);
+  await page.reload();
+  await page.getByLabel("Show my public player profile").uncheck();
+  await button(page, "Save visibility").click();
+  await expect(
+    page.getByText("Your player page is currently private."),
+  ).toBeVisible();
+  await guest.reload();
+  await expect(guest.getByText(/private or unavailable/)).toBeVisible();
+  await guest.close();
+});
+
+test("unusable photos are refused before upload and Escape clears a choice", async ({
+  page,
+}) => {
+  await signIn(page, "Player");
+  await send(page, "/profile", profile("Photo Test"), "put");
+  await page.goto("/photo");
+  const input = page.locator("input[type=file]");
+  const upload = button(page, "Upload photo");
+  const choose = (name: string, mimeType: string, buffer: Buffer) =>
+    input.setInputFiles({ name, mimeType, buffer });
+  const wrong = page.getByText("Choose a JPEG, PNG or WebP image up to 5 MB.");
+  await choose("notes.txt", "text/plain", Buffer.from("hello"));
+  await expect(wrong).toBeVisible();
+  await expect(upload).toHaveCount(0);
+  await choose("huge.png", "image/png", Buffer.alloc(5 * 1024 * 1024 + 1));
+  await expect(wrong).toBeVisible();
+  await choose("broken.png", "image/png", Buffer.from("not an image"));
+  await expect(page.getByText(/Unable to read this image/)).toBeVisible();
+  const picture = (side: number) =>
+    page
+      .evaluate(async (side) => {
+        const canvas = Object.assign(document.createElement("canvas"), {
+          width: side,
+          height: side,
+        });
+        canvas.getContext("2d")!.fillRect(0, 0, side, side);
+        return canvas.toDataURL("image/png").split(",")[1];
+      }, side)
+      .then((data) => Buffer.from(data, "base64"));
+  await choose("wall.png", "image/png", await picture(5000));
+  await expect(page.getByText(/up to 24 megapixels/)).toBeVisible();
+  await expect(upload).toHaveCount(0);
+  await choose("fine.png", "image/png", await picture(200));
+  await expect(upload).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await upload.press("Escape");
+  await expect(upload).toHaveCount(0);
+  // The server checks the file again and does not trust the name.
+  const { csrf } = await session(page);
+  const reply = await page.request.post("/v1/profile/photo", {
+    headers: { "X-CSRF-Token": csrf },
+    multipart: {
+      photo: {
+        name: "fake.png",
+        mimeType: "image/png",
+        buffer: Buffer.from("<script>alert(1)</script>"),
+      },
+    },
+  });
+  expect(reply.status()).toBe(400);
+});
+
+test("closing the tab warns about unsaved work, and an ended session returns to sign in", async ({
+  page,
+}) => {
+  await signIn(page, "Player");
+  await send(page, "/profile", profile("Draft Test"), "put");
+  await page.goto("/profile");
+  const nickname = page.getByLabel("Nickname");
+  await nickname.fill("Unsaved");
+  const [warning] = await Promise.all([
+    page.waitForEvent("dialog"),
+    page.close({ runBeforeUnload: true }),
+  ]);
+  expect(warning.type()).toBe("beforeunload");
+  await warning.dismiss();
+  await expect(nickname).toHaveValue("Unsaved");
+  // The session ends elsewhere while this page still shows the form.
+  const cookies = await page.context().cookies();
+  await send(page, "/logout", {});
+  await page.context().addCookies(cookies);
+  await button(page, "Save changes").click();
+  await expect(page.locator("h1")).toContainText("Sign in");
+  await expect(button(page, "Player")).toBeVisible();
+});
+
+test("organizers get clear fixture and link messages", async ({ page }) => {
+  await clipboard(page);
+  await signIn(page, "Other");
+  const { id } = await auction(page, []);
+  await page.goto("/tournaments/" + id);
+  await button(page, "Copy registration link").click();
+  await expect(button(page, "Link copied")).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-copied",
+    new RegExp("/register/" + id + "$"),
+  );
+  await expect(button(page, "Copy registration link")).toBeVisible();
+  await page.getByText("Schedule fixture", { exact: true }).click();
+  await page.getByLabel("First team").selectOption({ label: "Sky" });
+  await page.getByLabel("Second team").selectOption({ label: "Sky" });
+  await page.getByLabel("Start time").fill("2035-01-02T09:00");
+  await button(page, "Add fixture").click();
+  await expect(page.getByText("Choose two different teams.")).toBeVisible();
+  await page.getByLabel("Second team").selectOption({ label: "Hill" });
+  await expect(page.getByText("Choose two different teams.")).toHaveCount(0);
+  // Two quick presses schedule one match.
+  await button(page, "Add fixture").dblclick();
+  await expect(page.getByText("Fixture scheduled")).toBeVisible();
+  const { fixtures } = await (
+    await page.request.get("/v1/tournaments/" + id)
+  ).json();
+  expect(fixtures).toHaveLength(1);
+  // A failed refresh keeps the details. A removed event does not.
+  await page.route("**/v1/tournaments/" + id, (r) => r.abort());
+  await button(page, "Refresh").click();
+  await expect(page.getByText(/Showing last known details/)).toBeVisible();
+  await expect(page.getByText("Organizer desk")).toBeVisible();
+  await page.unroute("**/v1/tournaments/" + id);
+  await page.route("**/v1/tournaments/" + id, (r) =>
+    r.fulfill({ status: 404, json: { error: "Tournament not found" } }),
+  );
+  await button(page, "Refresh").click();
+  await expect(page.getByText("Tournament not found")).toBeVisible();
+  await expect(page.getByText("Organizer desk")).toHaveCount(0);
+});
+
+test("auction setup explains bad prices, then a retained player gets a share image", async ({
+  page,
+}) => {
+  await clipboard(page);
+  await signIn(page, "Other");
+  const long = "Venkatanarasimharajuvaripeta Raghunathan";
+  const { id } = await auction(page, [long, "Ravi"]);
+  await page.goto("/auction/" + id);
+  await page.getByLabel("Opening price · pts").fill("20000");
+  await button(page, "Create auction").click();
+  await expect(
+    page.getByText("Opening price must fit within the team purse."),
+  ).toBeVisible();
+  await page.getByLabel("Opening price · pts").fill("500");
+  await button(page, "Add threshold").click();
+  await button(page, "Add threshold").click();
+  await page.locator("[name=from1]").fill("2000");
+  await page.locator("[name=step1]").fill("200");
+  await page.locator("[name=from2]").fill("1500");
+  await page.locator("[name=step2]").fill("300");
+  await button(page, "Create auction").click();
+  await expect(
+    page.getByText("Increase each threshold above the previous one."),
+  ).toBeVisible();
+  await expect(page.locator("[name=from2]")).toHaveAttribute(
+    "aria-invalid",
+    "true",
+  );
+  await page.locator("[name=from2]").fill("4000");
+  await page.locator("input[name=retain]").check();
+  await button(page, "Create auction").click();
+  await page.getByText("Retain player", { exact: true }).click();
+  await page.getByLabel("Retaining team").selectOption({ label: "Sky" });
+  await page.getByLabel("Retained player").selectOption({ label: long });
+  await page.getByLabel("Retention cost · pts").fill("1200");
+  await expect(page.getByText(/8,800 pts after retention/)).toBeVisible();
+  await button(page, "Review retention").click();
+  await page.getByRole("dialog").getByText("Cancel").click();
+  // The room ignores a second tap at the same spot. The keyboard is exempt.
+  await button(page, "Review retention").press("Enter");
+  await button(page, "Confirm retention").dblclick();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.locator(".lotLedger summary", { hasText: "Sky" }).click();
+  await page.locator(".lotLine").getByRole("button").click();
+  const dialog = page.getByRole("dialog", { name: "Share image" });
+  await expect(dialog.getByRole("img")).toHaveAttribute(
+    "alt",
+    new RegExp(`${long} to Sky for 1,200 points`),
+  );
+  await accessible(page);
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    dialog.getByRole("link", { name: "Download image" }).click(),
+  ]);
+  const path = "test-results/share-sale.png";
+  await download.saveAs(path);
+  expect((await readFile(path)).readUInt32BE(16)).toBe(1080);
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await page.getByText("Manage access", { exact: true }).click();
+  await button(page, "Invite Sky").click();
+  const code = await page
+    .getByRole("dialog")
+    .getByLabel("Invitation code")
+    .inputValue();
+  await button(page, "Copy code").click();
+  await expect(button(page, "Copied")).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-copied", code);
+});
+
+test("a floor-only room tells owners who bids, and a lost room hides old prices", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await signIn(page, "Other");
+  const room = await auction(page, ["Ravi", "Kiran"], {
+    mode: "physical",
+    bands: [
+      { from: 0, step: 100 },
+      { from: 2000, step: 200 },
+    ],
+  });
+  const owner = await other(browser, baseURL, "Player");
+  for (const [who, teamId] of [
+    [page, null],
+    [owner, room.ids.Sky],
+  ] as const) {
+    const { version } = await (
+      await page.request.get("/v1/auctions/" + room.id)
+    ).json();
+    const { code } = await room.act({
+      action: "invite",
+      teamId,
+      expectedVersion: version,
+    });
+    await send(who, "/auctions/" + room.id, { action: "claim", code });
+  }
+  await owner.goto("/auction/" + room.id);
+  await page.goto("/auction/" + room.id);
+  await page
+    .getByLabel(/categor/i)
+    .first()
+    .selectOption({ index: 1 });
+  await button(page, "Present player").click();
+  await expect(
+    owner.getByText("Only the auctioneer can enter floor bids in this room."),
+  ).toBeVisible();
+  await expect(owner.getByLabel("Bid amount")).toHaveCount(0);
+  const bands = page.locator(".lotBands");
+  await bands.locator("summary").click();
+  await expect(bands).toHaveAttribute("open", "");
+  await page.keyboard.press("Escape");
+  await expect(bands).not.toHaveAttribute("open", "");
+  await expect(bands.locator("summary")).toBeFocused();
+  // A tablet shows the floor view full screen and can leave it again.
+  const screen = await browser.newPage({ baseURL });
+  await screen.goto("/projector/" + room.id);
+  const full = screen.getByRole("button", { name: /full/i });
+  await full.click();
+  await expect
+    .poll(() => screen.evaluate(() => !!document.fullscreenElement))
+    .toBe(true);
+  await full.click();
+  await expect
+    .poll(() => screen.evaluate(() => !!document.fullscreenElement))
+    .toBe(false);
+  await screen.close();
+  // When the room is gone, stale money must not stay on screen.
+  await owner.route("**/v1/auctions/*", (r) =>
+    r.fulfill({ status: 404, json: { error: "Auction unavailable" } }),
+  );
+  await expect(owner.getByText("Auction unavailable")).toBeVisible({
+    timeout: 15000,
+  });
+  await expect(owner.locator(".lotLedger")).toHaveCount(0);
+  await owner.unroute("**/v1/auctions/*");
+  await button(owner, "Refresh room").click();
+  await expect(owner.locator(".lotLedger")).toBeVisible();
+  await owner.context().close();
+});
+
+test("match setup keeps every entry through missing names, bad rules and lost connections", async ({
+  page,
+}) => {
+  await signIn(page, "Other");
+  await page.route("**/v1/quick-squads", (r) => r.abort());
+  await page.goto("/quick");
+  await expect(page.getByText(/Saved squads unavailable/)).toBeVisible();
+  // Saving is off here, because it could replace a squad nobody can see.
+  await expect(button(page, "Save squad A")).toBeDisabled();
+  await page.unroute("**/v1/quick-squads");
+  await page.route("**/v1/quick-squads", (r) =>
+    r.request().method() === "PUT" ? r.abort() : r.continue(),
+  );
+  await page.reload();
+  const fill = async (side: "A" | "B", names: string[]) => {
+    for (const [i, name] of names.entries()) {
+      const box = page.getByRole("textbox", {
+        name: `Team ${side} player ${i + 1}`,
+        exact: true,
+      });
+      if (!(await box.count()))
+        await page
+          .getByRole("group", { name: `Team ${side} batting order` })
+          .getByRole("button", { name: "Add player" })
+          .click();
+      await box.fill(name);
+    }
+  };
+  await fill("A", ["Ari", "Bex", "Cole"]);
+  await fill("B", ["Finn", "Gio", "Hal"]);
+  const start = button(page, "Create match");
+  const teamA = page.getByLabel("Team A", { exact: true });
+  await teamA.fill("   ");
+  await page.getByLabel("Team B", { exact: true }).fill("Ravens");
+  await button(page, "Save squad A").click();
+  await expect(page.getByText("Enter a team name.").first()).toBeVisible();
+  await expect(teamA).toBeFocused();
+  await start.click();
+  await expect(page.getByText("Enter a team name.").first()).toBeVisible();
+  await teamA.fill("Comets");
+  await button(page, "Save squad A").click();
+  await expect(
+    page.getByText("Connection interrupted. Retry saving your squad."),
+  ).toBeVisible();
+  let lost = true;
+  const keys: (string | undefined)[] = [];
+  await page.route("**/v1/quick", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    keys.push(route.request().headers()["idempotency-key"]);
+    if (!lost) return route.continue();
+    lost = false;
+    // The match is saved, but the answer never arrives.
+    await route.fetch();
+    await route.abort();
+  });
+  await start.click();
+  await expect(
+    page.getByText("Connection interrupted. Check your connection and retry."),
+  ).toBeVisible();
+  await expect(teamA).toHaveValue("Comets");
+  await start.click();
+  await expect(page).toHaveURL(/\/quick\/[a-f0-9-]{36}$/);
+  expect(keys).toHaveLength(2);
+  expect(keys[0]).toBe(keys[1]);
+});
+
+test("a wrong scorer code is explained and a correction can change the run type", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await signIn(page, "Other");
+  const { id } = await send(page, "/quick", setup(1));
+  const helper = await other(browser, baseURL, "Player");
+  await helper.goto("/quick/" + id);
+  await button(helper, "Join as scorer").click();
+  await helper.getByLabel("Scoring code").fill("WRONGCODE1");
+  await button(helper, "Join match").click();
+  await expect(helper.getByRole("dialog").getByRole("alert")).toBeVisible();
+  await expect(helper.getByLabel("Scoring code")).toHaveValue("WRONGCODE1");
+  await helper.context().close();
+  await record(page, id, [{ runs: 4 }]);
+  await page.goto("/quick/" + id);
+  await page
+    .getByRole("button", { name: /Correct|Edit/ })
+    .first()
+    .click();
+  const dialog = page.getByRole("dialog");
+  const kind = dialog.getByLabel("Run type");
+  await kind.selectOption("completed");
+  await kind.selectOption("");
+  await kind.selectOption("overthrow");
+  await dialog.locator("select").nth(1).selectOption("1");
+  await dialog.locator(".btn.primary").click();
+  await expect(dialog).toHaveCount(0);
+  await expect
+    .poll(
+      async () =>
+        (await (await page.request.get("/v1/quick/" + id)).json()).changes
+          .length,
+    )
+    .toBe(2);
+  // One completed run and four overthrows.
+  await expect(page.locator("main")).toContainText("5/0");
+});
+
+test("administration recovers from a failed load and long lists keep keyboard focus", async ({
+  page,
+}) => {
+  await signIn(page, "Super Admin");
+  await page.route("**/v1/admin", (r) => r.abort());
+  await page.goto("/admin");
+  await expect(page.getByText("Cannot load administration.")).toBeVisible();
+  await page.unroute("**/v1/admin");
+  await button(page, "Retry").click();
+  await expect(page.locator(".ops h1")).toBeVisible();
+  await button(page, "Accounts").click();
+  await expect(page.getByText("Accounts & roles")).toBeVisible();
+  const audit = page.getByRole("button", { name: /Audit|Activity/ }).first();
+  await audit.click();
+  await expect(
+    page.getByRole("heading", { name: "Activity log" }),
+  ).toBeVisible();
+  await expect(page.getByRole("table")).toBeVisible();
+  const list = await (await page.request.get("/v1/tournaments")).json();
+  await page.route("**/v1/tournaments", (r) =>
+    r.fulfill({
+      json: {
+        ...list,
+        items: Array.from({ length: 30 }, (_, i) => ({
+          ...list.items[0],
+          id: randomUUID(),
+          name: "Festival " + String(i + 1).padStart(2, "0"),
+        })),
+      },
+    }),
+  );
+  await page.goto("/tournaments");
+  const cards = page.locator(".eventCard");
+  await expect(cards).toHaveCount(12);
+  await page.getByRole("button", { name: /Show more · 18/ }).click();
+  await expect(cards).toHaveCount(30);
+  await expect(cards.nth(12)).toBeFocused();
+  await page
+    .getByLabel(/^Search/)
+    .last()
+    .fill("festival 07");
+  await expect(cards).toHaveCount(1);
+  await page
+    .getByLabel(/^Search/)
+    .last()
+    .fill("nothing like this");
+  await expect(page.getByText(/No matching/)).toBeVisible();
+});
+
+test("updates show their age and matches stay until removal is confirmed", async ({
+  page,
+}) => {
+  await signIn(page, "Player");
+  const ago = (minutes: number, title: string) => ({
+    id: randomUUID(),
+    kind: "match",
+    title,
+    body: "Body",
+    path: "matches",
+    createdAt: new Date(Date.now() - minutes * 60000).toISOString(),
+    read: true,
+  });
+  await page.route("**/v1/me/notifications", (r) =>
+    r.fulfill({
+      json: {
+        unread: 0,
+        items: [
+          ago(5, "Minutes"),
+          ago(180, "Hours"),
+          ago(2880, "Days"),
+          ago(43200, "Weeks"),
+        ],
+      },
+    }),
+  );
+  await page.goto("/updates");
+  const main = page.locator("main");
+  await expect(main).toContainText("5 minutes ago");
+  await expect(main).toContainText("3 hours ago");
+  await expect(main).toContainText("2 days ago");
+  await expect(main).toContainText(
+    String(new Date(Date.now() - 2592e6).getFullYear()),
+  );
+  await send(page, "/profile", profile("Career Test"), "put");
+  const { code } = await send(page, "/me/code", { replace: false });
+  const { id } = await send(page, "/quick", setup(1));
+  await send(page, "/quick/" + id + "/players", { side: 0, slot: 0, code });
+  await record(page, id, first);
+  const { user } = await session(page);
+  await page.goto("/stats/" + user.id);
+  if (!(await page.getByRole("button", { name: /^Remove/ }).count())) {
+    await page.goto("/settings");
+    await page.getByRole("link", { name: /My statistics/ }).click();
+  }
+  await page
+    .getByRole("button", { name: /^Remove/ })
+    .first()
+    .click();
+  await button(page, "Keep match").click();
+  await page
+    .getByRole("button", { name: /^Remove/ })
+    .first()
+    .click();
+  await page.route("**/v1/me/matches/*", (r) => r.abort());
+  await button(page, "Remove match").click();
+  await expect(page.getByRole("dialog").getByRole("alert")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: /^Remove/ })).not.toHaveCount(
+    0,
+  );
+  // An award that cannot load says so instead of showing an old winner.
+  await page.route("**/quick/*/award", (r) => r.abort());
+  await page.goto("/card/" + id);
+  await expect(page.locator("main")).toContainText("Comets");
+  await expect(
+    page.getByRole("button", { name: /^Retry/ }).first(),
+  ).toBeVisible();
+});
+
+test("blocked storage does not stop a visitor, and a scorer is told why scoring is off", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await signIn(page, "Other");
+  const { id } = await send(page, "/quick", setup(1));
+  await page.addInitScript(() => {
+    for (const name of ["localStorage", "sessionStorage"])
+      Object.defineProperty(window, name, {
+        get() {
+          throw new DOMException("Blocked", "SecurityError");
+        },
+      });
+  });
+  await page.goto("/");
+  await expect(page.locator(".hm-total")).toContainText("84/3");
+  await button(page, "Appearance").click();
+  await page.getByRole("menuitemradio", { name: "Dark" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.goto("/quick/" + id);
+  await expect(page.locator("main")).toContainText("Comets");
+  // A ball that this device cannot keep safe is never accepted.
+  await expect(page.getByText(/Device storage unavailable/)).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+// A visitor who opens everything. Any page that crashes, overflows, loses its
+// heading, logs an error or links to nowhere fails here.
+for (const role of ["guest", "Player", "Other", "Super Admin"])
+  test(`every page opens cleanly for ${role}`, async ({
+    page,
+    browser,
+    baseURL,
+  }) => {
+    test.setTimeout(150000);
+    const owner = await other(browser, baseURL);
+    const room = await auction(owner, ["Ravi"], {});
+    const match = (await send(owner, "/quick", setup(1))).id;
+    await record(owner, match, first);
+    await owner.context().close();
+    const problems: string[] = [];
+    let at = "";
+    page.on("pageerror", (e) => problems.push(at + " crashed: " + e.message));
+    // Browsers log the refusal of a private or missing profile, which is right.
+    page.on("console", (m) => {
+      if (
+        m.type() === "error" &&
+        !/favicon|\/v1\/players\//.test(m.location().url)
+      )
+        problems.push(`${at} logged: ${m.text()} ${m.location().url}`);
+    });
+    page.on("response", (r) => {
+      if (r.status() >= 500) problems.push(at + " server error: " + r.url());
+    });
+    if (role !== "guest") await signIn(page, role);
+    const queue = [
+      ..."/ /matches /teams /tournaments /search /auction /quick /updates /signin /settings /account /profile /photo /privacy /organizer /guests /admin /showroom".split(
+        " ",
+      ),
+      "/tournaments/" + room.id,
+      "/register/" + room.id,
+      "/auction/" + room.id,
+      "/projector/" + room.id,
+      "/quick/" + match,
+      "/card/" + match,
+    ];
+    // Records differ by id only, so visit a few of each kind.
+    const kinds = new Map<string, number>();
+    const seen = new Set<string>();
+    while (queue.length) {
+      at = queue.shift()!;
+      if (seen.has(at)) continue;
+      seen.add(at);
+      await page.setViewportSize(
+        seen.size % 2
+          ? { width: 1366, height: 768 }
+          : { width: 360, height: 740 },
+      );
+      await page.goto(at);
+      await expect(page.locator("#first"), at).toHaveCount(0);
+      await expect(
+        page.locator("main").locator("h1, h2, p, [role=alert]").first(),
+        at,
+      ).toBeVisible();
+      await expect(page.locator(".skeleton, .loading"), at).toHaveCount(0);
+      // The component samples include a loading button.
+      if (at !== "/showroom")
+        await expect(page.locator("main"), at).not.toContainText("Loading");
+      if (await page.getByText("Page unavailable").count())
+        problems.push(at + " is a dead link");
+      const wide = await page.evaluate(
+        () => document.documentElement.scrollWidth - innerWidth,
+      );
+      if (wide > 0) problems.push(at + " is too wide by " + wide);
+      for (const href of await page.evaluate(() =>
+        [...document.querySelectorAll<HTMLAnchorElement>("a[href]")]
+          .filter((a) => a.origin === location.origin && !a.download)
+          .map((a) => a.pathname),
+      )) {
+        const kind = href.replace(/[a-f0-9-]{36}/, ":id");
+        if (kind.includes(":id") && !seen.has(href)) {
+          if ((kinds.get(kind) ?? 0) >= 2) continue;
+          kinds.set(kind, (kinds.get(kind) ?? 0) + 1);
+        }
+        queue.push(href);
+      }
+    }
+    expect(problems).toEqual([]);
+    expect(seen.size).toBeGreaterThan(20);
+  });
