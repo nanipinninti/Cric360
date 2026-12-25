@@ -228,7 +228,10 @@ test("one match gives each follower one message per subject, corrected in place"
   expect(result.body).toBe(`Comets ${cup.tag} 6/0, Ravens ${cup.tag} 0/0`);
   expect(result.path).toBe("card/" + id);
   // Nobody hears about their own action, or about what they switched off.
-  expect((await owner.inbox()).items).toEqual([]);
+  // Other test files may be asking administrators for access right now.
+  expect(
+    (await owner.inbox()).items.filter((n) => n.kind !== "account"),
+  ).toEqual([]);
   expect((await quiet.inbox()).items).toEqual([]);
   expect((await ben.inbox()).items).toEqual([]);
   await asha
@@ -713,4 +716,51 @@ test("the mail adapter speaks to a real SMTP server", async () => {
   expect(raw).toContain("<11111111-1111-4111-8111-111111111111@cric.invalid>");
   // A team name cannot add another header.
   expect(raw).not.toMatch(/^Bcc:/m);
+});
+
+test("administrators hear about an organizer request once, until one of them decides", async () => {
+  const applicant = await account("Ravi"),
+    first = await account("First", { admin: true }),
+    second = await account("Second", { admin: true }),
+    stranger = await account("Stranger");
+  const about = async (who: Account, id: string) => {
+    const { rows } = await pool.query(
+      "SELECT title,body,path,read_at IS NOT NULL AS read FROM notifications WHERE user_id=$1 AND key=$2",
+      [who.id, "request:" + id],
+    );
+    return rows;
+  };
+  const { id } = (
+    await applicant
+      .send("post", "/applications", { reason: "Secret community plan" })
+      .expect(200)
+  ).body;
+  const note = {
+    title: "Ravi asked for organizer access",
+    body: "Open administration to review the request.",
+    path: "admin",
+  };
+  expect(await about(first, id)).toEqual([{ ...note, read: false }]);
+  expect(await about(second, id)).toEqual([{ ...note, read: false }]);
+  expect(await about(applicant, id)).toEqual([]);
+  expect(await about(stranger, id)).toEqual([]);
+  expect((await first.inbox()).items[0]).toMatchObject(note);
+  await first
+    .send("post", "/admin/applications/" + id, {
+      status: "rejected",
+      note: "Please add a city",
+    })
+    .expect(200);
+  // Nobody is left with an alert for work that is already done.
+  expect(await about(second, id)).toEqual([{ ...note, read: true }]);
+  expect((await applicant.inbox()).items[0].title).toBe(
+    "Organizer request not approved",
+  );
+  // A new request is a new alert.
+  const again = (
+    await applicant
+      .send("post", "/applications", { reason: "City added" })
+      .expect(200)
+  ).body.id;
+  expect(await about(second, again)).toEqual([{ ...note, read: false }]);
 });

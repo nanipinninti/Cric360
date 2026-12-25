@@ -331,6 +331,31 @@ test("an answer cut off halfway is a lost connection, never a blank page", async
   expect(crashes).toEqual([]);
 });
 
+test("an administrator is alerted to an organizer request and can open it", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const admin = await other(browser, baseURL, "Super Admin");
+  await signIn(page, "Player");
+  await page.goto("/organizer");
+  await page.locator("textarea").fill("Weekend league in our town");
+  await button(page, "Request verification").click();
+  await expect(page.getByText(/Your request .*pending/)).toBeVisible();
+  // An open page picks it up by itself within half a minute.
+  await expect(admin.locator(".en-count").first()).toBeVisible({
+    timeout: 35000,
+  });
+  await admin.goto("/updates");
+  await admin
+    .getByRole("link", { name: /asked for organizer access/ })
+    .first()
+    .click();
+  await expect(admin).toHaveURL("/admin");
+  await expect(admin.getByText("Weekend league in our town")).toBeVisible();
+  await admin.context().close();
+});
+
 test("a player controls who sees their page and photo", async ({
   page,
   browser,
