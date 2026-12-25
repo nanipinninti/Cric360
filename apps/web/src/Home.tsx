@@ -13,8 +13,9 @@ import {
   Castle,
   Trophy,
 } from "lucide-react";
-import { LinkRow, Dialog, moveChoice } from "./ui";
+import { Dialog, moveChoice } from "./ui";
 import type { Session, Me } from "./model";
+import { AuctionBand, Hero, OpenEvents } from "./Landing";
 import "./cricket.css";
 
 type Props = { session: Session; me?: Me; route?: string };
@@ -148,7 +149,7 @@ function FixturePreview() {
         <TeamBadge name="Ridge CC" />
         <strong>104/6</strong>
         <span>10 ov</span>
-        <b>21 runs needed from 12 balls</b>
+        <b>21 runs needed from 12 balls after 8 overs</b>
       </div>
       <Innings />
     </div>
@@ -214,7 +215,7 @@ const cups = [
   ["Marina Cup", "Chennai", 8, "ground"],
   ["City League", "Bengaluru", 16, "night"],
 ] as const;
-function Tournaments({ open }: { open: Open }) {
+function Tournaments({ open, table = true }: { open: Open; table?: boolean }) {
   return (
     <section className="cr-cups">
       <h2>Tournaments</h2>
@@ -255,7 +256,7 @@ function Tournaments({ open }: { open: Open }) {
           <ChevronRight size={18} />
         </button>
       ))}
-      <Standings />
+      {table && <Standings />}
     </section>
   );
 }
@@ -361,6 +362,84 @@ const headings: Record<string, string> = {
   tournaments: "Tournaments",
   search: "Search",
 };
+function Actions() {
+  return (
+    <div className="hm-actions">
+      <a className="btn hm-gold" href="/quick">
+        Score a match
+      </a>
+      <a className="btn hm-clear" href="/tournaments">
+        Find a tournament
+      </a>
+    </div>
+  );
+}
+function heading(session: Session, me?: Me) {
+  const name = me?.profile?.name || session.user?.name;
+  return name
+    ? "Welcome back, " + name.trim().split(/\s+/)[0]
+    : "Big-match cricket for your local ground";
+}
+const pitchLine =
+  "Score every ball, run the tournament and auction the squads. Everyone follows live from one link.";
+function MyCricket({ session, me }: Props) {
+  if (!session.user) return null;
+  const hosts = me?.events.some(
+    (e) =>
+      session.user?.admin ||
+      me.roles.some((r) => r.role === "organizer" && r.eventId === e.id),
+  );
+  return (
+    <nav className="hm-wrap hm-mine" aria-label="My cricket">
+      <a href="/profile">Player profile</a>
+      <a href="/organizer">
+        Organizer access
+        {me?.application && <small>{me.application.status}</small>}
+      </a>
+      {hosts && <a href="/guests">Guest participants</a>}
+      {session.user.admin && <a href="/admin">Super Admin dashboard</a>}
+      <a href="/settings">Account and privacy</a>
+    </nav>
+  );
+}
+function Matchday({ session, me }: Props) {
+  const [selected, open] = useState<Detail>();
+  return (
+    <>
+      <Hero
+        title={heading(session, me)}
+        tag="Demo"
+        home={{ name: "Harbor XI", badge: <TeamBadge name="Harbor XI" /> }}
+        away={{ name: "Ridge CC", badge: <TeamBadge name="Ridge CC" /> }}
+        scorecard={() =>
+          open({ title: "Marina Cup · T10", body: <FixturePreview /> })
+        }
+      >
+        <p>{pitchLine}</p>
+        <Actions />
+      </Hero>
+      <MyCricket session={session} me={me} />
+      <div className="hm-wrap hm-day">
+        <div>
+          <Matches open={open} initial="Upcoming" />
+          <Standings />
+        </div>
+        <Tournaments open={open} table={false} />
+      </div>
+      <OpenEvents />
+      <AuctionBand />
+      {selected && (
+        <Dialog
+          title={selected.title}
+          eyebrow="Demo preview"
+          onClose={() => open(undefined)}
+        >
+          {selected.body}
+        </Dialog>
+      )}
+    </>
+  );
+}
 function Demo({ page, me, session }: Props & { page: string }) {
   const [selected, open] = useState<Detail>();
   const [query, set] = useState("");
@@ -371,31 +450,19 @@ function Demo({ page, me, session }: Props & { page: string }) {
   );
   return (
     <>
-      {page === "home" && !name ? (
-        <h1 className="cr-hidden">Cric360 matchday</h1>
-      ) : (
-        <div className="cr-intro">
-          <div>
-            <h1>{headings[page] || "Your matchday"}</h1>
-            <p>
-              {page === "home" && name ? `Welcome, ${name} · ` : ""}Demo
-              fixtures and standings
-            </p>
-          </div>
-          {name && (page === "home" || page === "matches") && (
-            <div className="quickEntry">
-              <a href="/quick">
-                Quick match <ChevronRight size={16} />
-              </a>
-              {page === "home" && (
-                <a href="/profile">
-                  Player profile <ChevronRight size={16} />
-                </a>
-              )}
-            </div>
-          )}
+      <div className="cr-intro">
+        <div>
+          <h1>{headings[page]}</h1>
+          <p>Demo fixtures and standings</p>
         </div>
-      )}
+        {name && page === "matches" && (
+          <div className="quickEntry">
+            <a href="/quick">
+              Quick match <ChevronRight size={16} />
+            </a>
+          </div>
+        )}
+      </div>
       <div className="cr-columns">
         <div>
           {directory ? (
@@ -447,37 +514,12 @@ function Demo({ page, me, session }: Props & { page: string }) {
             <Tournaments open={open} />
           ) : (
             <>
-              {page === "home" && <ScoreHero open={open} />}
-              <Matches
-                open={open}
-                initial={page === "matches" ? "Live" : "Upcoming"}
-              />
-              {page === "matches" && <ScoreHero open={open} />}
+              <Matches open={open} initial="Live" />
+              <ScoreHero open={open} />
             </>
           )}
         </div>
         <div className="cr-side">
-          {page === "home" && session.user && (
-            <section className="cr-personal">
-              <h2>My cricket</h2>
-              {session.user.admin && (
-                <LinkRow title="Super Admin dashboard" to="admin" />
-              )}
-              {me?.events.some(
-                (e) =>
-                  session.user?.admin ||
-                  me.roles.some(
-                    (r) => r.role === "organizer" && r.eventId === e.id,
-                  ),
-              ) && <LinkRow title="Guest participants" to="guests" />}
-              <LinkRow
-                title="Organizer access"
-                to="organizer"
-                detail={me?.application?.status}
-              />
-              <LinkRow title="Account and privacy" to="settings" />
-            </section>
-          )}
           {page === "tournaments" ? (
             <Matches open={open} initial="Upcoming" />
           ) : (
@@ -521,18 +563,34 @@ export function Home({ session, me, route = "home" }: Props) {
   return (
     <div className="cricket">
       {session.demo ? (
-        <Demo key={route} page={route} session={session} me={me} />
+        route === "home" ? (
+          <Matchday session={session} me={me} />
+        ) : (
+          <Demo key={route} page={route} session={session} me={me} />
+        )
       ) : (
         <>
-          <h1>
-            {headings[route] || (session.user ? "Your matchday" : "Cric360")}
-          </h1>
-          {session.user && (
-            <a className="btn primary" href="/quick">
-              Quick match
-            </a>
+          {route === "home" ? (
+            <>
+              <Hero
+                title={heading(session, me)}
+                tag="Practice"
+                home={{ name: "Home side", badge: <b>Home side</b> }}
+                away={{ name: "Visitors", badge: <b>Visitors</b> }}
+              >
+                <p>{pitchLine}</p>
+                <Actions />
+              </Hero>
+              <MyCricket session={session} me={me} />
+            </>
+          ) : (
+            <h1>{headings[route] || "Cric360"}</h1>
           )}
-          <div className="cr-columns">
+          <div
+            className={
+              route === "home" ? "cr-columns hm-wrap hm-start" : "cr-columns"
+            }
+          >
             <section className="cr-empty">
               <Trophy size={32} />
               <h2>{empty[0]}</h2>
@@ -543,20 +601,28 @@ export function Home({ session, me, route = "home" }: Props) {
                   : "Sign in to get started"}
               </a>
             </section>
-            <div className="cr-side">
-              <h2>Your events</h2>
-              {managed.length ? (
-                managed.map((e) => (
-                  <a className="cr-line" key={e.id} href={"/guests/" + e.id}>
-                    {e.name}
-                    <ChevronRight size={16} />
-                  </a>
-                ))
-              ) : (
-                <p>No tournaments to manage yet.</p>
-              )}
-            </div>
+            {session.user && (
+              <div className="cr-side">
+                <h2>Your events</h2>
+                {managed.length ? (
+                  managed.map((e) => (
+                    <a className="cr-line" key={e.id} href={"/guests/" + e.id}>
+                      {e.name}
+                      <ChevronRight size={16} />
+                    </a>
+                  ))
+                ) : (
+                  <p>No tournaments to manage yet.</p>
+                )}
+              </div>
+            )}
           </div>
+          {route === "home" && (
+            <>
+              <OpenEvents />
+              <AuctionBand />
+            </>
+          )}
         </>
       )}
     </div>

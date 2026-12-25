@@ -423,7 +423,12 @@ function App() {
             {...{ session, me, route, save, busy, appearance }}
           />
         )}
-        <main id="content" ref={main} tabIndex={-1}>
+        <main
+          id="content"
+          ref={main}
+          tabIndex={-1}
+          data-home={route === "home" || undefined}
+        >
           {quickRoute && shellUnavailable && (
             <Notice tone="error">
               Offline restart unavailable. Keep this tab open.
