@@ -160,6 +160,7 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 - Browser: Home shows real matches, refreshes the score and survives a lost connection
 - Browser: Search finds a team and a public player but no private one
 - Browser: Share images download as readable squares for a final and its champion
+- Server: Organizers get one running count of waiting entries, never one alert each
 - Server: Administrators hear about an organizer request once, until one of them decides
 - Server: Follows are private, repeatable and limited to public targets
 - Server: One match gives each follower one message per subject, corrected in place
@@ -210,6 +211,7 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 - Browser: A server that never answers does not trap a visitor behind the opening screen
 - Browser: An answer cut off halfway is a lost connection, never a blank page
 - Browser: An administrator is alerted to an organizer request and can open it
+- Browser: An organizer is alerted to a registration and can approve it
 - Browser: A player controls who sees their page and photo
 - Browser: Unusable photos are refused before upload and Escape clears a choice
 - Browser: Closing the tab warns about unsaved work, and an ended session returns to sign in

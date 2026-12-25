@@ -11,7 +11,7 @@ import {
   type Summary,
   type Tournament,
 } from '../../../packages/contracts/src/tournament.ts'
-import { fixtureScheduled } from './notify.js'
+import { entriesReviewed, entryReceived, fixtureScheduled } from './notify.js'
 import type { Handler, PrivateHandler, audit, check } from './app.js'
 
 type Context = Parameters<Handler>[0]
@@ -285,6 +285,7 @@ export function registerTournaments(api: Router, services: Services) {
         [event.id, key, kind, name, email, JSON.stringify(players), account],
       )
       check(result.rowCount, 409, 'An entry already exists. Contact the organizer for changes.')
+      await entryReceived(db, ctx.user?.id, event.id)
       return result.rows[0]
     }),
   )
@@ -321,6 +322,7 @@ export function registerTournaments(api: Router, services: Services) {
         event.id,
       ])
       await audit(db, user, 'Tournament entry ' + status, id, { eventId: event.id })
+      await entriesReviewed(db, event.id)
       return { id }
     }),
   )
