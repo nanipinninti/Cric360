@@ -45,3 +45,4 @@
 - CRIC-49 • Entry alerts are one running count per tournament. Registration is public, so one alert per entry could flood an organizer. Names typed by the public stay out of alerts and emails.
 - CRIC-50 • Founder asked for a fixed photo size with cropping. Photos are saved as one square of up to 768 pixels, cropped on the device, and stay in the database. Move them to file storage only if galleries are added.
 - CRIC-51 • Alerts that the public can trigger send each person at most one email an hour. The app still shows every alert.
+- CRIC-52 • Founder asked for new player pages and photos to be public by default. Existing choices are not changed. Guest photos still start private, because an organizer must confirm permission for somebody else.

@@ -1,3 +1,11 @@
+# Profiles • Public by default
+
+CRIC-52 • Candidate b904df9 on CRIC-51. A new player starts with a public page and a public photo, and can turn either off. The photo choice is kept when the photo is replaced or the page is hidden for a while. Existing profiles keep their page setting and the permission given for a saved photo.
+
+Checks • Lint, build and 97 server cases passed. The upgrade was run twice on a disposable database with existing profiles, and saved choices stayed. In Chrome the complete, account and tournament files passed, 47 cases. In Firefox the player and photo cases passed, 7 cases. There was no independent review.
+
+Limits • There is no age check. Birth date and email stay private.
+
 # Alerts and sign-in • Review fixes
 
 CRIC-51 • Candidate 457d6da on CRIC-50. Review comments on CRIC-47 to CRIC-49 are fixed. A Google script that hangs, breaks or belongs to an older client can be retried. Alert emails carry the latest count, are dropped once read or settled, and reach a person at most once an hour. A removed organizer no longer gets entry counts.

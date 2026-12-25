@@ -128,3 +128,4 @@
 | CRIC-49 | CTO-01 • Organizer alerts for waiting entries | Pull request, founder review pending |
 | CRIC-50 | CTO-01 • Photo cropping before upload | Pull request, founder review pending |
 | CRIC-51 | CTO-01 • Review fixes for alerts and Google sign-in | Pull request, founder review pending |
+| CRIC-52 | CTO-01 • Public profile defaults | Pull request, founder review pending |
