@@ -209,7 +209,7 @@
   border-radius: 6px 28px;
 }
 .en-home h2 {
-  font: 700 clamp(2.1rem, 3.8vw, 3.3rem) / 0.96 var(--fig);
+  font: 700 clamp(1.75rem, 2.5vw, 2.25rem) / 0.96 var(--fig);
   letter-spacing: -0.015em;
 }
 .cup-people .cup-person > span:nth-child(2) {
@@ -235,7 +235,7 @@
 }
 .en-champion strong {
   display: block;
-  font: 700 clamp(2rem, 5vw, 3rem) / 1 var(--fig);
+  font: 700 clamp(1.8rem, 3.2vw, 2.4rem) / 1 var(--fig);
   overflow-wrap: anywhere;
 }
 .cup-stack section.en-champion > p {

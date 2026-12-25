@@ -76,7 +76,7 @@
 .mast nav a,
 .mast nav a[aria-current] {
   color: var(--nav-dim);
-  font: 700 1.34rem/1 var(--fig);
+  font: 650 1.14rem/1 var(--fig);
   letter-spacing: 0.005em;
   white-space: nowrap;
 }
@@ -150,11 +150,11 @@
     transition: background-color var(--motion-base) var(--ease-out);
   }
 }
-.hm-scene {
+.hm-hero {
   margin-top: calc(-1 * var(--bar-h));
 }
 /* A connection or session notice sits above the scene, never under it. */
-main[data-home]:has(> .notice) .hm-scene {
+main[data-home]:has(> .notice) .hm-hero {
   margin-top: 0;
 }
 /* Sign out stays in the account menu when the bar gets tight. */
@@ -167,7 +167,7 @@ main[data-home]:has(> .notice) .hm-scene {
   }
   .mast nav a,
   .mast nav a[aria-current] {
-    font-size: min(1.34rem, 2.35vw);
+    font-size: min(1.14rem, 2.2vw);
   }
 }
 @media (max-width: 950px) {

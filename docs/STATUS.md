@@ -1,3 +1,13 @@
+# Home • Full ground and smaller type
+
+CRIC-42 • Candidate 11234cc on CRIC-41. The cricket ground now fills the whole first screen and runs behind the scoring panel. It grows on tall and wide screens. Large type is smaller across the app. The Home headline on a 1366 pixel laptop went from 96 to about 60 pixels.
+
+Checks • Lint, build, 88 integration cases and 74 Chrome journeys passed. In Firefox 73 of 74 passed, with the same Chrome-only case as before. A new test checks ground coverage and headline size on six screen sizes. There was no independent review.
+
+Limits • Safari and physical devices were not checked.
+
+Next • Founder review after the five earlier pull requests.
+
 # Navigation • Glass bars
 
 CRIC-41 • Candidate a4f0621 on CRIC-40. The top bar and the phone menu are rounded glass panes that float over the page and blur it. Light and dark themes have their own tint. The top bar is clearest over the sky on Home. People who ask their device for less transparency get a solid bar.

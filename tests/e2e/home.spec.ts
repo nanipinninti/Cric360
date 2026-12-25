@@ -124,6 +124,42 @@ test("the introduction stays above the skyline hedge at any size", async ({
   }
 });
 
+test("the ground fills the first screen and the headline stays modest", async ({
+  page,
+}) => {
+  for (const [width, height] of [
+    [1366, 640],
+    [1440, 790],
+    [1920, 950],
+    [2560, 1300],
+    [820, 1100],
+    [390, 780],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    await expect(page.locator(".hm-scene")).toBeVisible();
+    const seen = await page.evaluate(() => {
+      const box = (s: string) =>
+        document.querySelector(s)!.getBoundingClientRect();
+      return {
+        top: box(".hm-hero").top,
+        hero: box(".hm-hero").bottom,
+        ground: box(".hm-scene .ground").bottom,
+        panel: box(".hm-chase").bottom,
+        title: parseFloat(
+          getComputedStyle(document.querySelector(".hm-copy h1")!).fontSize,
+        ),
+      };
+    });
+    const size = width + " by " + height;
+    expect(seen.top, size).toBe(0);
+    expect(seen.hero, size).toBeGreaterThanOrEqual(height);
+    expect(seen.ground, size).toBeGreaterThanOrEqual(seen.hero);
+    expect(seen.hero, size).toBeGreaterThan(seen.panel);
+    expect(seen.title, size).toBeLessThanOrEqual(68);
+  }
+});
+
 test("open tournaments show loading, failure, retry and empty states", async ({
   page,
 }) => {

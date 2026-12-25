@@ -36,3 +36,4 @@
 - CRIC-39 • Founder leads the launch. Engineering stops at integrated checks, without deployment or a pilot.
 - CRIC-40 • Founder chose Google Sans Flex, under the SIL Open Font License, from six fonts shown on real screens. San Francisco is licensed only for Apple platforms. Archivo was rejected by the founder. Mona Sans was dropped because its equal-width zeros are slashed in scores.
 - CRIC-41 • Founder asked for glass navigation. The navy bars become tinted, blurred panes. The tint stays strong enough to read labels over any page color.
+- CRIC-42 • Founder found laptop type too large and wanted the ground to cover the whole screen. Headlines and scores use a smaller scale, body text keeps its size, and the first screen on Home is always full height.

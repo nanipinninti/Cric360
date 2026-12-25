@@ -99,12 +99,19 @@ export function Ground({ shot }: { shot?: Shot }) {
   return (
     <svg
       className="ground"
-      viewBox="-2560 0 4000 720"
+      viewBox="-2560 0 4000 1620"
       preserveAspectRatio="xMaxYMax slice"
       aria-hidden
     >
       <defs>
-        <linearGradient id="gr-grass" x2="0" y2="1">
+        {/* The field continues well below the pitch, behind the scoring panel. */}
+        <linearGradient
+          id="gr-grass"
+          gradientUnits="userSpaceOnUse"
+          x2="0"
+          y1={horizon}
+          y2="730"
+        >
           <stop className="gr-grass1" />
           <stop className="gr-grass2" offset="1" />
         </linearGradient>
@@ -133,7 +140,7 @@ export function Ground({ shot }: { shot?: Shot }) {
           <rect x="-2560" width="4000" height="720" fill="url(#gr-fade)" />
         </mask>
         <clipPath id="gr-field">
-          <rect x="-2560" y={horizon} width="4000" height="300" />
+          <rect x="-2560" y={horizon} width="4000" height="1200" />
         </clipPath>
       </defs>
       <circle className="gr-sun" cx="1236" cy="150" r="42" />
@@ -174,22 +181,23 @@ export function Ground({ shot }: { shot?: Shot }) {
           x="-2560"
           y={horizon}
           width="4000"
-          height="300"
+          height="1200"
           fill="url(#gr-grass)"
         />
         {/* Mown strips meet at the far end of the pitch. */}
         {Array.from({ length: 31 }, (_, i) => {
           const near = -9500 + i * 500;
+          const at = (x: number, depth: number) => 1130 + (x - 1130) * depth;
           return (
             <path
               key={i}
               className="gr-mow"
-              d={`M${1130 + (near - 1130) * 0.13} ${horizon}L${near} 730H${near + 250}L${1130 + (near + 250 - 1130) * 0.13} ${horizon}Z`}
+              d={`M${at(near, 0.13)} ${horizon}L${at(near, 3.61)} 1630H${at(near + 250, 3.61)}L${at(near + 250, 0.13)} ${horizon}Z`}
             />
           );
         })}
         <ellipse className="gr-rope" cx="1090" cy="640" rx="1010" ry="192" />
-        <path className="gr-pitch" d="M1108 466H1152L1268 730H992Z" />
+        <path className="gr-pitch" d="M1108 466H1152L1663 1630H597Z" />
         <path className="gr-crease" d="M1098 478H1162" />
       </g>
       {fielders.map(([x, y, s]) => (
