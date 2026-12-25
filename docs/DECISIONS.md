@@ -38,3 +38,4 @@
 - CRIC-41 • Founder asked for glass navigation. The navy bars become tinted, blurred panes. The tint stays strong enough to read labels over any page color.
 - CRIC-42 • Founder found laptop type too large and wanted the ground to cover the whole screen. Headlines and scores use a smaller scale, body text keeps its size, and the first screen on Home is always full height.
 - CRIC-43 • Founder prefers glass only after scrolling. The top bar has no pane at the top of a page.
+- CRIC-44 • Founder wanted Home to feel alive without overdoing it. Background motion is slow, shares one beat of eight steps a second to stay cheap, and never changes the demo score.

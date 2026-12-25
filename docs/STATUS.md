@@ -1,3 +1,13 @@
+# Home • Gentle motion
+
+CRIC-44 • Candidate f54b0f5 on CRIC-43. One six flies over the ground when Home opens, without changing the demo score. After that clouds drift, palms sway and fielders shift slowly. Stars twinkle in the dark theme. The auction figures step up as they scroll into view. Motion rests when the ground is out of view and is off for people who ask for less motion.
+
+Checks • Lint, build, 88 integration cases and 75 Chrome journeys passed. Two Chrome journeys first failed under heavy load. One waited for scroll-linked motion to finish, which the test helper now ignores. The other ran out of time and passed when run again. In Firefox 74 of 75 passed, with the same Chrome-only case as before. Chrome held 60 frames a second. Motion on Home used about 36 percent of one core in Firefox without a graphics card, down from 55 percent in the first version. There was no independent review.
+
+Limits • There is no on-page pause button. Safari, battery use and physical devices were not checked.
+
+Next • Founder review after the seven earlier pull requests.
+
 # Navigation • Glass after scrolling
 
 CRIC-43 • Candidate 0300c7c on CRIC-42. At the top of every page the menu rests on the page without a pane. The glass fades in with the first scroll and leaves again at the top. The light glass is clearer than before, so page colors show through. The phone menu stays glass because content is always under it.
