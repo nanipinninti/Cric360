@@ -104,11 +104,11 @@ async function manage(db: PoolClient, user: Pick<User, 'id' | 'admin'>, eventId:
 }
 const parsePhoto = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 5 * 1024 * 1024, files: 1, parts: 3 },
+  limits: { fileSize: 4 * 1024 * 1024, files: 1, parts: 3 },
 }).single('photo')
 async function readPhoto(req: Request, res: Response) {
   await new Promise<void>((resolve, reject) =>
-    parsePhoto(req, res, (e) => (e ? reject(new Problem(400, 'Choose one photo under 5 MB')) : resolve())),
+    parsePhoto(req, res, (e) => (e ? reject(new Problem(400, 'Choose one photo under 4 MB')) : resolve())),
   )
   check(req.file, 400, 'Choose a photo')
   try {
@@ -125,7 +125,12 @@ async function readPhoto(req: Request, res: Response) {
   }
 }
 
-export function createApp(pool: Pool, store: Store | null = bucketStore()) {
+// later keeps a hosted server awake for work that outlives the answer.
+export function createApp(
+  pool: Pool,
+  store: Store | null = bucketStore(),
+  later: (work: Promise<unknown>) => void = () => {},
+) {
   const app = express()
   const api = express.Router()
   const clientId = process.env.GOOGLE_CLIENT_ID || null
@@ -171,7 +176,10 @@ export function createApp(pool: Pool, store: Store | null = bucketStore()) {
         const id = randomUUID()
         if (!store) return new Picture(id, bytes)
         written.push(id)
-        await store.put(id, bytes).catch(() => check(false, 503, 'Images cannot be saved right now. Try again later.'))
+        await store.put(id, bytes).catch((e) => {
+          console.error('The image bucket refused a file: ' + e?.name)
+          check(false, 503, 'Images cannot be saved right now. Try again later.')
+        })
         return new Picture(id, null)
       }
       let body: unknown
@@ -192,7 +200,7 @@ export function createApp(pool: Pool, store: Store | null = bucketStore()) {
         await db.query('ROLLBACK')
         // Nothing refers to these now. Do not make the person wait for it.
         for (const id of written)
-          store?.remove(id).catch(() => console.error('An unused image is still in the bucket: ' + id))
+          later(store!.remove(id).catch(() => console.error('An unused image is still in the bucket: ' + id)))
         throw e
       } finally {
         db.release()
@@ -572,7 +580,7 @@ export function createApp(pool: Pool, store: Store | null = bucketStore()) {
   api.use((_req, res) => {
     res.status(404).json({ error: 'Not found' })
   })
-  const errors: ErrorRequestHandler = (err, _req, res, _next) => {
+  const errors: ErrorRequestHandler = (err, req, res, _next) => {
     // A handler may have allowed caching before it failed.
     res.set('Cache-Control', 'private, no-store')
     if (err instanceof Problem) res.status(err.status).json({ error: err.message })
@@ -580,7 +588,12 @@ export function createApp(pool: Pool, store: Store | null = bucketStore()) {
       res.status(400).json({ error: 'Check the submitted fields' })
     else if (['23505', '40001', '40P01'].includes(err.code))
       res.status(409).json({ error: 'Conflicting update. Refresh and try again.' })
-    else res.status(500).json({ error: 'Unable to process this request' })
+    else {
+      // Say where it failed, never the message, which can repeat personal data.
+      const place = String(err?.stack ?? '').split('\n').filter((line) => /^\s+at /.test(line)).slice(0, 4)
+      console.error(`Failed: ${req.method} ${req.route?.path ?? ''} ${err?.code ?? err?.name}`, ...place)
+      res.status(500).json({ error: 'Unable to process this request' })
+    }
   }
   api.use(errors)
   return app

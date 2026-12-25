@@ -133,3 +133,4 @@
 | CRIC-54 | CTO-01 • Optional bucket storage for images | Pull request, founder review pending |
 | CRIC-55 | CTO-01 • Second round of review fixes | Pull request, founder review pending |
 | CRIC-56 | CTO-01 • Overs for a single match | Pull request, founder review pending |
+| CRIC-57 | CTO-01 • Hosting on Vercel and Neon | Pull request, founder review and account setup pending |

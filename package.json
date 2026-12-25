@@ -3,11 +3,15 @@
   "private": true,
   "type": "module",
   "packageManager": "pnpm@9.12.0",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "demo": "bash tooling/start.sh demo",
     "dev": "bash tooling/start.sh local",
     "typecheck": "tsc -p apps/api && tsc -p apps/web && tsc -p packages/contracts",
     "build": "pnpm typecheck && vite build --config apps/web/vite.config.ts",
+    "build:vercel": "pnpm build && esbuild apps/api/src/vercel.ts --bundle --packages=external --platform=node --target=node22 --format=esm --sourcemap --outfile=apps/api/dist/vercel.js",
     "images:move": "bash tooling/images.sh",
     "test": "bash tooling/test.sh",
     "browser": "bash tooling/browser.sh",
@@ -20,6 +24,7 @@
     "@types/node": "^22.15.0",
     "@types/pg": "^8.15.0",
     "@types/supertest": "^6.0.3",
+    "esbuild": "^0.28.2",
     "openapi-typescript": "7",
     "pg": "^8.16.0",
     "prettier": "^3.6.0",

@@ -1,3 +1,13 @@
+# Hosting • Ready for Vercel and Neon
+
+CRIC-57 • Candidate 93f87df on main after CRIC-56. The app can run on Vercel with a Neon database in Singapore. The build creates or updates the tables before a new version goes live. Emails and deleted images are handled after a request, because a hosted server runs no timers. Demo accounts never work there. Failures are logged without personal data. The sharp update clears all three high security warnings. Uploads are limited to 4 MB, below Vercel's limit.
+
+Checks • Lint, build, 105 server cases and 107 Chrome cases passed. Vercel's own build tool made the site locally, and the result ran against an empty database with HTTPS headers. One auction check costs about 4 ms of processing. There was no independent review.
+
+Limits • Not deployed yet. Neon, Google sign-in on the live address and real email are unverified. Auction screens ask every 1.5 seconds, so large auctions can pass the free request limit. The sign-in photo is private and does not appear on the hosted site.
+
+Next • Founder merges, creates the Neon and Vercel projects and sets the variables. Then check the live site together.
+
 # Tournaments • Overs for a single match
 
 CRIC-56 • Candidate 872a00f on main after CRIC-55. The tournament's overs are now a default. Organizers can choose another number when scheduling a match and change it until the first ball. Match cards show the number when it differs. A note warns about net run rate when the match counts in a points table.
