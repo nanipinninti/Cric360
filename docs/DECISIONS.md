@@ -28,3 +28,8 @@
 - CRIC-37 • Provisional statistics rules pending product review. Figures are replayed from accepted deliveries and never stored. Super Overs are excluded, live matches are included and a retired batter counts as not out. A season is the UTC calendar year and a format is the number of overs per side.
 - CRIC-37 • Award recommendations use published version 1 weights, shown beside the award. An organizer choice stays after corrections and is kept as history, because a recommendation alone cannot judge a match.
 - CRIC-37 • Accounts join a match only before the first ball, through a code the player shares or their own signed-in entry. This prevents someone from claiming finished figures. Shot direction is optional so it never slows scoring.
+- CRIC-38 • Updates are stored with the action that caused them, once per account and subject. The person who acted is not told. This keeps retries and corrections from adding messages.
+- CRIC-38 • Tournament followers hear once when an auction finishes. Only followers of the buying team hear about each signing, so a long auction does not flood everyone.
+- CRIC-38 • The public feed lists tournament fixtures only. A quick match stays reachable by its link because its creator never agreed to a listing. A match without a ball for six hours is shown as not finished.
+- CRIC-38 • Email is optional, off by default and needs a server the operator configures. Consent is checked again before sending.
+- CRIC-38 • Share images are drawn on the device without photos. A league table names no champion because the organizer may still plan a knockout stage.
