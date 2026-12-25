@@ -1,3 +1,13 @@
+# Home redesign
+
+CRIC-36 • Local candidate b9b20d9 from 64b1065. Home opens on a drawn neighbourhood ground, afternoon in the light theme and floodlit in the dark theme. Visitors can play a 21 from 12 chase with undo and replay. It runs in the page and saves nothing. Below it are labelled demo matches and standings, open tournaments from the API with loading, failure and empty states, and an auction section. API, access, bidding and match scoring are unchanged. CRIC-35 merged in PR 12. Run `pnpm demo`.
+
+Checks • Lint, build, 59 integration cases and 56 Chrome journeys passed, four of them new for Home. Axe reported no tagged violations on 51 views. Independent QA found no scoring errors or blockers and reported ten defects: text over the hedge on very wide screens or with large text, a weak focus ring, forced colors, score wrapping, silent wickets, tournament loading states, an organizer link, end-of-match wording, load shift and small phones. Nine were fixed and checked by CTO-01 without a second independent review. The tenth is partly fixed.
+
+Limits • At 360×640 and smaller the ground is off screen while the whole keypad is visible. Load layout shift on Home at 1280px is 0.17 against 0.06 on Matches. Text typed while a first player profile is still saving is lost when the save completes. This was reproduced on 64b1065 and is not fixed here. Real matches do not appear on Home yet. Physical devices, screen readers and other browser engines remain unverified.
+
+Next • Founder review. No push, deployment or M5.
+
 # M1 to M4 • Premium website pass
 
 CRIC-35 • Local candidate 7859d35. Tournaments and auctions are searchable card directories with filters that survive Back. Tournament pages open on a matchday header with fixtures, standings, teams and players in columns. Scorecards, matches, teams, registration, quick match, settings, account, guests and administration share one card surface, sticky header and footer. No API, access, bidding or scoring rules changed. Run `pnpm demo`.

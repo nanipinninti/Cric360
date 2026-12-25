@@ -108,3 +108,5 @@
 | CRIC-35 | CTO-01 • Consistent premium presentation across M1 to M4 with unchanged rules, access and auction layouts | Reviewed, accepted by founder |
 | CRIC-35 | DESIGN-2293739a-51fd-405d-aee0-a616c82d5a59 • Independent visual, responsive and accessibility review | Reviewed, accepted by founder |
 | CRIC-35 | QA-d408374f-abf4-46a3-bfab-baa37cffd75a • Independent M1 to M4 functionality and diff review | Reviewed, accepted by founder |
+| CRIC-36 | CTO-01 • Redesign Home with a playable ground, real open tournaments and complete states | Local founder review pending |
+| CRIC-36 | QA-be0c297c-3435-4e92-9291-f0c0eca18894 • Independent visual, accessibility, scoring and state review | Reviewed, fixes checked by CTO-01 |
