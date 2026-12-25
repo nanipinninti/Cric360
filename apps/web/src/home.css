@@ -97,6 +97,7 @@ main[data-home] + .siteFoot {
   top: 16%;
   left: 0;
   width: 210px;
+  overflow: visible;
   fill: #fff;
   opacity: calc(var(--sun) * 0.6 + 0.05);
   transform: translateX(8vw);
@@ -107,7 +108,7 @@ main[data-home] + .siteFoot {
   transform: translateX(47vw);
 }
 .sky svg:nth-of-type(3) {
-  top: 4%;
+  top: 9%;
   width: 280px;
   transform: translateX(63vw);
 }
@@ -296,6 +297,10 @@ main[data-home] + .siteFoot {
   .hm-total strong {
     animation: hm-tick 0.28s var(--ease-out);
   }
+}
+/* Slower devices keep the whole scene, standing still. */
+[data-lite] :is(.sky *, .gr-sway, .gr-walk, .hm-squad img) {
+  animation: none !important;
 }
 @keyframes sky-drift {
   from {

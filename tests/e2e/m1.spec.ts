@@ -37,6 +37,13 @@ test("home, themes, responsive profile creation, private photo, session recovery
     const hero = await page.request.get("/local-art/hero.png");
     expect(hero.status()).toBe(200);
     expect(hero.headers()["content-type"]).toBe("image/png");
+    const small = await page.request.get("/local-art/hero.png", {
+      headers: { Accept: "image/webp,*/*" },
+    });
+    expect(small.headers()["content-type"]).toBe("image/webp");
+    expect((await small.body()).length).toBeLessThan(
+      (await hero.body()).length / 4,
+    );
   }
   await check(page, "home");
   await page.setViewportSize({ width: 320, height: 720 });

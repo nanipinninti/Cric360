@@ -14,6 +14,8 @@
             : matchMedia("(prefers-color-scheme: dark)").matches
               ? "dark"
               : "light";
+        if (location.pathname === "/")
+          document.documentElement.dataset.first = "home";
       })();
     </script>
     <style>
@@ -24,11 +26,96 @@
         background: #090f17;
         color-scheme: dark;
       }
+      /* Shown at once, before the app has downloaded. */
+      #first {
+        --brand: #06203f;
+        --block: #e6edf5;
+        position: absolute;
+        inset: 0 0 auto;
+        z-index: 5;
+        height: 100vh;
+        height: 100svh;
+        overflow: hidden;
+        pointer-events: none;
+        background: #fcfdff;
+      }
+      [data-theme="dark"] #first {
+        --brand: #fff;
+        --block: #16212f;
+        background: #090f17;
+      }
+      #first b {
+        position: absolute;
+        top: 17px;
+        left: max(16px, calc(50% - 580px));
+        font:
+          italic 900 21px/1 Arial,
+          sans-serif;
+        letter-spacing: -0.05em;
+        color: var(--brand);
+      }
+      #first i {
+        position: absolute;
+        left: max(16px, calc(50% - 580px));
+        right: max(16px, calc(50% - 580px));
+        border-radius: 14px;
+        background: var(--block);
+      }
+      #first i:nth-of-type(1) {
+        top: 100px;
+        height: 34px;
+        right: 45%;
+      }
+      #first i:nth-of-type(2) {
+        top: 164px;
+        height: 180px;
+      }
+      [data-first] #first {
+        --land: 69%;
+        background: linear-gradient(
+          #5fb0ec,
+          #b4dcf6 calc(var(--land) - 14%),
+          #fbe8c6 var(--land),
+          #79b255 var(--land),
+          #3f8a43
+        );
+      }
+      [data-first][data-theme="dark"] #first {
+        background: linear-gradient(
+          #040b1d,
+          #0d2a57 calc(var(--land) - 14%),
+          #35568a var(--land),
+          #1f6b45 var(--land),
+          #0b3a2c
+        );
+      }
+      [data-first] #first i:nth-of-type(1) {
+        display: none;
+      }
+      [data-first] #first i:nth-of-type(2) {
+        top: auto;
+        bottom: 28px;
+        height: calc(100% - var(--land) - 54px);
+        background: #071a38;
+      }
+      @media (min-width: 961px) {
+        #first b {
+          top: 24px;
+          font-size: 24px;
+        }
+        [data-first] #first {
+          --land: 54%;
+        }
+        [data-first] #first i:nth-of-type(2) {
+          height: 211px;
+        }
+      }
     </style>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Cric360</title>
   </head>
   <body>
+    <div id="first" aria-hidden="true"><b>Cric360</b><i></i><i></i></div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

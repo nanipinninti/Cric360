@@ -3,6 +3,7 @@ import { ChevronRight, Undo2 } from "lucide-react";
 import type { Summary } from "../../../packages/contracts/src/tournament";
 import { api } from "./model";
 import { Ground, Sky, type Shot } from "./Ground";
+import { measurePace } from "./pace";
 import batter from "./batter.svg";
 import bowler from "./bowler.svg";
 import keeper from "./keeper.svg";
@@ -96,7 +97,11 @@ export function Hero({
       node.toggleAttribute("data-still", !e.isIntersecting),
     );
     watch.observe(node);
-    return () => watch.disconnect();
+    const stop = measurePace();
+    return () => {
+      watch.disconnect();
+      stop();
+    };
   }, []);
   const s = past[past.length - 1];
   const done = over(s);

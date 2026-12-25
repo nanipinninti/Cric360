@@ -32,6 +32,7 @@ import "./popups.css";
 import { Footer } from "./identity";
 import { usePageMotion } from "./motion";
 import { Skeleton } from "./ui";
+import { startPace } from "./pace";
 const Showroom = lazy(() => import("./Showroom"));
 const Auctions = lazy(() => import("./Auctions"));
 function App() {
@@ -198,6 +199,10 @@ function App() {
       current = false;
     };
   }, [revision, route]);
+  // The first screen in index.html stands in until there is something to show.
+  useEffect(() => {
+    if (session || sessionError) document.getElementById("first")?.remove();
+  }, [session, sessionError]);
   // Networks can return without an "online" event. Until the session loads, a
   // scorer's saved deliveries wait on this device, so keep asking.
   useEffect(() => {
@@ -526,4 +531,5 @@ function App() {
     </EngageProvider>
   );
 }
+startPace();
 createRoot(document.getElementById("root")!).render(<App />);
