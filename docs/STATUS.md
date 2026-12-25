@@ -1,6 +1,6 @@
 # Tests • Every action and page
 
-CRIC-46 • Candidate 0e6d2af on CRIC-45. New server cases check all 50 server actions against signed-out visitors, unrelated members and forged requests, and send broken data to them. New browser cases cover failure paths and open every page as a guest, player, organizer and administrator. docs/TEST_CASES.md lists every case.
+CRIC-46 • Candidate f12e142 on CRIC-45. New server cases check all 50 server actions against signed-out visitors, unrelated members and forged requests, and send broken data to them. New browser cases cover failure paths and open every page as a guest, player, organizer and administrator. docs/TEST_CASES.md lists every case.
 
 Checks • Lint and build passed. 94 server cases passed. 96 browser cases passed in Chrome with the standard command. In Firefox 95 of 96 passed, with the same Chrome-only case as before. The first 17 new browser cases also passed three times in a row. Tests now reach 98 percent of server lines and 94 percent of screen statements.
 
