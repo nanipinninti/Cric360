@@ -42,3 +42,4 @@
 - CRIC-45 • Slow devices keep the whole Home scene but lose motion and glass blur. The page measures real frames once per visit because phones report little about their speed.
 - CRIC-46 • Each browser test file runs on its own database, and a new server action fails the tests until its access rule is listed.
 - CRIC-47 • Founder asked for the Google account prompt on opening the site. It appears only on public pages, never signs in without a tap, and stays off in a tab after signing out there.
+- CRIC-49 • Entry alerts are one running count per tournament. Registration is public, so one alert per entry could flood an organizer. Names typed by the public stay out of alerts and emails.

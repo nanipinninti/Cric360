@@ -125,3 +125,4 @@
 | CRIC-46 | CTO-01 • Tests for every action, page and failure path | Pull request, founder review pending |
 | CRIC-47 | CTO-01 • Google button design and account prompt | Pull request, founder review pending |
 | CRIC-48 | CTO-01 • Administrator alerts for organizer requests | Pull request, founder review pending |
+| CRIC-49 | CTO-01 • Organizer alerts for waiting entries | Pull request, founder review pending |
