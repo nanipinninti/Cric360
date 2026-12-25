@@ -11,6 +11,7 @@ import {
   Loading,
 } from "./ui";
 import { Career } from "./Stats";
+import { FollowButton } from "./Follow";
 import "./player-interactions.css";
 import { useLayoutEffect, useEffect, useState, useRef, useId } from "react";
 import {
@@ -689,6 +690,7 @@ export function PublicPlayer({
             .filter(Boolean)
             .join(" · ")}
         </p>
+        {found && <FollowButton kind="player" id={id} name={player.name} />}
       </section>
       <Career id={id} session={session} />
     </>

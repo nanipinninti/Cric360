@@ -35,6 +35,8 @@ import {
 } from "./ui";
 import { EventCards } from "./EventCards";
 import { Mark } from "./identity";
+import { FollowButton } from "./Follow";
+import { ShareButton, slug } from "./Share";
 import { api, ApiError, type Session } from "./model";
 import { goTo } from "./routes";
 import "./tournaments.css";
@@ -841,9 +843,34 @@ function Competition({ t }: { t: Tournament }) {
       index={t.teams.findIndex((team) => team.id === id)}
     />
   );
+  // Only one decided match named Final makes a champion. A points table does
+  // not, because the organizer may still plan a knockout stage.
+  const finals = t.fixtures.filter(
+    (f) => f.knockout && /^(the |grand )?finals?$/i.test(f.stage.trim()),
+  );
+  const final = finals.length === 1 && finals[0].winner ? finals[0] : undefined;
+  const champion = final?.winner ? names.get(final.winner) : undefined;
   return (
     <div className="cup-stack">
       <div className="cup-column">
+        {final && champion && (
+          <section className="en-champion">
+            <h2>Champions</h2>
+            <strong>{champion}</strong>
+            <p>{final.result}</p>
+            <ShareButton
+              about="champions"
+              card={() => ({
+                kind: "champion",
+                file: slug(t.name, "champions"),
+                label: "Final",
+                context: t.name,
+                name: champion,
+                note: final.result,
+              })}
+            />
+          </section>
+        )}
         <section>
           <h2>Fixtures</h2>
           {!t.fixtures.length && (
@@ -913,6 +940,24 @@ function Competition({ t }: { t: Tournament }) {
                           <strong>{s.points}</strong>,
                         ])}
                     />
+                    <ShareButton
+                      about={stage + " standings"}
+                      card={() => ({
+                        kind: "table",
+                        file: slug(t.name, stage, "standings"),
+                        label: "Standings",
+                        context: t.name,
+                        headline: stage,
+                        rows: t.standings
+                          .filter((s) => s.stage === stage)
+                          .map((s) => ({
+                            name: names.get(s.teamId) ?? "",
+                            played: String(s.played),
+                            points: String(s.points),
+                            rate: s.nrr === null ? "–" : s.nrr.toFixed(3),
+                          })),
+                      })}
+                    />
                   </div>
                 ))}
                 <details className="cup-fold">
@@ -939,6 +984,12 @@ function Competition({ t }: { t: Tournament }) {
                 <div key={team.id} className="cup-person">
                   {mark(team.id)}
                   <span>{team.name}</span>
+                  <FollowButton
+                    compact
+                    kind="team"
+                    id={team.id}
+                    name={team.name}
+                  />
                 </div>
               ))}
             </div>
@@ -990,6 +1041,7 @@ function EventView(props: DeskProps) {
                 {t.auction ? "Auction room" : "Set up auction"}
               </Action>
             )}
+            <FollowButton kind="event" id={t.id} name={t.name} />
             {t.open && (
               <Action to={"register/" + t.id} primary>
                 Register

@@ -28,6 +28,8 @@ import {
 } from "./ui";
 import { MatchView, SetupView } from "./QuickView";
 import { LinkPlayers, MatchAwardCard, useMatchPlayers } from "./Stats";
+import { ShareButton, slug } from "./Share";
+import { winningSide } from "../../../packages/contracts/src/stats";
 import { useQuickSync } from "./quickSync";
 import "./quickPage.css";
 
@@ -229,6 +231,31 @@ function Access({
   );
 }
 
+function resultCard({ setup, changes }: Match) {
+  const { innings, result } = readScore(setup, changes);
+  const winner = winningSide(setup, changes);
+  return {
+    kind: "result" as const,
+    file: slug(...setup.teams.map((t) => t.name), "result"),
+    label: "Result",
+    context: setup.overs + (setup.overs === 1 ? " over" : " overs") + " a side",
+    headline: result,
+    sides: innings.slice(0, 2).map((i) => ({
+      name: setup.teams[i.side].name,
+      score: i.runs + "/" + i.wickets,
+      overs: Math.floor(i.legal / 6) + "." + (i.legal % 6) + " ov",
+      won: i.side === winner,
+    })),
+    note:
+      innings.length > 2
+        ? "Super Over: " +
+          innings
+            .slice(2)
+            .map((i) => setup.teams[i.side].name + " " + i.runs)
+            .join(", ")
+        : undefined,
+  };
+}
 export function QuickMatch({
   id,
   session,
@@ -442,11 +469,18 @@ export function QuickMatch({
           !offline &&
           !pending &&
           !conflict && (
-            <MatchAwardCard
-              match={match}
-              finished={!!computed.result}
-              csrf={session?.csrf ?? ""}
-            />
+            <>
+              <MatchAwardCard
+                match={match}
+                finished={!!computed.result}
+                csrf={session?.csrf ?? ""}
+              />
+              {computed.result && (
+                <ShareButton about="result" card={() => resultCard(match)}>
+                  Share result
+                </ShareButton>
+              )}
+            </>
           )
         }
       />

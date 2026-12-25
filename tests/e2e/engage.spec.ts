@@ -1,0 +1,283 @@
+import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { expect, test, type Browser, type Page } from "@playwright/test";
+import {
+  accessible,
+  button,
+  first,
+  noOverflow,
+  record,
+  send,
+  setup,
+  signIn,
+} from "./helpers";
+
+const whole = [...first.slice(0, 7), ...Array.from({ length: 6 }, () => ({}))];
+async function cup(page: Page, knockout = false) {
+  const tag = randomUUID().slice(0, 6);
+  const name = "Engage Cup " + tag;
+  const { id } = await send(page, "/tournaments", {
+    name,
+    format: knockout ? "knockout" : "league",
+    overs: 1,
+  });
+  const teams: { id: string; name: string }[] = [];
+  for (const t of setup(1).teams) {
+    const label = t.name + " " + tag;
+    const entry = await send(page, `/tournaments/${id}/entries`, {
+      kind: "team",
+      name: label,
+      players: t.players,
+      email: randomUUID() + "@example.invalid",
+    });
+    await send(page, `/tournaments/${id}/entries/${entry.id}/review`, {
+      status: "approved",
+    });
+    teams.push({ id: entry.id, name: label });
+  }
+  const fixture = async (stage = "League") =>
+    (
+      await send(page, `/tournaments/${id}/fixtures`, {
+        home: teams[0].id,
+        away: teams[1].id,
+        startsAt: new Date(Date.now() + 36e5 + Math.random() * 1e8)
+          .toISOString()
+          .replace(/\.\d+Z$/, ".000Z"),
+        stage,
+        knockout,
+      })
+    ).id as string;
+  return { id, name, teams, fixture };
+}
+async function organizer(browser: Browser, baseURL?: string) {
+  const context = await browser.newContext({ baseURL });
+  const page = await context.newPage();
+  await signIn(page, "Other");
+  return page;
+}
+const themes = async (page: Page, check: () => Promise<void>) => {
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate((t) => {
+      document.documentElement.dataset.theme = t;
+    }, theme);
+    await check();
+  }
+};
+
+test("a fan follows a team, gets each update and reaches the match", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const owner = await organizer(browser, baseURL);
+  const event = await cup(owner);
+  await signIn(page, "Player");
+  await page.goto("/tournaments/" + event.id);
+  const star = page.getByRole("button", {
+    name: "Follow " + event.teams[0].name,
+  });
+  await expect(star).toHaveAttribute("aria-pressed", "false");
+  // A lost request says so and changes nothing.
+  await page.route("**/v1/me/follows", (route) =>
+    route.request().method() === "PUT" ? route.abort() : route.continue(),
+  );
+  await star.click();
+  await expect(page.getByText("Not saved. Check your")).toBeVisible();
+  await expect(star).toHaveAttribute("aria-pressed", "false");
+  await page.unroute("**/v1/me/follows");
+  await star.click();
+  await expect(star).toHaveAttribute("aria-pressed", "true");
+  await themes(page, () => accessible(page));
+
+  const match = await event.fixture();
+  await record(owner, match, whole);
+  await page.reload();
+  await expect(star).toHaveAttribute("aria-pressed", "true");
+  const bell = page.getByRole("button", { name: /^Notifications/ });
+  await expect(bell).toHaveAccessibleName(/3 unread/);
+  await bell.click();
+  const panel = page.getByRole("region", { name: "Notifications" });
+  await expect(panel.locator("li")).toHaveCount(3);
+  await themes(page, () => accessible(page));
+  await page.screenshot({ path: "test-results/engage-panel.png" });
+  await panel.getByRole("link", { name: /Comets.*won/ }).click();
+  await expect(page).toHaveURL("/card/" + match);
+  await expect(bell).toHaveAccessibleName(/2 unread/);
+
+  await page.goto("/updates");
+  await button(page, "Mark all as read").click();
+  await expect(bell).toHaveAccessibleName("Notifications");
+  await expect(page.locator("[data-unread]")).toHaveCount(0);
+  // The next account on this device starts with nothing from this one.
+  await page.evaluate(async () => {
+    const { csrf } = await (await fetch("/v1/session")).json();
+    await fetch("/v1/logout", {
+      method: "POST",
+      headers: { "X-CSRF-Token": csrf, "Content-Type": "application/json" },
+      body: "{}",
+    });
+  });
+  await signIn(page, "Organizer");
+  await page.goto("/updates");
+  await expect(
+    page.getByText("You are not following anything yet."),
+  ).toBeVisible();
+  await expect(page.getByText(event.teams[0].name)).toHaveCount(0);
+  await owner.context().close();
+});
+
+test("update choices save, recover and fit every screen", async ({ page }) => {
+  await signIn(page, "Player");
+  await page.goto("/updates");
+  await expect(
+    page.getByText("Email updates are not available on this server yet."),
+  ).toBeVisible();
+  const auctions = page.getByRole("checkbox", { name: /Auction signings/ });
+  await auctions.focus();
+  await page.keyboard.press("Space");
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(auctions).not.toBeChecked();
+  await page.route("**/v1/me/updates", (route) =>
+    route.request().method() === "PUT" ? route.abort() : route.continue(),
+  );
+  await auctions.click();
+  await expect(page.getByRole("alert")).toContainText("Connection");
+  await expect(auctions).not.toBeChecked();
+  await page.unroute("**/v1/me/updates");
+  await auctions.click();
+  await expect(auctions).toBeChecked();
+  await themes(page, () => accessible(page));
+  for (const width of [320, 390, 768]) {
+    await page.setViewportSize({ width, height: 700 });
+    await noOverflow(page);
+    await accessible(page);
+  }
+});
+
+test("home shows real matches, refreshes the score and survives a lost connection", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const owner = await organizer(browser, baseURL);
+  const event = await cup(owner);
+  const match = await event.fixture();
+  await record(owner, match, [{ runs: 4 }]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const row = page.locator(`a[href="/card/${match}"]`);
+  await button(page, "Live 1").click();
+  await expect(row).toContainText("4/0");
+  // Invented fixtures never sit beside real ones.
+  await expect(page.locator(".cr-matches, .cr-tournament")).toHaveCount(0);
+  await record(owner, match, [{ runs: 6 }], 1);
+  await page.route("**/v1/feed", (route) => route.abort());
+  await page.evaluate(() => dispatchEvent(new Event("online")));
+  await expect(page.getByText("Showing the last known scores.")).toBeVisible();
+  await expect(row).toContainText("4/0");
+  await page.unroute("**/v1/feed");
+  await page.evaluate(() => dispatchEvent(new Event("online")));
+  await expect(row).toContainText("10/0");
+  await themes(page, () => accessible(page));
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await noOverflow(page);
+    await page
+      .locator(".en-board")
+      .screenshot({ path: `test-results/engage-board-${width}.png` });
+  }
+  await row.click();
+  await expect(page).toHaveURL("/card/" + match);
+  await page.goto("/matches");
+  await expect(row).toBeVisible();
+  await accessible(page);
+  await owner.context().close();
+});
+
+test("search finds a team and a public player but no private one", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const owner = await organizer(browser, baseURL);
+  const event = await cup(owner);
+  await page.goto("/search");
+  const box = page.getByRole("searchbox");
+  await box.fill(event.teams[0].name);
+  await expect(page.locator(".en-follows li")).toHaveCount(1);
+  await expect(page.getByRole("link", { name: /Comets/ })).toContainText(
+    event.name,
+  );
+  await accessible(page);
+  await box.fill("zz no such name");
+  await expect(page.getByText("No matches. Try another name.")).toBeVisible();
+  await page.route("**/v1/search*", (route) => route.abort());
+  await box.fill("Comets");
+  await expect(page.getByText("Search is unavailable.")).toBeVisible();
+  await page.unroute("**/v1/search*");
+  await button(page, "Retry").click();
+  await expect(page.locator(".en-follows li").first()).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 568 });
+  await noOverflow(page);
+  await owner.context().close();
+});
+
+test("share images download as readable squares for a final and its champion", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const owner = await organizer(browser, baseURL);
+  const event = await cup(owner, true);
+  const match = await event.fixture("Final");
+  await page.goto("/card/" + match);
+  await expect(button(page, "Share result result")).toHaveCount(0);
+  await record(owner, match, whole);
+  await page.reload();
+  const save = async (name: RegExp, file: string, alt: RegExp) => {
+    await page.getByRole("button", { name }).click();
+    const dialog = page.getByRole("dialog", { name: "Share image" });
+    const image = dialog.getByRole("img");
+    await expect(image).toHaveAttribute("alt", alt);
+    await accessible(page);
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      dialog.getByRole("link", { name: "Download image" }).click(),
+    ]);
+    expect(download.suggestedFilename()).toMatch(/^cric360-[a-z0-9-]+\.png$/);
+    const path = "test-results/share-" + file + ".png";
+    await download.saveAs(path);
+    const png = await readFile(path);
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1080, 1080]);
+    await dialog.getByRole("button", { name: "Close" }).click();
+  };
+  await save(/^Share result/, "result", /Comets .* won/);
+  await save(/^Share image player of/, "player", /Player of the match/);
+  await page.goto("/tournaments/" + event.id);
+  await expect(page.locator(".en-champion")).toContainText(event.teams[0].name);
+  await themes(page, () => accessible(page));
+  await save(/champions$/, "champion", /Champions: Comets/);
+  // A league table names no champion.
+  const league = await cup(owner);
+  await record(owner, await league.fixture(), whole);
+  await page.goto("/tournaments/" + league.id);
+  await expect(page.locator(".en-champion")).toHaveCount(0);
+  await save(/standings$/, "table", /Comets .* 2 points/);
+  // Phones offer the system share sheet as well.
+  await page.addInitScript(() => {
+    Object.assign(navigator, {
+      canShare: () => true,
+      share: async (data: ShareData) => {
+        document.title = data.files![0].name;
+      },
+    });
+  });
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.reload();
+  await page.getByRole("button", { name: /standings$/ }).click();
+  await noOverflow(page);
+  await button(page, "Share").click();
+  await expect(page).toHaveTitle(/^cric360-.*\.png$/);
+  await owner.context().close();
+});

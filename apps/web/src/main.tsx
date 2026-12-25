@@ -8,6 +8,8 @@ import { QuickSetup, QuickMatch } from "./Quick";
 import { rememberScorer, lastScorer } from "./quickSync";
 import { Home } from "./Home";
 import { StatsPage } from "./Stats";
+import { EngageProvider } from "./Follow";
+import { UpdatesPage } from "./Updates";
 import { api, ApiError, type Session, type Me, type Mutate } from "./model";
 import { Dashboard, Login, Organizer } from "./access";
 import { Editor, Guests, PublicPlayer } from "./players";
@@ -338,6 +340,7 @@ function App() {
     if (!user || !me) return <Login session={session} save={save} />;
     if (route === "account" || route === "settings" || route === "signin")
       return <Preferences {...{ session, me, appearance, save, route }} />;
+    if (route === "updates") return <UpdatesPage session={session} />;
     if (route === "admin")
       return user.admin ? (
         <Dashboard save={save} revision={revision} id={user.id} />
@@ -382,7 +385,7 @@ function App() {
     );
   }
   return (
-    <>
+    <EngageProvider session={session}>
       <a
         className="skip"
         href="#content"
@@ -510,7 +513,7 @@ function App() {
         </main>
         {auctionRoute?.[1] !== "projector" && <Footer signedIn={!!user} />}
       </Submission.Provider>
-    </>
+    </EngageProvider>
   );
 }
 createRoot(document.getElementById("root")!).render(<App />);

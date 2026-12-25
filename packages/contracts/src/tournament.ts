@@ -32,6 +32,8 @@ export type Fixture = {
   stage: string;
   knockout: boolean;
   result: string;
+  // Null for a tie or an unfinished match.
+  winner: string | null;
 };
 export type Standing = {
   teamId: string;
@@ -138,7 +140,16 @@ export function summarize(games: Game[]): {
         } else t.row.lost++;
       });
     }
-    return { ...fixture, result };
+    const [first, second] = innings.slice(-2);
+    const winner =
+      result && first.runs !== second.runs
+        ? (first.runs > second.runs ? first : second).side
+        : null;
+    return {
+      ...fixture,
+      result,
+      winner: winner === null ? null : winner ? fixture.away : fixture.home,
+    };
   });
   const standings = [...tables.values()]
     .map((t) => {

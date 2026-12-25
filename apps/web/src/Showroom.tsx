@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
+  Bell,
   Check,
   ChevronRight,
   Menu,
@@ -82,7 +83,7 @@ export default function Showroom({ appearance }: { appearance: Appearance }) {
           </a>
           <span className="studioTag">Studio</span>
           <div className="tools">
-            <Notifications>
+            <Notifications icon={<Bell size={19} />}>
               <Notice title={alert ? "Match alerts on" : "Alerts paused"}>
                 Change your preference in Match alerts.
               </Notice>

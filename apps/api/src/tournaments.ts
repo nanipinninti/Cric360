@@ -11,6 +11,7 @@ import {
   type Summary,
   type Tournament,
 } from '../../../packages/contracts/src/tournament.ts'
+import { fixtureScheduled } from './notify.js'
 import type { Handler, PrivateHandler, audit, check } from './app.js'
 
 type Context = Parameters<Handler>[0]
@@ -433,6 +434,7 @@ export function registerTournaments(api: Router, services: Services) {
           [id, event.id, lineups.home, lineups.away],
         )
       await audit(db, user, 'Tournament fixture scheduled', id, { eventId: event.id })
+      await fixtureScheduled(db, user.id, id, setup.teams.map((t) => t.name), event.id, stage)
       return { id }
     }),
   )

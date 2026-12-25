@@ -5,7 +5,6 @@ import {
   Flame,
   Mountain,
   Sailboat,
-  Search,
   Shield,
   Star,
   Swords,
@@ -13,8 +12,15 @@ import {
   Castle,
   Trophy,
 } from "lucide-react";
-import { Dialog, moveChoice } from "./ui";
+import { Dialog, moveChoice, Skeleton } from "./ui";
 import type { Session, Me } from "./model";
+import {
+  Directory,
+  hasMatches,
+  MatchBoard,
+  MatchesFailed,
+  useFeed,
+} from "./Feed";
 import { AuctionBand, Hero, OpenEvents, type Chase } from "./Landing";
 import "./cricket.css";
 
@@ -441,7 +447,7 @@ function MyCricket({ session, me }: Props) {
     </nav>
   );
 }
-function Matchday({ session, me }: Props) {
+function Matchday({ session, me, board }: Props & { board: ReactNode }) {
   const [selected, open] = useState<Detail>();
   return (
     <>
@@ -466,13 +472,15 @@ function Matchday({ session, me }: Props) {
         <Actions />
       </Hero>
       <MyCricket session={session} me={me} />
-      <div className="hm-wrap hm-day">
-        <div>
-          <Matches open={open} initial="Upcoming" />
-          <Standings />
+      {board ?? (
+        <div className="hm-wrap hm-day">
+          <div>
+            <Matches open={open} initial="Upcoming" />
+            <Standings />
+          </div>
+          <Tournaments open={open} table={false} />
         </div>
-        <Tournaments open={open} table={false} />
-      </div>
+      )}
       <OpenEvents />
       <AuctionBand />
       {selected && (
@@ -489,12 +497,7 @@ function Matchday({ session, me }: Props) {
 }
 function Demo({ page, me, session }: Props & { page: string }) {
   const [selected, open] = useState<Detail>();
-  const [query, set] = useState("");
   const name = me?.profile?.name || session.user?.name;
-  const directory = page === "teams" || page === "search";
-  const results = (Object.keys(teams) as Team[]).filter((t) =>
-    t.toLowerCase().includes(query.trim().toLowerCase()),
-  );
   return (
     <>
       <div className="cr-intro">
@@ -512,52 +515,7 @@ function Demo({ page, me, session }: Props & { page: string }) {
       </div>
       <div className="cr-columns">
         <div>
-          {directory ? (
-            <section className="cr-directory">
-              <h2 className="sr">Teams</h2>
-              <label className="cr-search">
-                <Search size={20} />
-                <input
-                  aria-label="Search teams"
-                  placeholder="Search teams"
-                  type="search"
-                  value={query}
-                  onChange={(e) => set(e.target.value)}
-                />
-              </label>
-              <span role="status" className="sr">
-                {results.length} teams found
-              </span>
-              {results.length === 0 ? (
-                <p>No matching teams. Try another name.</p>
-              ) : (
-                results.map((t) => (
-                  <button
-                    key={t}
-                    className="cr-line"
-                    onClick={() =>
-                      open({
-                        title: t,
-                        body: (
-                          <div className="cr-previewFact">
-                            <TeamBadge name={t} />
-                            <p>
-                              {group.some(([name]) => name === t)
-                                ? "Marina Cup · Group A"
-                                : "Demo team"}
-                            </p>
-                          </div>
-                        ),
-                      })
-                    }
-                  >
-                    <TeamBadge name={t} />
-                    <ChevronRight size={16} />
-                  </button>
-                ))
-              )}
-            </section>
-          ) : page === "tournaments" ? (
+          {page === "tournaments" ? (
             <Tournaments open={open} />
           ) : (
             <>
@@ -593,25 +551,49 @@ export function Home({ session, me, route = "home" }: Props) {
         session.user?.admin ||
         me.roles.some((r) => r.eventId === e.id && r.role === "organizer"),
     ) ?? [];
-  const empty = {
-    tournaments: [
-      "No tournaments yet",
-      "Published tournaments and group standings will appear here.",
-    ],
-    teams: [
-      "No teams yet",
-      "Team listings will appear when they are available.",
-    ],
-    search: ["No teams to search", "Published teams will be searchable here."],
-  }[route] ?? [
-    "No matches yet",
-    "Upcoming fixtures and recent results will appear here when they are available.",
-  ];
+  const { feed, failed, refresh } = useFeed();
+  const [query, set] = useState("");
+  if (route === "teams" || route === "search")
+    return (
+      <div className="cricket">
+        <div className="cr-intro">
+          <h1>{headings[route]}</h1>
+        </div>
+        <Directory query={query} set={set} />
+      </div>
+    );
+  // Real matches always replace the demo ones. Never show both together.
+  const board = hasMatches(feed) ? (
+    <MatchBoard feed={feed!} failed={failed} />
+  ) : !feed ? (
+    failed ? (
+      <MatchesFailed retry={refresh} />
+    ) : (
+      <Skeleton label="Loading matches…" />
+    )
+  ) : undefined;
+  const onHome = board && (
+    <div className="hm-wrap hm-start en-home">{board}</div>
+  );
   return (
     <div className="cricket">
       {session.demo ? (
         route === "home" ? (
-          <Matchday session={session} me={me} />
+          <Matchday session={session} me={me} board={onHome} />
+        ) : board ? (
+          <>
+            <div className="cr-intro">
+              <h1>{headings[route]}</h1>
+              {session.user && (
+                <div className="quickEntry">
+                  <a href="/quick">
+                    Quick match <ChevronRight size={16} />
+                  </a>
+                </div>
+              )}
+            </div>
+            {board}
+          </>
         ) : (
           <Demo key={route} page={route} session={session} me={me} />
         )
@@ -638,16 +620,21 @@ export function Home({ session, me, route = "home" }: Props) {
               route === "home" ? "cr-columns hm-wrap hm-start" : "cr-columns"
             }
           >
-            <section className="cr-empty">
-              <Trophy size={32} />
-              <h2>{empty[0]}</h2>
-              <p>{empty[1]}</p>
-              <a href={session.user ? "/profile" : "/signin"}>
-                {session.user
-                  ? "Your player profile"
-                  : "Sign in to get started"}
-              </a>
-            </section>
+            {board ?? (
+              <section className="cr-empty">
+                <Trophy size={32} />
+                <h2>No matches yet</h2>
+                <p>
+                  Upcoming fixtures and recent results will appear here when
+                  they are available.
+                </p>
+                <a href={session.user ? "/profile" : "/signin"}>
+                  {session.user
+                    ? "Your player profile"
+                    : "Sign in to get started"}
+                </a>
+              </section>
+            )}
             {session.user && (
               <div className="cr-side">
                 <h2>Your events</h2>
