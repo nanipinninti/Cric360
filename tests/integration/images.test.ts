@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { createHash, randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { Pool } from "pg";
 import request from "supertest";
 import { afterAll, beforeAll, expect, test } from "vitest";
@@ -17,7 +18,12 @@ if (
   process.env.NODE_ENV !== "test"
 )
   throw new Error("Use tooling/test.sh with a disposable database");
-const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+// Moving images touches every one, so this file has a database of its own.
+const shared = new Pool({ connectionString: process.env.DATABASE_URL });
+const address = new URL(process.env.DATABASE_URL);
+const own = address.pathname.slice(1) + "_images";
+address.pathname = "/" + own;
+const pool = new Pool({ connectionString: address.href });
 const png = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
   "base64",
@@ -53,6 +59,8 @@ const names = [
 ];
 let store: Store, app: ReturnType<typeof createApp>;
 beforeAll(async () => {
+  await shared.query("CREATE DATABASE " + own);
+  await pool.query(await readFile("packages/db/up.sql", "utf8"));
   expect(bucketStore()).toBeNull();
   await new Promise<void>((done) => bucket.listen(0, "127.0.0.1", done));
   const { port } = bucket.address() as AddressInfo;
@@ -71,6 +79,8 @@ afterAll(async () => {
   names.forEach((name) => delete process.env[name]);
   bucket.close();
   await pool.end();
+  await shared.query("DROP DATABASE " + own);
+  await shared.end();
 });
 
 async function person(on = app) {
@@ -173,7 +183,7 @@ test("images saved before the bucket was set up are moved once and stay visible"
   await expect(moveImages(pool, store)).rejects.toThrow();
   expect((await p.kept()).here).toBe(true);
   broken = false;
-  expect(await moveImages(pool, store)).toBeGreaterThan(0);
+  expect(await moveImages(pool, store)).toBe(1);
   expect(await p.kept()).toEqual({ id, here: false });
   const moved = (await request(app).get(url).expect(200)).body;
   expect(Buffer.compare(moved, original)).toBe(0);
