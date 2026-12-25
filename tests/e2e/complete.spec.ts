@@ -429,11 +429,11 @@ test("unusable photos are refused before upload and Escape clears a choice", asy
   const upload = button(page, "Upload photo");
   const choose = (name: string, mimeType: string, buffer: Buffer) =>
     input.setInputFiles({ name, mimeType, buffer });
-  const wrong = page.getByText("Choose a JPEG, PNG or WebP image up to 5 MB.");
+  const wrong = page.getByText("Choose a JPEG, PNG or WebP image up to 20 MB.");
   await choose("notes.txt", "text/plain", Buffer.from("hello"));
   await expect(wrong).toBeVisible();
   await expect(upload).toHaveCount(0);
-  await choose("huge.png", "image/png", Buffer.alloc(5 * 1024 * 1024 + 1));
+  await choose("huge.png", "image/png", Buffer.alloc(20 * 1024 * 1024 + 1));
   await expect(wrong).toBeVisible();
   await choose("broken.png", "image/png", Buffer.from("not an image"));
   await expect(page.getByText(/Unable to read this image/)).toBeVisible();
@@ -448,8 +448,8 @@ test("unusable photos are refused before upload and Escape clears a choice", asy
         return canvas.toDataURL("image/png").split(",")[1];
       }, side)
       .then((data) => Buffer.from(data, "base64"));
-  await choose("wall.png", "image/png", await picture(5000));
-  await expect(page.getByText(/up to 24 megapixels/)).toBeVisible();
+  await choose("wall.png", "image/png", await picture(7100));
+  await expect(page.getByText(/up to 50 megapixels/)).toBeVisible();
   await expect(upload).toHaveCount(0);
   await choose("fine.png", "image/png", await picture(200));
   await expect(upload).toBeVisible();
@@ -469,6 +469,165 @@ test("unusable photos are refused before upload and Escape clears a choice", asy
     },
   });
   expect(reply.status()).toBe(400);
+});
+
+test("a photo is moved, zoomed, turned and flipped, and saved exactly as shown", async ({
+  page,
+}) => {
+  await signIn(page, "Player");
+  await send(page, "/profile", profile("Crop Test"), "put");
+  await page.goto("/photo");
+  // Four upright stripes, twice as wide as the square: red, green, blue, white.
+  const stripes = await page.evaluate(() => {
+    const canvas = Object.assign(document.createElement("canvas"), {
+      width: 1600,
+      height: 800,
+    });
+    const draw = canvas.getContext("2d")!;
+    ["#f00", "#0f0", "#00f", "#fff"].forEach((colour, i) => {
+      draw.fillStyle = colour;
+      draw.fillRect(i * 400, 0, 400, 800);
+    });
+    // One dark corner, at the top left of the centred square.
+    draw.fillStyle = "#000";
+    draw.fillRect(400, 0, 160, 160);
+    return canvas.toDataURL("image/png").split(",")[1];
+  });
+  const choose = () =>
+    page.locator("input[type=file]").setInputFiles({
+      name: "stripes.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(stripes, "base64"),
+    });
+  const frame = page.getByRole("application", { name: /Photo position/ });
+  const zoom = page.getByRole("slider", { name: "Zoom" });
+  const kept = async (): Promise<string> =>
+    (await (await page.request.get("/v1/me")).json()).profile.photoUrl;
+  // Colours at the left, right, top and bottom of what the server kept.
+  const saved = async () => {
+    const before = await kept();
+    await button(page, "Upload photo").click();
+    await expect(button(page, "Remove")).toBeVisible();
+    const url = await kept();
+    expect(url).not.toBe(before);
+    return page.evaluate(async (url) => {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      const { naturalWidth: w, naturalHeight: h } = image;
+      const canvas = Object.assign(document.createElement("canvas"), {
+        width: w,
+        height: h,
+      });
+      const draw = canvas.getContext("2d")!;
+      draw.drawImage(image, 0, 0);
+      const at = (x: number, y: number) => {
+        const [r, g, b] = draw.getImageData(x * w, y * h, 1, 1).data;
+        if (Math.min(r, g, b) > 180) return "white";
+        return r > 180 ? "red" : g > 180 ? "green" : b > 180 ? "blue" : "none";
+      };
+      const corner = (["left", "right"] as const).find(
+        (side) => at(side === "left" ? 0.08 : 0.92, 0.08) === "none",
+      );
+      return [
+        w,
+        h,
+        at(0.1, 0.5),
+        at(0.9, 0.5),
+        at(0.5, 0.1),
+        at(0.5, 0.9),
+        corner,
+      ];
+    }, url);
+  };
+
+  await choose();
+  await accessible(page);
+  expect((await saved()).slice(0, 4)).toEqual([768, 768, "green", "blue"]);
+
+  // Dragging far past the edge stops at the edge.
+  await choose();
+  // Choosing a photo brings it into view, even from further down the page.
+  await expect(frame).toBeInViewport({ ratio: 1 });
+  const box = (await frame.boundingBox())!;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + box.width * 0.1, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.95, y, { steps: 5 });
+  await page.mouse.up();
+  expect((await saved()).slice(2, 4)).toEqual(["red", "green"]);
+
+  await choose();
+  await button(page, "Flip").click();
+  expect((await saved()).slice(2, 4)).toEqual(["blue", "green"]);
+
+  await choose();
+  await button(page, "Rotate").click();
+  expect((await saved()).slice(4)).toEqual(["green", "blue", "right"]);
+
+  // Flipping a turned photo still mirrors left and right, not up and down.
+  await choose();
+  await button(page, "Rotate").click();
+  await button(page, "Flip").click();
+  expect((await saved()).slice(4)).toEqual(["green", "blue", "left"]);
+
+  // Keyboard only: zoom in fully, then walk to the far right of the photo.
+  await choose();
+  await zoom.press("End");
+  await expect(zoom).toHaveValue("4");
+  await frame.focus();
+  for (let i = 0; i < 180; i++) await page.keyboard.press("ArrowLeft");
+  expect((await saved()).slice(0, 4)).toEqual([200, 200, "white", "white"]);
+
+  await choose();
+  await zoom.press("End");
+  await button(page, "Rotate").click();
+  await button(page, "Reset").click();
+  await expect(zoom).toHaveValue("1");
+  expect((await saved()).slice(2, 4)).toEqual(["green", "blue"]);
+});
+
+test("a chosen photo is guarded when leaving, and locked while it saves", async ({
+  page,
+}) => {
+  await signIn(page, "Player");
+  await send(page, "/profile", profile("Leave Test"), "put");
+  await page.goto("/photo");
+  await page.locator("input[type=file]").setInputFiles({
+    name: "me.png",
+    mimeType: "image/png",
+    buffer: await page.locator("h1").screenshot(),
+  });
+  const frame = page.getByRole("application", { name: /Photo position/ });
+  await expect(frame).toBeVisible();
+  await page.getByRole("link", { name: "Profile privacy" }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Discard profile changes?" }),
+  ).toBeVisible();
+  await button(page, "Keep editing").click();
+  await expect(frame).toBeVisible();
+
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  await page.route("**/v1/profile/photo", async (route) => {
+    await held;
+    await route.continue();
+  });
+  const zoom = page.getByRole("slider", { name: "Zoom" });
+  await button(page, "Upload photo").click();
+  await expect(button(page, "Saving photo…")).toBeVisible();
+  await expect(page.locator("input[type=file]")).toBeDisabled();
+  await expect(button(page, "Cancel")).toBeDisabled();
+  await expect(zoom).toBeDisabled();
+  const picture = page.getByAltText("Preview of selected photograph");
+  const before = await picture.getAttribute("style");
+  await frame.focus();
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("Escape");
+  expect(await picture.getAttribute("style")).toBe(before);
+  release();
+  await expect(button(page, "Remove")).toBeVisible();
+  await expect(frame).toHaveCount(0);
 });
 
 test("closing the tab warns about unsaved work, and an ended session returns to sign in", async ({

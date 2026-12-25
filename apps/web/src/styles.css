@@ -652,8 +652,7 @@ form .notice {
   object-fit: cover;
   object-position: 50% 32%;
 }
-.picture .avatar,
-.preview {
+.picture .avatar {
   width: min(100%, 210px);
   height: 170px;
   border-radius: var(--panel);
@@ -669,7 +668,7 @@ form .notice {
   justify-items: center;
   text-align: center;
 }
-.photoPage .picture :is(.avatar, .preview) {
+.photoPage .picture .avatar {
   width: 100%;
   height: clamp(200px, 35vh, 320px);
 }

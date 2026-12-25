@@ -12,6 +12,7 @@ import {
 } from "./ui";
 import { Career } from "./Stats";
 import { FollowButton } from "./Follow";
+import { centred, cropped, Cropper, openImage } from "./crop";
 import "./player-interactions.css";
 import { useLayoutEffect, useEffect, useState, useRef, useId } from "react";
 import {
@@ -69,7 +70,14 @@ export function PhotoPicker({
   path: string;
   save: Mutate;
 }) {
-  const [selection, choose] = useState<{ file: File; url: string }>();
+  const [selection, choose] = useState<{
+    name: string;
+    image: HTMLImageElement;
+  }>();
+  const [crop, adjust] = useState(centred);
+  const [stage, move] = useState<"" | "opening" | "preparing" | "saving">("");
+  const working = stage === "preparing" || stage === "saving";
+  const latest = useRef(0);
   const [error, fail] = useState("");
   const [confirm, set] = useState<string | null>(null);
   useEffect(() => {
@@ -89,64 +97,74 @@ export function PhotoPicker({
       });
       pendingFocus.current = false;
     }
-    if (selection) return () => URL.revokeObjectURL(selection.url);
+    if (selection) return () => URL.revokeObjectURL(selection.image.src);
   }, [selection]);
+  useEffect(
+    () => () => {
+      latest.current++;
+    },
+    [],
+  );
   function clear() {
+    latest.current++;
     pendingFocus.current = true;
+    move("");
     choose(undefined);
   }
-  function selectFile(file?: File) {
-    if (!file) return;
+  async function selectFile(file?: File) {
+    if (!file || working) return;
+    // From here on, a photo that is still opening no longer counts.
+    const turn = ++latest.current;
+    move("");
     if (
       !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
       !file.size ||
-      file.size > 5 * 1024 * 1024
+      file.size > 20 * 1024 * 1024
     ) {
-      fail("Choose a JPEG, PNG or WebP image up to 5 MB.");
+      fail("Choose a JPEG, PNG or WebP image up to 20 MB.");
       return;
     }
     fail("");
+    move("opening");
+    const { image, problem } = await openImage(file);
+    // A newer choice, or leaving the page, makes this one irrelevant.
+    if (problem || turn !== latest.current) {
+      URL.revokeObjectURL(image.src);
+      if (turn === latest.current) {
+        move("");
+        fail(problem);
+      }
+      return;
+    }
+    move("");
     pendingFocus.current = true;
-    choose({ file, url: URL.createObjectURL(file) });
+    adjust(centred);
+    choose({ name: file.name, image });
   }
   return (
     <div
       className="picture"
       onKeyDown={(e) => {
-        if (selection && e.key === "Escape") {
+        if (selection && !working && e.key === "Escape") {
           e.preventDefault();
           clear();
         }
       }}
     >
       {selection ? (
-        <img
-          key={selection.url}
-          className="preview"
-          src={selection.url}
-          alt="Preview of selected photograph"
-          onError={() => {
-            fail("Unable to read this image. Choose another file.");
-            clear();
-          }}
-          onLoad={(e) => {
-            if (
-              e.currentTarget.naturalWidth * e.currentTarget.naturalHeight >
-              24000000
-            ) {
-              fail("Choose a smaller image, up to 24 megapixels.");
-              clear();
-            }
-          }}
+        <Cropper
+          image={selection.image}
+          crop={crop}
+          locked={working}
+          change={adjust}
         />
       ) : (
         <Avatar photo={photo} />
       )}
       {selection && (
-        <small role="status">
-          Preview · {selection.file.name} · Private on upload
-        </small>
+        <small role="status">{selection.name} · Private on upload</small>
       )}
+      {stage === "opening" && <small role="status">Opening photo…</small>}
       {error && <Notice tone="error">{error}</Notice>}
       <div className="photoTools">
         {selection && (
@@ -154,18 +172,37 @@ export function PhotoPicker({
             ref={upload}
             type="button"
             className="btn primary"
+            aria-disabled={!!stage}
             onClick={async () => {
+              if (stage) return;
+              const turn = latest.current;
               const body = new FormData();
-              body.append("photo", selection.file);
-              if (
-                await save(path + "/photo", body, "POST", "Photograph saved.")
-              ) {
+              move("preparing");
+              try {
+                body.append("photo", await cropped(selection.image, crop));
+              } catch {
+                move("");
+                fail("This photo could not be prepared. Choose another file.");
+                return;
+              }
+              // The page was left while the photo was being prepared.
+              if (turn !== latest.current) return;
+              move("saving");
+              const kept = await save(
+                path + "/photo",
+                body,
+                "POST",
+                "Photograph saved.",
+              );
+              if (turn !== latest.current) return;
+              move("");
+              if (kept) {
                 fail("");
                 clear();
               }
             }}
           >
-            Upload photo
+            {working ? "Saving photo…" : "Upload photo"}
           </button>
         )}
         <label className="btn secondary picker">
@@ -178,10 +215,11 @@ export function PhotoPicker({
           <input
             ref={picker}
             type="file"
+            disabled={working}
             aria-describedby={help}
             accept="image/jpeg,image/png,image/webp"
             onChange={(e) => {
-              selectFile(e.currentTarget.files?.[0]);
+              void selectFile(e.currentTarget.files?.[0]);
               e.currentTarget.value = "";
             }}
           />
@@ -189,6 +227,7 @@ export function PhotoPicker({
         {selection ? (
           <Button
             type="button"
+            disabled={working}
             onClick={() => {
               fail("");
               clear();
@@ -209,7 +248,7 @@ export function PhotoPicker({
           )
         )}
       </div>
-      <small id={help}>JPEG, PNG or WebP · up to 5 MB</small>
+      <small id={help}>JPEG, PNG or WebP · up to 20 MB</small>
       {confirm && (
         <Dialog
           title="Remove this photograph?"
@@ -340,7 +379,7 @@ export function Editor({
     const form = formRef.current;
     if (form) baseline.current = snapshot(form);
     guard.current = () => {
-      if (document.querySelector("main img.preview")) return true;
+      if (document.querySelector("main .cropFrame")) return true;
       if (!form) return false;
       const draft = snapshot(form);
       return (

@@ -213,6 +213,8 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 - Browser: An administrator is alerted to an organizer request and can open it
 - Browser: An organizer is alerted to a registration and can approve it
 - Browser: A player controls who sees their page and photo
+- Browser: A photo is moved, zoomed, turned and flipped, and saved exactly as shown
+- Browser: A chosen photo is guarded when leaving, and locked while it saves
 - Browser: Unusable photos are refused before upload and Escape clears a choice
 - Browser: Closing the tab warns about unsaved work, and an ended session returns to sign in
 - Browser: Organizers get clear fixture and link messages
