@@ -10,6 +10,7 @@ import { registerAuctions } from './auctions.js'
 import { registerStats } from './stats.js'
 import { registerEngage } from './engage.js'
 import { registerLogos } from './logos.js'
+import type { Bus } from './live.js'
 import { bucketStore, Picture, type Store } from './images.js'
 import { accessRequested, organizerRemoved, requestReviewed, tellAccount } from './notify.js'
 import { registerQuick } from './quick.js'
@@ -79,7 +80,7 @@ function profile(row: Row, publicView = false) {
 }
 // save keeps an image under a new ID and returns what belongs in the database.
 type Save = (bytes: Buffer) => Promise<Picture>
-type Context = { db: PoolClient; req: Request; res: Response; user: User | null; save: Save }
+type Context = { db: PoolClient; req: Request; res: Response; user: User | null; save: Save; announce: (room: string) => void }
 export type Handler = (ctx: Context) => Promise<unknown>
 export type PrivateHandler = (ctx: Context & { user: User }) => Promise<unknown>
 export async function audit(db: PoolClient, user: User, action: string, target: string, details: Row = {}) {
@@ -130,6 +131,7 @@ export function createApp(
   pool: Pool,
   store: Store | null = bucketStore(),
   later: (work: Promise<unknown>) => void = () => {},
+  bus: Bus | null = null,
 ) {
   const app = express()
   const api = express.Router()
@@ -172,6 +174,7 @@ export function createApp(
     return async (req, res) => {
       const db = await pool.connect()
       const written: string[] = []
+      const moved = new Set<string>()
       const save: Save = async (bytes) => {
         const id = randomUUID()
         if (!store) return new Picture(id, bytes)
@@ -194,7 +197,7 @@ export function createApp(
           )
           user = result.rows[0] ?? null
         }
-        body = await fn({ req, res, db, user, save })
+        body = await fn({ req, res, db, user, save, announce: (room) => moved.add(room) })
         await db.query('COMMIT')
       } catch (e) {
         await db.query('ROLLBACK')
@@ -205,6 +208,11 @@ export function createApp(
       } finally {
         db.release()
       }
+      // Only a saved change is announced. Nobody waits for it, and a room that
+      // misses it still asks for itself every few seconds.
+      if (bus)
+        for (const room of moved)
+          later(bus.publish(room).catch(() => console.error('An auction change could not be announced.')))
       // A bucket can be slow, so the database connection is free by now.
       if (body instanceof Picture) {
         const { id, bytes } = body

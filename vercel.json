@@ -5,7 +5,7 @@
   "buildCommand": "pnpm build:vercel && node --import tsx apps/api/src/migrate.ts",
   "outputDirectory": "apps/web/dist",
   "regions": ["sin1"],
-  "functions": { "api/index.js": { "maxDuration": 60 } },
+  "functions": { "api/index.js": { "maxDuration": 300 } },
   "rewrites": [
     { "source": "/v1/(.*)", "destination": "/api" },
     {

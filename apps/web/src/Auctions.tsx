@@ -1,3 +1,4 @@
+import { watchRoom } from "./liveRoom";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Monitor, Copy, Gavel } from "lucide-react";
 import { EventCards } from "./EventCards";
@@ -112,9 +113,17 @@ function Venue({
   }, [unknown, problem]);
   const reading = useRef<AbortController | null>(null),
     writing = useRef(false),
-    mounted = useRef(false);
+    mounted = useRef(false),
+    missed = useRef(false),
+    checked = useRef(0);
   const refresh = useCallback(async () => {
-    if (reading.current || !mounted.current || !navigator.onLine) return;
+    if (!mounted.current || !navigator.onLine) return;
+    if (reading.current) {
+      // This answer may be older than the news that asked for another.
+      missed.current = true;
+      return;
+    }
+    missed.current = false;
     const controller = new AbortController();
     reading.current = controller;
     const timer = setTimeout(() => controller.abort(), 5000);
@@ -133,10 +142,12 @@ function Venue({
       set((prev) =>
         prev && JSON.stringify(prev) === JSON.stringify(data) ? prev : data,
       );
+      checked.current = Date.now();
       mark(true);
       fail("");
     } catch (e) {
       if (reading.current !== controller) return;
+      checked.current = 0;
       mark(false);
       if (e instanceof ApiError && e.status < 500) {
         set(undefined);
@@ -145,7 +156,10 @@ function Venue({
       } else fail("Connection interrupted. Showing only confirmed data.");
     } finally {
       clearTimeout(timer);
-      if (reading.current === controller) reading.current = null;
+      if (reading.current === controller) {
+        reading.current = null;
+        if (missed.current) void refresh();
+      }
     }
   }, [path, projector]);
   function cancel() {
@@ -169,7 +183,19 @@ function Venue({
       check();
     }
     check();
-    const timer = setInterval(check, 1500);
+    // A change is heard at once. Asking continues slowly in case one is lost,
+    // and quickly while the connection for live changes is down.
+    const link = watchRoom(id, () => {
+      // Our own action reads the room when it ends. News that arrives during
+      // that read asks for one more.
+      if (writing.current) missed.current = true;
+      else void refresh();
+    });
+    const timer = setInterval(() => {
+      // A slow answer is not hurried by asking again.
+      if (reading.current) return;
+      if (!link.live() || Date.now() - checked.current >= 10_000) check();
+    }, 1500);
     window.addEventListener("offline", offline);
     window.addEventListener("online", resume);
     window.addEventListener("pageshow", resume);
@@ -178,12 +204,13 @@ function Venue({
       mounted.current = false;
       cancel();
       clearInterval(timer);
+      link.stop();
       window.removeEventListener("offline", offline);
       window.removeEventListener("online", resume);
       window.removeEventListener("pageshow", resume);
       document.removeEventListener("visibilitychange", resume);
     };
-  }, [refresh]);
+  }, [refresh, id]);
   async function send(
     cmd: AuctionCommand,
     key = crypto.randomUUID() as string,

@@ -106,6 +106,9 @@ test("auction invitation, two owners, lost reply, one sale and revoked offline a
     await expect(
       second.getByText("Room changed. Check the latest bid."),
     ).toBeVisible();
+    // The price changes at once now. Another tap at the same spot within half a
+    // second counts as a repeat and is ignored, so wait as a person would.
+    await second.waitForTimeout(600);
     await button(second, "Bid 600 pts").click();
     // A second tap must not reach whatever the closing dialog uncovers.
     await button(second, "Confirm bid").dblclick();
@@ -611,6 +614,8 @@ test("projector animates a bid only once and revalidates consent after interrupt
       body: '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><circle cx="40" cy="40" r="30"/></svg>',
     }),
   );
+  // Without live changes the page asks by itself, which this case counts.
+  await page.routeWebSocket(/\/live$/, (socket) => socket.close());
   let polls = 0;
   await page.route("**/v1/auctions/*", (route) => {
     polls++;
@@ -693,6 +698,8 @@ test("a rival bid never rewrites a custom amount during typing", async ({
   await page.route("**/v1/auctions/*", (route) =>
     route.fulfill({ json: room }),
   );
+  // This room is imitated, so no socket reports its changes.
+  await page.routeWebSocket(/\/live$/, (socket) => socket.close());
   await page.goto("/auction/" + room.id);
   await button(page, "Custom bid").click();
   const field = page.getByLabel("Bid amount");
@@ -729,4 +736,166 @@ test("a rival bid never rewrites a custom amount during typing", async ({
   await field.blur();
   await expect(field).toHaveValue("1800");
   await expect(button(page, "Bid 1,800 pts")).toBeEnabled();
+});
+
+test("a bid appears at once through the socket, and by asking when there is none", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await page.goto("/");
+  const manage = await client(page, "other");
+  const { id } = await manage("/tournaments", {
+    name: "Socket " + randomUUID().slice(0, 6),
+    format: "league",
+    overs: 2,
+  });
+  const path = "/tournaments/" + id;
+  const ids: string[] = [];
+  for (const [name, kind] of [
+    ["Sky", "team"],
+    ["Hill", "team"],
+    ["Asha", "player"],
+  ]) {
+    const entry = await manage(path + "/entries", {
+      name,
+      kind,
+      email: randomUUID() + "@example.invalid",
+      players: kind === "team" ? ["One", "Two"] : [],
+    });
+    ids.push(entry.id);
+    await manage(path + "/entries/" + entry.id + "/review", {
+      status: "approved",
+    });
+  }
+  let version = 0;
+  const act = async (data: object) =>
+    ({ version } = await manage("/auctions/" + id, {
+      ...(version ? { version } : {}),
+      ...data,
+    }));
+  await act({
+    action: "setup",
+    mode: "physical",
+    budget: 10000,
+    base: 500,
+    bands: [{ from: 0, step: 100 }],
+    categories: [],
+    retention: false,
+  });
+  const invited = await manage("/auctions/" + id, {
+    action: "invite",
+    teamId: null,
+    expectedVersion: version,
+  });
+  ({ version } = await manage("/auctions/" + id, {
+    action: "claim",
+    code: invited.code,
+  }));
+  await act({ action: "present", playerId: ids[2] });
+
+  const bid = (teamId: string, amount: number) =>
+    act({ action: "bid", playerId: ids[2], teamId, amount, floor: true });
+
+  // One viewer has a socket. The other is on a network that blocks them.
+  const watch = async (blocked: boolean) => {
+    const context = await browser.newContext({ baseURL });
+    const viewer = await context.newPage();
+    const reads: number[] = [];
+    let ready = false;
+    viewer.on("request", (r) => {
+      if (r.method() === "GET" && r.url().endsWith("/v1/auctions/" + id))
+        reads.push(Date.now());
+    });
+    viewer.on("websocket", (socket) =>
+      socket.on("framereceived", ({ payload }) => {
+        if (payload === "ready") ready = true;
+      }),
+    );
+    if (blocked)
+      await viewer.routeWebSocket(/\/live$/, (socket) => socket.close());
+    await viewer.goto("/projector/" + id);
+    await expect(viewer.locator(".lotVenue")).toBeVisible();
+    return { context, viewer, reads, ready: () => ready };
+  };
+  const live = await watch(false),
+    asking = await watch(true);
+  await expect.poll(live.ready).toBe(true);
+  // Let the first answers settle, then count what a quiet room costs.
+  await page.waitForTimeout(1000);
+  const quiet = [live.reads.length, asking.reads.length];
+  await page.waitForTimeout(6000);
+  expect(live.reads.length - quiet[0]).toBeLessThanOrEqual(1);
+  expect(asking.reads.length - quiet[1]).toBeGreaterThanOrEqual(3);
+
+  const before = live.reads.length;
+  await bid(ids[0], 500);
+  const saved = Date.now();
+  await expect.poll(() => live.reads.length).toBeGreaterThan(before);
+  expect(live.reads[before] - saved).toBeLessThan(500);
+  for (const { viewer } of [live, asking])
+    await expect(viewer.locator(".lotValue")).toContainText("500");
+
+  // Coming back from offline reconnects and catches up.
+  await live.context.setOffline(true);
+  await expect(live.viewer.locator(".lotVenue")).toHaveAttribute(
+    "data-stale",
+    "true",
+  );
+  await bid(ids[1], 600);
+  await live.context.setOffline(false);
+  await expect(live.viewer.locator(".lotValue")).toContainText("600");
+  await live.context.close();
+  await asking.context.close();
+});
+
+test("a rival bid announced while my own bid is being confirmed is not missed", async ({
+  page,
+}) => {
+  const room = broadcast(4, 0),
+    [, mine, rival] = room.teams,
+    playerId = room.players[0].id;
+  room.ownerTeamId = mine.id;
+  for (const team of room.teams) team.remaining = 10000000;
+  const lead = (teamId: string, amount: number) => {
+    room.live = { playerId, teamId, amount, next: amount + 100 };
+    room.history.unshift({
+      action: "bid",
+      version: ++room.version,
+      playerId,
+      teamId,
+      amount,
+    });
+  };
+  let tell = () => {};
+  await page.routeWebSocket(/\/live$/, (socket) => {
+    tell = () => socket.send("changed");
+    socket.send("ready");
+  });
+  let mode = "";
+  await page.route("**/v1/auctions/*", async (route) => {
+    if (route.request().method() === "POST") {
+      lead(mine.id, 500);
+      mode = "confirming";
+      return route.fulfill({ json: { version: room.version } });
+    }
+    const answer = JSON.stringify(room);
+    if (mode === "confirming") {
+      // The answer was prepared just before the rival's bid was saved.
+      mode = "";
+      lead(rival.id, 600);
+      tell();
+      await new Promise((done) => setTimeout(done, 300));
+    }
+    await route.fulfill({ contentType: "application/json", body: answer });
+  });
+  await page.goto("/auction/" + room.id);
+  await button(page, "Bid 500 pts").click();
+  await page.waitForTimeout(600);
+  await button(page, "Confirm bid").click();
+  // Well before the ten-second check that would also have found it.
+  await expect(page.locator(".lotValue")).toContainText("600", {
+    timeout: 4000,
+  });
+  await expect(button(page, "Bid 700 pts")).toBeEnabled();
 });
