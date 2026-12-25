@@ -218,7 +218,7 @@ html {
   z-index: 1;
 }
 .cup-hero h1 {
-  font-size: clamp(1.75rem, 3.9vw, 3rem);
+  font-size: clamp(1.65rem, 2.8vw, 2.3rem);
 }
 .cup-hero .kicker {
   color: #8fe0ff;

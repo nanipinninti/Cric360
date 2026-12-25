@@ -50,25 +50,39 @@ main[data-home] + .siteFoot {
   --sun: 0;
   --hero-ink: #fff;
 }
-.hm-scene {
+/* The ground fills the first screen and runs on behind the scoring panel. */
+.hm-hero {
   position: relative;
-  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100svh;
+  padding-bottom: 28px;
+  overflow: clip;
+}
+.hm-scene {
+  /* The field above the scene edge. It grows with tall and very wide screens. */
+  --field: max(580px, 18vw, 80vh);
+  position: relative;
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  min-height: calc(580px + var(--bar-h));
-  padding: calc(var(--bar-h) + clamp(28px, 4.4vw, 60px)) 0 218px;
+  min-height: calc(400px + var(--bar-h));
+  padding: calc(var(--bar-h) + clamp(28px, 4.4vw, 60px)) 0
+    calc(var(--field) * 0.466 - 51px);
   background: linear-gradient(
     var(--sky1),
-    var(--sky2) calc(100% - 330px),
-    var(--sky3) calc(100% - 234px)
+    var(--sky2) calc(100% - var(--field) * 0.57),
+    var(--sky3) calc(100% - var(--field) * 0.403)
   );
 }
-.ground {
+.hm-scene .ground {
   position: absolute;
-  inset: auto 0 0;
+  /* The rest of the drawing is grass below the scene edge. */
+  inset: auto 0 calc(var(--field) * -1.25);
   width: 100%;
-  height: 580px;
+  height: calc(var(--field) * 2.25);
   overflow: visible;
 }
 .gr-grass1 {
@@ -236,16 +250,16 @@ main[data-home] + .siteFoot {
 .hm-copy h1 {
   max-width: 10.5em;
   margin: 0;
-  font: 700 clamp(3.1rem, 7.2vw, 6rem) / 0.9 var(--fig);
+  font: 700 clamp(2.6rem, 4.4vw, 4.25rem) / 0.98 var(--fig);
   letter-spacing: -0.022em;
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
 .hm-copy p {
   max-width: 30em;
-  margin: 18px 0 24px;
+  margin: 14px 0 22px;
   color: inherit;
-  font-size: clamp(1.02rem, 1.4vw, 1.2rem);
+  font-size: clamp(1rem, 1.2vw, 1.1rem);
   font-weight: 520;
   line-height: 1.45;
 }
@@ -329,12 +343,12 @@ main[data-home] + .siteFoot {
 .hm-total strong {
   display: inline-block;
   color: #fff;
-  font: 700 clamp(4rem, 6.4vw, 5.2rem) / 0.95 var(--fig);
+  font: 700 clamp(3.2rem, 4.3vw, 4rem) / 0.95 var(--fig);
   letter-spacing: -0.02em;
 }
 .hm-chase .hm-need {
   min-height: 2.5em;
-  font: 640 1.15rem/1.25 var(--sans);
+  font: 640 1.06rem/1.25 var(--sans);
   color: #ffce59;
 }
 .hm-over {
@@ -419,7 +433,7 @@ main[data-home] + .siteFoot {
   border-radius: 10px;
   background: #1b3967;
   color: #fff;
-  font: 700 1.75rem/1 var(--fig);
+  font: 700 1.5rem/1 var(--fig);
   touch-action: manipulation;
   cursor: pointer;
 }
@@ -489,7 +503,7 @@ main[data-home] + .siteFoot {
 .hm-open h2,
 .hm-auction h2 {
   margin: 0;
-  font: 700 clamp(2.1rem, 3.8vw, 3.3rem) / 0.96 var(--fig);
+  font: 700 clamp(1.75rem, 2.5vw, 2.25rem) / 0.96 var(--fig);
   letter-spacing: -0.015em;
   text-wrap: balance;
 }
@@ -545,7 +559,7 @@ main[data-home] + .siteFoot {
   padding-top: 0;
 }
 .hm-open li strong {
-  font: 700 clamp(1.5rem, 2.3vw, 2rem) / 1.05 var(--fig);
+  font: 700 clamp(1.3rem, 1.7vw, 1.6rem) / 1.05 var(--fig);
   overflow-wrap: anywhere;
 }
 .hm-open li span {
@@ -590,7 +604,7 @@ main[data-home] + .siteFoot {
   min-height: 400px;
 }
 .hm-auction h2 {
-  font-size: clamp(2.5rem, 5vw, 4.4rem);
+  font-size: clamp(2.1rem, 3.5vw, 3.1rem);
 }
 .hm-auction p {
   max-width: 30em;
@@ -618,16 +632,10 @@ main[data-home] + .siteFoot {
 @media (max-width: 960px) {
   /* The words get clear sky, with the ground below them. */
   .hm-scene {
+    --field: max(400px, 50vh);
     min-height: 0;
-    padding-bottom: 330px;
-    background: linear-gradient(
-      var(--sky1),
-      var(--sky2) calc(100% - 280px),
-      var(--sky3) calc(100% - 161px)
-    );
-  }
-  .ground {
-    height: 400px;
+    /* Keeps the introduction above the buildings. */
+    padding-bottom: calc(var(--field) * 0.82);
   }
   .hm-day .cr-cups .cr-tournament {
     min-height: 0;
@@ -656,15 +664,13 @@ main[data-home] + .siteFoot {
 }
 @media (max-width: 640px) {
   .hm-scene {
+    --field: 288px;
     padding: calc(var(--bar-h) + 24px) 0 260px;
     background: linear-gradient(
       var(--sky1),
       var(--sky2) calc(100% - 210px),
       var(--sky3) calc(100% - 116px)
     );
-  }
-  .ground {
-    height: 288px;
   }
   .hm-bats {
     display: grid;
@@ -675,7 +681,7 @@ main[data-home] + .siteFoot {
     margin: 10px 0 8px;
   }
   .hm-copy h1 {
-    font-size: clamp(2.9rem, 14.5vw, 4rem);
+    font-size: clamp(2.4rem, 11.4vw, 3.2rem);
   }
   .hm-copy p {
     margin: 12px 0 18px;
@@ -712,7 +718,7 @@ main[data-home] + .siteFoot {
     margin: 0;
   }
   .hm-total strong {
-    font-size: 3.4rem;
+    font-size: 3rem;
   }
   .hm-chase > * {
     padding-block: 12px;
@@ -778,7 +784,7 @@ main[data-home] + .siteFoot {
 }
 .hm-start.hm-start h2 {
   margin: 0;
-  font: 700 clamp(2.1rem, 3.8vw, 3.3rem) / 0.96 var(--fig);
+  font: 700 clamp(1.75rem, 2.5vw, 2.25rem) / 0.96 var(--fig);
 }
 .hm-start .cr-empty p {
   margin: 12px 0;
