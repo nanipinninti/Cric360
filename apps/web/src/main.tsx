@@ -25,6 +25,7 @@ import "./motion.css";
 import { usePageMotion } from "./motion";
 import { Skeleton } from "./ui";
 const Showroom = lazy(() => import("./Showroom"));
+const Auctions = lazy(() => import("./Auctions"));
 function App() {
   const [route, navigate] = useState(currentRoute);
   const [session, setSession] = useState<Session>();
@@ -48,6 +49,9 @@ function App() {
   const [shellUnavailable, shellError] = useState(false);
   const user = session?.user;
   const matchRoute = /^(quick|card)\/([a-f0-9-]{36})$/.exec(route);
+  const auctionRoute = /^(auction|projector)\/([a-f0-9-]{36})(\/join)?$/.exec(
+    route,
+  );
   const quickRoute = !!matchRoute || route === "quick";
   useEffect(() => {
     if (!quickRoute || offline) return;
@@ -234,7 +238,9 @@ function App() {
         } catch {
           /* Session refresh still runs on tab focus. */
         }
-        if (path === "/logout" || !quickRoute) goTo("home");
+        if (path !== "/logout" && auctionRoute)
+          goTo("auction/" + auctionRoute[2]);
+        else if (path === "/logout" || !quickRoute) goTo("home");
       }
       notify(success);
       bump((v) => v + 1);
@@ -297,16 +303,18 @@ function App() {
       );
     if (["home", "matches", "teams", "search"].includes(route))
       return <Home session={session} me={me} route={route} />;
-    if (route === "auction")
+    if (auctionRoute?.[3] && !user)
+      return <Login session={session} save={save} />;
+    if (route === "auction" || auctionRoute)
       return (
-        <section className="narrow">
-          <Title
-            label="Auction"
-            title="No auctions scheduled"
-            detail="Auction rooms will appear here when available."
+        <Suspense fallback={<Skeleton label="Opening auction…" />}>
+          <Auctions
+            key={route + actor}
+            session={session}
+            id={auctionRoute?.[2]}
+            projector={auctionRoute?.[1] === "projector"}
           />
-          <Action to="home">Back to matchday</Action>
-        </section>
+        </Suspense>
       );
     if (route.startsWith("player/"))
       return <PublicPlayer key={route} id={route.slice(7)} />;
@@ -407,17 +415,19 @@ function App() {
             </Actions>
           </Dialog>
         )}
-        <Navigation
-          offlineDraft={offline && matchRoute?.[1] === "quick"}
-          {...{ session, me, route, save, busy, appearance }}
-        />
+        {auctionRoute?.[1] !== "projector" && (
+          <Navigation
+            offlineDraft={offline && matchRoute?.[1] === "quick"}
+            {...{ session, me, route, save, busy, appearance }}
+          />
+        )}
         <main id="content" ref={main} tabIndex={-1}>
           {quickRoute && shellUnavailable && (
             <Notice tone="error">
               Offline restart unavailable. Keep this tab open.
             </Notice>
           )}
-          {offline && !matchRoute && (
+          {offline && !matchRoute && !auctionRoute && (
             <Notice tone="error">Offline · Reconnect to save changes.</Notice>
           )}
           {sessionError && !(offline && matchRoute) && (

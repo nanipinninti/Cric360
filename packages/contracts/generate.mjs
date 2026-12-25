@@ -159,6 +159,7 @@ function route(method, path, result = obj({ ok: bool }), body) {
   if (
     method === "post" &&
     [
+      "/auctions/{id}",
       "/quick",
       "/tournaments",
       "/tournaments/{id}/entries",
@@ -260,7 +261,7 @@ const settings = {
   format: choice("league", "round-robin", "groups", "knockout", "custom"),
   overs: bounded(1, 50),
 };
-const summary = { id, ...settings, open: bool, manager: bool };
+const summary = { id, ...settings, open: bool, manager: bool, auction: bool };
 const decision = choice("approved", "rejected");
 const submission = {
   kind: choice("player", "team"),
@@ -317,6 +318,90 @@ route(
 );
 route("post", cup + "/open", obj({ id }), exact({ open: bool }));
 route("post", cup + "/fixtures", obj({ id }), exact(schedule));
+const auctionPath = "/auctions/{id}";
+const points = bounded(1, 100000000);
+const auctionSettings = {
+  mode: choice("physical", "online", "hybrid"),
+  budget: points,
+  base: points,
+  bands: {
+    ...list(exact({ from: bounded(0, 100000000), step: points })),
+    minItems: 1,
+    maxItems: 20,
+  },
+  retention: bool,
+};
+const versioned = { version: nonnegative };
+const lot = { ...versioned, playerId: id };
+const assignment = { ...lot, teamId: id, amount: points };
+schemas.AuctionRoom = obj({
+  id,
+  name: str,
+  ...versioned,
+  settings: nullable(obj(auctionSettings)),
+  finished: bool,
+  manager: bool,
+  conductor: bool,
+  ownerTeamId: nullable(id),
+  teams: list(obj({ id, name: str, remaining: nonnegative })),
+  players: list(
+    obj({
+      id,
+      name: str,
+      photoUrl: nullable(str),
+      category: str,
+      status: choice("available", "live", "sold", "unsold", "retained"),
+      teamId: nullable(id),
+      price: nullable(nonnegative),
+    }),
+  ),
+  live: nullable(
+    obj({
+      playerId: id,
+      teamId: nullable(id),
+      amount: nonnegative,
+      next: nonnegative,
+    }),
+  ),
+  history: list(
+    obj({
+      ...versioned,
+      action: choice("present", "bid", "sold", "unsold", "retain", "finish"),
+      playerId: nullable(id),
+      teamId: nullable(id),
+      amount: nullable(nonnegative),
+    }),
+  ),
+  access: list(
+    obj({
+      teamId: nullable(id),
+      name: nullable(str),
+      expiresAt: nullable(str),
+    }),
+  ),
+});
+schemas.AuctionCommand = {
+  oneOf: [
+    exact({
+      action: choice("setup"),
+      ...auctionSettings,
+      categories: list(exact({ playerId: id, category: displayName })),
+    }),
+    exact({
+      action: choice("invite", "revoke"),
+      expectedVersion: nonnegative,
+      teamId: nullable(id),
+    }),
+    exact({ action: choice("claim"), code: str }),
+    exact({ action: choice("present", "close"), ...lot }),
+    exact({ action: choice("bid"), ...assignment, floor: bool }),
+    exact({ action: choice("retain"), ...assignment }),
+    exact({ action: choice("finish"), ...versioned }),
+  ],
+};
+schemas.AuctionReceipt = exact(versioned, { code: str });
+route("get", auctionPath, ref("AuctionRoom"));
+route("post", auctionPath, ref("AuctionReceipt"), ref("AuctionCommand"));
 const spec = {
   openapi: "3.1.0",
   info: { title: "Cric360 local API", version: "1.0.0" },

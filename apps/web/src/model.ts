@@ -31,11 +31,13 @@ export async function api<T>(
   csrf = "",
   key?: string,
   signal?: AbortSignal,
+  credentials: RequestCredentials = "same-origin",
 ): Promise<T> {
   const response = await fetch("/v1" + path, {
     method,
     cache: "no-store",
     signal,
+    credentials,
     headers: {
       ...(key ? { "Idempotency-Key": key } : {}),
       ...(csrf ? { "X-CSRF-Token": csrf } : {}),

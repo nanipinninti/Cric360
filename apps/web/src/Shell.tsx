@@ -57,11 +57,20 @@ export function Navigation({
 }) {
   const section = /^(tournaments|register)\//.test(route)
     ? "tournaments"
-    : route;
+    : route.startsWith("auction/")
+      ? "auction"
+      : route;
   const user = session?.user;
   const [menu, open] = useState("");
   const guests = user?.admin || me?.roles.some((r) => r.role === "organizer");
   const name = me?.profile?.name || user?.name || "Account";
+  const initials = name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((n) => n[0])
+    .join("")
+    .toUpperCase();
   useEffect(() => open(""), [route, user?.id]);
   const signout = (
     <button
@@ -114,15 +123,9 @@ export function Navigation({
                 <button
                   className="initials"
                   onClick={() => open("menu")}
-                  aria-label={"Open account for " + name}
+                  aria-label={"Open account for " + name + " · " + initials}
                 >
-                  {name
-                    .trim()
-                    .split(/\s+/)
-                    .slice(0, 2)
-                    .map((n) => n[0])
-                    .join("")
-                    .toUpperCase()}
+                  {initials}
                 </button>
                 <div className="logout">{route !== "account" && signout}</div>
               </>

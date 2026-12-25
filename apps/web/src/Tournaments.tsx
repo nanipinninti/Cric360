@@ -775,6 +775,11 @@ function EventView(props: DeskProps) {
           <Status tone={t.open ? "positive" : "normal"}>
             {t.open ? "Registration open" : "Registration closed"}
           </Status>
+          {(t.auction || t.manager) && (
+            <Action to={"auction/" + t.id}>
+              {t.auction ? "Auction room" : "Set up auction"}
+            </Action>
+          )}
           {t.open && (
             <Action to={"register/" + t.id} primary>
               Register

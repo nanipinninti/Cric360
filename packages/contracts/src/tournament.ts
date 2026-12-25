@@ -13,6 +13,7 @@ export type Summary = {
   overs: number;
   open: boolean;
   manager: boolean;
+  auction: boolean;
 };
 export type Entry = {
   id: string;

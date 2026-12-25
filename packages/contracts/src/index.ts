@@ -1786,6 +1786,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auctions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AuctionRoom"];
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": string;
+                    "Idempotency-Key": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AuctionCommand"];
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AuctionReceipt"];
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1943,6 +2030,7 @@ export interface components {
             overs: number;
             open: boolean;
             manager: boolean;
+            auction: boolean;
         };
         TournamentEntry: {
             /** @enum {string} */
@@ -1990,6 +2078,7 @@ export interface components {
             overs: number;
             open: boolean;
             manager: boolean;
+            auction: boolean;
             entries: components["schemas"]["TournamentEntry"][];
             teams: {
                 /** Format: uuid */
@@ -2002,6 +2091,124 @@ export interface components {
             }[];
             fixtures: components["schemas"]["Fixture"][];
             standings: components["schemas"]["Standing"][];
+        };
+        AuctionRoom: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            version: number;
+            settings: {
+                /** @enum {string} */
+                mode: "physical" | "online" | "hybrid";
+                budget: number;
+                base: number;
+                bands: {
+                    from: number;
+                    step: number;
+                }[];
+                retention: boolean;
+            } | null;
+            finished: boolean;
+            manager: boolean;
+            conductor: boolean;
+            ownerTeamId: string | null;
+            teams: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                remaining: number;
+            }[];
+            players: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                photoUrl: string | null;
+                category: string;
+                /** @enum {string} */
+                status: "available" | "live" | "sold" | "unsold" | "retained";
+                teamId: string | null;
+                price: number | null;
+            }[];
+            live: {
+                /** Format: uuid */
+                playerId: string;
+                teamId: string | null;
+                amount: number;
+                next: number;
+            } | null;
+            history: {
+                version: number;
+                /** @enum {string} */
+                action: "present" | "bid" | "sold" | "unsold" | "retain" | "finish";
+                playerId: string | null;
+                teamId: string | null;
+                amount: number | null;
+            }[];
+            access: {
+                teamId: string | null;
+                name: string | null;
+                expiresAt: string | null;
+            }[];
+        };
+        AuctionCommand: {
+            /** @enum {string} */
+            action: "setup";
+            /** @enum {string} */
+            mode: "physical" | "online" | "hybrid";
+            budget: number;
+            base: number;
+            bands: {
+                from: number;
+                step: number;
+            }[];
+            retention: boolean;
+            categories: {
+                /** Format: uuid */
+                playerId: string;
+                category: string;
+            }[];
+        } | {
+            /** @enum {string} */
+            action: "invite" | "revoke";
+            expectedVersion: number;
+            teamId: string | null;
+        } | {
+            /** @enum {string} */
+            action: "claim";
+            code: string;
+        } | {
+            /** @enum {string} */
+            action: "present" | "close";
+            version: number;
+            /** Format: uuid */
+            playerId: string;
+        } | {
+            /** @enum {string} */
+            action: "bid";
+            version: number;
+            /** Format: uuid */
+            playerId: string;
+            /** Format: uuid */
+            teamId: string;
+            amount: number;
+            floor: boolean;
+        } | {
+            /** @enum {string} */
+            action: "retain";
+            version: number;
+            /** Format: uuid */
+            playerId: string;
+            /** Format: uuid */
+            teamId: string;
+            amount: number;
+        } | {
+            /** @enum {string} */
+            action: "finish";
+            version: number;
+        };
+        AuctionReceipt: {
+            version: number;
+            code?: string;
         };
     };
     responses: never;

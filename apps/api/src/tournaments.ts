@@ -51,6 +51,7 @@ const fixture = z.strictObject({
 })
 const summary = `
   SELECT t.event_id AS id,e.name,t.format,t.overs,t.open,
+    EXISTS(SELECT 1 FROM auctions a WHERE a.event_id=t.event_id) AS auction,
     ($2::boolean OR EXISTS(SELECT 1 FROM roles WHERE user_id=$1 AND event_id=t.event_id AND role='organizer')) AS manager
   FROM tournaments t JOIN events e ON t.event_id=e.id`
 
