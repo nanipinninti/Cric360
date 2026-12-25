@@ -1,3 +1,11 @@
+# Hosting • Merges reach the live site again
+
+CRIC-60 • Candidate d2ce5d8 on main after CRIC-59. Vercel skipped the builds of CRIC-58 and CRIC-59, so the live site still ran CRIC-57. The skip rule read VERCEL_ENV. The likely reason is that the project does not expose that variable, which only the founder can confirm in the project settings. The rule now names the main branch and reads no variable.
+
+Checks • The live page, its files and the commit statuses confirmed the skipped builds. The branch patterns were tried with a local copy of the matching library. No application code changed, so its tests were not repeated.
+
+Next • After the merge, check that Vercel builds main, that the auction socket answers and that a bid shows on two devices.
+
 # Auction room • Live updates over WebSocket
 
 CRIC-59 • Candidate 05d4a0f on main after CRIC-58. An open auction room hears about a saved change at once and then reads the room through the normal request. Redis carries the news between servers. Without a connection the room asks every 1.5 seconds, as before. Scores, matches and alerts keep their set intervals.
