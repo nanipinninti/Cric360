@@ -13,6 +13,7 @@ import {
 import "./player-interactions.css";
 import { useLayoutEffect, useEffect, useState, useRef, useId } from "react";
 import {
+  ArrowLeft,
   Camera,
   Trash2,
   Minus,
@@ -693,6 +694,11 @@ export function Guests({
     );
   return (
     <>
+      <div className="cup-bar">
+        <a href={"/tournaments/" + event}>
+          <ArrowLeft size={16} /> Back to tournament
+        </a>
+      </div>
       <Title
         label="Event roster"
         title="Guest participants"
@@ -836,8 +842,8 @@ export function Guests({
             <Button tone="primary">Add guest</Button>
           </form>
           <Notice title="Optional photo">
-            Select a player to add a photo. Photos start private and need
-            permission before sharing.
+            {!open && "Select a player to add a photo. "}Photos start private
+            and need permission before sharing.
           </Notice>
         </aside>
       </div>

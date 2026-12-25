@@ -60,13 +60,6 @@
 .quickRecent {
   padding-block: 4px;
 }
-@media (hover: hover) {
-  .quickBar a:hover,
-  .quickBar button:hover {
-    text-decoration: underline;
-    text-underline-offset: 4px;
-  }
-}
 @media (max-width: 600px) {
   .quickBar {
     margin-block: -14px 8px;
@@ -93,7 +86,7 @@
   .quickCopy {
     min-width: 44px;
   }
-  .quickCopy span {
+  .quickLinks:has(> :nth-child(3)) .quickCopy span {
     display: none;
   }
   .quickLinks {
@@ -101,14 +94,14 @@
   }
 }
 .quickRecent {
-  max-width: 790px;
+  max-width: 960px;
   margin: 20px auto;
 }
 .quickBar .quickCopy {
   border-radius: 12px;
   transition:
-    background-color 130ms,
-    transform 100ms;
+    background-color var(--motion-fast) var(--ease-out),
+    box-shadow var(--motion-fast) var(--ease-out);
 }
 @media (hover: hover) {
   .quickBar .quickCopy:hover {
@@ -118,16 +111,11 @@
 }
 .quickBar .quickCopy:is(:active, [data-pressed="true"]) {
   background: var(--soft);
-  transform: scale(0.94);
+  box-shadow: inset 0 0 0 1px var(--interaction-edge);
 }
 .quickBar .quickCopy[data-copied="true"] {
   color: var(--success);
   background: var(--soft);
-}
-@media (prefers-reduced-motion: reduce) {
-  .quickBar .quickCopy:is(:active, [data-pressed="true"]) {
-    transform: none;
-  }
 }
 @media (max-width: 380px) {
   .quickBack {
@@ -139,5 +127,22 @@
     width: 1px;
     height: 1px;
     overflow: hidden;
+  }
+}
+.quickRecent summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  list-style: none;
+}
+.quickRecent summary::-webkit-details-marker {
+  display: none;
+}
+.quickRecent[open] summary svg {
+  transform: rotate(180deg);
+}
+@media (max-width: 380px) {
+  .quickLinks:has(> :nth-child(3)) .quickKey {
+    display: none;
   }
 }

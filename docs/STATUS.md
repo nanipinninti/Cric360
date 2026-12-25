@@ -1,8 +1,40 @@
+# M3 pull request requested • M4 authorized
+
+CRIC-31 • PR #10 merged at a405e47. Recovered the interrupted CRIC-30 hover changes and verified lint, contracts, type checks, 38 integration cases and 41 Chrome journeys including the pointer regression. Final independent hover review remains unconfirmed. Tournament policy choices, short-screen zoom, physical devices, assistive technology and live Google verification remain open. Founder controls the M3 merge.
+
+CRIC-32 • Begin local auction work on a separate branch from the M3 candidate. Verify owner authorization, simultaneous bids, budget limits, duplicate requests, sale finalization and reconnects.
+
+# M3 • Tournament team options
+
+CRIC-29 • Team registration uses a centered three-dot player button with an accessible name. Quick Match keeps Actions. Lint, build and seven targeted Chrome journeys passed. Verify the visual change in Team entry. Physical touch and screen readers remain unverified.
+
+# M2 and M3 • Roster presentation review
+
+CRIC-28 • Local candidate 19f3b7f from 79b22ea. Both entry flows group players with separators, expose labelled Actions controls, move role labels below names where needed and separate the count, Add player, Save squad and primary submission. The saved squad picker appears in the team heading only when squads exist. APIs, database and scoring rules are unchanged.
+
+Verification • Lint, 38 integration cases and 40 Chrome journeys passed. Testing added keyboard, touch, target size and delayed response regressions. Design compared both flows in both themes at 320, 360, 390, 768, 1280 and 1440px and checked enlarged text and short viewports. QA reproduced hidden rows in 6 of 22 fresh sign-ins on 1deb5fd and 0 of 22 on 19f3b7f after removing inline size containment. The delayed picker no longer shifted the active field. All 16 mobile journeys passed. Four focused axe scans reported no tagged violations. Fourteen Enter presses took 15–39 ms to the second animation callback on local Chrome. Timing is a sample only.
+
+Handoff • Private comparisons cover 60 captures and eight clips. Physical devices, native keyboards, screen readers and other browser engines remain unverified. Next action is local visual review. M3 acceptance is pending and M4 has not started.
+
+# M2 and M3 • Individual player entry
+
+CRIC-27 • Local candidate 9c12411 on 75e95cf. Quick setup, saved squads and tournament team registration use numbered player controls. Keep punctuation within names, retain captain and bench choices during edits and present the submitted order to the organizer. Confirm before replacing edited squads. A closed event keeps an in-page registration draft for reopening. The original API and schema remain unchanged.
+
+Checks • Lint, 38 integration cases and 38 Chrome journeys passed. Testing independently exercised 19 M2 and M3 journeys on acc90ef, repeated four squad journeys on 2d9b1ea and verified composition on 9c12411. QA verified registration recovery, historical lineups and photo permission changes on acc90ef, then confirmed replacement and cancellation on 2d9b1ea. Design reviewed both themes across six widths, retested replacement and verified final compact toolbar and guest copy fixes on 464a75d. Chrome played eight private comparison recordings. Four targeted axe scans of open player actions in both themes found no tagged violations. Fourteen local Enter key events took 10–43 ms to the second animation callback at 390px. This sample does not establish hardware performance.
+
+Limits • Undo covers the last removal while capacity remains. Unsubmitted registration data survives an in-page refresh only while the form stays mounted. Bench selection belongs to the current match. Physical devices, native input methods, screen readers, other browser engines and real Google login remain unverified. Competition rules below remain proposals. Next action is founder review of these local changes. M3 remains pending. No publication or M4.
+
+# M3 • Local tournament review pending
+
+CRIC-26 • Candidate e557478 on the founder-authorized M2 stack. An organizer or admin can publish an event to the local directory, share an account-free registration link, review individual and team entries, and manage an approved guest’s private photo. An approved team enters the fixture picker. Manual fixtures feed Quick Cricket scoring, public scorecards and stage standings. Current organizer authority controls fixture management. Revoking that role removes creator access. The local migration is additive. M3 rollback and reapplication were exercised on a disposable database.
+
+Evidence • Contract generation, type checking, 38 integration cases including six M3 API and two standings cases, and 35 Chrome journeys including four M3 and twelve Quick Cricket journeys passed. A separate disposable API exercise scheduled seven fixtures across all five formats. Testing exercised the signed-out submission, permission, guest photo and scoring journeys. QA verified reconnect after closure and a single persisted entry on e557478. Design inspected 36 light and dark views across six widths on 979ccbc and retested validation, mobile feedback and navigation on 64cd23a. QA measured 44px recovery actions with a 12px gap on the final candidate. Two targeted mobile Chrome axe scans found no tagged violations. Single local samples from navigation to title were 403ms for the tournament and 268ms for registration.
+
+Outstanding decisions • Confirm one email per kind per event, rejection and re-entry policy, the proposed two/one/zero points, NRR and wins ordering, no-result handling and qualification. Custom competitions currently combine manually labeled stages and knockout fixtures. There is no automatic advancement or independent points editor. Unconfirmed submission recovery lasts only for the open page. The shared shell overflowed with CSS zoom doubled inside a 320px viewport. Physical devices, screen readers, additional browser engines and live Google verification remain open. Founder acceptance and the M2 merge are pending. No M4 work.
+
 # M2 accepted with follow-ups • M3 authorized
 
 CRIC-25 • Founder accepted the reviewed Quick Cricket candidate and authorized the M2 pull request and M3 start. The CRIC-24 results below cover the implementation. Local attribution, private-path, secret and whitespace checks passed. Founder merge pending. Track configurable retirement return, Super Over lineup selection and repeat tie-breaks separately. Powerplays remain visual markers. Carry forward physical device, assistive technology, cross-browser and live Google verification.
-
-CRIC-26 • CTO to start local tournament creation and registration on a separate branch. Verify role limits, account-free entries, duplicate handling and event isolation before connecting fixtures and standings.
 
 # M2 • Local rules and squad review pending
 

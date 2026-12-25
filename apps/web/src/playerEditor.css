@@ -1,0 +1,326 @@
+.pe {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s3);
+  padding-top: var(--s2);
+  font-variant-numeric: tabular-nums;
+}
+.pe-heading,
+.pe-undo,
+.pe-footer {
+  display: flex;
+  gap: 6px 10px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.pe-heading {
+  font: var(--type-card);
+  letter-spacing: -0.02em;
+}
+.pe-count {
+  font: var(--type-helper);
+  color: var(--dim);
+  background: var(--soft);
+  padding: 2px 10px;
+  border-radius: 99px;
+  letter-spacing: normal;
+  white-space: nowrap;
+}
+.pe-count strong {
+  color: var(--ink);
+  font-weight: 650;
+}
+.pe-detail,
+.pe-undo,
+.pe-error {
+  font: var(--type-helper);
+  color: var(--dim);
+}
+.pe-header .pe-detail {
+  margin-top: 3px;
+}
+.pe-list {
+  background: var(--control-fill);
+  box-shadow: inset 0 0 0 1px var(--line);
+  border-radius: 12px;
+  padding-inline: 10px;
+}
+.pe-row {
+  scroll-margin-block: 60px 84px;
+}
+.pe-row + .pe-row {
+  border-top: var(--rule);
+}
+.pe-control {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  min-height: 54px;
+  padding-block: 5px;
+  border-radius: 10px;
+  transition:
+    background-color var(--motion-fast),
+    box-shadow var(--motion-fast);
+}
+.pe-number {
+  min-width: 26px;
+  padding: 4px;
+  background: var(--soft);
+  color: var(--dim);
+  font: var(--type-caption);
+  text-align: center;
+  border-radius: 8px;
+}
+.pe-control input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  padding: 8px 10px;
+  min-height: 44px;
+  background: transparent;
+  color: var(--ink);
+  font: var(--type-body);
+  font-weight: 520;
+  scroll-margin-block: 64px 100px;
+}
+.pe-control input:not(:focus) {
+  text-overflow: ellipsis;
+}
+.pe-control input::placeholder {
+  color: var(--dim);
+  font-weight: 430;
+}
+.pe-control input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.pe-control:has(input:focus),
+.pe-control:has(input[aria-invalid="true"]) {
+  margin-inline: -10px;
+  padding-inline: 10px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.pe-control:has(input[aria-invalid="true"]) {
+  box-shadow: inset 0 0 0 2px var(--danger);
+}
+.pe-control:has(input[aria-invalid="true"]:focus) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.pe-error,
+.pe .pe-remove {
+  color: var(--danger);
+}
+.pe-row .pe-error {
+  padding-block: 6px 10px;
+}
+.pe-bench,
+.pe-captain {
+  justify-self: start;
+  color: var(--dim);
+  border-radius: 6px;
+  background: var(--soft);
+  padding: 3px 6px;
+  font: var(--type-caption);
+}
+.pe-captain {
+  background: var(--action-tint);
+  color: var(--accent);
+}
+.pe button:not(.btn) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: var(--radius);
+  font: var(--type-label);
+}
+.pe .pe-control button {
+  grid-column: 4;
+  gap: 3px;
+  padding-inline: 9px 4px;
+  color: var(--dim);
+  font: var(--type-helper);
+  font-weight: 560;
+}
+.pe .pe-control button.pe-more {
+  padding: 0;
+  /* A 34px highlight within the unchanged 44px hit area. */
+  border: 5px solid transparent;
+  background-clip: padding-box;
+  border-radius: 50%;
+}
+.pe-control button svg {
+  transition: transform var(--motion-base) var(--curve);
+}
+.pe .pe-control button[aria-expanded="true"] {
+  color: var(--accent);
+  background-color: var(--open-wash);
+  box-shadow: inset 0 0 0 1px var(--interaction-edge);
+}
+.pe-control button[aria-expanded="true"]:not(.pe-more) svg {
+  transform: rotate(180deg);
+}
+.pe button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.pe-options {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, max(46%, 6.6rem)), 1fr)
+  );
+  margin-bottom: 10px;
+  border-radius: 10px;
+  background: var(--soft);
+  padding: 4px;
+  gap: 3px;
+  animation: pe-reveal var(--motion-fast) var(--ease-out);
+}
+@keyframes pe-reveal {
+  from {
+    opacity: 0.75;
+  }
+}
+.pe .pe-options button {
+  justify-content: start;
+  text-align: start;
+  padding: 6px 8px;
+}
+.pe .pe-options .pe-remove {
+  grid-column: 1/-1;
+  justify-content: center;
+  border-top: var(--rule);
+  border-radius: 0 0 9px 9px;
+  --hover-wash: color-mix(in srgb, var(--danger) 6%, transparent);
+  --press-wash: color-mix(in srgb, var(--danger) 12%, transparent);
+  --interaction-edge: color-mix(in srgb, var(--danger) 34%, transparent);
+}
+.pe .pe-footer .pe-add,
+.pe-undo button {
+  color: var(--accent);
+  font: var(--type-button);
+}
+.pe .pe-footer .pe-add {
+  padding: 6px 9px;
+}
+.pe-add svg {
+  padding: 3px;
+  width: 24px;
+  height: 24px;
+  background: var(--action-tint);
+  border-radius: 50%;
+}
+.pe-footer .btn {
+  padding: 8px 12px;
+}
+.pe-undo {
+  padding: 4px 10px;
+  color: var(--ink);
+  background: var(--soft);
+  border-radius: var(--radius);
+}
+.pe-undo span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+/* The input and the trigger are neighbours. Highlight only the one in use. */
+.pe button:not(.btn) {
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out),
+    box-shadow var(--motion-fast) var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .pe-control input:enabled:hover:not(:focus, [aria-invalid="true"]) {
+    box-shadow: inset 0 -2px var(--interaction-edge);
+  }
+  .pe button:not(.btn):enabled:hover:where(:not([aria-expanded="true"])) {
+    background-color: var(--hover-wash);
+  }
+  .pe
+    :is(.pe-control, .pe-options)
+    button:enabled:hover:where(:not(.pe-remove)) {
+    color: var(--accent);
+  }
+}
+.pe button:not(.btn):enabled:active {
+  background-color: var(--press-wash);
+  box-shadow: inset 0 0 0 1px var(--interaction-edge);
+  transition-duration: var(--motion-press);
+}
+@media (max-width: 480px), (701px <= width <= 945px) {
+  .pe-control {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .pe .pe-control button {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .pe-bench,
+  .pe-captain {
+    grid-column: 2 / -1;
+    margin: -2px 0 5px 9px;
+  }
+}
+@media (max-width: 410px), (701px <= width <= 805px) {
+  .pe .pe-options button {
+    padding-inline: 3px;
+    justify-content: center;
+    text-align: center;
+  }
+  .pe-options button:not(.pe-remove) svg {
+    display: none;
+  }
+  .pe-footer .btn,
+  .pe .pe-footer .pe-add {
+    padding-inline: 9px;
+    gap: 5px;
+    font-size: 0.875rem;
+  }
+  .pe .pe-control button {
+    padding-inline: 2px;
+  }
+  .pe-control input {
+    padding-inline: 9px 4px;
+  }
+}
+@media (max-width: 360px), (701px <= width <= 755px) {
+  .pe-footer .btn svg {
+    display: none;
+  }
+  .pe-footer .btn {
+    padding-inline: 10px;
+  }
+}
+@media (max-width: 310px) {
+  .pe-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pe-footer .btn {
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pe-control button svg {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .pe .pe-control button[aria-expanded="true"] {
+    outline: 1px solid Highlight;
+    outline-offset: -5px;
+  }
+  .pe-control input:focus-visible {
+    outline: 2px solid Highlight;
+  }
+  .pe-control:has(input[aria-invalid="true"]) {
+    border: 2px dashed CanvasText;
+  }
+}

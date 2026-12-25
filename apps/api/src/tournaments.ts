@@ -1,0 +1,357 @@
+import { isDeepStrictEqual } from 'node:util'
+import type { RequestHandler, Router } from 'express'
+import { z } from 'zod'
+import { score, type Setup, type Team } from '../../../packages/contracts/src/quick.ts'
+import {
+  formats,
+  summarize,
+  type Entry,
+  type Game,
+  type Summary,
+  type Tournament,
+} from '../../../packages/contracts/src/tournament.ts'
+import type { Handler, PrivateHandler, audit, check } from './app.js'
+
+type Context = Parameters<Handler>[0]
+type Services = {
+  route: (fn: Handler) => RequestHandler
+  auth: (fn: PrivateHandler) => RequestHandler
+  audit: typeof audit
+  check: typeof check
+}
+const uuid = z.string().uuid().toLowerCase()
+const label = (limit: number) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(limit)
+    .regex(/^[^\p{Cc}]+$/u)
+    .normalize()
+const creation = z.strictObject({
+  name: label(80),
+  format: z.enum(formats),
+  overs: z.number().int().min(1).max(50),
+})
+const submission = z.strictObject({
+  kind: z.enum(['player', 'team']),
+  name: label(50),
+  email: z.string().trim().max(254).email().toLowerCase(),
+  players: z.array(label(50)).max(15),
+})
+const fixture = z.strictObject({
+  home: uuid,
+  away: uuid,
+  startsAt: z.iso
+    .datetime({ offset: true })
+    .transform((value) => new Date(value))
+    .pipe(z.date()),
+  stage: label(50),
+  knockout: z.boolean(),
+})
+const summary = `
+  SELECT t.event_id AS id,e.name,t.format,t.overs,t.open,
+    ($2::boolean OR EXISTS(SELECT 1 FROM roles WHERE user_id=$1 AND event_id=t.event_id AND role='organizer')) AS manager
+  FROM tournaments t JOIN events e ON t.event_id=e.id`
+
+async function canCreate({ db, user }: Context) {
+  return (
+    !!user &&
+    (user.admin || !!(await db.query('SELECT 1 FROM users WHERE id=$1 AND organizer', [user.id])).rowCount)
+  )
+}
+
+export function registerTournaments(api: Router, services: Services) {
+  const { route, auth, audit } = services
+  const check: Services['check'] = services.check
+  const root = '/tournaments'
+  const path = root + '/:id'
+
+  // A single event lock orders registration against closure, and serializes
+  // competing reviewers and kickoff collisions without locking other events.
+  async function lock(ctx: Context, manager: boolean) {
+    const { db, req, user } = ctx
+    const id = uuid.parse(req.params.id)
+    const row = (
+      await db.query(
+        'SELECT event_id AS id,open,creator_id,overs,format FROM tournaments WHERE event_id=$1 FOR UPDATE',
+        [id],
+      )
+    ).rows[0]
+    check(row, 404, 'Tournament not found')
+    if (manager && !user?.admin) {
+      check(
+        user &&
+          (
+            await db.query(
+              "SELECT 1 FROM roles WHERE event_id=$1 AND user_id=$2 AND role='organizer' FOR SHARE",
+              [id, user.id],
+            )
+          ).rowCount,
+      )
+    }
+    return row
+  }
+
+  api.get(
+    root,
+    route(async (ctx) => {
+      const { db, user } = ctx
+      return {
+        canCreate: await canCreate(ctx),
+        items: (
+          await db.query<Summary>(summary + ' ORDER BY e.name,t.event_id', [user?.id ?? null, !!user?.admin])
+        ).rows,
+      }
+    }),
+  )
+
+  api.post(
+    root,
+    auth(async (ctx) => {
+      const { db, user, req } = ctx
+      check(await canCreate(ctx), 403, 'Only verified organizers and administrators can create tournaments.')
+      const key = uuid.parse(req.get('Idempotency-Key'))
+      const data = creation.parse(req.body)
+      await db.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['tournament:' + user.id + key])
+      const previous = (
+        await db.query(
+          'SELECT e.id,e.name,t.format,t.overs FROM tournaments t JOIN events e ON e.id=t.event_id WHERE creator_id=$1 AND request_key=$2',
+          [user.id, key],
+        )
+      ).rows[0]
+      if (previous) {
+        const { id, ...original } = previous
+        check(isDeepStrictEqual(data, original), 409, 'Request key already used')
+        return { id }
+      }
+      const { id } = (
+        await db.query('INSERT INTO events(name,owner_id) VALUES($1,$2) RETURNING id', [data.name, user.id])
+      ).rows[0]
+      await db.query(
+        'INSERT INTO tournaments(event_id,creator_id,request_key,format,overs) VALUES($1,$2,$3,$4,$5)',
+        [id, user.id, key, data.format, data.overs],
+      )
+      if (!user.admin)
+        await db.query("INSERT INTO roles(event_id,user_id,role) VALUES($1,$2,'organizer')", [id, user.id])
+      await audit(db, user, 'Tournament created', id)
+      return { id }
+    }),
+  )
+
+  api.get(
+    path,
+    route(async ({ db, req, user }): Promise<Tournament> => {
+      const id = uuid.parse(req.params.id)
+      const event = (
+        await db.query<Summary>(summary + ' WHERE t.event_id=$3 FOR SHARE OF t', [
+          user?.id ?? null,
+          !!user?.admin,
+          id,
+        ])
+      ).rows[0]
+      check(event, 404, 'Tournament not found')
+      const entries = event.manager
+        ? (
+            await db.query<Entry>(
+              `SELECT id,kind,name,email,players,status,guest_id AS "guestId"
+       FROM tournament_entries WHERE event_id=$1 ORDER BY status,name,id`,
+              [id],
+            )
+          ).rows
+        : []
+      const teams = (
+        await db.query<Tournament['teams'][number]>(
+          "SELECT id,name FROM tournament_entries WHERE event_id=$1 AND kind='team' AND status='approved' ORDER BY name,id",
+          [id],
+        )
+      ).rows
+      const players = (
+        await db.query<Tournament['players'][number]>(
+          `SELECT g.name,CASE WHEN g.photo_public THEN '/v1/photos/'||g.photo_id END AS "photoUrl"
+       FROM tournament_entries e JOIN guests g ON g.id=e.guest_id AND g.event_id=e.event_id
+       WHERE e.event_id=$1 AND e.kind='player' AND e.status='approved' ORDER BY g.name,g.id`,
+          [id],
+        )
+      ).rows
+      const games = (
+        await db.query<Game>(
+          `SELECT f.quick_id AS "quickId",f.home,f.away,f.starts_at AS "startsAt",f.stage,f.knockout,m.setup,
+         COALESCE((SELECT jsonb_agg(jsonb_build_object(
+          'id',c.change_id,'index',c.ball_index,'ball',c.ball) ORDER BY c.revision)
+          FROM quick_changes c WHERE c.match_id=m.id),'[]') AS changes
+       FROM tournament_fixtures f JOIN quick_matches m ON m.id=f.quick_id
+       WHERE f.event_id=$1 ORDER BY f.starts_at,f.quick_id`,
+          [id],
+        )
+      ).rows
+      return {
+        ...event,
+        entries,
+        teams,
+        players,
+        ...summarize(games.map((g) => ({ ...g, startsAt: new Date(g.startsAt).toISOString() }))),
+      }
+    }),
+  )
+
+  api.post(
+    path + '/open',
+    auth(async (ctx) => {
+      const { id, open } = await lock(ctx, true)
+      const input = z.strictObject({ open: z.boolean() }).parse(ctx.req.body)
+      if (input.open !== open) {
+        await ctx.db.query('UPDATE tournaments SET open=$1 WHERE event_id=$2', [input.open, id])
+        await audit(ctx.db, ctx.user, input.open ? 'Registration opened' : 'Registration closed', id)
+      }
+      return { id }
+    }),
+  )
+
+  api.post(
+    path + '/entries',
+    route(async (ctx) => {
+      const { db, req } = ctx
+      const key = uuid.parse(req.get('Idempotency-Key'))
+      const data = submission.parse(req.body)
+      const { players, kind, name, email } = data
+      check(
+        kind === 'player'
+          ? players.length === 0
+          : players.length >= 2 && new Set(players.map((n) => n.toLowerCase())).size === players.length,
+        400,
+        'Individuals do not need a roster. Enter 2–15 unique display names for a team.',
+      )
+      const event = await lock(ctx, false)
+      const previous = (
+        await db.query(
+          'SELECT id,kind,name,email,players FROM tournament_entries WHERE event_id=$1 AND request_key=$2',
+          [event.id, key],
+        )
+      ).rows[0]
+      if (previous) {
+        const { id, ...original } = previous
+        check(isDeepStrictEqual(data, original), 409, 'Request key already used')
+        return { id }
+      }
+      check(event.open, 409, 'Registration is closed.')
+      const result = await db.query(
+        `INSERT INTO tournament_entries(event_id,request_key,kind,name,email,players)
+       VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING RETURNING id`,
+        [event.id, key, kind, name, email, JSON.stringify(players)],
+      )
+      check(result.rowCount, 409, 'An entry already exists. Contact the organizer for changes.')
+      return result.rows[0]
+    }),
+  )
+
+  api.post(
+    path + '/entries/:entryId/review',
+    auth(async (ctx) => {
+      const { db, req, user } = ctx
+      const event = await lock(ctx, true)
+      const id = uuid.parse(req.params.entryId)
+      const { status } = z.strictObject({ status: z.enum(['approved', 'rejected']) }).parse(req.body)
+      const entry = (
+        await db.query(
+          'SELECT status,name,kind FROM tournament_entries WHERE id=$1 AND event_id=$2 FOR UPDATE',
+          [id, event.id],
+        )
+      ).rows[0]
+      check(entry, 404, 'Entry not found')
+      if (entry.status === status) return { id }
+      check(entry.status === 'pending', 409, 'Entry already reviewed')
+      let guest = null
+      if (status === 'approved' && entry.kind === 'player') {
+        guest = (
+          await db.query('INSERT INTO guests(event_id,name) VALUES($1,$2) RETURNING id', [
+            event.id,
+            entry.name,
+          ])
+        ).rows[0].id
+      }
+      await db.query('UPDATE tournament_entries SET status=$1,guest_id=$2 WHERE id=$3 AND event_id=$4', [
+        status,
+        guest,
+        id,
+        event.id,
+      ])
+      await audit(db, user, 'Tournament entry ' + status, id, { eventId: event.id })
+      return { id }
+    }),
+  )
+
+  api.post(
+    path + '/fixtures',
+    auth(async (ctx) => {
+      const { db, user, req } = ctx
+      const event = await lock(ctx, true)
+      const key = uuid.parse(req.get('Idempotency-Key'))
+      const input = fixture.parse(req.body)
+      const { home, away, stage, knockout, startsAt } = input
+      const previous = (
+        await db.query(
+          `SELECT quick_id AS id,home,away,starts_at AS "startsAt",stage,knockout
+       FROM tournament_fixtures WHERE event_id=$1 AND request_key=$2`,
+          [event.id, key],
+        )
+      ).rows[0]
+      if (previous) {
+        const { id, ...original } = previous
+        check(isDeepStrictEqual(input, original), 409, 'Request key already used')
+        return { id }
+      }
+      check(home !== away, 400, 'Choose two different teams.')
+      check(
+        ['groups', 'custom'].includes(event.format) || knockout === (event.format === 'knockout'),
+        400,
+        'Choose a stage that matches the tournament format.',
+      )
+      const teams = (
+        await db.query<Team & { id: string }>(
+          `SELECT id,name,players FROM tournament_entries
+       WHERE event_id=$1 AND kind='team' AND status='approved' AND id IN ($2,$3)`,
+          [event.id, home, away],
+        )
+      ).rows
+      check(teams.length === 2, 400, 'Choose approved teams from this tournament.')
+      const busy = await db.query(
+        `SELECT 1 FROM tournament_fixtures WHERE event_id=$1 AND starts_at=$2
+       AND (home IN ($3,$4) OR away IN ($3,$4))`,
+        [event.id, startsAt, home, away],
+      )
+      check(!busy.rowCount, 409, 'A team is already scheduled for this start time.')
+      const lineup = (id: string): Team => {
+        const { name, players } = teams.find((t) => t.id === id)!
+        return { name, players }
+      }
+      const setup: Setup = {
+        teams: [lineup(home), lineup(away)],
+        overs: event.overs,
+        wide: 1,
+        noBall: 1,
+        freeHit: true,
+        lastMan: false,
+        maxOvers: 0,
+        superOver: knockout,
+      }
+      try {
+        score(setup, [])
+      } catch (error) {
+        check(false, 400, error instanceof Error ? error.message : 'Invalid match lineup')
+      }
+      const { id } = (
+        await db.query(
+          'INSERT INTO quick_matches(creator_id,request_key,setup) VALUES($1,gen_random_uuid(),$2) RETURNING id',
+          [event.creator_id, setup],
+        )
+      ).rows[0]
+      await db.query(
+        'INSERT INTO tournament_fixtures(quick_id,event_id,request_key,home,away,starts_at,stage,knockout) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',
+        [id, event.id, key, home, away, startsAt, stage, knockout],
+      )
+      await audit(db, user, 'Tournament fixture scheduled', id, { eventId: event.id })
+      return { id }
+    }),
+  )
+}

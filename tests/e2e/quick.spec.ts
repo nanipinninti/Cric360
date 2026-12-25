@@ -1,3 +1,4 @@
+import { roster } from "./roster";
 import { randomUUID } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
 import type { Match } from "../../packages/contracts/src/quick";
@@ -13,12 +14,12 @@ async function createQuick(page: Page) {
   const fields = {
     "Team A": "Comets",
     "Team B": "Ravens",
-    "Players A": "Ari\nBex\nCole",
-    "Players B": "Finn\nGio\nHal",
     Overs: "1",
   };
   for (const [label, text] of Object.entries(fields))
     await page.getByLabel(label, { exact: true }).fill(text);
+  await roster(page, "A").enter(["Ari", "Bex", "Cole"]);
+  await roster(page, "B").enter(["Finn", "Gio", "Hal"]);
   await page.getByRole("button", { name: "Create match", exact: true }).click();
   await expect(page).toHaveURL(/\/quick\/[a-f0-9-]+$/);
   const url = page.url(),

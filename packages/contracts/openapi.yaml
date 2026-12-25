@@ -1096,6 +1096,388 @@ paths:
                   type: string
               required:
                 - code
+  /tournaments:
+    get:
+      parameters: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  canCreate:
+                    type: boolean
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/TournamentSummary"
+                required:
+                  - canCreate
+                  - items
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+    post:
+      parameters:
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                required:
+                  - id
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 80
+                format:
+                  type: string
+                  enum:
+                    - league
+                    - round-robin
+                    - groups
+                    - knockout
+                    - custom
+                overs:
+                  type: integer
+                  minimum: 1
+                  maximum: 50
+              required:
+                - name
+                - format
+                - overs
+              additionalProperties: false
+  /tournaments/{id}:
+    get:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TournamentDetail"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+  /tournaments/{id}/entries:
+    post:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                required:
+                  - id
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                kind:
+                  type: string
+                  enum:
+                    - player
+                    - team
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 50
+                email:
+                  type: string
+                  format: email
+                  maxLength: 254
+                players:
+                  type: array
+                  items:
+                    type: string
+                    minLength: 1
+                    maxLength: 50
+                  maxItems: 15
+              required:
+                - kind
+                - name
+                - email
+                - players
+              additionalProperties: false
+  /tournaments/{id}/entries/{entryId}/review:
+    post:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: path
+          name: entryId
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                required:
+                  - id
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum:
+                    - approved
+                    - rejected
+              required:
+                - status
+              additionalProperties: false
+  /tournaments/{id}/open:
+    post:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                required:
+                  - id
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                open:
+                  type: boolean
+              required:
+                - open
+              additionalProperties: false
+  /tournaments/{id}/fixtures:
+    post:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                required:
+                  - id
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                home:
+                  type: string
+                  format: uuid
+                away:
+                  type: string
+                  format: uuid
+                stage:
+                  type: string
+                  minLength: 1
+                  maxLength: 50
+                startsAt:
+                  type: string
+                  format: date-time
+                knockout:
+                  type: boolean
+              required:
+                - home
+                - away
+                - stage
+                - startsAt
+                - knockout
+              additionalProperties: false
 components:
   schemas:
     QuickTeam:
@@ -1543,3 +1925,225 @@ components:
         - applications
         - events
         - audit
+    TournamentSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        format:
+          type: string
+          enum:
+            - league
+            - round-robin
+            - groups
+            - knockout
+            - custom
+        overs:
+          type: integer
+          minimum: 1
+          maximum: 50
+        open:
+          type: boolean
+        manager:
+          type: boolean
+      required:
+        - id
+        - name
+        - format
+        - overs
+        - open
+        - manager
+    TournamentEntry:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+            - player
+            - team
+        name:
+          type: string
+          minLength: 1
+          maxLength: 50
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        players:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 50
+          maxItems: 15
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - pending
+            - approved
+            - rejected
+        guestId:
+          anyOf:
+            - type: string
+              format: uuid
+            - type: "null"
+      required:
+        - kind
+        - name
+        - email
+        - players
+        - id
+        - status
+        - guestId
+    Fixture:
+      type: object
+      properties:
+        home:
+          type: string
+          format: uuid
+        away:
+          type: string
+          format: uuid
+        stage:
+          type: string
+          minLength: 1
+          maxLength: 50
+        startsAt:
+          type: string
+          format: date-time
+        knockout:
+          type: boolean
+        quickId:
+          type: string
+          format: uuid
+        result:
+          type: string
+      required:
+        - home
+        - away
+        - stage
+        - startsAt
+        - knockout
+        - quickId
+        - result
+    Standing:
+      type: object
+      properties:
+        teamId:
+          type: string
+          format: uuid
+        stage:
+          type: string
+        played:
+          type: integer
+          minimum: 0
+        won:
+          type: integer
+          minimum: 0
+        lost:
+          type: integer
+          minimum: 0
+        tied:
+          type: integer
+          minimum: 0
+        points:
+          type: integer
+          minimum: 0
+        nrr:
+          anyOf:
+            - type: number
+            - type: "null"
+      required:
+        - teamId
+        - stage
+        - played
+        - won
+        - lost
+        - tied
+        - points
+        - nrr
+    TournamentDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        format:
+          type: string
+          enum:
+            - league
+            - round-robin
+            - groups
+            - knockout
+            - custom
+        overs:
+          type: integer
+          minimum: 1
+          maximum: 50
+        open:
+          type: boolean
+        manager:
+          type: boolean
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/TournamentEntry"
+        teams:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+            required:
+              - id
+              - name
+        players:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              photoUrl:
+                anyOf:
+                  - type: string
+                  - type: "null"
+            required:
+              - name
+              - photoUrl
+        fixtures:
+          type: array
+          items:
+            $ref: "#/components/schemas/Fixture"
+        standings:
+          type: array
+          items:
+            $ref: "#/components/schemas/Standing"
+      required:
+        - id
+        - name
+        - format
+        - overs
+        - open
+        - manager
+        - entries
+        - teams
+        - players
+        - fixtures
+        - standings

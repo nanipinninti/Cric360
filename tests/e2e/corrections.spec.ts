@@ -1,3 +1,4 @@
+import { roster } from "./roster";
 import { randomUUID } from "node:crypto";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
@@ -16,11 +17,11 @@ async function openMatch(page: Page) {
   for (const [name, value] of Object.entries({
     "Team A": team,
     "Team B": "Lynx",
-    "Players A": "Ari,Bea,Cole",
-    "Players B": "Dee,Fern,Glen",
     Overs: "1",
   }))
     await page.getByLabel(name, { exact: true }).fill(value);
+  await roster(page, "A").enter(["Ari", "Bea", "Cole"]);
+  await roster(page, "B").enter(["Dee", "Fern", "Glen"]);
   await button(page, "Create match").click();
   await expect(page).toHaveURL(/\/quick\/[a-f0-9-]+$/);
   return team;

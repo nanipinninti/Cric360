@@ -9,22 +9,20 @@
 @media (hover: hover) {
   .mast .tools :is(.icon, .initials, .signout):not(:disabled):hover,
   .icon.themeButton:hover,
-  .themeMenu button:not([aria-checked="true"]):hover,
+  .themeMenu button:not([aria-checked="true"]):enabled:hover,
   .segments button[aria-pressed="false"]:hover,
   .photoShortcut:hover {
     background: var(--action-tint);
     color: var(--accent);
   }
-  .themeMenu button[aria-checked="true"]:hover {
-    background: color-mix(in srgb, var(--accent) 17%, var(--surface));
-  }
+
   .cricket .cr-switch button:enabled:hover {
     background-color: var(--action-tint);
     border-radius: 9px 9px 0 0;
   }
   .linkRow:hover,
   .lineBtn:enabled:hover {
-    background: color-mix(in srgb, var(--accent) 5%, transparent);
+    background: var(--hover-wash);
     color: var(--accent);
     border-color: var(--action-edge);
   }

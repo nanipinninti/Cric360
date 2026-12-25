@@ -55,6 +55,9 @@ export function Navigation({
   busy: boolean;
   offlineDraft: boolean;
 }) {
+  const section = /^(tournaments|register)\//.test(route)
+    ? "tournaments"
+    : route;
   const user = session?.user;
   const [menu, open] = useState("");
   const guests = user?.admin || me?.roles.some((r) => r.role === "organizer");
@@ -82,7 +85,7 @@ export function Navigation({
               <a
                 key={path}
                 href={routePath(path)}
-                aria-current={route === path ? "page" : undefined}
+                aria-current={section === path ? "page" : undefined}
               >
                 {label}
               </a>
@@ -139,7 +142,7 @@ export function Navigation({
           <a
             key={path}
             href={routePath(path)}
-            aria-current={route === path ? "page" : undefined}
+            aria-current={section === path ? "page" : undefined}
           >
             <Icon size={20} />
             {label}
@@ -147,7 +150,7 @@ export function Navigation({
         ))}
         <button
           aria-current={
-            routes.slice(0, 3).some(([path]) => path === route)
+            routes.slice(0, 3).some(([path]) => path === section)
               ? undefined
               : "page"
           }

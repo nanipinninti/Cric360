@@ -140,4 +140,52 @@ CREATE TABLE IF NOT EXISTS quick_squads (
   PRIMARY KEY(owner_id,name)
 );
 INSERT INTO schema_migrations(version) VALUES (3) ON CONFLICT DO NOTHING;
+-- M3 is additive. Existing events stay independent until explicitly configured.
+CREATE TABLE IF NOT EXISTS tournaments (
+  event_id uuid PRIMARY KEY REFERENCES events,
+  creator_id uuid NOT NULL REFERENCES users,
+  request_key uuid NOT NULL,
+  format text NOT NULL CHECK (format IN ('league','round-robin','knockout','groups','custom')),
+  overs integer NOT NULL CHECK (overs BETWEEN 1 AND 50),
+  open boolean NOT NULL DEFAULT true,
+  UNIQUE(creator_id,request_key)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS guests_by_event_id ON guests(event_id,id);
+CREATE TABLE IF NOT EXISTS tournament_entries (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  event_id uuid NOT NULL REFERENCES tournaments,
+  request_key uuid NOT NULL,
+  kind text NOT NULL CHECK (kind IN ('player','team')),
+  name text NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 50),
+  email text NOT NULL CHECK (length(email) BETWEEN 3 AND 254 AND email=lower(trim(email))),
+  players jsonb NOT NULL CHECK (jsonb_typeof(players)='array'),
+  status text NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected')),
+  guest_id uuid UNIQUE,
+  CHECK ((kind='player' AND jsonb_array_length(players)=0) OR
+         (kind='team' AND jsonb_array_length(players) BETWEEN 2 AND 15)),
+  CHECK ((guest_id IS NOT NULL)=(kind='player' AND status='approved')),
+  FOREIGN KEY(event_id,guest_id) REFERENCES guests(event_id,id),
+  UNIQUE(event_id,request_key),
+  UNIQUE(event_id,kind,email),
+  UNIQUE(event_id,id,kind,status)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS approved_team_names ON tournament_entries(event_id,lower(name))
+  WHERE kind='team' AND status='approved';
+CREATE TABLE IF NOT EXISTS tournament_fixtures (
+  quick_id uuid PRIMARY KEY REFERENCES quick_matches,
+  event_id uuid NOT NULL REFERENCES tournaments,
+  request_key uuid NOT NULL,
+  home uuid NOT NULL,
+  away uuid NOT NULL CHECK (away<>home),
+  starts_at timestamptz NOT NULL,
+  stage text NOT NULL CHECK (length(trim(stage)) BETWEEN 1 AND 50),
+  knockout boolean NOT NULL,
+  team_kind text GENERATED ALWAYS AS ('team'::text) STORED,
+  team_status text GENERATED ALWAYS AS ('approved'::text) STORED,
+  FOREIGN KEY(event_id,home,team_kind,team_status) REFERENCES tournament_entries(event_id,id,kind,status),
+  FOREIGN KEY(event_id,away,team_kind,team_status) REFERENCES tournament_entries(event_id,id,kind,status),
+  UNIQUE(event_id,request_key)
+);
+CREATE INDEX IF NOT EXISTS tournament_schedule ON tournament_fixtures(event_id,starts_at);
+INSERT INTO schema_migrations(version) VALUES (4) ON CONFLICT DO NOTHING;
 COMMIT;

@@ -2,6 +2,7 @@ import { goTo } from "./routes";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
+  ChevronDown,
   Check,
   CloudOff,
   Link2,
@@ -96,7 +97,10 @@ export function QuickSetup({ session }: { session: Session }) {
       )}
       {list.length > 0 && (
         <details className="quickRecent">
-          <summary>My matches · {list.length}</summary>
+          <summary>
+            My matches · {list.length}
+            <ChevronDown size={16} />
+          </summary>
           {list.map((m) => (
             <LinkRow
               key={m.id}
@@ -317,7 +321,7 @@ export function QuickMatch({
           {stale || offline ? " · " + when : ""}
         </span>
         <div className="quickLinks">
-          {!card && <a href={"/card/" + id}>View scorecard</a>}
+          {!card && <a href={"/card/" + id}>Scorecard</a>}
           <button
             type="button"
             className="quickCopy"
@@ -351,7 +355,7 @@ export function QuickMatch({
           ) : session?.user &&
             (match.owner || session.user.admin || !match.canScore) ? (
             <button type="button" onClick={() => open("access")}>
-              <KeyRound size={16} />
+              <KeyRound className="quickKey" size={16} />
               {match.canScore ? "Scorer access" : "Join as scorer"}
             </button>
           ) : !session?.user && !offline ? (

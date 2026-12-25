@@ -66,4 +66,24 @@
 | CRIC-25 | CEO-01 • M2 acceptance and integration handoff | Founder merge pending |
 | CRIC-25 | CTO-01 • Configurable retirement return, Super Over lineup choice and repeat tie-breaks | Follow-up |
 | CRIC-25 | QA-01 • Physical device, screen reader, browser coverage and live Google checks | Outstanding |
-| CRIC-26 | CTO-01 • M3 tournament creation, registration, formats, fixtures and standings | Authorized |
+| CRIC-26 | CTO-01 • M3 tournament creation, registration, formats, fixtures and standings | Founder review pending |
+| CRIC-26 | BE-dc59892b-671d-4658-a37c-f6a500d2bc74 • Event-scoped tournament routes with serialized reviews and fixtures | Implemented |
+| CRIC-26 | WEB-4844cdba-7447-410a-9593-53359f3c135d • Responsive tournament, signup, review and scoring flows | Implemented |
+| CRIC-26 | TEST-8c3a9e72-abae-405e-800b-8c5a1cb13910 • Independent API, race and browser regression tests | Retested |
+| CRIC-26 | QA-31385200-66a1-4c62-aa74-b8d57a9b86f5 • Independent signed-in and anonymous verification | Retested |
+| CRIC-26 | DESIGN-c058d064-0823-42fc-9c7c-7b61414728dc • Independent visual and interaction checks | Retested |
+| CRIC-27 | CTO-01 • Require one shared editor, preserved lineups, visible validation, private comparison recordings and independent candidate retest | Founder review pending |
+| CRIC-27 | WEB-cbd21130-e6e8-4106-bbcb-36b72fc2fbc4 • Individual player editor, squad integration and row interactions | Implemented |
+| CRIC-27 | TEST-94ad6a3f-6f84-43fd-986d-4e29060c3c7f • Visible-control journeys, order and assignment regressions | Retested |
+| CRIC-27 | DESIGN-65b0f416-954e-44d8-af7e-38ae7a302b40 • Independent page and interaction review in both themes | Retested |
+| CRIC-27 | QA-2ed67eda-15f3-4cca-873e-f18938d29462 • Independent roster and persistence exploration | Retested |
+| CRIC-28 | CTO-01 • Both roster flows use quieter rows, explicit actions, grouped spacing, distinct counts and three action levels with visible errors, focus and 44px targets across six widths | Founder review pending |
+| CRIC-28 | DESIGN-ddf152e4-bdc2-4a0e-a21e-294153b0e5c2 • Compare both live forms, typography, grouping and action priority | Retested |
+| CRIC-28 | TEST-357ad59b-53df-4c3a-8f74-705ee31c27b0 • Verify targets, names, interaction geometry and keyboard behavior | Retested |
+| CRIC-28 | QA-d3bebc31-bed8-4898-b738-792c4c7bbc1c • Independent touch, keyboard, validation and recovery review | Retested |
+| CRIC-29 | CEO-01 • Tournament player options and touch and keyboard checks | Verified locally |
+| CRIC-30 | CTO-01 • Stable pointer feedback in both themes, distinct active and destructive states, no layout movement, reduced motion, touch and keyboard parity across M2 and M3 | Changes recovered after interruption |
+| CRIC-30 | DESIGN-2db01d9e-76c5-4370-89f8-7f149a43d6b3 • Independent slow and fast visual passes, exits and clicks | Baseline only, final review unconfirmed |
+| CRIC-30 | QA-0ad7a01e-afef-4b56-871c-7555c7fbbc19 • Independent hover, press, selected, touch, reduced motion and keyboard retests | Baseline only, final review unconfirmed |
+| CRIC-31 | CEO-01 • Validate recovered changes and prepare M3 PR | Founder merge pending |
+| CRIC-32 | CTO-01 • Local M4 auction implementation and independent reviews | Authorized |
