@@ -160,6 +160,55 @@ test("the ground fills the first screen and the headline stays modest", async ({
   }
 });
 
+test("the ground moves gently, rests out of view and respects reduced motion", async ({
+  page,
+}) => {
+  const running = () =>
+    page.evaluate(
+      () =>
+        document
+          .querySelector(".hm-hero")!
+          .getAnimations({ subtree: true })
+          .filter((a) => a.playState === "running").length,
+    );
+  await page.goto("/");
+  await expect(page.locator(".hm-total")).toContainText("84/3");
+  const cloud = page.locator(".sky svg").nth(2);
+  const x = () => cloud.evaluate((el) => el.getBoundingClientRect().left);
+  const start = await x();
+  await expect.poll(x).toBeGreaterThan(start + 3);
+  expect(await running()).toBeGreaterThan(5);
+  // One shared beat keeps the cost low: eight steps a second, whole-second delays.
+  const beats = await page.evaluate(() =>
+    document
+      .querySelector(".hm-scene")!
+      .getAnimations({ subtree: true })
+      .filter((a) => a.effect!.getTiming().iterations === Infinity)
+      .map((a) => {
+        const { duration, delay } = a.effect!.getTiming();
+        const easing = getComputedStyle(
+          (a.effect as KeyframeEffect).target!,
+        ).animationTimingFunction;
+        const steps = Number(easing.match(/steps\((\d+)/)?.[1]);
+        return [steps / (Number(duration) / 1000), Number(delay) % 1000];
+      }),
+  );
+  expect(beats.length).toBeGreaterThan(5);
+  for (const [rate, offset] of beats) {
+    expect(rate).toBe(8);
+    expect(Math.abs(offset)).toBe(0);
+  }
+  // The opening shot is only decoration.
+  await expect(page.locator(".gr-shot")).toHaveCount(1);
+  await expect(page.locator(".hm-total")).toContainText("84/3");
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  await expect.poll(running).toBe(0);
+  await page.evaluate(() => scrollTo(0, 0));
+  await expect.poll(running).toBeGreaterThan(5);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect.poll(running).toBe(0);
+});
+
 test("open tournaments show loading, failure, retry and empty states", async ({
   page,
 }) => {

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronRight, Undo2 } from "lucide-react";
 import type { Summary } from "../../../packages/contracts/src/tournament";
 import { api } from "./model";
-import { Ground, type Shot } from "./Ground";
+import { Ground, Sky, type Shot } from "./Ground";
 import batter from "./batter.svg";
 import bowler from "./bowler.svg";
 import keeper from "./keeper.svg";
@@ -86,7 +86,18 @@ export function Hero({
   scorecard?: (chase: Chase) => void;
 }) {
   const [past, record] = useState<Chase[]>([start]);
-  const [shot, fire] = useState<Shot>();
+  // One six over the ropes opens the page. It does not touch the score.
+  const [shot, fire] = useState<Shot | undefined>({ id: 0, hit: 6 });
+  const hero = useRef<HTMLElement>(null);
+  // Nothing moves while the ground is out of view.
+  useEffect(() => {
+    const node = hero.current!;
+    const watch = new IntersectionObserver(([e]) =>
+      node.toggleAttribute("data-still", !e.isIntersecting),
+    );
+    watch.observe(node);
+    return () => watch.disconnect();
+  }, []);
   const s = past[past.length - 1];
   const done = over(s);
   const first = useRef<HTMLButtonElement>(null);
@@ -98,8 +109,9 @@ export function Hero({
     fire((p) => ({ id: (p?.id ?? 0) + 1, hit: h }));
   }
   return (
-    <section className="hm-hero">
+    <section className="hm-hero" ref={hero}>
       <div className="hm-scene">
+        <Sky />
         <Ground shot={shot} />
         <div className="hm-wrap hm-copy">
           <h1>{title}</h1>

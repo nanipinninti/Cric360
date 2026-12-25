@@ -49,14 +49,16 @@ const flights: Record<string, string> = {
 function Palm({ x, h }: { x: number; h: number }) {
   return (
     <g transform={`translate(${x} ${horizon + 4})`} className="gr-tree">
-      <path d={`M-3 0Q4 ${-h / 2} 0 ${-h}L5 ${-h}Q10 ${-h / 2} 5 0Z`} />
-      {[-165, -140, -105, -70, -35, -10].map((a) => (
-        <path
-          key={a}
-          transform={`translate(2 ${-h}) rotate(${a})`}
-          d="M0 0Q24 -13 46 4Q23 -3 0 3Z"
-        />
-      ))}
+      <g className="gr-sway">
+        <path d={`M-3 0Q4 ${-h / 2} 0 ${-h}L5 ${-h}Q10 ${-h / 2} 5 0Z`} />
+        {[-165, -140, -105, -70, -35, -10].map((a) => (
+          <path
+            key={a}
+            transform={`translate(2 ${-h}) rotate(${a})`}
+            d="M0 0Q24 -13 46 4Q23 -3 0 3Z"
+          />
+        ))}
+      </g>
     </g>
   );
 }
@@ -90,6 +92,20 @@ function Tower({ x, top, s }: { x: number; top: number; s: number }) {
         )}
       </g>
     </g>
+  );
+}
+// Drifts behind the ground on its own layers, so moving it costs little.
+export function Sky() {
+  return (
+    <div className="sky" aria-hidden>
+      <i />
+      <i />
+      {[0, 1, 2, 3].map((n) => (
+        <svg key={n} viewBox="0 0 240 80">
+          <path d="M30 74a24 24 0 0 1 2-48 40 40 0 0 1 74-12 32 32 0 0 1 52 14 24 24 0 0 1 46 10 18 18 0 0 1 4 36Z" />
+        </svg>
+      ))}
+    </div>
   );
 }
 export function Ground({ shot }: { shot?: Shot }) {
@@ -206,8 +222,10 @@ export function Ground({ shot }: { shot?: Shot }) {
           className="gr-player"
           transform={`translate(${x} ${y}) scale(${s})`}
         >
-          <circle cx="0" cy="-38" r="4.6" />
-          <path d="M-6 -32H6L9 -17 6 -16 5 -22V-13L7 0H2L0 -12 -2 0H-7L-5 -13V-22L-6 -16 -9 -17Z" />
+          <g className="gr-walk">
+            <circle cx="0" cy="-38" r="4.6" />
+            <path d="M-6 -32H6L9 -17 6 -16 5 -22V-13L7 0H2L0 -12 -2 0H-7L-5 -13V-22L-6 -16 -9 -17Z" />
+          </g>
         </g>
       ))}
       <g className="gr-far">
