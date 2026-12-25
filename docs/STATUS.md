@@ -1,3 +1,13 @@
+# Alerts • Organizer requests
+
+CRIC-48 • Candidate 5230f51 on CRIC-47. Every administrator is told when somebody asks for organizer access. The alert opens administration. Once one administrator decides, it is marked read for the others. The founder found this gap while using the app.
+
+Checks • Lint, build, 95 server cases and 99 Chrome cases passed. In Firefox the complete, account and engagement files passed, 42 cases. There was no independent review.
+
+Limits • Requests made before this change do not create an alert. They are listed in administration. Tournament organizers are still not told about new team or player registrations.
+
+Next • Founder review after CRIC-47.
+
 # Sign-in • Google
 
 CRIC-47 • Candidate d5ab60b on main. The founder confirmed that a real Google login works locally. The Google button no longer sits in a white box in dark mode, fills the panel and has a heading above it. Signed-out visitors on public pages are offered the Google account already in their browser. Nobody is signed in without choosing.
