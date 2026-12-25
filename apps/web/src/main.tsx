@@ -165,7 +165,11 @@ function App() {
     const epoch = generation.current;
     let current = true;
     async function load() {
-      const next = await api<Session>("/session");
+      // A server that never answers must end in a message, not a frozen page.
+      const wait = AbortSignal.timeout(12000);
+      const get = <T,>(path: string) =>
+        api<T>(path, "GET", undefined, "", undefined, wait);
+      const next = await get<Session>("/session");
       if (
         current &&
         epoch === generation.current &&
@@ -176,7 +180,7 @@ function App() {
         setSession(undefined);
         guestKeys.current.clear();
       }
-      const account = next.user ? await api<Me>("/me") : undefined;
+      const account = next.user ? await get<Me>("/me") : undefined;
       if (current && epoch === generation.current) {
         rememberScorer(next.user?.id);
         sessionFailure("");

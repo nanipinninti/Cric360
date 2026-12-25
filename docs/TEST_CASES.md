@@ -204,6 +204,8 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 
 - Browser: Google sign-in sends its answer once and explains a failure
 - Browser: Unknown pages, old links, refused events and the skip link lead somewhere useful
+- Browser: A server that never answers does not trap a visitor behind the opening screen
+- Browser: An answer cut off halfway is a lost connection, never a blank page
 - Browser: A player controls who sees their page and photo
 - Browser: Unusable photos are refused before upload and Escape clears a choice
 - Browser: Closing the tab warns about unsaved work, and an ended session returns to sign in

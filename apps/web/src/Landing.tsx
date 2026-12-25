@@ -97,7 +97,9 @@ export function Hero({
   const [seen, see] = useState(true);
   // One six over the ropes opens the page. It does not touch the score.
   const [shot, fire] = useState<Shot | undefined>(
-    paused ? undefined : { id: 0, hit: 6 },
+    paused || document.documentElement.hasAttribute("data-lite")
+      ? undefined
+      : { id: 0, hit: 6 },
   );
   const scene = useRef<HTMLDivElement>(null);
   // Nothing moves while the ground is out of view.

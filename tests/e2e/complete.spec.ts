@@ -152,6 +152,73 @@ test("unknown pages, old links, refused events and the skip link lead somewhere 
   await expect(page.getByText("Opening tournament…")).toHaveCount(0);
 });
 
+test("a server that never answers does not trap a visitor behind the opening screen", async ({
+  page,
+}) => {
+  let stuck = true;
+  await page.route("**/v1/session", (route) => {
+    if (!stuck) return route.continue();
+  });
+  await page.goto("/");
+  await expect(page.locator("#first")).toHaveRole("status");
+  await expect(page.locator("#first")).toContainText("Loading");
+  await expect(page.locator("#first")).toHaveCount(0, { timeout: 20000 });
+  await expect(page.getByText(/Could not load your session/)).toBeVisible();
+  stuck = false;
+  // The page keeps asking by itself.
+  await expect(page.locator(".hm-total")).toContainText("84/3", {
+    timeout: 20000,
+  });
+});
+
+test("an answer cut off halfway is a lost connection, never a blank page", async ({
+  page,
+}) => {
+  await signIn(page, "Other");
+  await send(page, "/profile", profile("Cut Off"), "put");
+  const { user } = await session(page);
+  const { id } = await auction(page, ["Ravi"], {});
+  const match = (await send(page, "/quick", setup(1))).id;
+  const crashes: string[] = [];
+  let at = "";
+  page.on("pageerror", (e) => crashes.push(at + ": " + e.message));
+  await page.route(
+    (url) => url.pathname.startsWith("/v1/") && url.pathname !== "/v1/session",
+    async (route) => {
+      if (route.request().url().endsWith("/v1/me")) return route.continue();
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: '{"items":[{"id":"',
+      });
+    },
+  );
+  for (at of [
+    "/",
+    "/matches",
+    "/search",
+    "/tournaments",
+    "/tournaments/" + id,
+    "/stats/" + id,
+    "/auction",
+    "/auction/" + id,
+    "/projector/" + id,
+    "/quick",
+    "/quick/" + match,
+    "/card/" + match,
+    "/updates",
+    "/guests",
+    "/player/" + user.id,
+  ]) {
+    await page.goto(at);
+    await expect(page.locator("#first"), at).toHaveCount(0);
+    await page.waitForLoadState("networkidle");
+    // The page itself survives, so there is always something to read or press.
+    await expect(page.locator("main"), at).toHaveText(/\S/);
+  }
+  expect(crashes).toEqual([]);
+});
+
 test("a player controls who sees their page and photo", async ({
   page,
   browser,

@@ -14,7 +14,7 @@
             : matchMedia("(prefers-color-scheme: dark)").matches
               ? "dark"
               : "light";
-        if (location.pathname === "/")
+        if (/^\/(home\/?)?$/.test(location.pathname))
           document.documentElement.dataset.first = "home";
       })();
     </script>
@@ -53,6 +53,13 @@
           sans-serif;
         letter-spacing: -0.05em;
         color: var(--brand);
+      }
+      #first span {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
       }
       #first i {
         position: absolute;
@@ -115,7 +122,10 @@
     <title>Cric360</title>
   </head>
   <body>
-    <div id="first" aria-hidden="true"><b>Cric360</b><i></i><i></i></div>
+    <div id="first" role="status">
+      <b>Cric360<span> Loading…</span></b
+      ><i></i><i></i>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

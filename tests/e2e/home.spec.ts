@@ -262,6 +262,9 @@ test("slower devices keep the scene without motion or blur", async ({
         .backdropFilter,
     }));
     expect(seen).toMatchObject({ moving: 0, blur: "none" });
+    // The opening shot is skipped. Slow frames are only known after it.
+    if (reason === "few cores")
+      await expect(page.locator(".gr-shot")).toHaveCount(0);
     expect(seen.clouds).toBeGreaterThanOrEqual(3);
     // The choice holds on the next page of the same visit.
     await page.goto("/matches");
