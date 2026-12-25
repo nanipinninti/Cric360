@@ -126,6 +126,43 @@ test("a fan follows a team, gets each update and reaches the match", async ({
   await owner.context().close();
 });
 
+test("follow buttons survive slow answers and explain a failed load", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const owner = await organizer(browser, baseURL);
+  const event = await cup(owner);
+  await signIn(page, "Player");
+  await page.route("**/v1/me/follows", (route) =>
+    route.fulfill({ status: 500, json: { error: "Unavailable" } }),
+  );
+  await page.goto("/updates");
+  await expect(page.getByText("What you follow could not load.")).toBeVisible();
+  await page.goto("/tournaments/" + event.id);
+  const [a, b] = event.teams.map((t) =>
+    page.getByRole("button", { name: "Follow " + t.name }),
+  );
+  await a.click();
+  await expect(page.getByText(/could not load. Trying again/)).toBeVisible();
+  await page.unroute("**/v1/me/follows");
+  await a.click();
+  await expect(page.getByText(/could not load. Trying again/)).toHaveCount(0);
+  // The first answer arrives last and must not undo the second follow.
+  await page.route("**/v1/me/follows", async (route) => {
+    const mine = route.request().postDataJSON()?.id === event.teams[0].id;
+    const response = await route.fetch();
+    if (mine) await new Promise((done) => setTimeout(done, 1200));
+    await route.fulfill({ response });
+  });
+  await a.click();
+  await b.click();
+  await expect(b).toHaveAttribute("aria-pressed", "true");
+  await expect(a).toHaveAttribute("aria-pressed", "true");
+  await expect(b).toHaveAttribute("aria-pressed", "true");
+  await owner.context().close();
+});
+
 test("update choices save, recover and fit every screen", async ({ page }) => {
   await signIn(page, "Player");
   await page.goto("/updates");
@@ -232,7 +269,9 @@ test("share images download as readable squares for a final and its champion", a
   const event = await cup(owner, true);
   const match = await event.fixture("Final");
   await page.goto("/card/" + match);
-  await expect(button(page, "Share result result")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Share result/ })).toHaveCount(
+    0,
+  );
   await record(owner, match, whole);
   await page.reload();
   const save = async (name: RegExp, file: string, alt: RegExp) => {

@@ -39,8 +39,8 @@ export function UpdateList({ limit }: { limit?: number }) {
       <p role="status">Loading updates…</p>
     );
   const items = inbox.items.slice(0, limit);
-  const read = (ids: string[]) =>
-    api<Inbox>("/me/notifications/read", "POST", { ids }, csrf)
+  const read = (body: { ids: string[] } | { through: string }) =>
+    api<Inbox>("/me/notifications/read", "POST", body, csrf)
       .then((next) => {
         setInbox(next);
         fail("");
@@ -64,7 +64,7 @@ export function UpdateList({ limit }: { limit?: number }) {
               <a
                 href={routePath(n.path)}
                 onClick={() => {
-                  if (!n.read) void read([n.id]);
+                  if (!n.read) void read({ ids: [n.id] });
                 }}
               >
                 <Icon size={18} aria-hidden />
@@ -81,12 +81,10 @@ export function UpdateList({ limit }: { limit?: number }) {
           );
         })}
       </ul>
-      {inbox.items.some((n) => !n.read) && (
+      {inbox.unread > 0 && (
         <Button
           tone="quiet"
-          onClick={() =>
-            void read(inbox.items.filter((n) => !n.read).map((n) => n.id))
-          }
+          onClick={() => void read({ through: inbox.items[0].createdAt })}
         >
           Mark all as read
         </Button>
@@ -191,7 +189,7 @@ const groups = [
   ["player", "Players"],
 ] as const;
 export function UpdatesPage({ session }: { session: Session }) {
-  const { follows } = useEngage();
+  const { follows, failed, refresh } = useEngage();
   return (
     <>
       <Title
@@ -208,7 +206,16 @@ export function UpdatesPage({ session }: { session: Session }) {
           <section>
             <h2>Following</h2>
             {!follows ? (
-              <p role="status">Loading…</p>
+              failed ? (
+                <Notice tone="error">
+                  What you follow could not load.{" "}
+                  <button type="button" className="text" onClick={refresh}>
+                    Retry
+                  </button>
+                </Notice>
+              ) : (
+                <p role="status">Loading…</p>
+              )
             ) : follows.length === 0 ? (
               <>
                 <p>You are not following anything yet.</p>

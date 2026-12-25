@@ -38,6 +38,7 @@ const figure = '"Barlow Condensed"',
 function draw(canvas: HTMLCanvasElement, card: ShareCard) {
   canvas.width = canvas.height = size;
   const c = canvas.getContext("2d")!;
+  const width = size - edge * 2;
   const font = (px: number, family = figure, weight = 700) => {
     c.font = `${weight} ${px}px ${family}, Arial, sans-serif`;
   };
@@ -74,18 +75,46 @@ function draw(canvas: HTMLCanvasElement, card: ShareCard) {
     c.fillText(value, x, y);
     c.textAlign = "left";
   };
-  const wrap = (value: string, width: number, px: number, lines: number) => {
-    font(px);
-    const out: string[] = [];
-    for (const word of value.split(/\s+/)) {
-      const last = out.at(-1);
-      if (last && c.measureText(last + " " + word).width <= width)
-        out[out.length - 1] = last + " " + word;
-      else out.push(word);
+  // Use the largest size at which the whole text fits its box. Break inside a
+  // word only when the word alone is wider than the box.
+  const fit = (value: string, px: number, height: number) => {
+    const parts = value.split(/\s+/).filter(Boolean);
+    for (; ; px -= 4) {
+      font(px);
+      const fits = (t: string) => c.measureText(t).width <= width;
+      const lines: string[] = [];
+      let line = "";
+      for (const part of parts) {
+        const next = line ? line + " " + part : part;
+        if (fits(next)) {
+          line = next;
+          continue;
+        }
+        if (line) lines.push(line);
+        line = "";
+        for (const { segment } of new Intl.Segmenter().segment(part)) {
+          if (!fits(line + segment)) {
+            lines.push(line);
+            line = "";
+          }
+          line += segment;
+        }
+      }
+      if (line) lines.push(line);
+      const words = parts.every(fits);
+      if ((lines.length * px <= height && words) || px <= 44)
+        return { lines, px };
+      // Unspaced scripts have no words to keep whole.
+      if (lines.length * px <= height && px <= 88) return { lines, px };
     }
-    return out.length > lines
-      ? [...out.slice(0, lines - 1), out.slice(lines - 1).join(" ")]
-      : out;
+  };
+  // Draw from the top of the box. Return the last baseline.
+  const block = (value: string, top: number, px: number, height: number) => {
+    const text = fit(value, px, height);
+    text.lines.forEach((line, i) =>
+      write(line, edge, top + text.px * (0.8 + i * 0.96), width, text.px),
+    );
+    return top + text.px * (0.8 + (text.lines.length - 1) * 0.96);
   };
   // Night ground: sky, turf and one gold crease line.
   const sky = c.createLinearGradient(0, 0, 0, size);
@@ -112,18 +141,13 @@ function draw(canvas: HTMLCanvasElement, card: ShareCard) {
     color: "#c9dcf5",
     min: 0.8,
   });
-  const width = size - edge * 2;
   const rule = (y: number) => {
     c.fillStyle = "#ffffff30";
     c.fillRect(edge, y, width, 2);
   };
   if (card.kind === "result") {
-    let y = 330;
-    for (const line of wrap(card.headline, width, 104, 2)) {
-      write(line, edge, y, width, 104);
-      y += 104;
-    }
-    y = Math.max(y + 40, 560);
+    block(card.headline, 240, 104, 210);
+    let y = 560;
     for (const s of card.sides) {
       rule(y - 88);
       write(s.name, edge, y, 520, 66, { color: s.won ? "#fff" : "#c9dcf5" });
@@ -146,12 +170,8 @@ function draw(canvas: HTMLCanvasElement, card: ShareCard) {
         min: 0.7,
       });
   } else if (card.kind === "player") {
-    let y = 390;
-    for (const line of wrap(card.name, width, 148, 2)) {
-      write(line, edge, y, width, 148);
-      y += 140;
-    }
-    write(card.team, edge, y - 58, width, 46, { color: "#c9dcf5" });
+    const y = block(card.name, 260, 148, 300);
+    write(card.team, edge, y + 74, width, 46, { color: "#c9dcf5" });
     const step = width / Math.max(card.figures.length, 2);
     rule(660);
     card.figures.forEach((f, i) => {
@@ -164,11 +184,7 @@ function draw(canvas: HTMLCanvasElement, card: ShareCard) {
       });
     });
   } else if (card.kind === "sale") {
-    let y = 390;
-    for (const line of wrap(card.name, width, 148, 2)) {
-      write(line, edge, y, width, 148);
-      y += 140;
-    }
+    block(card.name, 250, 148, 320);
     rule(620);
     write(card.note, edge, 690, 420, 38, {
       family: text,
@@ -226,16 +242,8 @@ function draw(canvas: HTMLCanvasElement, card: ShareCard) {
       });
   } else {
     write("Champions", edge, 350, width, 92, { color: "#ffce59" });
-    let y = 520;
-    for (const line of wrap(card.name, width, 180, 2)) {
-      write(line, edge, y, width, 180);
-      y += 168;
-    }
-    write(card.note, edge, y - 50, width, 42, {
-      family: text,
-      weight: 600,
-      min: 0.7,
-    });
+    const y = block(card.name, 390, 180, 350);
+    block(card.note, y + 50, 48, 110);
   }
 }
 

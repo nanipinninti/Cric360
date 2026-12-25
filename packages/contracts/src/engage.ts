@@ -39,7 +39,8 @@ export type FeedMatch = {
   event: string;
   stage: string;
   startsAt: string;
-  status: "upcoming" | "live" | "finished";
+  // Paused: unfinished, with no ball in the last six hours.
+  status: "upcoming" | "live" | "paused" | "finished";
   result: string;
   sides: [FeedSide, FeedSide];
 };

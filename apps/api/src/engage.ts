@@ -5,6 +5,7 @@ import {
   followKinds,
   type Feed,
   type FeedMatch,
+  type FeedSide,
   type Followed,
   type Inbox,
   type NoticeSettings,
@@ -31,32 +32,22 @@ type Row = {
   home: string
   away: string
   setup: Setup
-  changes: Change[]
+  revision: number
+  recent: boolean
 }
-function feedMatch(row: Row): FeedMatch {
-  const { setup } = row
-  const { innings, result } = readScore(setup, row.changes)
-  const side = (n: 0 | 1) => {
+type View = { revision: number; result: string; sides: Pick<FeedSide, 'runs' | 'wickets' | 'overs'>[] }
+// Deliveries are append-only, so a match and its revision always give the same
+// score. Replaying only new revisions keeps this public, polled page cheap.
+const views = new Map<string, View>()
+function replay({ setup }: Row, changes: Change[]): Omit<View, 'revision'> {
+  const { innings, result } = readScore(setup, changes)
+  const sides = [0, 1].map((n) => {
     const own = innings.slice(0, 2).find((i) => i.side === n)
-    const batted = own && (row.changes.length > 0 && (n === 0 || innings.length > 1))
-    return {
-      id: n ? row.away : row.home,
-      name: setup.teams[n].name,
-      runs: batted ? own.runs : null,
-      wickets: batted ? own.wickets : 0,
-      overs: batted ? overs(own.legal) : '',
-    }
-  }
-  return {
-    id: row.id,
-    eventId: row.eventId,
-    event: row.event,
-    stage: row.stage,
-    startsAt: row.startsAt.toISOString(),
-    status: result ? 'finished' : row.changes.length ? 'live' : 'upcoming',
-    result,
-    sides: [side(0), side(1)],
-  }
+    return own && changes.length && (n === 0 || innings.length > 1)
+      ? { runs: own.runs, wickets: own.wickets, overs: overs(own.legal) }
+      : { runs: null, wickets: 0, overs: '' }
+  })
+  return { result, sides }
 }
 
 export function registerEngage(api: Router, services: Services) {
@@ -66,21 +57,56 @@ export function registerEngage(api: Router, services: Services) {
   // Tournament fixtures only. A quick match stays reachable by its link and is
   // never listed for other people.
   async function matches({ db }: Context, where: string, order: string, limit: number, values: unknown[] = []) {
-    return (
-      await db.query<Row>(
-        `SELECT m.id,f.event_id AS "eventId",e.name AS event,f.stage,f.starts_at AS "startsAt",f.home,f.away,m.setup,
-          COALESCE((SELECT jsonb_agg(jsonb_build_object('id',c.change_id,'index',c.ball_index,'ball',c.ball)
-            ORDER BY c.revision) FROM quick_changes c WHERE c.match_id=m.id),'[]') AS changes
-         FROM tournament_fixtures f JOIN quick_matches m ON m.id=f.quick_id JOIN events e ON e.id=f.event_id
-         LEFT JOIN LATERAL (SELECT max(created_at) AS at FROM quick_changes WHERE match_id=m.id) last ON true
-         WHERE ${where} ORDER BY ${order},m.id LIMIT ${limit}`,
-        values,
+    const { rows } = await db.query<Row>(
+      `SELECT m.id,f.event_id AS "eventId",e.name AS event,f.stage,f.starts_at AS "startsAt",f.home,f.away,m.setup,
+        COALESCE(last.revision,0) AS revision,COALESCE(last.at>now()-interval '6 hours',false) AS recent
+       FROM tournament_fixtures f JOIN quick_matches m ON m.id=f.quick_id JOIN events e ON e.id=f.event_id
+       LEFT JOIN LATERAL (SELECT revision,created_at AS at FROM quick_changes WHERE match_id=m.id
+         ORDER BY revision DESC LIMIT 1) last ON true
+       WHERE ${where} ORDER BY ${order},m.id LIMIT ${limit}`,
+      values,
+    )
+    const stale = rows.filter((r) => views.get(r.id)?.revision !== r.revision)
+    if (stale.length) {
+      const history = await db.query<{ id: string; changes: Change[] }>(
+        `SELECT c.match_id AS id,jsonb_agg(jsonb_build_object('id',c.change_id,'index',c.ball_index,'ball',c.ball)
+          ORDER BY c.revision) AS changes
+         FROM quick_changes c JOIN unnest($1::uuid[],$2::int[]) want(id,revision)
+           ON want.id=c.match_id AND c.revision<=want.revision GROUP BY 1`,
+        [stale.map((r) => r.id), stale.map((r) => r.revision)],
       )
-    ).rows.map(feedMatch)
+      const changes = new Map(history.rows.map((h) => [h.id, h.changes]))
+      for (const row of stale) {
+        views.delete(row.id)
+        views.set(row.id, { revision: row.revision, ...replay(row, changes.get(row.id) ?? []) })
+      }
+    }
+    const list = rows.map((row): FeedMatch => {
+      const { result, sides } = views.get(row.id)!
+      const side = (n: 0 | 1) => ({ id: n ? row.away : row.home, name: row.setup.teams[n].name, ...sides[n] })
+      return {
+        id: row.id,
+        eventId: row.eventId,
+        event: row.event,
+        stage: row.stage,
+        startsAt: row.startsAt.toISOString(),
+        status: result ? 'finished' : !row.revision ? 'upcoming' : row.recent ? 'live' : 'paused',
+        result,
+        sides: [side(0), side(1)],
+      }
+    })
+    // Oldest entries leave first. This is a shortcut, never the record.
+    for (const id of views.keys()) {
+      if (views.size <= 1000) break
+      views.delete(id)
+    }
+    return list
   }
   api.get(
     '/feed',
     route(async (ctx): Promise<Feed> => {
+      // A match with no ball for six hours is no longer live, only unfinished.
+      const active = await matches(ctx, "last.at>now()-interval '6 hours'", 'last.at DESC', 300)
       const played = await matches(ctx, 'last.at IS NOT NULL', 'last.at DESC', 60)
       const upcoming = await matches(
         ctx,
@@ -101,7 +127,7 @@ export function registerEngage(api: Router, services: Services) {
           )
         : []
       return {
-        live: played.filter((m) => m.status === 'live').slice(0, 12),
+        live: active.filter((m) => m.status === 'live').slice(0, 12),
         recent: played.filter((m) => m.status === 'finished').slice(0, 12),
         upcoming,
         following,
@@ -190,13 +216,13 @@ export function registerEngage(api: Router, services: Services) {
       )
       check(target.rowCount, 404, 'This is no longer available to follow.')
       await db.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['follow:' + user.id])
-      const { n } = (await db.query('SELECT count(*)::int AS n FROM follows WHERE user_id=$1', [user.id])).rows[0]
-      check(n < 500, 409, 'You follow 500 items. Unfollow one first.')
       await db.query('INSERT INTO follows(user_id,kind,target_id) VALUES($1,$2,$3) ON CONFLICT DO NOTHING', [
         user.id,
         kind,
         id,
       ])
+      const { n } = (await db.query('SELECT count(*)::int AS n FROM follows WHERE user_id=$1', [user.id])).rows[0]
+      check(n <= 500, 409, 'You follow 500 items. Unfollow one first.')
       return follows(ctx, user.id)
     }),
   )
@@ -218,15 +244,28 @@ export function registerEngage(api: Router, services: Services) {
     '/me/notifications',
     auth((ctx) => inbox(ctx, ctx.user.id)),
   )
-  // Mark only what the person has seen. Anything newer stays unread.
+  // Mark one update, or everything up to the newest one on screen. Anything
+  // that arrived later stays unread.
   api.post(
     '/me/notifications/read',
     auth(async (ctx) => {
-      const { ids } = z.strictObject({ ids: z.array(uuid).max(50) }).parse(ctx.req.body)
-      await ctx.db.query(
-        'UPDATE notifications SET read_at=now() WHERE user_id=$1 AND id=ANY($2::uuid[]) AND read_at IS NULL',
-        [ctx.user.id, ids],
-      )
+      const input = z
+        .union([
+          z.strictObject({ ids: z.array(uuid).max(50) }),
+          z.strictObject({ through: z.string().datetime() }),
+        ])
+        .parse(ctx.req.body)
+      if ('ids' in input)
+        await ctx.db.query(
+          'UPDATE notifications SET read_at=now() WHERE user_id=$1 AND id=ANY($2::uuid[]) AND read_at IS NULL',
+          [ctx.user.id, input.ids],
+        )
+      else
+        await ctx.db.query(
+          `UPDATE notifications SET read_at=now() WHERE user_id=$1 AND read_at IS NULL
+           AND created_at<$2::timestamptz+interval '1 millisecond'`,
+          [ctx.user.id, input.through],
+        )
       return inbox(ctx, ctx.user.id)
     }),
   )
@@ -247,7 +286,12 @@ export function registerEngage(api: Router, services: Services) {
       const { matches, auctions, email } = z
         .strictObject({ matches: z.boolean(), auctions: z.boolean(), email: z.boolean() })
         .parse(ctx.req.body)
-      check(!email || mailReady(), 409, 'Email updates are not available yet.')
+      // Someone who chose email earlier can still change the other choices.
+      check(
+        !email || mailReady() || (await settings(ctx, ctx.user.id)).email,
+        409,
+        'Email updates are not available yet.',
+      )
       await ctx.db.query(
         `INSERT INTO notification_settings(user_id,matches,auctions,email) VALUES($1,$2,$3,$4)
          ON CONFLICT(user_id) DO UPDATE SET matches=$2,auctions=$3,email=$4`,

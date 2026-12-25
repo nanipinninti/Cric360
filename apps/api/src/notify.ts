@@ -86,24 +86,31 @@ export async function matchMoved(
       matchFollowers,
       [id],
     )
-  if (after.result && (after.result !== before.result || totals !== summary(before, teams)))
-    await notify(
-      db,
-      actor,
-      { key: 'result:' + id, kind: 'match', title: after.result, body: totals, path: 'card/' + id },
-      matchFollowers,
-      [id],
-    )
-  else if (before.result && !after.result)
-    await queueMail(
-      db,
-      (
-        await db.query(
-          `UPDATE notifications SET title=$2,body=$3,read_at=NULL,created_at=now() WHERE key=$1 RETURNING id`,
-          ['result:' + id, versus + ' result withdrawn', 'The score was corrected and play continues.'],
-        )
-      ).rows,
-    )
+  const key = 'result:' + id
+  const outcome =
+    after.result && (after.result !== before.result || totals !== summary(before, teams))
+      ? { title: after.result, body: totals }
+      : before.result && !after.result
+        ? { title: versus + ' result withdrawn', body: 'The score was corrected and play continues.' }
+        : undefined
+  if (!outcome) return
+  // A withdrawal only concerns people who were told the result.
+  await notify(
+    db,
+    actor,
+    { key, kind: 'match', ...outcome, path: 'card/' + id },
+    after.result
+      ? matchFollowers
+      : `SELECT user_id FROM notifications WHERE key='result:'||$7::text AND user_id IN (${matchFollowers.replaceAll('$7', '$7::uuid')})`,
+    [id],
+  )
+  // Anyone else holding the old outcome gets the right text without an alert:
+  // the scorer, and people who stopped following or switched updates off.
+  await db.query(
+    `UPDATE notifications SET title=$2,body=$3,read_at=COALESCE(read_at,now())
+     WHERE key=$1 AND (title,body) IS DISTINCT FROM ($2,$3)`,
+    [key, outcome.title, outcome.body],
+  )
 }
 function summary(score: Score, teams: string[]) {
   return score.innings

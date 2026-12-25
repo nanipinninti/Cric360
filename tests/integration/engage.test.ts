@@ -175,6 +175,20 @@ test("follows are private, repeatable and limited to public targets", async () =
   await asha.follow("team", cup.id).expect(404);
   await asha.follow("event", randomUUID()).expect(404);
   await asha.follow("player", asha.id).expect(400);
+  // The limit stops new follows, not a repeat of an existing one.
+  await pool.query(
+    "INSERT INTO follows(user_id,kind,target_id) SELECT $1,'event',gen_random_uuid() FROM generate_series(1,497)",
+    [ben.id],
+  );
+  for (const [kind, target] of [
+    ["event", cup.id],
+    ["team", cup.teams[0]],
+    ["team", cup.teams[1]],
+  ])
+    await ben.follow(kind, target).expect(200);
+  await ben.follow("event", cup.id).expect(200);
+  const other = await tournament(owner);
+  await ben.follow("event", other.id).expect(409);
   await asha.follow("event", cup.id, false).expect(200);
   await asha.follow("event", cup.id, false).expect(200);
   expect((await asha.get("/me/follows")).body).toHaveLength(1);
@@ -250,6 +264,76 @@ test("a correction that reopens a match withdraws its result", async () => {
   expect(items).toHaveLength(3);
   top = items[0];
   expect(top.title).toContain("won");
+});
+
+test("a withdrawn result reaches its audience and never stays stale elsewhere", async () => {
+  const owner = await account("Owner", { admin: true }),
+    second = await account("Second", { admin: true });
+  const cup = await tournament(owner);
+  const [asha, muted, gone, late] = [
+    await account(),
+    await account("Ben"),
+    await account("Cara"),
+    await account("Dev"),
+  ];
+  for (const a of [asha, muted, gone, second])
+    await a.follow("event", cup.id).expect(200);
+  const id = await fixture(owner, cup);
+  await score(owner, id, whole);
+  await muted
+    .send("put", "/me/updates", {
+      matches: false,
+      auctions: true,
+      email: false,
+    })
+    .expect(200);
+  await gone.follow("event", cup.id, false).expect(200);
+  await late.follow("event", cup.id).expect(200);
+  for (const a of [muted, gone, second])
+    await a
+      .send("post", "/me/notifications/read", {
+        ids: (await a.inbox()).items.map((n) => n.id),
+      })
+      .expect(200);
+  // Another scorer corrects the match, then it finishes again.
+  await score(second, id, [{ extra: "wide" }], 11);
+  const about = async (a: Account) => {
+    const { items } = await a.inbox();
+    return items
+      .filter((n) => /won|withdrawn/.test(n.title))
+      .map((n) => [n.title.includes("withdrawn"), n.read]);
+  };
+  expect(await about(asha)).toEqual([[true, false]]);
+  for (const a of [muted, gone, second])
+    expect(await about(a)).toEqual([[true, true]]);
+  expect(await about(late)).toEqual([]);
+  await score(second, id, [{}], 12);
+  expect(await about(asha)).toEqual([[false, false]]);
+  for (const a of [muted, gone, second])
+    expect(await about(a)).toEqual([[false, true]]);
+  expect(await about(late)).toEqual([[false, false]]);
+});
+
+test("everything up to the newest shown update can be marked read", async () => {
+  const asha = await account();
+  await pool.query(
+    `INSERT INTO notifications(user_id,key,kind,title,body,path,created_at)
+     SELECT $1,'n'||n,'match','T','B','home',now()-make_interval(mins => n) FROM generate_series(1,60) n`,
+    [asha.id],
+  );
+  const { items, unread } = await asha.inbox();
+  expect([items.length, unread]).toEqual([50, 60]);
+  await pool.query(
+    "INSERT INTO notifications(user_id,key,kind,title,body,path) VALUES($1,'new','match','New','B','home')",
+    [asha.id],
+  );
+  const after = (
+    await asha
+      .send("post", "/me/notifications/read", { through: items[0].createdAt })
+      .expect(200)
+  ).body as Inbox;
+  expect(after.unread).toBe(1);
+  expect(after.items[0]).toMatchObject({ title: "New", read: false });
 });
 
 test("a rejected or repeated delivery sends nothing new", async () => {
@@ -349,6 +433,17 @@ test("the public feed lists fixtures only and personal matches stay personal", a
   expect(match.sides[1].runs).toBeNull();
   expect(open.recent.find((m) => m.id === done)!.result).toContain("won");
   expect(open.live.some((m) => m.id === done)).toBe(false);
+  // Live means a ball in the last six hours, however many matches came later.
+  await pool.query(
+    "UPDATE quick_changes SET created_at=now()-interval '7 hours' WHERE match_id=$1",
+    [live],
+  );
+  expect((await feed(anonymous)).live.some((m) => m.id === live)).toBe(false);
+  // A correction shows at once although finished scores are remembered.
+  await score(owner, done, [{ runs: 4 }], 0);
+  expect(
+    (await feed(anonymous)).recent.find((m) => m.id === done)!.sides[0].runs,
+  ).toBe(4);
   // Someone's own quick match is reachable by link, never listed.
   const listed = JSON.stringify(open);
   const quick = (
@@ -364,6 +459,9 @@ test("the public feed lists fixtures only and personal matches stay personal", a
     [planned, live, done].sort(),
   );
   expect((await feed(ben)).following).toEqual([]);
+  expect((await feed(asha)).following.find((m) => m.id === live)!.status).toBe(
+    "paused",
+  );
 });
 
 test("search finds public names and treats wildcards as text", async () => {
@@ -495,6 +593,12 @@ test("email needs a configured server and explicit consent", async () => {
   const mine = sent.filter((m) => m.to === asha.email);
   expect(mine).toHaveLength(1);
   expect(mine[0].text).toContain("https://cric.invalid/card/" + id);
+  // A server without mail settings still lets the other choices change.
+  mail.forEach((k) => delete process.env[k]);
+  await asha
+    .send("put", "/me/updates", { ...choice, auctions: false })
+    .expect(200);
+  configure();
   // Consent withdrawn before delivery stops a waiting message.
   await fixture(owner, cup);
   await asha
@@ -536,6 +640,15 @@ test("failed email is retried later, then stops without leaking the address", as
       (await row()).id,
     ]);
   }
+  // A process that dies while sending cannot repeat the message for ever.
+  await pool.query(
+    "UPDATE email_outbox SET status='pending',attempts=5,error=NULL,next_at=now() WHERE id=$1",
+    [(await row()).id],
+  );
+  const sent: Message[] = [];
+  await deliver(pool, async (m) => sent.push(m));
+  expect(sent.filter((m) => m.to === asha.email)).toEqual([]);
+  expect(await row()).toMatchObject({ status: "failed", error: "STOPPED" });
   // The in-app message never depended on it.
   expect((await asha.inbox()).items).toHaveLength(1);
 });

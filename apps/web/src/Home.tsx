@@ -551,7 +551,9 @@ export function Home({ session, me, route = "home" }: Props) {
         session.user?.admin ||
         me.roles.some((r) => r.eventId === e.id && r.role === "organizer"),
     ) ?? [];
-  const { feed, failed, refresh } = useFeed();
+  const { feed, failed, refresh } = useFeed(
+    route === "home" || route === "matches",
+  );
   const [query, set] = useState("");
   if (route === "teams" || route === "search")
     return (

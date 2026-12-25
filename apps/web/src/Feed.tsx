@@ -8,11 +8,11 @@ import type {
 import { api } from "./model";
 import { FollowButton, useEngage } from "./Follow";
 import { Mark } from "./identity";
-import { moveChoice, Notice } from "./ui";
+import { moveChoice, Notice, Skeleton } from "./ui";
 import "./engage.css";
 
 // Refresh quietly while the page is open. Keep the last answer on failure.
-export function useFeed() {
+export function useFeed(active: boolean) {
   const { user, follows } = useEngage();
   const [feed, set] = useState<{ owner: string | null; data: Feed }>();
   const [failed, fail] = useState(false);
@@ -36,6 +36,7 @@ export function useFeed() {
   }, [user]);
   const watched = follows?.map((f) => f.id).join();
   useEffect(() => {
+    if (!active) return;
     refresh();
     const tick = () => {
       if (!document.hidden) refresh();
@@ -49,7 +50,7 @@ export function useFeed() {
       document.removeEventListener("visibilitychange", tick);
       removeEventListener("online", tick);
     };
-  }, [refresh, watched]);
+  }, [refresh, watched, active]);
   // Never show one account's followed matches to the next.
   const data = feed && {
     ...feed.data,
@@ -94,7 +95,7 @@ function Row({ m }: { m: FeedMatch }) {
           {m.status === "upcoming" ? (
             <time dateTime={m.startsAt}>{time(m.startsAt)}</time>
           ) : (
-            m.result || "In progress"
+            m.result || (m.status === "live" ? "In progress" : "Not finished")
           )}
         </span>
         <ChevronRight size={18} aria-hidden />
@@ -192,7 +193,14 @@ export function Directory({
     let live = true;
     const timer = setTimeout(
       () => {
-        api<SearchResult>("/search?q=" + encodeURIComponent(text))
+        api<SearchResult>(
+          "/search?q=" + encodeURIComponent(text),
+          "GET",
+          undefined,
+          "",
+          undefined,
+          AbortSignal.timeout(12000),
+        )
           .then((r) => {
             if (!live) return;
             show(r);
@@ -238,6 +246,7 @@ export function Directory({
           </button>
         </Notice>
       )}
+      {!found && !failed && <Skeleton label="Searching…" />}
       {found && total === 0 && (
         <p>
           {text

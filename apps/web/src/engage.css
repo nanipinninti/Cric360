@@ -7,6 +7,10 @@
   fill: var(--amber);
   color: var(--amber);
 }
+.cup-hero .follow button[data-on] svg {
+  fill: #ffce59;
+  color: #ffce59;
+}
 .follow .icon {
   color: var(--dim);
 }
@@ -208,8 +212,16 @@
   font: 700 clamp(2.1rem, 3.8vw, 3.3rem) / 0.96 var(--fig);
   letter-spacing: -0.015em;
 }
+.cup-people .cup-person > span:nth-child(2) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .cup-people .follow {
+  flex: none;
   margin-left: auto;
+}
+.en-share {
+  margin-top: 16px;
 }
 .en-champion {
   padding: 22px 24px;

@@ -33,17 +33,24 @@ const limit = 5
 export async function deliver(pool: Pool, send: Transport): Promise<number> {
   const { site } = settings()
   let sent = 0
+  // A process that keeps stopping mid-send also runs out of attempts.
+  await pool.query(
+    `UPDATE email_outbox SET status='failed',error=COALESCE(error,'STOPPED')
+     WHERE status='pending' AND attempts>=$1 AND next_at<=now()`,
+    [limit],
+  )
   for (let n = 0; n < 50; n++) {
     const row = (
       await pool.query(
         `WITH due AS (
-           SELECT id FROM email_outbox WHERE status='pending' AND next_at<=now()
+           SELECT id FROM email_outbox WHERE status='pending' AND next_at<=now() AND attempts<$1
            ORDER BY next_at,id LIMIT 1 FOR UPDATE SKIP LOCKED)
          UPDATE email_outbox o SET attempts=attempts+1,next_at=now()+interval '10 minutes'
          FROM due,notifications n JOIN users u ON u.id=n.user_id LEFT JOIN notification_settings s ON s.user_id=u.id
          WHERE o.id=due.id AND n.id=o.notification_id
          RETURNING o.id,o.title,o.body,o.attempts,n.path,u.email,
            (COALESCE(s.email,false) AND NOT u.suspended AND u.subject NOT LIKE 'demo:%') AS wanted`,
+        [limit],
       )
     ).rows[0]
     if (!row) break

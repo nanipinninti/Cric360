@@ -476,9 +476,11 @@ export function QuickMatch({
                 csrf={session?.csrf ?? ""}
               />
               {computed.result && (
-                <ShareButton about="result" card={() => resultCard(match)}>
-                  Share result
-                </ShareButton>
+                <div className="en-share">
+                  <ShareButton about="image" card={() => resultCard(match)}>
+                    Share result
+                  </ShareButton>
+                </div>
               )}
             </>
           )
