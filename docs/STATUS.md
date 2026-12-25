@@ -1,3 +1,13 @@
+# M4 • Local auction review
+
+CRIC-32 • Candidate 0d8c43a on the M3 PR head 9192ea5. Run `pnpm demo` and open `/auction`. Use separate browser profiles for each demo role. The organizer creates a room from approved entries, assigns roles and can retain players. A conductor presents and closes lots. Owners and floor operators bid according to mode. Projector reads use public state.
+
+Verification • Lint, generated contracts, build, PostgreSQL migration and rollback, 52 integration checks including 14 auction cases and 42 Chrome journeys passed. The first shared browser fixture affected two M1 checks. The runner now uses separate disposable databases for the 41 existing journeys and the auction journey. Independent QA reproduced a delayed invite replacing a newer owner. The fixed request returns 409 and the new owner can still bid. Replayed bids and simultaneous closes produce one committed action. A failed debit rolls back settlement. QA also checked offline revocation, budget errors, an unsold recall and live photo permission changes.
+
+Review • Independent Design checked both themes. At 360×740 the owner can bid above navigation. At 1280×800 the auctioneer can close without scrolling. Closing at 1280×720 needs scrolling. Live and sold projectors fit 1280×720 and 1920×1080 with the four-team fixture. Two samples of ten sequential local snapshot requests took 20–58 ms per request. On local Chrome 156 at 390px, eight bid confirmation openings took 21–42 ms from click to the second animation frame callback with no observed layout shifts or long tasks. Visible rooms poll every 1.5 seconds. Long histories, production concurrency, physical devices, screen readers and other engines remain unverified.
+
+Next • Founder review of the working journey and provisional rules in the HTTP guide. No automatic closure, reserved purse, sponsor artwork, team logos or historical player statistics. Auction allocations are shown as squads in this room. No automatic replacement of existing fixture rosters. M3 merge and final independent hover review remain separate. No publishing, deployment or milestone advancement.
+
 # M3 pull request requested • M4 authorized
 
 CRIC-31 • PR #10 merged at a405e47. Recovered the interrupted CRIC-30 hover changes and verified lint, contracts, type checks, 38 integration cases and 41 Chrome journeys including the pointer regression. Final independent hover review remains unconfirmed. Tournament policy choices, short-screen zoom, physical devices, assistive technology and live Google verification remain open. Founder controls the M3 merge.

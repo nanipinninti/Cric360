@@ -87,3 +87,10 @@
 | CRIC-30 | QA-0ad7a01e-afef-4b56-871c-7555c7fbbc19 • Independent hover, press, selected, touch, reduced motion and keyboard retests | Baseline only, final review unconfirmed |
 | CRIC-31 | CEO-01 • Validate recovered changes and prepare M3 PR | Founder merge pending |
 | CRIC-32 | CTO-01 • Local M4 auction implementation and independent reviews | Authorized |
+| CRIC-32 | CTO-01 • Integrate authorized setup, owner access, ordered bids, single settlement, consistent reconnect and read-only presentation | Local review pending |
+| CRIC-32 | BE-c7aaf851-8e20-4806-8787-9424f3642be3 • Event-scoped transactional API, invites and current public state | Integrated |
+| CRIC-32 | DB-51adaba5-b9db-445f-93eb-32815e9e45f3 • Reversible schema, constrained assignments, ledger and purse | Rollback and race verified |
+| CRIC-32 | DESIGN-08b63edb-7c5a-4167-ae37-b05e32f23c39 • Review role flows and independently retest visual quality | Retested 0d8c43a |
+| CRIC-32 | WEB-2b111499-e600-448e-a9eb-3ee32167bb68 • Live room and projector presentation | Integrated |
+| CRIC-32 | TEST-518c99e2-0aa3-4537-9315-0dfb9533dc54 • Independent transactional, race and recovery regression suite | Retested 0d8c43a |
+| CRIC-32 | QA-5f1eb160-1e0d-468e-87ae-2994054ced73 • Independent end-to-end browser verification across roles | Retested 0d8c43a |
