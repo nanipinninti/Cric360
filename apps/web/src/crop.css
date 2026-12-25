@@ -1,0 +1,63 @@
+.crop {
+  display: grid;
+  gap: 12px;
+  width: min(100%, 324px);
+}
+.cropFrame {
+  position: relative;
+  scroll-margin: 90px 0;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: var(--panel);
+  background: var(--soft);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.cropFrame:active {
+  cursor: grabbing;
+}
+.cropFrame:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+.cropFrame img {
+  position: absolute;
+  max-width: none;
+  max-height: none;
+  pointer-events: none;
+}
+.cropFrame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.42);
+  outline: 1.5px solid rgb(255 255 255 / 0.85);
+  outline-offset: -1.5px;
+  pointer-events: none;
+}
+.cropZoom {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+.cropZoom input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
+}
+.cropTools {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--action-gap);
+}
+.cropTools .btn {
+  padding: 9px 6px;
+  gap: 6px;
+}

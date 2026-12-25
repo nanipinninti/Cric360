@@ -149,7 +149,7 @@
   padding-inline: 10px;
   text-align: center;
 }
-.showGrid .picture :is(.avatar, .preview) {
+.showGrid .picture .avatar {
   border-radius: 12px;
   width: 156px;
   height: 156px;
