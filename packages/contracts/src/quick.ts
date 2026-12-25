@@ -13,6 +13,18 @@ export type Setup = {
   freeHit: boolean;
   maxOvers: number;
 };
+// Named for a right-handed batter. The scorer picks the name, never an angle.
+export const shots = [
+  "fineLeg",
+  "squareLeg",
+  "midwicket",
+  "longOn",
+  "longOff",
+  "cover",
+  "point",
+  "third",
+] as const;
+export type Shot = (typeof shots)[number];
 export type Ball = {
   kind?: "completed" | "overthrow";
   runs: number;
@@ -20,6 +32,9 @@ export type Ball = {
   wicket:
     "none" | "bowled" | "caught" | "runOut" | "stumped" | "lbw" | "oneTip";
   bowler: number;
+  // Optional details. Absent means nobody recorded it, never a guess.
+  fielder?: number;
+  shot?: Shot;
 };
 export type Change = { id: string; index: number; ball: Ball };
 export type Match = {
@@ -53,6 +68,14 @@ export type Innings = {
   bowler: number;
   start: number;
 };
+// Who faced each effective delivery, with innings numbered from zero.
+export type Facing = {
+  innings: number;
+  index: number;
+  striker: number;
+  partner: number;
+  ball: Ball;
+};
 export type Score = {
   innings: Innings[];
   result: string;
@@ -60,6 +83,12 @@ export type Score = {
   adjusted?: number;
   capped?: number;
 };
+
+export const canShoot = (b: Pick<Ball, "extra" | "wicket">) =>
+  (b.extra === "none" || b.extra === "noBall") &&
+  ["none", "caught", "oneTip", "runOut"].includes(b.wicket);
+export const canField = (b: Pick<Ball, "wicket">) =>
+  ["caught", "oneTip", "runOut", "stumped"].includes(b.wicket);
 
 // The server and the offline scorer use the same rules. Never accept totals from a client.
 function check(ok: unknown, message: string): asserts ok {
@@ -202,6 +231,14 @@ function play(
   const out = wicket !== "none";
   check(numberIn(bowler, 0, i.bowlers.length - 1), "Choose a bowler.");
   check(
+    b.fielder === undefined || numberIn(b.fielder, 0, i.bowlers.length - 1),
+    "Choose a fielder from the bowling side.",
+  );
+  check(
+    wicket !== "stumped" || b.fielder !== bowler,
+    "The bowler cannot complete a stumping.",
+  );
+  check(
     firstInOver || i.bowler === bowler,
     "Keep the same bowler until the over ends.",
   );
@@ -272,6 +309,11 @@ function play(
 export function score(s: Setup, changes: Change[]): Score {
   return calculate(s, changes, false);
 }
+// Replays the same rules and also reports who faced each delivery.
+export function trace(s: Setup, changes: Change[]) {
+  const facings: Facing[] = [];
+  return { ...calculate(s, changes, true, facings), facings };
+}
 
 // Older journals may include runs after a winning penalty. Keep the original
 // changes available for audit and correction, but show only the valid score.
@@ -279,7 +321,12 @@ export function readScore(s: Setup, changes: Change[]): Score {
   return calculate(s, changes, true);
 }
 
-function calculate(s: Setup, changes: Change[], historical: boolean): Score {
+function calculate(
+  s: Setup,
+  changes: Change[],
+  historical: boolean,
+  facings?: Facing[],
+): Score {
   validate(s);
   check(Array.isArray(changes), "Invalid delivery history.");
   const balls: Ball[] = [];
@@ -295,7 +342,15 @@ function calculate(s: Setup, changes: Change[], historical: boolean): Score {
     );
     ids.add(id.toLowerCase());
     check(numberIn(index, 0, balls.length), "Delivery does not exist.");
-    exact(ball, "extra runs wicket bowler", ["kind"]);
+    exact(ball, "extra runs wicket bowler", ["kind", "fielder", "shot"]);
+    check(
+      ball.fielder === undefined || canField(ball),
+      "Record a fielder only for a catch, run-out or stumping.",
+    );
+    check(
+      ball.shot === undefined || (shots.includes(ball.shot) && canShoot(ball)),
+      "Record a shot direction only when the batter hits the ball.",
+    );
     check(
       ball.kind === undefined ||
         ball.kind === "completed" ||
@@ -337,9 +392,14 @@ function calculate(s: Setup, changes: Change[], historical: boolean): Score {
       );
     } else balls.push(ball);
   }
-  return replay(s, balls, historical);
+  return replay(s, balls, historical, facings);
 }
-function replay(s: Setup, balls: Ball[], historical: boolean): Score {
+function replay(
+  s: Setup,
+  balls: Ball[],
+  historical: boolean,
+  facings?: Facing[],
+): Score {
   const state: Score = { innings: [innings(s, 0, 0)], result: "", balls };
   let opening = true;
   const tieRules = {
@@ -393,6 +453,13 @@ function replay(s: Setup, balls: Ball[], historical: boolean): Score {
       if (state.balls === balls) state.balls = balls.slice();
       state.balls[index] = ball;
     }
+    facings?.push({
+      innings: phase,
+      index,
+      striker: i.striker,
+      partner: i.partner,
+      ball,
+    });
     play(rules, i, ball, opening, ball.runs >= needed);
     opening =
       ball.extra !== "wide" && ball.extra !== "noBall" && i.legal % 6 === 0;

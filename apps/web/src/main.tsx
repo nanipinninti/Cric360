@@ -7,6 +7,7 @@ import { Action, Loading, Notice, Title } from "./ui";
 import { QuickSetup, QuickMatch } from "./Quick";
 import { rememberScorer, lastScorer } from "./quickSync";
 import { Home } from "./Home";
+import { StatsPage } from "./Stats";
 import { api, ApiError, type Session, type Me, type Mutate } from "./model";
 import { Dashboard, Login, Organizer } from "./access";
 import { Editor, Guests, PublicPlayer } from "./players";
@@ -306,6 +307,10 @@ function App() {
       return (
         <Tournaments key={route + actor} session={session} route={route} />
       );
+    if (/^stats\/[a-f0-9-]{36}$/.test(route))
+      return (
+        <StatsPage key={route + actor} id={route.slice(6)} session={session} />
+      );
     if (["home", "matches", "teams", "search"].includes(route))
       return <Home session={session} me={me} route={route} />;
     if (auctionRoute?.[3] && !user)
@@ -322,7 +327,14 @@ function App() {
         </Suspense>
       );
     if (route.startsWith("player/"))
-      return <PublicPlayer key={route} id={route.slice(7)} />;
+      return (
+        <PublicPlayer
+          key={route + actor}
+          id={route.slice(7)}
+          session={session}
+          me={me}
+        />
+      );
     if (!user || !me) return <Login session={session} save={save} />;
     if (route === "account" || route === "settings" || route === "signin")
       return <Preferences {...{ session, me, appearance, save, route }} />;

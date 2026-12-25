@@ -1,6 +1,7 @@
 -- Destructive rollback for a disposable test database only.
 BEGIN;
 SELECT pg_advisory_xact_lock(360001);
+DROP TABLE IF EXISTS tournament_awards,match_awards,match_players;
 DROP TABLE IF EXISTS auction_receipts,auction_sales,auction_bids,auction_lots,
   auction_grants,auction_players,auction_teams,auctions;
 DROP FUNCTION IF EXISTS debit_auction_sale(),check_auction_close(),valid_auction_bands(jsonb);

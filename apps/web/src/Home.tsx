@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { Dialog, moveChoice } from "./ui";
 import type { Session, Me } from "./model";
-import { AuctionBand, Hero, OpenEvents } from "./Landing";
+import { AuctionBand, Hero, OpenEvents, type Chase } from "./Landing";
 import "./cricket.css";
 
 type Props = { session: Session; me?: Me; route?: string };
@@ -137,6 +137,45 @@ function Innings() {
         rows={[["V. Patel", "2.0", 0, 22, 1, "11.00"]]}
       />
     </>
+  );
+}
+// Follows the balls a visitor has played on the home page.
+function ChasePreview({ chase }: { chase: Chase }) {
+  const need = 105 - chase.runs,
+    left = 60 - chase.balls;
+  const overs = Math.floor(chase.balls / 6) + "." + (chase.balls % 6);
+  return (
+    <div className="cr-detail">
+      <div className="cr-summary">
+        <TeamBadge name="Harbor XI" />
+        <strong>
+          {chase.runs}/{chase.wickets}
+        </strong>
+        <span>{overs} ov</span>
+        <TeamBadge name="Ridge CC" />
+        <strong>104/6</strong>
+        <span>10 ov</span>
+        <b>
+          {need <= 0
+            ? "Harbor XI won"
+            : left === 0 || chase.wickets === 10
+              ? need === 1
+                ? "Match tied"
+                : "Ridge CC won"
+              : `${need} ${need === 1 ? "run" : "runs"} needed from ${left} ${left === 1 ? "ball" : "balls"}`}
+        </b>
+      </div>
+      <Stats
+        title="At the crease"
+        headers={["R", "B", "SR"]}
+        rows={chase.crease.map((b) => [
+          b.name,
+          b.runs,
+          b.balls,
+          b.balls ? ((b.runs * 100) / b.balls).toFixed(2) : "–",
+        ])}
+      />
+    </div>
   );
 }
 function FixturePreview() {
@@ -411,8 +450,16 @@ function Matchday({ session, me }: Props) {
         tag="Demo"
         home={{ name: "Harbor XI", badge: <TeamBadge name="Harbor XI" /> }}
         away={{ name: "Ridge CC", badge: <TeamBadge name="Ridge CC" /> }}
-        scorecard={() =>
-          open({ title: "Marina Cup · T10", body: <FixturePreview /> })
+        scorecard={(chase) =>
+          open({
+            title: "Marina Cup · T10",
+            body:
+              chase.balls === 48 ? (
+                <FixturePreview />
+              ) : (
+                <ChasePreview chase={chase} />
+              ),
+          })
         }
       >
         <p>{pitchLine}</p>

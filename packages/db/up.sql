@@ -375,3 +375,51 @@ ALTER TABLE tournament_fixtures ADD COLUMN IF NOT EXISTS lineups jsonb
   CHECK (lineups IS NULL OR jsonb_typeof(lineups)='object');
 INSERT INTO schema_migrations(version) VALUES (6) ON CONFLICT DO NOTHING;
 COMMIT;
+
+-- Player statistics are derived from deliveries on read. Store only what replay
+-- cannot know: explicit account links, published award weights and overrides.
+BEGIN;
+SELECT pg_advisory_xact_lock(360001);
+ALTER TABLE quick_matches ADD COLUMN IF NOT EXISTS award_rules smallint NOT NULL DEFAULT 1
+  CHECK (award_rules > 0);
+ALTER TABLE tournaments ADD COLUMN IF NOT EXISTS award_rules smallint NOT NULL DEFAULT 1
+  CHECK (award_rules > 0);
+-- A player shares this code to let a match manager link a lineup place.
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS player_code text UNIQUE
+  CHECK (length(player_code)=10);
+-- Set only when a signed-in player asks for it while registering.
+ALTER TABLE tournament_entries ADD COLUMN IF NOT EXISTS user_id uuid REFERENCES users
+  CHECK (user_id IS NULL OR kind='player');
+CREATE UNIQUE INDEX IF NOT EXISTS entries_by_account ON tournament_entries(event_id,user_id)
+  WHERE user_id IS NOT NULL;
+CREATE TABLE IF NOT EXISTS match_players (
+  match_id uuid NOT NULL REFERENCES quick_matches,
+  side smallint NOT NULL CHECK (side IN (0,1)),
+  slot smallint NOT NULL CHECK (slot BETWEEN 0 AND 14),
+  user_id uuid NOT NULL REFERENCES users,
+  PRIMARY KEY(match_id,side,slot),
+  UNIQUE(match_id,user_id)
+);
+CREATE INDEX IF NOT EXISTS matches_by_player ON match_players(user_id,match_id);
+-- Append-only organizer decisions. A null player returns to the recommendation.
+CREATE TABLE IF NOT EXISTS match_awards (
+  match_id uuid NOT NULL REFERENCES quick_matches,
+  version integer NOT NULL CHECK (version > 0),
+  side smallint CHECK (side IN (0,1)),
+  slot smallint CHECK (slot BETWEEN 0 AND 14),
+  actor_id uuid NOT NULL REFERENCES users,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  PRIMARY KEY(match_id,version),
+  CHECK ((side IS NULL) = (slot IS NULL))
+);
+CREATE TABLE IF NOT EXISTS tournament_awards (
+  event_id uuid NOT NULL REFERENCES tournaments,
+  kind text NOT NULL CHECK (kind IN ('player','batting','bowling','fielding','allRound')),
+  version integer NOT NULL CHECK (version > 0),
+  player_key text CHECK (length(player_key) BETWEEN 1 AND 200),
+  actor_id uuid NOT NULL REFERENCES users,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  PRIMARY KEY(event_id,kind,version)
+);
+INSERT INTO schema_migrations(version) VALUES (7) ON CONFLICT DO NOTHING;
+COMMIT;

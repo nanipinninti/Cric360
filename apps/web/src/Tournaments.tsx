@@ -30,6 +30,7 @@ import {
   Notice,
   Skeleton,
   Status,
+  Switch,
   Title,
 } from "./ui";
 import { EventCards } from "./EventCards";
@@ -249,7 +250,15 @@ function List({
   );
 }
 
-function Signup({ t, csrf }: { t: Tournament; csrf: string }) {
+function Signup({
+  t,
+  csrf,
+  member,
+}: {
+  t: Tournament;
+  csrf: string;
+  member: boolean;
+}) {
   const { submit, busy, error, fail, uncertain } = useSubmit(csrf);
   const [team, switchTeam] = useState(false),
     [sent, confirm] = useState(false);
@@ -350,6 +359,7 @@ function Signup({ t, csrf }: { t: Tournament; csrf: string }) {
                   name: value(fields, team ? "team" : "player"),
                   email: value(fields, "email"),
                   players,
+                  ...(!team && fields.has("link") ? { link: true } : {}),
                 },
                 () => confirm(true),
               );
@@ -370,6 +380,11 @@ function Signup({ t, csrf }: { t: Tournament; csrf: string }) {
                 />
               </Field>
             </div>
+            {member && !team && (
+              <Switch name="link">
+                Count these matches in my player statistics
+              </Switch>
+            )}
             <div hidden={!team} className="cup-team">
               <Field label="Team name">
                 <input
@@ -958,6 +973,9 @@ function EventView(props: DeskProps) {
             <Status tone={t.open ? "positive" : "normal"}>
               {t.open ? "Registration open" : "Registration closed"}
             </Status>
+            {t.fixtures.length > 0 && (
+              <Action to={"stats/" + t.id}>Statistics and awards</Action>
+            )}
             {(t.auction || t.manager) && (
               <Action to={"auction/" + t.id}>
                 {t.auction ? "Auction room" : "Set up auction"}
@@ -1081,7 +1099,12 @@ function TournamentPage({
         "items" in data ? (
           <List directory={data} session={session} />
         ) : kind === "register" ? (
-          <Signup key={data.id} t={data} csrf={session.csrf} />
+          <Signup
+            key={data.id}
+            t={data}
+            csrf={session.csrf}
+            member={!!session.user}
+          />
         ) : (
           <EventView t={data} csrf={session.csrf} refresh={refresh} />
         )

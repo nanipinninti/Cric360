@@ -32,6 +32,25 @@ const projection = `
   LEFT JOIN roles r ON r.event_id=f.event_id AND r.user_id=$1 AND r.role='organizer'
   LEFT JOIN quick_scorers s ON s.match_id=m.id AND s.user_id=$1`
 
+// Every mutation takes the same lock. Read after the lock in a separate
+// statement so even a waiting transaction sees the preceding commit.
+export async function lockMatch(ctx: Parameters<PrivateHandler>[0], check: Services['check'], manager = false) {
+  const id = uuid.parse(ctx.req.params.id)
+  const result = await ctx.db.query('SELECT creator_id FROM quick_matches WHERE id=$1 FOR UPDATE', [id])
+  check(result.rowCount, 404, 'Match not found')
+  if (!ctx.user.admin) {
+    const fixture = await ctx.db.query('SELECT event_id FROM tournament_fixtures WHERE quick_id=$1', [id])
+    if (fixture.rowCount) {
+      const grant = await ctx.db.query(
+        "SELECT 1 FROM roles WHERE event_id=$1 AND user_id=$2 AND role='organizer' FOR SHARE",
+        [fixture.rows[0].event_id, ctx.user.id],
+      )
+      if (manager) check(grant.rowCount)
+    } else if (manager) check(result.rows[0].creator_id === ctx.user.id)
+  }
+  return id
+}
+
 export function registerQuick(api: Router, services: Services) {
   const { route, auth, audit, digest } = services
   const check: Services['check'] = services.check
@@ -55,24 +74,7 @@ export function registerQuick(api: Router, services: Services) {
     return result.rows[0]
   }
 
-  // Every mutation takes the same lock. Read after the lock in a separate
-  // statement so even a waiting transaction sees the preceding commit.
-  async function locked(ctx: Parameters<PrivateHandler>[0], manager = false) {
-    const id = uuid.parse(ctx.req.params.id)
-    const result = await ctx.db.query('SELECT creator_id FROM quick_matches WHERE id=$1 FOR UPDATE', [id])
-    check(result.rowCount, 404, 'Match not found')
-    if (!ctx.user.admin) {
-      const fixture = await ctx.db.query('SELECT event_id FROM tournament_fixtures WHERE quick_id=$1',[id])
-      if (fixture.rowCount) {
-        const grant = await ctx.db.query(
-          "SELECT 1 FROM roles WHERE event_id=$1 AND user_id=$2 AND role='organizer' FOR SHARE",
-          [fixture.rows[0].event_id,ctx.user.id],
-        )
-        if (manager) check(grant.rowCount)
-      } else if (manager) check(result.rows[0].creator_id === ctx.user.id)
-    }
-    return id
-  }
+  const locked = (ctx: Parameters<PrivateHandler>[0], manager = false) => lockMatch(ctx, check, manager)
 
   api.get(
     '/quick-squads',

@@ -1,10 +1,11 @@
 import { Mark } from "./identity";
 import type { PlayerEditorHandle } from "./PlayerEditor";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, type ReactNode } from "react";
 import {
   ArrowRight,
   ChevronDown,
   History,
+  Compass,
   Pencil,
   SlidersHorizontal,
 } from "lucide-react";
@@ -19,13 +20,20 @@ import {
   Title,
 } from "./ui";
 import {
+  canField,
+  canShoot,
   score as replay,
+  shots,
+  trace,
   type Ball,
   type Match,
   type Setup,
   type Score,
+  type Shot,
   type Team,
 } from "../../../packages/contracts/src/quick";
+import { Analysis, shotNames } from "./Analysis";
+import { Views } from "./Stats";
 import "./quick.css";
 
 import { Roster, useSquads, lineup } from "./QuickRoster";
@@ -246,7 +254,12 @@ const token = (b: Ball) =>
     short[b.extra],
     b.wicket === "none" ? "" : "W",
   ].join("") || "0";
-const describe = (b: Ball, setup: Setup, effective = false) =>
+const describe = (
+  b: Ball,
+  setup: Setup,
+  effective = false,
+  fielders?: string[],
+) =>
   [
     b.kind === "completed"
       ? "Completed"
@@ -258,11 +271,38 @@ const describe = (b: Ball, setup: Setup, effective = false) =>
       (!effective && b.kind === "overthrow" ? 4 : 0) +
       (b.kind !== "overthrow" && total(b, setup) === 1 ? " run" : " runs"),
     b.wicket !== "none" && wickets[b.wicket],
+    b.shot && shotNames[b.shot],
+    b.fielder !== undefined && fielders?.[b.fielder],
   ]
     .filter(Boolean)
     .join(" · ");
 type RecordBall = (index: number, ball: Ball) => void;
-type Edit = { index: number; ball: Ball; revision: number; title: string };
+type Edit = {
+  index: number;
+  ball: Ball;
+  revision: number;
+  title: string;
+  fielders: string[];
+};
+// Drop optional details that no longer fit after another field changes.
+function tidy({ shot, fielder, ...ball }: Ball): Ball {
+  return {
+    ...ball,
+    ...(shot && canShoot(ball) ? { shot } : {}),
+    ...(fielder !== undefined && canField(ball) ? { fielder } : {}),
+  };
+}
+// Two rows of the field, off side to leg side. Behind the batter comes first.
+const dial: Shot[] = [
+  "third",
+  "point",
+  "squareLeg",
+  "fineLeg",
+  "longOff",
+  "cover",
+  "midwicket",
+  "longOn",
+];
 
 function Editor({
   edit,
@@ -275,8 +315,9 @@ function Editor({
   close: () => void;
   record: RecordBall;
 }) {
-  const [ball, set] = useState(edit.ball),
+  const [ball, change] = useState(tidy(edit.ball)),
     [error, fail] = useState("");
+  const set = (next: Ball) => change(tidy(next));
   const { index } = edit;
   const correction = edit.title === "Edit delivery";
   const stale = edit.revision !== match.changes.length;
@@ -307,7 +348,7 @@ function Editor({
       >
         {correction && (
           <span className="qc-meta">
-            Current · {describe(edit.ball, match.setup)}
+            Current · {describe(edit.ball, match.setup, false, edit.fielders)}
           </span>
         )}
         <div className="qc-grid">
@@ -379,12 +420,60 @@ function Editor({
             </select>
           </Field>
         )}
+        {canField(ball) && (
+          <Field label="Fielder (optional)">
+            <select
+              value={ball.fielder ?? ""}
+              onChange={(e) => {
+                const { fielder: _, ...other } = ball;
+                set(
+                  e.target.value
+                    ? { ...other, fielder: +e.target.value }
+                    : other,
+                );
+              }}
+            >
+              <option value="">Not recorded</option>
+              {edit.fielders.map((name, i) => (
+                <option
+                  key={i}
+                  value={i}
+                  disabled={ball.wicket === "stumped" && i === ball.bowler}
+                >
+                  {name}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+        {canShoot(ball) && (
+          <Field label="Shot direction (optional)">
+            <select
+              value={ball.shot ?? ""}
+              onChange={(e) => {
+                const { shot: _, ...other } = ball;
+                set(
+                  e.target.value
+                    ? { ...other, shot: e.target.value as Shot }
+                    : other,
+                );
+              }}
+            >
+              <option value="">Not recorded</option>
+              {shots.map((s) => (
+                <option key={s} value={s}>
+                  {shotNames[s]}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
         {ball.kind !== "overthrow" && (
           <span className="qc-meta">
             Exclude automatic penalties. Wickets apply to the striker.
           </span>
         )}
-        <strong>{describe(ball, match.setup)}</strong>
+        <strong>{describe(ball, match.setup, false, edit.fielders)}</strong>
         {(stale || error) && (
           <Notice tone="error">
             {stale ? "Score changed. Close and reopen the delivery." : error}
@@ -401,6 +490,8 @@ function Editor({
                 ball.runs === edit.ball.runs &&
                 ball.kind === edit.ball.kind &&
                 ball.extra === edit.ball.extra &&
+                ball.shot === edit.ball.shot &&
+                ball.fielder === edit.ball.fielder &&
                 ball.wicket === edit.ball.wicket)
             }
             tone="primary"
@@ -413,10 +504,26 @@ function Editor({
   );
 }
 
-type CardProps = { match: Match; score: Score; record?: RecordBall };
-export function MatchView({ match, score, record }: CardProps) {
+type CardProps = {
+  match: Match;
+  score: Score;
+  record?: RecordBall;
+  award?: ReactNode;
+  // Public profiles by "side:slot".
+  profiles?: Map<string, string>;
+};
+export function MatchView({
+  match,
+  score,
+  record,
+  award,
+  profiles,
+}: CardProps) {
   const { setup } = match;
   const [edit, open] = useState<Edit>();
+  const [view, show] = useState<"card" | "analysis">("card");
+  const [aiming, aim] = useState(false);
+  const [shot, direct] = useState<Shot>();
   const inn = score.innings.length - 1,
     current = score.innings[inn];
   const team = setup.teams[current.side],
@@ -459,15 +566,28 @@ export function MatchView({ match, score, record }: CardProps) {
           : ball,
       title,
       revision: match.changes.length,
+      fielders:
+        setup.teams[
+          1 -
+            (score.innings.filter((i) => i.start <= index).at(-1) ?? current)
+              .side
+        ].players,
     });
-  const submit = (runs: number, extra: Ball["extra"] = "none") =>
-    record?.(score.balls.length, { runs, extra, bowler, wicket: "none" });
-  const special = (title: string, wicket: Ball["wicket"] = "none") =>
+  const submit = (runs: number, extra: Ball["extra"] = "none") => {
+    record?.(
+      score.balls.length,
+      tidy({ runs, extra, bowler, wicket: "none", shot }),
+    );
+    direct(undefined);
+  };
+  const special = (title: string, wicket: Ball["wicket"] = "none") => {
     change(
       score.balls.length,
-      { runs: 0, extra: "none", bowler, wicket },
+      { runs: 0, extra: "none", bowler, wicket, ...(shot ? { shot } : {}) },
       title,
     );
+    direct(undefined);
+  };
   const canWrite = !!record && !end;
   const last = score.balls.length - 1;
   return (
@@ -601,6 +721,22 @@ export function MatchView({ match, score, record }: CardProps) {
                 ))}
               </select>
             </Field>
+            {aiming && (
+              <fieldset className="qc-shot">
+                <legend>
+                  Optional. Choose a direction, then record the ball.
+                </legend>
+                {dial.map((s) => (
+                  <Button
+                    key={s}
+                    aria-pressed={shot === s}
+                    onClick={() => direct(shot === s ? undefined : s)}
+                  >
+                    {shotNames[s]}
+                  </Button>
+                ))}
+              </fieldset>
+            )}
             <div className="qc-keys">
               {[0, 1, 2, 3, 4, 5, 6].map((n) => (
                 <Button
@@ -637,25 +773,56 @@ export function MatchView({ match, score, record }: CardProps) {
                 <Pencil size={15} aria-hidden /> Edit last
                 {last >= 0 ? " · " + token(score.balls[last]) : ""}
               </Button>
+              <Button
+                tone="quiet"
+                aria-expanded={aiming}
+                onClick={() => {
+                  aim(!aiming);
+                  direct(undefined);
+                }}
+              >
+                <Compass size={15} aria-hidden />
+                Shot direction
+              </Button>
             </div>
           </div>
         )}
       </div>
-      {score.innings
-        .map((_, idx) => (
-          <InningsCard
-            key={idx}
-            match={match}
-            score={score}
-            idx={idx}
-            edit={
-              record
-                ? (index) => change(index, score.balls[index], "Edit delivery")
-                : undefined
-            }
+      {award}
+      {score.balls.length > 0 && (
+        <div className="qc-views">
+          <Views
+            label="Match details"
+            value={view}
+            change={show}
+            options={[
+              ["card", "Scorecard"],
+              ["analysis", "Analysis"],
+            ]}
           />
-        ))
-        .reverse()}
+        </div>
+      )}
+      {view === "analysis" && score.balls.length > 0 ? (
+        <Analysis match={match} />
+      ) : (
+        score.innings
+          .map((_, idx) => (
+            <InningsCard
+              key={idx}
+              match={match}
+              score={score}
+              idx={idx}
+              profiles={profiles}
+              edit={
+                record
+                  ? (index) =>
+                      change(index, score.balls[index], "Edit delivery")
+                  : undefined
+              }
+            />
+          ))
+          .reverse()
+      )}
       {edit && record && (
         <Editor
           edit={edit}
@@ -673,11 +840,13 @@ function InningsCard({
   score,
   idx,
   edit,
+  profiles,
 }: {
   match: Match;
   score: Score;
   idx: number;
   edit?: (i: number) => void;
+  profiles?: Map<string, string>;
 }) {
   const { setup, changes } = match;
   const inn = score.innings[idx],
@@ -694,6 +863,32 @@ function InningsCard({
     group.runs += total(b, setup);
     if (legal(b)) counted++;
   }
+  // Name the fielder and bowler beside a dismissal when they are known.
+  const fallen = new Map<number, Ball>();
+  for (const f of trace(setup, changes).facings)
+    if (f.innings === idx && f.ball.wicket !== "none")
+      fallen.set(f.striker, f.ball);
+  const dismissal = (slot: number, wicket: Ball["wicket"]) => {
+    const b = fallen.get(slot);
+    const by =
+      b?.fielder === undefined ? "" : " by " + field.players[b.fielder];
+    const bowled =
+      b && wicket !== "runOut" ? field.players[b.bowler] : undefined;
+    return (
+      wickets[wicket] +
+      by +
+      (bowled
+        ? wicket === "bowled"
+          ? " by " + bowled
+          : ", bowled by " + bowled
+        : "")
+    );
+  };
+  const person = (side: number, slot: number) => {
+    const name = setup.teams[side].players[slot],
+      profile = profiles?.get(side + ":" + slot);
+    return profile ? <a href={"/player/" + profile}>{name}</a> : name;
+  };
   const versions = new Map<number, Ball[]>();
   for (const c of changes) {
     if (c.index >= inn.start && c.index < end) {
@@ -730,13 +925,13 @@ function InningsCard({
             columns={["Batting", "R", "B", "4s", "6s", "SR"]}
             rows={inn.batters.map((bat, i) => [
               <span>
-                {team.players[i]}
+                {person(inn.side, i)}
                 {team.captain === i ? " (c)" : ""}
                 <small>
                   {bat.retired
                     ? "Retired"
                     : bat.out !== "none"
-                      ? wickets[bat.out]
+                      ? dismissal(i, bat.out)
                       : i === inn.striker || i === inn.partner
                         ? "Not out"
                         : "Did not bat"}
@@ -756,7 +951,7 @@ function InningsCard({
               groups.some((g) => g.bowler === i)
                 ? [
                     [
-                      field.players[i],
+                      person(1 - inn.side, i),
                       overs(bowler.balls),
                       bowler.runs,
                       bowler.wickets,
@@ -818,15 +1013,25 @@ function InningsCard({
                         key={i}
                         type="button"
                         aria-label={"Edit delivery " + (i + 1)}
-                        aria-description={describe(b, setup, true)}
-                        title={describe(b, setup, true)}
+                        aria-description={describe(
+                          b,
+                          setup,
+                          true,
+                          field.players,
+                        )}
+                        title={describe(b, setup, true, field.players)}
                         onClick={() => edit(i)}
                       >
                         {face}
                       </button>
                     ) : (
-                      <span key={i} title={describe(b, setup, true)}>
-                        <span className="sr">{describe(b, setup, true)}</span>
+                      <span
+                        key={i}
+                        title={describe(b, setup, true, field.players)}
+                      >
+                        <span className="sr">
+                          {describe(b, setup, true, field.players)}
+                        </span>
                         {face}
                       </span>
                     );
@@ -851,7 +1056,7 @@ function InningsCard({
                         : j === balls.length - 1
                           ? "Corrected"
                           : "Edit " + j}{" "}
-                      · {describe(b, setup)}
+                      · {describe(b, setup, false, field.players)}
                     </div>
                   ))}
                 </div>
