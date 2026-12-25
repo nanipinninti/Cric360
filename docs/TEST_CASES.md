@@ -213,6 +213,7 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 
 ## Every page, every role and failure paths
 
+- Browser: The sign-in page draws its own ground and never asks for a private photo
 - Browser: Google sign-in sends its answer once and explains a failure
 - Browser: A Google script that hangs or breaks still ends with a way to retry
 - Browser: The Google prompt appears while browsing, keeps the page and respects sign-out

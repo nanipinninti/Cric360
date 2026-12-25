@@ -463,3 +463,16 @@ test("signed-in navigation stays on one line and sign-out errors are visible", a
     ratio: 0.95,
   });
 });
+
+test("the sign-in page draws its own ground and never asks for a private photo", async ({
+  page,
+}) => {
+  const photos: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/local-art/")) photos.push(r.url());
+  });
+  await page.goto("/signin");
+  await expect(page.locator(".welcome .gr-stump").first()).toBeVisible();
+  await expect(page.locator("h1")).toContainText("Welcome");
+  expect(photos).toEqual([]);
+});
