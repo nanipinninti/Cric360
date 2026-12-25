@@ -110,3 +110,4 @@
 | CRIC-35 | QA-d408374f-abf4-46a3-bfab-baa37cffd75a • Independent M1 to M4 functionality and diff review | Reviewed, accepted by founder |
 | CRIC-36 | CTO-01 • Redesign Home with a playable ground, real open tournaments and complete states | Local founder review pending |
 | CRIC-36 | QA-be0c297c-3435-4e92-9291-f0c0eca18894 • Independent visual, accessibility, scoring and state review | Reviewed, fixes checked by CTO-01 |
+| CRIC-36 | QA-a53e57e1-39fe-481d-a9d8-8f888473b83d • Independent navigation and popup review | Reviewed, fixes checked by CTO-01 |
