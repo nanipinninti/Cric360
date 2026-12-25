@@ -121,6 +121,7 @@ export function EventCards({
               >
                 <Mark
                   name={t.name}
+                  logo={t.logoUrl}
                   index={[...t.id].reduce((n, c) => n + c.charCodeAt(0), 0)}
                 />
                 <span>

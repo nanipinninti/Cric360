@@ -1,3 +1,11 @@
+# Logos • Tournaments and teams
+
+CRIC-53 • Candidate ea51b2a on CRIC-52. Organizers can add a logo to a tournament and to each approved team, with the same editing as photos. A logo is shown whole first, on white. Logos appear on the tournament, in lists, search, matches, scorecards and the auction room, where franchises are the same teams. Initials return if a logo is missing or cannot load.
+
+Checks • Lint, build, 98 server cases and 105 Chrome cases passed. In Firefox the logo and photo cases and the tournament, engagement, auction and component files passed. The new pages were checked by eye in both themes. There was no independent review.
+
+Limits • Auction owners and people who register a team cannot add a logo themselves. Shared images still use names only.
+
 # Profiles • Public by default
 
 CRIC-52 • Candidate b904df9 on CRIC-51. A new player starts with a public page and a public photo, and can turn either off. The photo choice is kept when the photo is replaced or the page is hidden for a while. Existing profiles keep their page setting and the permission given for a saved photo.

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Brand } from "./ui";
 
 const colors = [
@@ -30,7 +31,22 @@ export function initials(name: string) {
 }
 // Decorative. The name always sits beside it. Use the team's place in its
 // event for the colour. Without an event, leave it neutral.
-export function Mark({ name, index }: { name: string; index?: number }) {
+export function Mark({
+  name,
+  index,
+  logo,
+}: {
+  name: string;
+  index?: number;
+  logo?: string | null;
+}) {
+  const [bad, fail] = useState("");
+  if (logo && bad !== logo)
+    return (
+      <span className="castMark" data-logo aria-hidden>
+        <img src={logo} alt="" onError={() => fail(logo)} />
+      </span>
+    );
   return (
     <span
       className="castMark"

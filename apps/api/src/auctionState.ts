@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg'
 import type { Room, Settings } from '../../../packages/contracts/src/auction.ts'
+import { logoUrl } from './logos.js'
 import type { Handler, check } from './app.js'
 
 type Context = Parameters<Handler>[0]
@@ -102,7 +103,7 @@ export async function snapshot(db: PoolClient, { auction, ...access }: Session):
     if (manager) {
       room.teams = (
         await db.query(
-          `SELECT id,name,0 AS remaining FROM tournament_entries
+          `SELECT id,name,0 AS remaining,${logoUrl('event_id', 'tournament_entries.id')} AS "logoUrl" FROM tournament_entries
     WHERE event_id=$1 AND kind='team' AND status='approved' ORDER BY name,id`,
           [id],
         )
@@ -132,7 +133,7 @@ export async function snapshot(db: PoolClient, { auction, ...access }: Session):
     }
   room.teams = (
     await db.query(
-      `SELECT e.id,e.name,t.balance AS remaining FROM auction_teams t
+      `SELECT e.id,e.name,t.balance AS remaining,${logoUrl('e.event_id', 'e.id')} AS "logoUrl" FROM auction_teams t
  JOIN tournament_entries e ON e.event_id=t.event_id AND e.id=t.team_id
  WHERE t.event_id=$1 ORDER BY e.name,e.id`,
       [id],

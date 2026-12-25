@@ -81,7 +81,7 @@ function Row({ m }: { m: FeedMatch }) {
         <span className="en-sides">
           {m.sides.map((s) => (
             <span key={s.id}>
-              <Mark name={s.name} />
+              <Mark name={s.name} logo={s.logoUrl} />
               <span>{s.name}</span>
               {s.runs !== null && (
                 <strong>
@@ -262,7 +262,7 @@ export function Directory({
               <li key={t.id}>
                 <a href={"/tournaments/" + t.eventId}>
                   <span className="cup-side-name">
-                    <Mark name={t.name} />
+                    <Mark name={t.name} logo={t.logoUrl} />
                     {t.name}
                   </span>
                   <small>{t.event}</small>

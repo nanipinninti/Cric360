@@ -61,3 +61,11 @@
   padding: 9px 6px;
   gap: 6px;
 }
+/* Logos appear on white, so they are edited on white. */
+.crop[data-whole] .cropFrame,
+.picture[data-kind="logo"] img.avatar {
+  background: #fff;
+}
+.crop[data-whole] .cropFrame::after {
+  display: none;
+}

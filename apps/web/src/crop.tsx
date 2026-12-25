@@ -14,24 +14,37 @@ export type Crop = {
   turn: number;
   flip: boolean;
 };
-export const centred: Crop = { x: 0, y: 0, zoom: 1, turn: 0, flip: false };
+// At 1 the shorter side fills the square. A logo can shrink until all of it fits.
+const farthest = (image: HTMLImageElement, whole: boolean) =>
+  whole
+    ? Math.min(image.naturalWidth, image.naturalHeight) /
+      Math.max(image.naturalWidth, image.naturalHeight)
+    : 1;
+export const centred = (image: HTMLImageElement, whole = false): Crop => ({
+  x: 0,
+  y: 0,
+  zoom: farthest(image, whole),
+  turn: 0,
+  flip: false,
+});
 
 const scaleOf = (image: HTMLImageElement, zoom: number) =>
   zoom / Math.min(image.naturalWidth, image.naturalHeight);
 const between = (value: number, limit: number) =>
   Math.min(limit, Math.max(-limit, value));
 
-// The photo always covers the frame, so no empty edge can be saved.
-function fit(image: HTMLImageElement, crop: Crop): Crop {
-  const zoom = Math.min(CLOSEST, Math.max(1, crop.zoom));
+// A photo always covers the frame, so no empty edge can be saved. A side that is
+// smaller than the frame stays in the middle.
+function fit(image: HTMLImageElement, crop: Crop, least: number): Crop {
+  const zoom = Math.min(CLOSEST, Math.max(least, crop.zoom));
   const scale = scaleOf(image, zoom);
   const sides = [image.naturalWidth * scale, image.naturalHeight * scale];
   if (crop.turn % 2) sides.reverse();
   return {
     ...crop,
     zoom,
-    x: between(crop.x, (sides[0] - 1) / 2),
-    y: between(crop.y, (sides[1] - 1) / 2),
+    x: between(crop.x, Math.max(0, (sides[0] - 1) / 2)),
+    y: between(crop.y, Math.max(0, (sides[1] - 1) / 2)),
   };
 }
 
@@ -82,13 +95,18 @@ export function Cropper({
   image,
   crop,
   locked,
+  whole,
+  noun,
   change,
 }: {
   image: HTMLImageElement;
   crop: Crop;
   locked: boolean;
+  whole: boolean;
+  noun: string;
   change: (update: (crop: Crop) => Crop) => void;
 }) {
+  const least = farthest(image, whole);
   const fingers = useRef(new Map<number, { x: number; y: number }>());
   const frame = useRef<HTMLDivElement>(null);
   // The page may be scrolled to the buttons when a photo is chosen.
@@ -98,12 +116,12 @@ export function Cropper({
   }, [image]);
   const edit = (update: (crop: Crop) => Crop) =>
     // What is being saved must stay what is shown.
-    !locked && change((now) => fit(image, update(now)));
+    !locked && change((now) => fit(image, update(now), least));
   const move = (x: number, y: number) =>
     edit((c) => ({ ...c, x: c.x + x, y: c.y + y }));
   const zoomTo = (zoom: number) =>
     edit((c) => {
-      const next = Math.min(CLOSEST, Math.max(1, zoom));
+      const next = Math.min(CLOSEST, Math.max(least, zoom));
       return {
         ...c,
         zoom: next,
@@ -142,7 +160,7 @@ export function Cropper({
     };
     const pinch = before.gap && after.gap ? after.gap / before.gap : 1;
     edit((c) => {
-      const zoom = Math.min(CLOSEST, Math.max(1, c.zoom * pinch));
+      const zoom = Math.min(CLOSEST, Math.max(least, c.zoom * pinch));
       const grow = zoom / c.zoom;
       return {
         ...c,
@@ -155,13 +173,13 @@ export function Cropper({
   const release = (e: PointerEvent) => fingers.current.delete(e.pointerId);
   const scale = scaleOf(image, crop.zoom);
   return (
-    <div className="crop">
+    <div className="crop" data-whole={whole || undefined}>
       <div
         ref={frame}
         className="cropFrame"
         role="application"
         tabIndex={0}
-        aria-label="Photo position. Use the arrow keys to move the photo."
+        aria-label={`${whole ? "Logo" : "Photo"} position. Use the arrow keys to move the ${noun}.`}
         onPointerDown={(e) => {
           if (e.button || fingers.current.size > 1) return;
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -185,7 +203,11 @@ export function Cropper({
       >
         <img
           src={image.src}
-          alt="Preview of selected photograph"
+          alt={
+            whole
+              ? "Preview of selected logo"
+              : "Preview of selected photograph"
+          }
           draggable={false}
           style={{
             width: image.naturalWidth * scale * 100 + "%",
@@ -196,16 +218,20 @@ export function Cropper({
           }}
         />
       </div>
-      <small>Drag to move. Lists show the part inside the circle.</small>
+      <small>
+        {whole
+          ? "Drag to move. Zoom in to trim the edges."
+          : "Drag to move. Lists show the part inside the circle."}
+      </small>
       <label className="cropZoom">
         <ZoomIn size={18} aria-hidden />
         <span className="sr">Zoom</span>
         <input
           type="range"
           disabled={locked}
-          min={1}
+          min={least}
           max={CLOSEST}
-          step={0.01}
+          step="any"
           value={crop.zoom}
           aria-valuetext={Math.round(crop.zoom * 100) + "%"}
           onChange={(e) => zoomTo(Number(e.target.value))}
@@ -241,7 +267,7 @@ export function Cropper({
         <Button
           type="button"
           disabled={locked}
-          onClick={() => change(() => centred)}
+          onClick={() => change(() => centred(image, whole))}
         >
           <Undo2 size={17} aria-hidden />
           Reset

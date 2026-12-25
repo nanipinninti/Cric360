@@ -29,6 +29,7 @@ export type NoticeSettings = {
 export type FeedSide = {
   id: string;
   name: string;
+  logoUrl: string | null;
   runs: number | null;
   wickets: number;
   overs: string;
@@ -52,7 +53,18 @@ export type Feed = {
   following: FeedMatch[];
 };
 export type SearchResult = {
-  tournaments: { id: string; name: string; open: boolean }[];
-  teams: { id: string; name: string; eventId: string; event: string }[];
+  tournaments: {
+    id: string;
+    name: string;
+    open: boolean;
+    logoUrl: string | null;
+  }[];
+  teams: {
+    id: string;
+    name: string;
+    eventId: string;
+    event: string;
+    logoUrl: string | null;
+  }[];
   players: { id: string; name: string; detail: string }[];
 };

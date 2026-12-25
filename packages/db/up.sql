@@ -485,4 +485,16 @@ BEGIN
     INSERT INTO schema_migrations(version) VALUES (9);
   END IF;
 END $$;
+-- Logos of a tournament (no team) and of its approved teams.
+CREATE TABLE IF NOT EXISTS logos (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  event_id uuid NOT NULL REFERENCES tournaments,
+  team_id uuid,
+  image bytea NOT NULL,
+  kind text GENERATED ALWAYS AS ('team'::text) STORED,
+  status text GENERATED ALWAYS AS ('approved'::text) STORED,
+  UNIQUE NULLS NOT DISTINCT (event_id,team_id),
+  FOREIGN KEY(event_id,team_id,kind,status) REFERENCES tournament_entries(event_id,id,kind,status)
+);
+INSERT INTO schema_migrations(version) VALUES (10) ON CONFLICT DO NOTHING;
 COMMIT;

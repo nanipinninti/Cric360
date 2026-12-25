@@ -9,6 +9,7 @@ import { z } from 'zod'
 import { registerAuctions } from './auctions.js'
 import { registerStats } from './stats.js'
 import { registerEngage } from './engage.js'
+import { registerLogos } from './logos.js'
 import { accessRequested, organizerRemoved, requestReviewed, tellAccount } from './notify.js'
 import { registerQuick } from './quick.js'
 import { registerTournaments } from './tournaments.js'
@@ -86,7 +87,7 @@ export async function audit(db: PoolClient, user: User, action: string, target: 
     details,
   ])
 }
-async function manage(db: PoolClient, user: User, eventId: string) {
+async function manage(db: PoolClient, user: Pick<User, 'id' | 'admin'>, eventId: string) {
   check((await db.query('SELECT id FROM events WHERE id=$1', [eventId])).rowCount, 404, 'Event not found')
   if (!user.admin)
     check(
@@ -197,6 +198,7 @@ export function createApp(pool: Pool) {
   registerTournaments(api, { route, auth, audit, check })
   registerStats(api, { route, auth, audit, check })
   registerEngage(api, { route, auth, check })
+  registerLogos(api, { route, auth, audit, check, manage, readPhoto })
   api.get(
     '/session',
     route(async ({ req, res, user }) => {

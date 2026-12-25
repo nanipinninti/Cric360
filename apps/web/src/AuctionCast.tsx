@@ -16,11 +16,9 @@ import keeper from "./keeper.svg";
 import "./auctionCast.css";
 
 export function Crest({ team, room }: { team: { name: string }; room: Room }) {
+  const index = room.teams.findIndex((t) => t.name === team.name);
   return (
-    <Mark
-      name={team.name}
-      index={room.teams.findIndex((t) => t.name === team.name)}
-    />
+    <Mark name={team.name} index={index} logo={room.teams[index]?.logoUrl} />
   );
 }
 function art(category = "") {

@@ -67,7 +67,12 @@ async function account(name = "Asha", { admin = false } = {}) {
       visible,
       photoPublic: false,
     }).expect(200);
-  return { id, email, send, get, inbox, follow, profile };
+  const upload = (url: string, file: string, bytes: Buffer) =>
+    client
+      .post("/v1" + url)
+      .set("X-CSRF-Token", csrf)
+      .attach("photo", bytes, file);
+  return { id, email, send, get, inbox, follow, profile, upload };
 }
 type Account = Awaited<ReturnType<typeof account>>;
 
@@ -986,4 +991,93 @@ test("alert emails stay true, stop once settled and cannot be used to flood", as
   expect(
     (await admin.inbox()).items.filter((n) => n.title.startsWith("Asker")),
   ).toHaveLength(3);
+});
+
+const png = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+  "base64",
+);
+
+test("only organizers change logos, and everyone sees them wherever teams appear", async () => {
+  const owner = await account("Owner", { admin: true }),
+    helper = await account("Helper"),
+    stranger = await account("Stranger");
+  const cup = await tournament(owner),
+    other = await tournament(owner);
+  await pool.query(
+    "INSERT INTO roles(event_id,user_id,role) VALUES($1,$2,'organizer'),($1,$3,'scorer')",
+    [cup.id, helper.id, stranger.id],
+  );
+  const own = `/tournaments/${cup.id}/logo`,
+    [home, away] = cup.teams,
+    team = (id: string, event = cup.id) =>
+      `/tournaments/${event}/teams/${id}/logo`;
+  const save = async (who: Account, url: string, bytes = png) =>
+    (await who.upload(url, "logo.png", bytes)) as {
+      status: number;
+      body: { logoUrl: string };
+    };
+  const visitor = request.agent(app);
+  const see = async (url: string) =>
+    (await visitor.get("/v1" + url).expect(200)).body;
+
+  expect((await save(stranger, own)).status).toBe(403);
+  expect((await save(stranger, team(home))).status).toBe(403);
+  const { csrf } = await see("/session");
+  await visitor
+    .post("/v1" + own)
+    .set("X-CSRF-Token", csrf)
+    .attach("photo", png, "logo.png")
+    .expect(401);
+  // A manager of one tournament cannot reach a team in another.
+  expect((await save(helper, team(other.teams[0]))).status).toBe(404);
+  expect((await save(helper, team(other.teams[0], other.id))).status).toBe(403);
+  expect((await save(helper, own, Buffer.from("<svg/>"))).status).toBe(400);
+  expect((await see("/tournaments/" + cup.id)).logoUrl).toBeNull();
+
+  const cupLogo = await save(helper, own);
+  expect(cupLogo.status).toBe(200);
+  const homeLogo = (await save(owner, team(home))).body.logoUrl;
+  const id = await fixture(owner, cup);
+  await visitor
+    .get(homeLogo)
+    .expect(200)
+    .expect("Content-Type", /image\/webp/)
+    .expect("Cache-Control", /immutable/);
+
+  const page = await see("/tournaments/" + cup.id);
+  expect(page.logoUrl).toBe(cupLogo.body.logoUrl);
+  expect(
+    Object.fromEntries(
+      page.teams.map((t: { id: string; logoUrl: string }) => [t.id, t.logoUrl]),
+    ),
+  ).toEqual({ [home]: homeLogo, [away]: null });
+  const listed = (await see("/tournaments")).items as {
+    id: string;
+    logoUrl: string | null;
+  }[];
+  expect(listed.find((t) => t.id === cup.id)?.logoUrl).toBe(
+    cupLogo.body.logoUrl,
+  );
+  expect(listed.find((t) => t.id === other.id)?.logoUrl).toBeNull();
+  const found = await see("/search?q=" + cup.tag);
+  expect(found.tournaments[0].logoUrl).toBe(cupLogo.body.logoUrl);
+  expect(
+    found.teams.map((t: { logoUrl: string | null }) => t.logoUrl).sort(),
+  ).toEqual([homeLogo, null].sort());
+  expect((await see("/quick/" + id)).logos).toEqual([homeLogo, null]);
+  const room = (await owner.get("/auctions/" + cup.id).expect(200)).body;
+  expect(room.teams.find((t: { id: string }) => t.id === home).logoUrl).toBe(
+    homeLogo,
+  );
+
+  // A replacement gets a new address and the old one stops.
+  const next = (await save(helper, team(home))).body.logoUrl;
+  expect(next).not.toBe(homeLogo);
+  await visitor.get(homeLogo).expect(404);
+  await stranger.send("delete", team(home)).expect(403);
+  await helper.send("delete", team(home)).expect(200);
+  await helper.send("delete", team(home)).expect(200);
+  await visitor.get(next).expect(404);
+  expect((await see("/quick/" + id)).logos).toEqual([null, null]);
 });

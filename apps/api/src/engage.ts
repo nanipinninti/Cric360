@@ -12,6 +12,7 @@ import {
   type SearchResult,
 } from '../../../packages/contracts/src/engage.ts'
 import type { Handler, PrivateHandler, check } from './app.js'
+import { logoUrl } from './logos.js'
 import { mailReady } from './mail.js'
 
 type Context = Parameters<Handler>[0]
@@ -31,6 +32,8 @@ type Row = {
   startsAt: Date
   home: string
   away: string
+  homeLogo: string | null
+  awayLogo: string | null
   setup: Setup
   revision: number
   recent: boolean
@@ -59,6 +62,7 @@ export function registerEngage(api: Router, services: Services) {
   async function matches({ db }: Context, where: string, order: string, limit: number, values: unknown[] = []) {
     const { rows } = await db.query<Row>(
       `SELECT m.id,f.event_id AS "eventId",e.name AS event,f.stage,f.starts_at AS "startsAt",f.home,f.away,m.setup,
+        ${logoUrl('f.event_id', 'f.home')} AS "homeLogo",${logoUrl('f.event_id', 'f.away')} AS "awayLogo",
         COALESCE(last.revision,0) AS revision,COALESCE(last.at>now()-interval '6 hours',false) AS recent
        FROM tournament_fixtures f JOIN quick_matches m ON m.id=f.quick_id JOIN events e ON e.id=f.event_id
        LEFT JOIN LATERAL (SELECT revision,created_at AS at FROM quick_changes WHERE match_id=m.id
@@ -83,7 +87,7 @@ export function registerEngage(api: Router, services: Services) {
     }
     const list = rows.map((row): FeedMatch => {
       const { result, sides } = views.get(row.id)!
-      const side = (n: 0 | 1) => ({ id: n ? row.away : row.home, name: row.setup.teams[n].name, ...sides[n] })
+      const side = (n: 0 | 1) => ({ id: n ? row.away : row.home, name: row.setup.teams[n].name, logoUrl: n ? row.awayLogo : row.homeLogo, ...sides[n] })
       return {
         id: row.id,
         eventId: row.eventId,
@@ -142,13 +146,14 @@ export function registerEngage(api: Router, services: Services) {
       const like = '%' + q.replace(/[\\%_]/g, '\\$&') + '%'
       const tournaments = (
         await db.query(
-          'SELECT e.id,e.name,t.open FROM tournaments t JOIN events e ON e.id=t.event_id WHERE e.name ILIKE $1 ORDER BY e.name,e.id LIMIT 20',
+          `SELECT e.id,e.name,t.open,${logoUrl('e.id')} AS "logoUrl" FROM tournaments t JOIN events e ON e.id=t.event_id
+           WHERE e.name ILIKE $1 ORDER BY e.name,e.id LIMIT 20`,
           [like],
         )
       ).rows
       const teams = (
         await db.query(
-          `SELECT t.id,t.name,e.id AS "eventId",e.name AS event FROM tournament_entries t JOIN events e ON e.id=t.event_id
+          `SELECT t.id,t.name,e.id AS "eventId",e.name AS event,${logoUrl('e.id', 't.id')} AS "logoUrl" FROM tournament_entries t JOIN events e ON e.id=t.event_id
            WHERE t.kind='team' AND t.status='approved' AND t.name ILIKE $1 ORDER BY t.name,e.name,t.id LIMIT 60`,
           [like],
         )

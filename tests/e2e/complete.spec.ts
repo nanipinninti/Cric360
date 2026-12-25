@@ -663,6 +663,74 @@ test("a photo is moved, zoomed, turned and flipped, and saved exactly as shown",
   expect((await saved()).slice(2, 4)).toEqual(["green", "blue"]);
 });
 
+test("an organizer adds logos that appear on the tournament, lists and auction", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await signIn(page, "Super Admin");
+  const { id, name } = await auction(page, ["Asha"], {});
+  await page.goto("/tournaments/" + id);
+  await page.getByText("Logos", { exact: true }).click();
+  // Three times as wide as it is tall, with nothing behind it.
+  const wide = await page.evaluate(() => {
+    const canvas = Object.assign(document.createElement("canvas"), {
+      width: 900,
+      height: 300,
+    });
+    const draw = canvas.getContext("2d")!;
+    draw.fillStyle = "#c00";
+    draw.fillRect(0, 0, 900, 300);
+    return canvas.toDataURL("image/png").split(",")[1];
+  });
+  const add = async (owner: RegExp) => {
+    await page.getByRole("button", { name: owner }).click();
+    await page.locator("input[type=file]").setInputFiles({
+      name: "logo.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(wide, "base64"),
+    });
+    // The whole logo fits first. Zooming in is a choice.
+    await expect(page.getByAltText("Preview of selected logo")).toHaveAttribute(
+      "style",
+      /width: 100%; height: 33\.3/,
+    );
+    await accessible(page);
+    await button(page, "Upload logo").click();
+    await expect(button(page, "Remove")).toBeVisible();
+    await page.getByRole("button", { name: owner }).click();
+  };
+  await add(new RegExp(name + ".*Tournament"));
+  await add(/Sky.*Team/);
+  await expect(page.locator(".cup-identity img")).toBeVisible();
+
+  const visitor = await browser.newPage({ baseURL });
+  await visitor.setViewportSize({ width: 390, height: 844 });
+  await visitor.goto("/tournaments");
+  await visitor.getByRole("searchbox").fill(name);
+  const card = visitor.locator(`[data-event="${id}"] .castMark img`);
+  await expect(card).toHaveJSProperty("naturalWidth", 768);
+  await visitor.goto("/auction/" + id);
+  await expect(visitor.locator(".castMark img").first()).toBeVisible();
+  // A team without a logo, or with one that cannot load, keeps its initials.
+  await expect(
+    visitor.locator(".castMark", { hasText: /^H$/ }).first(),
+  ).toBeVisible();
+  await visitor.route("**/v1/logos/**", (route) => route.abort());
+  await visitor.reload();
+  await expect(
+    visitor.locator(".castMark", { hasText: /^S$/ }).first(),
+  ).toBeVisible();
+  await visitor.close();
+
+  await page.getByRole("button", { name: /Sky.*Team/ }).click();
+  await button(page, "Remove").click();
+  await button(page, "Remove logo").click();
+  await expect(page.getByText("Choose logo")).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 640 });
+  await noOverflow(page);
+});
+
 test("a chosen photo is guarded when leaving, and locked while it saves", async ({
   page,
 }) => {

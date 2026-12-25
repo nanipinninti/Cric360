@@ -381,3 +381,40 @@
 .fixture-review li::marker {
   color: var(--dim);
 }
+.cup-identity {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-width: 0;
+}
+.cup-identity > .castMark {
+  font-size: 2.6rem;
+}
+.cup-logos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.cup-logos .lineBtn {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  text-align: left;
+}
+.cup-logos .lineBtn > span:not(.castMark) {
+  overflow-wrap: anywhere;
+}
+.cup-logos small {
+  display: block;
+}
+.cup-logos .picture {
+  justify-items: center;
+}
+@media (max-width: 480px) {
+  .cup-identity > .castMark {
+    font-size: 1.9rem;
+  }
+}
