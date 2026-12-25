@@ -34,7 +34,8 @@ export function startPace() {
 }
 // Time real frames once the opening has finished. Call while motion is running.
 export function measurePace() {
-  if (remembered()) return () => {};
+  if (remembered() || document.documentElement.hasAttribute("data-lite"))
+    return () => {};
   let frame = 0;
   const gaps: number[] = [];
   let last = 0;

@@ -308,6 +308,24 @@ test("every server action has an access rule, and nobody gets past theirs", asyn
     );
   }
   expect(await record(p)).toEqual(before);
+  // Public pages and registration must never start asking for an account.
+  const answers: Record<string, number> = {
+    "get /players/:id": 404,
+    "get /players/:id/career": 404,
+    "get /photos/:id": 404,
+    "post /auth/demo": 400,
+    "post /auth/google": 503,
+  };
+  for (const [name, [rule, url, body]] of Object.entries(table)) {
+    if (rule !== "open") continue;
+    const passer = await visitor("guest");
+    const { status } = await passer.call(
+      name.split(" ")[0] as Method,
+      url,
+      body,
+    );
+    expect(status, name + " in public").toBe(answers[name] ?? 200);
+  }
   // The rules refuse strangers, not the person in charge.
   await p.owner.call("get", `/events/${p.event}/guests`).expect(200);
   await p.owner

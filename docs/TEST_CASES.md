@@ -216,7 +216,7 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 - Browser: A wrong scorer code is explained and a correction can change the run type
 - Browser: Administration recovers from a failed load and long lists keep keyboard focus
 - Browser: Updates show their age and matches stay until removal is confirmed
-- Browser: Blocked storage does not stop a visitor or a scorer
+- Browser: Blocked storage does not stop a visitor, and a scorer is told why scoring is off
 - Browser: Every page opens cleanly for guest
 - Browser: Every page opens cleanly for Player
 - Browser: Every page opens cleanly for Other

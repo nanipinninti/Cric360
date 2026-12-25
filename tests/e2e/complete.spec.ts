@@ -735,7 +735,7 @@ test("updates show their age and matches stay until removal is confirmed", async
   ).toBeVisible();
 });
 
-test("blocked storage does not stop a visitor or a scorer", async ({
+test("blocked storage does not stop a visitor, and a scorer is told why scoring is off", async ({
   page,
 }) => {
   const errors: string[] = [];
@@ -757,6 +757,8 @@ test("blocked storage does not stop a visitor or a scorer", async ({
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.goto("/quick/" + id);
   await expect(page.locator("main")).toContainText("Comets");
+  // A ball that this device cannot keep safe is never accepted.
+  await expect(page.getByText(/Device storage unavailable/)).toBeVisible();
   expect(errors).toEqual([]);
 });
 
