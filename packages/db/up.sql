@@ -471,4 +471,18 @@ CREATE TABLE IF NOT EXISTS email_outbox (
 );
 CREATE INDEX IF NOT EXISTS outbox_due ON email_outbox(next_at) WHERE status='pending';
 INSERT INTO schema_migrations(version) VALUES (8) ON CONFLICT DO NOTHING;
+
+-- Sharing a photo is a standing choice, so it exists before any photo does and
+-- survives a replacement. New profiles start public. Saved choices are kept: a
+-- profile that already has a photo keeps the permission its owner gave.
+DO $$
+BEGIN
+  IF NOT EXISTS(SELECT 1 FROM schema_migrations WHERE version=9) THEN
+    ALTER TABLE profiles DROP CONSTRAINT IF EXISTS profiles_check1;
+    ALTER TABLE profiles ALTER COLUMN visible SET DEFAULT true;
+    ALTER TABLE profiles ALTER COLUMN photo_public SET DEFAULT true;
+    UPDATE profiles SET photo_public=true WHERE photo IS NULL;
+    INSERT INTO schema_migrations(version) VALUES (9);
+  END IF;
+END $$;
 COMMIT;

@@ -13,7 +13,7 @@ pnpm demo
 
 Open http://localhost:5173 and choose **Sign in**. Use fictional data only. Anyone with access to this demo can choose any fixture identity, including the administrator. Never expose the service or forward its port. Optional local photography stays outside the tracked application. The launcher reads only .local/hero.png for custom artwork.
 
-1. **Player** creates a profile. Upload a JPEG, PNG or WebP after saving. Profile visibility and permission to display a photo are separate. Replacing the image clears previous permission.
+1. **Player** creates a profile. Upload a JPEG, PNG or WebP after saving. Profile visibility and permission to display a photo are separate. Both start on for a new player, and a replacement photo follows the choice already made. Guest photos start private and need the organizer to confirm permission each time.
 2. **Organizer** requests verification. Use **Super Admin** in a different browser profile or private window to review the request. Select an event, enter a decision note and approve or reject. Return to Organizer and refresh. The admin can also grant or revoke roles and suspend non-admin accounts.
 3. **Other** already manages the City League fixture. Add a guest without an account, attach an optional photo and confirm that public display starts disabled.
 

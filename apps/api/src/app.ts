@@ -277,10 +277,9 @@ export function createApp(pool: Pool) {
     }),
   )
   // Consent must refer to the exact image the user reviewed, even across concurrent replacements.
-  async function confirmPhoto(db: PoolClient, guestId: string | null, id: string, expected: unknown) {
-    const current = guestId
-      ? await db.query('SELECT photo_id FROM guests WHERE id=$1 AND event_id=$2 FOR UPDATE', [guestId, id])
-      : await db.query('SELECT photo_id FROM profiles WHERE user_id=$1 FOR UPDATE', [id])
+  // Players choose for themselves, so their own choice carries over instead.
+  async function confirmPhoto(db: PoolClient, guestId: string, id: string, expected: unknown) {
+    const current = await db.query('SELECT photo_id FROM guests WHERE id=$1 AND event_id=$2 FOR UPDATE', [guestId, id])
     check(current.rowCount, 404, 'Record not found')
     check(
       current.rows[0].photo_id && photoUrl(current.rows[0]) === expected,
@@ -292,10 +291,9 @@ export function createApp(pool: Pool) {
     '/profile',
     auth(async ({ db, user, req }) => {
       const { visible, photoPublic, ...data } = profileInput.parse(req.body)
-      if (photoPublic) await confirmPhoto(db, null, user.id, req.body.photoUrl)
       await db.query(
-        `INSERT INTO profiles(user_id,data,visible) VALUES ($1,$2,$3)
-      ON CONFLICT(user_id) DO UPDATE SET data=$2,visible=$3, photo_public=($4 AND $3 AND profiles.photo_id IS NOT NULL)`,
+        `INSERT INTO profiles(user_id,data,visible,photo_public) VALUES ($1,$2,$3,$4)
+      ON CONFLICT(user_id) DO UPDATE SET data=$2,visible=$3,photo_public=$4`,
         [user.id, data, visible, photoPublic],
       )
     }),
@@ -518,9 +516,9 @@ export function createApp(pool: Pool) {
     if (eventId) await manage(db, user, eventId)
     const file = req.method === 'POST' ? await readPhoto(req, res) : null
     const update =
-      ' SET photo=$1,photo_public=false,photo_id=CASE WHEN $1::bytea IS NULL THEN NULL ELSE gen_random_uuid() END '
+      ' SET photo=$1,photo_id=CASE WHEN $1::bytea IS NULL THEN NULL ELSE gen_random_uuid() END '
     const result = eventId
-      ? await db.query('UPDATE guests' + update + 'WHERE id=$2 AND event_id=$3 RETURNING photo_id', [
+      ? await db.query('UPDATE guests' + update + ',photo_public=false WHERE id=$2 AND event_id=$3 RETURNING photo_id', [
           file,
           id,
           eventId,

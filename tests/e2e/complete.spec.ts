@@ -503,6 +503,50 @@ test("unusable photos are refused before upload and Escape clears a choice", asy
   expect(reply.status()).toBe(400);
 });
 
+test("a new player starts public with their photo allowed, and can turn both off", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  // This account has no profile in a fresh database.
+  await signIn(page, "Super Admin");
+  await page.goto("/profile");
+  const visible = page.getByLabel("Show my public player profile");
+  const photo = page.getByLabel("Allow my photo on my public profile");
+  await expect(visible).toBeChecked();
+  await expect(photo).toBeChecked();
+  await page.getByLabel("Full name").fill("New Player");
+  await button(page, "Create profile").click();
+  await expect(page.getByText("Player profile saved.")).toBeVisible();
+  await page.goto("/photo");
+  await page.locator("input[type=file]").setInputFiles({
+    name: "me.png",
+    mimeType: "image/png",
+    buffer: await page.locator("h1").screenshot(),
+  });
+  await expect(page.getByText(/Shown on your public profile/)).toBeVisible();
+  await button(page, "Upload photo").click();
+  await expect(page.getByText("Public photo")).toBeVisible();
+  const { user } = await session(page);
+  const guest = await browser.newPage({ baseURL });
+  await guest.goto("/player/" + user!.id);
+  await expect(guest.locator('img[src^="/v1/photos/"]')).toHaveCount(1);
+
+  await page.goto("/privacy");
+  await photo.uncheck();
+  await button(page, "Save visibility").click();
+  await expect(page.getByText("Privacy settings saved.")).toBeVisible();
+  await guest.reload();
+  await expect(guest.locator("h1")).toContainText("New Player");
+  await expect(guest.locator('img[src^="/v1/photos/"]')).toHaveCount(0);
+  // Hiding the page keeps the photo choice for later.
+  await visible.uncheck();
+  await expect(photo).toBeDisabled();
+  await visible.check();
+  await expect(photo).not.toBeChecked();
+  await guest.close();
+});
+
 test("a photo is moved, zoomed, turned and flipped, and saved exactly as shown", async ({
   page,
 }) => {
