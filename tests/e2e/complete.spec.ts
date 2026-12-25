@@ -85,31 +85,58 @@ async function auction(
   return { id, name, ids, act };
 }
 
-test("Google sign-in sends its answer once and explains a failure", async ({
-  page,
-}) => {
+// Stands in for Google's script and records what the page asks of it.
+async function google(page: Page, ready = () => true) {
   const now = await session(page);
-  await page.route("**/v1/session", (route) =>
-    route.fulfill({
-      json: { ...now, demo: false, googleClientId: "test-client" },
-    }),
-  );
-  let ready = false;
-  await page.route("https://accounts.google.com/**", (route) =>
-    ready
+  const state = { loads: 0 };
+  await page.route("**/v1/session", async (route) => {
+    try {
+      const live = await (await route.fetch()).json();
+      await route.fulfill({
+        json: { ...live, demo: false, googleClientId: "test-client" },
+      });
+    } catch {
+      // The page moved on while this request was still open.
+      await route.abort().catch(() => {});
+    }
+  });
+  await page.route("https://accounts.google.com/**", (route) => {
+    state.loads++;
+    return ready()
       ? route.fulfill({
           contentType: "text/javascript",
-          body: `window.google = { accounts: { id: {
-            initialize: (o) => (window.pick = o),
-            renderButton: (node) => {
+          body: `window.asked = { setups: 0, prompts: 0, cancels: 0 };
+          window.google = { accounts: { id: {
+            initialize: (o) => { window.pick = o; window.asked.setups++; },
+            prompt: () => window.asked.prompts++,
+            cancel: () => window.asked.cancels++,
+            renderButton: (node, options) => {
+              const f = document.createElement("iframe");
+              f.srcdoc = "<style>:root{color-scheme:light}</style>";
+              f.title = "Sign in with Google";
+              f.style.cssText = "border:0;height:44px;width:" + options.width + "px";
               const b = document.createElement("button");
               b.textContent = "Continue with Google";
               b.onclick = () => window.pick.callback({ credential: "signed-token" });
-              node.append(b);
+              node.append(b, f);
             } } } }`,
         })
-      : route.abort(),
+      : route.abort();
+  });
+  return { now, state };
+}
+const asked = (page: Page) =>
+  page.evaluate(
+    () =>
+      (window as unknown as { asked?: Record<string, number> }).asked ?? null,
   );
+
+test("Google sign-in sends its answer once and explains a failure", async ({
+  page,
+}) => {
+  let ready = false;
+  await google(page, () => ready);
+  await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/signin");
   await expect(page.getByText("Google could not load.")).toBeVisible();
   await expect(page.getByText("Local demo accounts")).toHaveCount(0);
@@ -123,9 +150,94 @@ test("Google sign-in sends its answer once and explains a failure", async ({
       json: { error: "Google Sign-In failed" },
     });
   });
+  const entry = page.locator(".googleButton");
+  await expect(entry.locator("iframe")).toBeVisible();
+  // A dark frame around Google's light one would paint a white box.
+  await expect(entry).toHaveCSS("color-scheme", "light");
+  await accessible(page);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.reload();
+  await expect(entry.locator("iframe")).toBeVisible();
+  await noOverflow(page);
   await button(page, "Continue with Google").click();
   await expect(page.getByText("Google Sign-In failed").first()).toBeVisible();
   expect(sent).toEqual([{ credential: "signed-token" }]);
+  expect(await asked(page)).toMatchObject({ prompts: 0 });
+});
+
+test("the Google prompt appears while browsing, keeps the page and respects sign-out", async ({
+  page,
+}) => {
+  const { now, state } = await google(page);
+  await page.goto("/tournaments");
+  await expect.poll(async () => (await asked(page))?.prompts).toBe(1);
+  // Moving between public pages does not set Google up again.
+  await page.getByRole("link", { name: "Teams", exact: true }).first().click();
+  await expect(page).toHaveURL("/teams");
+  expect(await asked(page)).toMatchObject({ setups: 1, prompts: 1 });
+  expect(
+    await page.evaluate(() => (window as unknown as { pick: object }).pick),
+  ).toMatchObject({ auto_select: false });
+  await page.route("**/v1/auth/google", async (route) => {
+    const headers = {
+      "X-CSRF-Token": route.request().headers()["x-csrf-token"],
+    };
+    expect(route.request().postDataJSON()).toEqual({
+      credential: "signed-token",
+    });
+    const reply = await page.request.post("/v1/auth/demo", {
+      headers,
+      data: { identity: "player" },
+    });
+    await route.fulfill({ status: reply.status(), json: await reply.json() });
+  });
+  await page.evaluate(() =>
+    (
+      window as unknown as {
+        pick: { callback: (r: { credential: string }) => void };
+      }
+    ).pick.callback({ credential: "signed-token" }),
+  );
+  await expect(
+    page.getByRole("button", { name: /Open account for/ }),
+  ).toBeVisible();
+  await expect(page).toHaveURL("/teams");
+  await expect.poll(async () => (await asked(page))?.cancels).toBe(1);
+  // Signing out means it, also after a reload in this tab.
+  await button(page, "Sign out").click();
+  await expect(
+    page.getByRole("link", { name: "Sign in", exact: true }).first(),
+  ).toBeVisible();
+  const loads = state.loads;
+  await page.reload();
+  await page.waitForTimeout(2500);
+  expect(state.loads).toBe(loads);
+  expect(now.user).toBeNull();
+});
+
+test("the Google prompt never interrupts scoring, forms or a projector", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const owner = await other(browser, baseURL);
+  const { id } = await auction(owner, ["Ravi"], {});
+  const match = (await send(owner, "/quick", setup(1))).id;
+  await owner.context().close();
+  await google(page);
+  for (const path of [
+    "/register/" + id,
+    "/projector/" + id,
+    "/auction/" + id,
+    "/quick/" + match,
+    "/card/" + match,
+  ]) {
+    await page.goto(path);
+    await expect(page.locator("#first")).toHaveCount(0);
+    await page.waitForTimeout(2200);
+    // A page that needs an account may load Google for its own button.
+    expect((await asked(page))?.prompts ?? 0, path).toBe(0);
+  }
 });
 
 test("unknown pages, old links, refused events and the skip link lead somewhere useful", async ({

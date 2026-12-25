@@ -381,7 +381,8 @@ test("broken requests are refused politely and never crash the server", async ()
   await admin.call("get", "/nothing/here").expect(404, { error: "Not found" });
   expect((await record(p)).changes).toBe(before.changes);
   expect((await record(p)).guests).toEqual(before.guests);
-});
+  // Several hundred requests, so allow for a busy machine.
+}, 30_000);
 
 test("a match place can be cleared by its owner and stays clear", async () => {
   const p = await property();

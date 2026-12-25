@@ -33,6 +33,7 @@ import { Footer } from "./identity";
 import { usePageMotion } from "./motion";
 import { Skeleton } from "./ui";
 import { startPace } from "./pace";
+import { stopAsking, useGoogleAnswer, useGooglePrompt } from "./google";
 const Showroom = lazy(() => import("./Showroom"));
 const Auctions = lazy(() => import("./Auctions"));
 function App() {
@@ -62,6 +63,12 @@ function App() {
     route,
   );
   const quickRoute = !!matchRoute || route === "quick";
+  // Pages with nothing to lose. Scoring, forms and live rooms are never
+  // interrupted by a sign-in prompt.
+  const browsing =
+    ["home", "matches", "teams", "search", "tournaments", "auction"].includes(
+      route,
+    ) || /^(tournaments|stats|player)\//.test(route);
   useEffect(() => {
     if (!quickRoute || offline) return;
     if (!("serviceWorker" in navigator)) {
@@ -267,7 +274,9 @@ function App() {
         }
         if (path !== "/logout" && auctionRoute)
           goTo("auction/" + auctionRoute[2]);
-        else if (path === "/logout" || !quickRoute) goTo("home");
+        // Signing in from a prompt keeps the page the visitor is reading.
+        else if (path === "/logout" || !(quickRoute || browsing)) goTo("home");
+        if (path === "/logout") stopAsking();
       }
       notify(success);
       bump((v) => v + 1);
@@ -294,6 +303,10 @@ function App() {
   };
 
   const appearance = useTheme();
+  useGoogleAnswer((credential) => void save("/auth/google", { credential }));
+  useGooglePrompt(
+    session && !user && browsing && !offline && session.googleClientId,
+  );
   usePageMotion(route);
   if (
     route === "showroom" &&

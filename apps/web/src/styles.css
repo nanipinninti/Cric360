@@ -366,6 +366,33 @@ main[tabindex="-1"]:focus {
   padding: clamp(24px, 3vw, 44px);
   align-self: center;
 }
+.googleEntry {
+  max-width: 400px;
+  margin: 0 auto 12px;
+}
+.googleEntry h2 {
+  font: var(--type-title);
+  font-size: clamp(1.55rem, 2.3vw, 1.85rem);
+  letter-spacing: -0.04em;
+  margin: 0 0 6px;
+}
+.googleEntry p {
+  margin-bottom: 20px;
+}
+/* Google's frame is light. A dark page would paint a white box behind it. */
+.googleButton {
+  color-scheme: light;
+  display: flex;
+  justify-content: center;
+  min-height: 44px;
+}
+.googleEntry ~ .guestEntry {
+  max-width: 400px;
+  margin-inline: auto;
+}
+.googleEntry ~ .guestEntry .btn {
+  border-radius: 999px;
+}
 .demoBox h2 {
   font: var(--type-title);
   font-size: clamp(1.55rem, 2.3vw, 1.85rem);
