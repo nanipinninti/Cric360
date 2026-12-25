@@ -165,6 +165,37 @@ test("Google sign-in sends its answer once and explains a failure", async ({
   expect(await asked(page)).toMatchObject({ prompts: 0 });
 });
 
+test("a Google script that hangs or breaks still ends with a way to retry", async ({
+  page,
+}) => {
+  await google(page);
+  let answer: "hang" | "break" | "work" = "hang";
+  await page.route("https://accounts.google.com/**", (route) => {
+    if (answer === "hang") return;
+    if (answer === "break")
+      return route.fulfill({
+        contentType: "text/javascript",
+        body: "window.google = {}",
+      });
+    return route.fallback();
+  });
+  await page.clock.install();
+  await page.goto("/signin");
+  await expect(
+    page.getByRole("heading", { name: "Sign in or create an account" }),
+  ).toBeVisible();
+  const failed = page.getByText("Google could not load.");
+  await expect(failed).toHaveCount(0);
+  await page.clock.runFor(13000);
+  await expect(failed).toBeVisible();
+  answer = "break";
+  await button(page, "Retry").click();
+  await expect(failed).toBeVisible();
+  answer = "work";
+  await button(page, "Retry").click();
+  await expect(button(page, "Continue with Google")).toBeVisible();
+});
+
 test("the Google prompt appears while browsing, keeps the page and respects sign-out", async ({
   page,
 }) => {
@@ -343,6 +374,7 @@ test("an administrator is alerted to an organizer request and can open it", asyn
   await button(page, "Request verification").click();
   await expect(page.getByText(/Your request .*pending/)).toBeVisible();
   // An open page picks it up by itself within half a minute.
+  await admin.bringToFront();
   await expect(admin.locator(".en-count").first()).toBeVisible({
     timeout: 35000,
   });

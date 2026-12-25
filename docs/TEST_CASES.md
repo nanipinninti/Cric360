@@ -160,6 +160,7 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 - Browser: Home shows real matches, refreshes the score and survives a lost connection
 - Browser: Search finds a team and a public player but no private one
 - Browser: Share images download as readable squares for a final and its champion
+- Server: Alert emails stay true, stop once settled and cannot be used to flood
 - Server: Organizers get one running count of waiting entries, never one alert each
 - Server: Administrators hear about an organizer request once, until one of them decides
 - Server: Follows are private, repeatable and limited to public targets
@@ -205,6 +206,7 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 ## Every page, every role and failure paths
 
 - Browser: Google sign-in sends its answer once and explains a failure
+- Browser: A Google script that hangs or breaks still ends with a way to retry
 - Browser: The Google prompt appears while browsing, keeps the page and respects sign-out
 - Browser: The Google prompt never interrupts scoring, forms or a projector
 - Browser: Unknown pages, old links, refused events and the skip link lead somewhere useful

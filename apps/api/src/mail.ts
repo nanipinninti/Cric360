@@ -49,14 +49,14 @@ export async function deliver(pool: Pool, send: Transport): Promise<number> {
          FROM due,notifications n JOIN users u ON u.id=n.user_id LEFT JOIN notification_settings s ON s.user_id=u.id
          WHERE o.id=due.id AND n.id=o.notification_id
          RETURNING o.id,o.title,o.body,o.attempts,n.path,u.email,
-           (COALESCE(s.email,false) AND NOT u.suspended AND u.subject NOT LIKE 'demo:%') AS wanted`,
+           (COALESCE(s.email,false) AND n.read_at IS NULL AND NOT u.suspended AND u.subject NOT LIKE 'demo:%') AS wanted`,
         [limit],
       )
     ).rows[0]
     if (!row) break
     let status = 'skipped',
       failure: string | null = null
-    // Consent is checked again here, not only when the update was created.
+    // Checked again here: consent, and whether it was read or settled meanwhile.
     if (row.wanted)
       try {
         await send({
