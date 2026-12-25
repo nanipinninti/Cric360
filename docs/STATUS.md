@@ -1,3 +1,13 @@
+# Navigation • Glass bars
+
+CRIC-41 • Candidate a4f0621 on CRIC-40. The top bar and the phone menu are rounded glass panes that float over the page and blur it. Light and dark themes have their own tint. The top bar is clearest over the sky on Home. People who ask their device for less transparency get a solid bar.
+
+Checks • Lint, build and 88 integration cases passed. All 73 Chrome journeys passed, two after their tests were updated. One still expected the solid bar and the other stopped waiting before a slow save finished. In Firefox 72 of 73 passed, with the same Chrome-only case as before. A new check keeps phone menu labels at 4.5:1 contrast or better over pure black and white. There was no independent review.
+
+Limits • Blur cost on older phones, Safari and physical devices were not measured.
+
+Next • Founder review after the four earlier pull requests.
+
 # Typeface • Google Sans Flex
 
 CRIC-40 • Candidate 201cd86 on CRIC-39. Google Sans Flex replaces Inter and Barlow Condensed. The founder chose it from six fonts shown on the home and scoring screens, after rejecting Archivo. Text uses its normal width. Scores, prices, navigation and share images use a 68 percent width of the same font files.

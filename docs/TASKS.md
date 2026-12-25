@@ -117,3 +117,4 @@
 | CRIC-38 | QA-f811345d-7540-41d2-9e36-7a124e7dbece • Independent access, concurrency, load and interface review | Reviewed, fixes checked by CTO-01 |
 | CRIC-39 | CTO-01 • Integrated journey, Firefox run and recovery fix | Pull request, founder review pending |
 | CRIC-40 | CTO-01 • Replace the interface typeface | Pull request, founder review pending |
+| CRIC-41 | CTO-01 • Glass navigation bars | Pull request, founder review pending |
