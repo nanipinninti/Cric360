@@ -198,6 +198,16 @@ function App() {
       current = false;
     };
   }, [revision, route]);
+  // Networks can return without an "online" event. Until the session loads, a
+  // scorer's saved deliveries wait on this device, so keep asking.
+  useEffect(() => {
+    if (!sessionError) return;
+    const timer = setInterval(() => {
+      setOffline(!navigator.onLine);
+      if (navigator.onLine && !document.hidden) bump((v) => v + 1);
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [sessionError]);
   const save: Mutate = async (path, data, method = "POST", success = "") => {
     if (!session || pending.current) return false;
     if (path === "/logout" && !bypass.current && guard.current()) {

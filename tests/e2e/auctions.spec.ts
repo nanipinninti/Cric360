@@ -246,8 +246,11 @@ test("a completed auction supplies confirmed batting order through scoring and p
       "Mark unsold",
       "End auction",
       "Confirm finish",
-    ])
-      await button(page, name).click();
+    ]) {
+      // The room ignores a fast second tap on one spot, so use the keyboard.
+      await expect(button(page, name)).toBeEnabled();
+      await button(page, name).press("Enter");
+    }
     await expect(
       page.getByText("Auction complete", { exact: true }),
     ).toBeVisible();
