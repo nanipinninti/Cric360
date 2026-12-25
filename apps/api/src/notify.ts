@@ -160,3 +160,23 @@ export async function auctionFinished(db: PoolClient, actor: string, event: stri
 export function tellAccount(db: PoolClient, actor: string, user: string, note: Omit<Note, 'kind'>) {
   return notify(db, actor, { ...note, kind: 'account' }, 'SELECT $7::uuid', [user])
 }
+// The reason stays on the administration page, never in an email.
+export function accessRequested(db: PoolClient, user: { id: string; name: string }, id: string) {
+  return notify(
+    db,
+    user.id,
+    {
+      key: 'request:' + id,
+      kind: 'account',
+      title: user.name + ' asked for organizer access',
+      body: 'Open administration to review the request.',
+      path: 'admin',
+    },
+    'SELECT id FROM users WHERE admin',
+    [],
+  )
+}
+// One administrator has decided, so the others have nothing left to do.
+export function requestReviewed(db: PoolClient, id: string) {
+  return db.query('UPDATE notifications SET read_at=now() WHERE key=$1 AND read_at IS NULL', ['request:' + id])
+}

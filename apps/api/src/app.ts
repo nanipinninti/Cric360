@@ -9,7 +9,7 @@ import { z } from 'zod'
 import { registerAuctions } from './auctions.js'
 import { registerStats } from './stats.js'
 import { registerEngage } from './engage.js'
-import { tellAccount } from './notify.js'
+import { accessRequested, requestReviewed, tellAccount } from './notify.js'
 import { registerQuick } from './quick.js'
 import { registerTournaments } from './tournaments.js'
 
@@ -326,6 +326,7 @@ export function createApp(pool: Pool) {
         user.id,
         data,
       ])
+      await accessRequested(db, user, result.rows[0].id)
       return result.rows[0]
     }),
   )
@@ -392,6 +393,7 @@ export function createApp(pool: Pool) {
         id,
       ])
       await audit(db, user, 'Organizer ' + status, id, { eventId, note, userId: row.user_id })
+      await requestReviewed(db, id)
       // The review note stays inside the account page, never in an email.
       await tellAccount(db, user.id, row.user_id, {
         key: 'organizer:' + id,
