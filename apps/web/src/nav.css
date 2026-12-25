@@ -5,19 +5,17 @@
   --board-dim: #b9cbe4;
   --board-gold: #ffce59;
   /* The tint alone keeps labels readable over any page colour. */
-  --glass: #ffffffb8;
-  --glass-clear: #ffffff66;
+  --glass: #f4f9ff99;
   --glass-rim: #ffffffd9;
   --glass-edge: #0b2a5226;
   --glass-shade: 0 10px 30px #06203f29, 0 2px 6px #06203f1a;
   --nav-ink: #06203f;
-  --nav-dim: #1d3856;
+  --nav-dim: #0f2b4a;
   --nav-on: #06203f;
   --nav-wash: #06203f17;
 }
 [data-theme="dark"] {
   --glass: #0a1b33bd;
-  --glass-clear: #0a1b3373;
   --glass-rim: #ffffff33;
   --glass-edge: #ffffff24;
   --glass-shade: 0 12px 34px #0009;
@@ -46,7 +44,7 @@
   z-index: -1;
   border: 1px solid var(--glass-edge);
   background: linear-gradient(115deg, #ffffff2e, #fff0 38%), var(--glass);
-  backdrop-filter: blur(18px) saturate(1.8);
+  backdrop-filter: blur(12px) saturate(1.9);
   box-shadow:
     inset 0 1px var(--glass-rim),
     var(--glass-shade);
@@ -57,20 +55,20 @@
   margin: auto;
   border-radius: 20px;
 }
-/* Clearer over the sky on Home until the page scrolls. */
-.mast[data-clear]::before {
-  background: linear-gradient(115deg, #ffffff2e, #fff0 38%), var(--glass-clear);
+/* At the top of a page the menu rests on the page. The glass arrives with
+   the first scroll. */
+.mast[data-top]::before {
+  opacity: 0;
+  transform: translateY(-8px);
 }
 @media (prefers-reduced-transparency: reduce) {
   :root {
     --glass: var(--surface);
-    --glass-clear: var(--surface);
   }
 }
 @supports not (backdrop-filter: blur(1px)) {
   :root {
     --glass: var(--surface);
-    --glass-clear: var(--surface);
   }
 }
 .mast nav a,
@@ -147,7 +145,9 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .mast::before {
-    transition: background-color var(--motion-base) var(--ease-out);
+    transition:
+      opacity 240ms var(--ease-out),
+      transform 240ms var(--ease-out);
   }
 }
 .hm-hero {
