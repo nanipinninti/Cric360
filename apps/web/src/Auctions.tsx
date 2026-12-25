@@ -99,6 +99,11 @@ function Venue({
     [unknown, hold] = useState<RequestData>(),
     [code, show] = useState(""),
     [copied, copy] = useState(false);
+  const alert = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (unknown || problem)
+      alert.current?.scrollIntoView({ block: "nearest" });
+  }, [unknown, problem]);
   const reading = useRef<AbortController | null>(null),
     writing = useRef(false),
     mounted = useRef(false);
@@ -276,7 +281,7 @@ function Venue({
       </header>
       {warning}
       {(unknown || problem) && (
-        <div className="auc-alert">
+        <div ref={alert} className="auc-alert">
           <Notice tone="error">
             {unknown ? (
               <>

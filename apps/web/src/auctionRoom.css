@@ -225,10 +225,10 @@
 }
 .lotVenue {
   min-height: 100svh;
-  padding: 2.4vw 4vw;
+  padding: 1.4vw 4vw;
   display: grid;
   align-items: center;
-  gap: 2.4vw;
+  gap: 1.6vw;
   background: var(--bg);
   color: var(--ink);
 }
