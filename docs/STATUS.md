@@ -1,3 +1,13 @@
+# Home • Slow phones
+
+CRIC-45 • Candidate 6f7abe8 on CRIC-44. A sky, ground and panel show at once while the app downloads. Scripts and styles are sent compressed and the photo is sent as WebP. Devices with two or fewer cores, 2 GB of memory or less, a data saver setting or slow measured frames keep the full scene without motion or blur. Cloud tops are no longer cut.
+
+Checks • Lint, build, 88 integration cases and 77 Chrome journeys passed. In Firefox 76 of 77 passed, with the same Chrome-only case as before. A simulated phone with a processor six times slower and a 1.6 Mbps network showed its first view after 1.0 second instead of 4.0. Home downloaded about 400 KB instead of 2,400 KB. There was no independent review.
+
+Limits • These are simulations. No low-end phone was used. The hosting setup must also send the compressed files.
+
+Next • Founder review after the eight earlier pull requests.
+
 # Home • Gentle motion
 
 CRIC-44 • Candidate f54b0f5 on CRIC-43. One six flies over the ground when Home opens, without changing the demo score. After that clouds drift, palms sway and fielders shift slowly. Stars twinkle in the dark theme. The auction figures step up as they scroll into view. Motion rests when the ground is out of view and is off for people who ask for less motion.

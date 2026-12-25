@@ -39,3 +39,4 @@
 - CRIC-42 • Founder found laptop type too large and wanted the ground to cover the whole screen. Headlines and scores use a smaller scale, body text keeps its size, and the first screen on Home is always full height.
 - CRIC-43 • Founder prefers glass only after scrolling. The top bar has no pane at the top of a page.
 - CRIC-44 • Founder wanted Home to feel alive without overdoing it. Background motion is slow, shares one beat of eight steps a second to stay cheap, and never changes the demo score.
+- CRIC-45 • Slow devices keep the whole Home scene but lose motion and glass blur. The page measures real frames once per visit because phones report little about their speed.
