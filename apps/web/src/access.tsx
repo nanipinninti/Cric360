@@ -19,6 +19,7 @@ import {
 export { Dashboard } from "./Admin";
 import { useEffect, useRef, useState } from "react";
 import { loadGoogle } from "./google";
+import { Ground } from "./Ground";
 import { api, type Me, type Mutate, type Session } from "./model";
 
 const demoAccounts = [
@@ -77,15 +78,8 @@ export function Login({ session, save }: { session: Session; save: Mutate }) {
   }, [client]);
   return (
     <section className="login">
-      <div className="welcome">
-        <svg
-          viewBox="528 110 400 245"
-          preserveAspectRatio="xMaxYMin slice"
-          className="ground"
-          aria-hidden="true"
-        >
-          <image href="/local-art/hero.png" width="1536" height="1024" />
-        </svg>
+      <div className="welcome" data-still>
+        <Ground view="600 40 840 640" />
         <Brand />
         <div className="welcomeCopy">
           <h1>

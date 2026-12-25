@@ -108,14 +108,20 @@ export function Sky() {
     </div>
   );
 }
-export function Ground({ shot }: { shot?: Shot }) {
+export function Ground({
+  shot,
+  view = "-2560 0 4000 1620",
+}: {
+  shot?: Shot;
+  view?: string;
+}) {
   const motion = useRef<SVGAnimateMotionElement>(null);
   const path = shot && flights[shot.hit];
   useEffect(() => motion.current?.beginElement?.(), [shot?.id]);
   return (
     <svg
       className="ground"
-      viewBox="-2560 0 4000 1620"
+      viewBox={view}
       preserveAspectRatio="xMaxYMax slice"
       aria-hidden
     >

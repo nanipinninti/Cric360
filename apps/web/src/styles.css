@@ -331,7 +331,7 @@ main[tabindex="-1"]:focus {
   border-radius: 21px 0 0 21px;
   padding: clamp(24px, 3vw, 44px);
   min-height: 400px;
-  background: linear-gradient(#0c2344, #285876);
+  background: linear-gradient(var(--sky1), var(--sky2) 45%, var(--sky3) 65%);
 }
 .welcome .ground {
   position: absolute;

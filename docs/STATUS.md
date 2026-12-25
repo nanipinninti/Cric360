@@ -1,3 +1,13 @@
+# Sign-in • Drawn ground
+
+CRIC-58 • Candidate 9aaab30 on main after CRIC-57. The sign-in panel uses the home page's own drawing, at night in both themes. It no longer needs the private photo, which was missing on the hosted site.
+
+Checks • Lint, build and 105 server cases passed. In Chrome the account, home, complete and component files passed, 61 cases. In Firefox the account and home files passed, 26 cases. The panel was checked by eye at three widths. There was no independent review.
+
+Hosting • The founder deployed CRIC-57 to Vercel and Neon and confirmed Google sign-in. From outside, the public pages, the API, secure cookies and refusal of demo accounts were checked. Signed-in work on the hosted site is still to be tested by the founder.
+
+Next • Founder tests the hosted site signed in. Agree on database backups before real tournament data is entered.
+
 # Hosting • Ready for Vercel and Neon
 
 CRIC-57 • Candidate 93f87df on main after CRIC-56. The app can run on Vercel with a Neon database in Singapore. The build creates or updates the tables before a new version goes live. Emails and deleted images are handled after a request, because a hosted server runs no timers. Demo accounts never work there. Failures are logged without personal data. The sharp update clears all three high security warnings. Uploads are limited to 4 MB, below Vercel's limit.

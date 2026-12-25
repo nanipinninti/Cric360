@@ -33,7 +33,9 @@ main[data-home] + .siteFoot {
   --sun: 1;
   --hero-ink: #06203f;
 }
-:root[data-theme="dark"] .hm-hero {
+/* The sign-in panel is always the ground at night, behind white text. */
+:root[data-theme="dark"] .hm-hero,
+.welcome {
   --sky1: #040b1d;
   --sky2: #0d2a57;
   --sky3: #35568a;
@@ -181,7 +183,7 @@ main[data-home] + .siteFoot {
 .gr-pitch {
   fill: #d3b27c;
 }
-[data-theme="dark"] .gr-pitch {
+:is([data-theme="dark"], .welcome) .gr-pitch {
   fill: #a98d62;
 }
 .gr-crease {
