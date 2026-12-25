@@ -1,3 +1,13 @@
+# Alerts • Tournament entries
+
+CRIC-49 • Candidate 08cf6b6 on CRIC-48. Organizers of a tournament are told when a team or player registers. Each tournament has one alert with a running count, which goes quiet once every entry is reviewed.
+
+Checks • Lint, build, 96 server cases and 100 Chrome cases passed. In Firefox the complete, tournament and engagement files passed, 35 cases. There was no independent review.
+
+Limits • People who register are still not told whether their entry was approved.
+
+Next • Founder review after CRIC-48.
+
 # Alerts • Organizer requests
 
 CRIC-48 • Candidate 5230f51 on CRIC-47. Every administrator is told when somebody asks for organizer access. The alert opens administration. Once one administrator decides, it is marked read for the others. The founder found this gap while using the app.

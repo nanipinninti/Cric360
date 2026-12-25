@@ -764,3 +764,118 @@ test("administrators hear about an organizer request once, until one of them dec
   ).body.id;
   expect(await about(second, again)).toEqual([{ ...note, read: false }]);
 });
+
+test("organizers get one running count of waiting entries, never one alert each", async () => {
+  const admin = await account("Boss", { admin: true }),
+    helper = await account("Helper"),
+    stranger = await account("Stranger");
+  const { id } = (
+    await admin
+      .send(
+        "post",
+        "/tournaments",
+        { name: "Alert Cup", format: "league", overs: 1 },
+        randomUUID(),
+      )
+      .expect(200)
+  ).body;
+  await pool.query(
+    "INSERT INTO roles(event_id,user_id,role) VALUES($1,$2,'organizer'),($1,$3,'scorer')",
+    [id, helper.id, stranger.id],
+  );
+  await pool.query(
+    "INSERT INTO notification_settings(user_id,email) VALUES($1,true)",
+    [helper.id],
+  );
+  configure();
+  const guest = request.agent(app);
+  const { csrf } = (await guest.get("/v1/session").expect(200)).body;
+  const key = randomUUID();
+  const enter = (name: string, again = randomUUID()) =>
+    guest
+      .post(`/v1/tournaments/${id}/entries`)
+      .set("X-CSRF-Token", csrf)
+      .set("Idempotency-Key", again)
+      .send({
+        kind: "player",
+        name,
+        players: [],
+        email: again + "@example.invalid",
+      });
+  const alert = async (who: Account) =>
+    (
+      await pool.query(
+        "SELECT title,path,read_at IS NOT NULL AS read FROM notifications WHERE user_id=$1 AND key=$2",
+        [who.id, "entries:" + id],
+      )
+    ).rows;
+  const emails = async () =>
+    (
+      await pool.query(
+        `SELECT o.title,o.body FROM email_outbox o JOIN notifications n ON n.id=o.notification_id
+         WHERE n.user_id=$1 AND n.key=$2`,
+        [helper.id, "entries:" + id],
+      )
+    ).rows;
+  const expected = (title: string, read = false) => [
+    { title, path: "tournaments/" + id, read },
+  ];
+  const one = "1 entry is waiting in Alert Cup",
+    three = "3 entries are waiting in Alert Cup";
+  const first = (await enter("visit evil.example", key).expect(200)).body.id;
+  // A repeated request is the same entry.
+  await enter("visit evil.example", key).expect(200);
+  expect(await alert(admin)).toEqual(expected(one));
+  expect(await alert(helper)).toEqual(expected(one));
+  expect(await alert(stranger)).toEqual([]);
+  // Entries arriving together share the alert and the email.
+  const more = await Promise.all([enter("Kiran"), enter("Dev")]);
+  more.forEach((r) => expect(r.status).toBe(200));
+  expect(await alert(helper)).toEqual(expected(three));
+  expect(await emails()).toHaveLength(1);
+  expect(JSON.stringify(await emails())).not.toContain("evil.example");
+
+  const review = (entry: string) =>
+    admin
+      .send("post", `/tournaments/${id}/entries/${entry}/review`, {
+        status: "approved",
+      })
+      .expect(200);
+  await review(first);
+  expect(await alert(helper)).toEqual(
+    expected("2 entries are waiting in Alert Cup"),
+  );
+  await helper
+    .send("post", "/me/notifications/read", {
+      through: new Date(Date.now() + 60_000).toISOString(),
+    })
+    .expect(200);
+  // Once read, the next entry rings again, even at a count seen before.
+  await enter("Late").expect(200);
+  expect(await alert(helper)).toEqual(expected(three));
+  expect(await emails()).toHaveLength(2);
+  const { rows } = await pool.query(
+    "SELECT id FROM tournament_entries WHERE event_id=$1 AND status='pending'",
+    [id],
+  );
+  for (const entry of rows) await review(entry.id);
+  const done = expected("Every entry is reviewed in Alert Cup", true);
+  expect(await alert(admin)).toEqual(done);
+  expect(await alert(helper)).toEqual(done);
+  // An organizer who adds an entry does not need to be told about it.
+  await helper
+    .send(
+      "post",
+      `/tournaments/${id}/entries`,
+      {
+        kind: "player",
+        name: "Own",
+        players: [],
+        email: "own@example.invalid",
+      },
+      randomUUID(),
+    )
+    .expect(200);
+  expect(await alert(admin)).toEqual(expected(one));
+  expect(await alert(helper)).toEqual(expected(one, true));
+});

@@ -180,3 +180,48 @@ export function accessRequested(db: PoolClient, user: { id: string; name: string
 export function requestReviewed(db: PoolClient, id: string) {
   return db.query('UPDATE notifications SET read_at=now() WHERE key=$1 AND read_at IS NULL', ['request:' + id])
 }
+
+async function waiting(db: PoolClient, event: string) {
+  const { name, count } = (
+    await db.query<{ name: string; count: number }>(
+      `SELECT name,(SELECT count(*)::int FROM tournament_entries WHERE event_id=$1 AND status='pending') AS count
+       FROM events WHERE id=$1`,
+      [event],
+    )
+  ).rows[0]
+  const title =
+    count === 0
+      ? 'Every entry is reviewed in ' + name
+      : count === 1
+        ? '1 entry is waiting in ' + name
+        : count + ' entries are waiting in ' + name
+  return { count, title }
+}
+// Anyone can register without an account, so a tournament has one alert with a
+// running count. It rings again only after the last one was read. Names typed
+// by the public stay out of it, because it can also leave as an email.
+export async function entryReceived(db: PoolClient, actor: string | undefined, event: string) {
+  const { title } = await waiting(db, event)
+  const key = 'entries:' + event
+  // An organizer who adds an entry sees the new count without an alert.
+  await db.query(
+    'UPDATE notifications SET title=$2,created_at=now() WHERE key=$1 AND (read_at IS NULL OR user_id=$3)',
+    [key, title, actor ?? null],
+  )
+  await notify(
+    db,
+    actor ?? '00000000-0000-0000-0000-000000000000',
+    { key, kind: 'account', title, body: 'Open the tournament to approve or reject.', path: 'tournaments/' + event },
+    `SELECT user_id FROM roles WHERE event_id=$7 AND role='organizer'
+     UNION SELECT creator_id FROM tournaments JOIN users ON users.id=creator_id AND admin WHERE event_id=$7`,
+    [event],
+  )
+}
+// Keep the count true for every organizer, and quiet once nothing is left.
+export async function entriesReviewed(db: PoolClient, event: string) {
+  const { count, title } = await waiting(db, event)
+  await db.query(
+    'UPDATE notifications SET title=$2,read_at=CASE WHEN $3 THEN COALESCE(read_at,now()) ELSE read_at END WHERE key=$1',
+    ['entries:' + event, title, count === 0],
+  )
+}

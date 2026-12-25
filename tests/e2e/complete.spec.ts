@@ -356,6 +356,36 @@ test("an administrator is alerted to an organizer request and can open it", asyn
   await admin.context().close();
 });
 
+test("an organizer is alerted to a registration and can approve it", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await signIn(page, "Other");
+  const { id, name } = await auction(page, []);
+  const visitor = await browser.newPage({ baseURL });
+  await visitor.goto("/register/" + id);
+  await send(visitor, `/tournaments/${id}/entries`, {
+    kind: "team",
+    name: "Lions",
+    players: ["Asha", "Ravi"],
+    email: randomUUID() + "@example.invalid",
+  });
+  await visitor.close();
+  await page.goto("/updates");
+  await page
+    .getByRole("link", { name: "1 entry is waiting in " + name })
+    .click();
+  await expect(page).toHaveURL("/tournaments/" + id);
+  await expect(page.getByText("Lions").first()).toBeVisible();
+  await button(page, "Approve").click();
+  await expect(button(page, "Approve")).toHaveCount(0);
+  await page.goto("/updates");
+  await expect(
+    page.locator("main").getByText("Every entry is reviewed in " + name),
+  ).toBeVisible();
+});
+
 test("a player controls who sees their page and photo", async ({
   page,
   browser,
