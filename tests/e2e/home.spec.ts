@@ -142,28 +142,77 @@ test("open tournaments show loading, failure, retry and empty states", async ({
   ).toBeVisible();
 });
 
-test("the bar joins the home sky, then turns solid on scroll and elsewhere", async ({
+test("the bars are glass, clearest over the home sky, and stay readable", async ({
   page,
 }) => {
-  const clear = "rgba(0, 0, 0, 0)";
-  const board = "rgb(7, 26, 54)";
-  const bar = page.locator("header.mast");
-  for (const width of [390, 1280]) {
-    await page.setViewportSize({ width, height: 800 });
-    await page.goto("/");
-    await expect(page.locator(".hm-scene")).toBeVisible();
-    await expect(bar).toHaveCSS("background-color", clear);
-    expect(
-      await page
-        .locator(".hm-scene")
-        .evaluate((el) => Math.round(el.getBoundingClientRect().top)),
-    ).toBe(0);
-    await page.evaluate(() => scrollTo(0, 400));
-    await expect(bar).toHaveCSS("background-color", board);
-    await page.evaluate(() => scrollTo(0, 0));
-    await expect(bar).toHaveCSS("background-color", clear);
+  const glass = (bar: string) =>
+    page.locator(bar).evaluate((el) => {
+      const style = getComputedStyle(el, "::before");
+      return [style.backgroundColor, style.backdropFilter.includes("blur")];
+    });
+  for (const [scheme, tint, sky] of [
+    ["light", "rgba(255, 255, 255, 0.72", "rgba(255, 255, 255, 0.4)"],
+    ["dark", "rgba(10, 27, 51, 0.74", "rgba(10, 27, 51, 0.45"],
+  ] as const) {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    for (const width of [390, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto("/");
+      await expect(page.locator(".hm-scene")).toBeVisible();
+      const top = async () => JSON.stringify(await glass("header.mast"));
+      await expect.poll(top).toContain(sky);
+      expect(
+        await page
+          .locator(".hm-scene")
+          .evaluate((el) => Math.round(el.getBoundingClientRect().top)),
+      ).toBe(0);
+      await page.evaluate(() => scrollTo(0, 400));
+      await expect.poll(top).toContain(tint);
+      await page.evaluate(() => scrollTo(0, 0));
+      await expect.poll(top).toContain(sky);
+      await page.goto("/matches");
+      await expect.poll(top).toContain(tint);
+      expect((await glass("header.mast"))[1]).toBe(true);
+      if (width === 390) {
+        const [color, blurred] = await glass(".bottom");
+        expect(color).toContain(tint);
+        expect(blurred).toBe(true);
+      }
+    }
+  }
+  // Even over pure black or white, the tint keeps labels at 4.5:1 or better.
+  const light = (rgb: number[]) => {
+    const [r, g, b] = rgb.map((v) => {
+      const c = v / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.setViewportSize({ width: 390, height: 800 });
     await page.goto("/matches");
-    await expect(bar).toHaveCSS("background-color", board);
+    const read = await page.evaluate(() => {
+      const nums = (c: string) => c.match(/[\d.]+/g)!.map(Number);
+      return {
+        tint: nums(
+          getComputedStyle(document.querySelector(".bottom")!, "::before")
+            .backgroundColor,
+        ),
+        inks: [...document.querySelectorAll(".bottom :is(a, button)")].map(
+          (el) => nums(getComputedStyle(el).color),
+        ),
+      };
+    });
+    const [r, g, b, a] = read.tint;
+    for (const page of [0, 255])
+      for (const ink of read.inks) {
+        const pane = light([r, g, b].map((v) => v * a + page * (1 - a)));
+        const text = light(ink);
+        const ratio =
+          (Math.max(pane, text) + 0.05) / (Math.min(pane, text) + 0.05);
+        expect(ratio, scheme + " over " + page).toBeGreaterThanOrEqual(4.5);
+      }
   }
 });
 
