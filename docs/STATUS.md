@@ -1,3 +1,15 @@
+# Tests • Every action and page
+
+CRIC-46 • Candidate 8043cf6 on CRIC-45. Tests only, no product code changed. New server cases check all 50 server actions against signed-out visitors, unrelated members and forged requests, and send broken data to them. New browser cases cover failure paths and open every page as a guest, player, organizer and administrator. docs/TEST_CASES.md lists every case.
+
+Checks • Lint and build passed. 94 server cases passed. 94 browser cases passed in Chrome with the standard command. In Firefox 93 of 94 passed, with the same Chrome-only case as before. The new browser cases also passed three times in a row. Tests now reach 98 percent of server lines and 94 percent of screen statements.
+
+Found • The standard browser command failed seven cases because most files shared one database. Each file now gets its own. No product defect was found.
+
+Limits • Google sign-in was tested with a stand-in, not a real account. Safari, real phones, a real mail server and heavy traffic were not tested. There was no independent review.
+
+Next • Founder review after the nine earlier pull requests.
+
 # Home • Slow phones
 
 CRIC-45 • Candidate 9509ee4 on CRIC-44. A sky, ground and panel show at once while the app downloads. Scripts and styles are sent compressed and the photo is sent as WebP. Devices with two or fewer cores, 2 GB of memory or less, a data saver setting or slow measured frames keep the full scene without motion or blur. Cloud tops are no longer cut. A small button on Home pauses the motion and remembers the choice.

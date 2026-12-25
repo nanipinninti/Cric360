@@ -40,3 +40,4 @@
 - CRIC-43 • Founder prefers glass only after scrolling. The top bar has no pane at the top of a page.
 - CRIC-44 • Founder wanted Home to feel alive without overdoing it. Background motion is slow, shares one beat of eight steps a second to stay cheap, and never changes the demo score.
 - CRIC-45 • Slow devices keep the whole Home scene but lose motion and glass blur. The page measures real frames once per visit because phones report little about their speed.
+- CRIC-46 • Each browser test file runs on its own database, and a new server action fails the tests until its access rule is listed.
