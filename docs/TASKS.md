@@ -105,3 +105,6 @@
 | CRIC-34 | DESIGN-6c7e5a7e-d1dd-4ae7-930b-61a38c4de39d • Independent visual and accessibility retest of the integrated candidate | Reviewed, founder acceptance pending |
 | CRIC-34 | TEST-ec6f067f-1942-490a-a62b-9aaaa8563b5f • Independent state, motion, race and recovery retest | Reviewed, founder acceptance pending |
 | CRIC-34 | QA-275bc71f-14e6-43e9-b9ae-4b301bacdd04 • Independent live multi-account journey, privacy and code review | Reviewed, founder acceptance pending |
+| CRIC-35 | CTO-01 • Consistent premium presentation across M1 to M4 with unchanged rules, access and auction layouts | Reviewed, founder acceptance pending |
+| CRIC-35 | DESIGN-2293739a-51fd-405d-aee0-a616c82d5a59 • Independent visual, responsive and accessibility review | Reviewed, founder acceptance pending |
+| CRIC-35 | QA-d408374f-abf4-46a3-bfab-baa37cffd75a • Independent M1 to M4 functionality and diff review | Reviewed, founder acceptance pending |

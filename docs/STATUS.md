@@ -1,3 +1,13 @@
+# M1 to M4 • Premium website pass
+
+CRIC-35 • Local candidate 7859d35. Tournaments and auctions are searchable card directories with filters that survive Back. Tournament pages open on a matchday header with fixtures, standings, teams and players in columns. Scorecards, matches, teams, registration, quick match, settings, account, guests and administration share one card surface, sticky header and footer. No API, access, bidding or scoring rules changed. Run `pnpm demo`.
+
+Checks • Lint, contracts, build, 59 integration cases and 52 Chrome journeys passed. A new journey covers directory search, filters and Back. Auction rooms and the projector match the CRIC-34 layout element by element in five views at three sizes. Axe reported no tagged violations on 51 views. 18 routes at 1280px and 390px and 17 views at 320px had no sideways overflow. Independent Design and QA found no functional break or private data exposure across M1 to M4. Their new defects were fixed and checked by CTO-01, without a second independent review.
+
+Limits • A rejected bid message in the auction room stays until dismissed, even after the next player starts. This predates the change. Admin tab labels wrap at 320px with 125% text. Home, matches and teams still show labelled demo data. QA did not exercise admin suspension, role changes, photo upload or offline scoring by hand. Real Google sign-in, physical devices, screen readers, other browser engines and production load remain unverified.
+
+Next • Founder visual acceptance of CRIC-34 and CRIC-35. M4 stays pending. No publication, deployment or merge.
+
 # M4 • Auction redesign
 
 CRIC-34 • Local candidate d9218a3 from bc34cd9. The projector shows the player, leading franchise and price together above a purse strip, then closes with top purchases, spend, unsold count and each team's players. Auctioneers see bid history, floor bidding and Close lot together at 1280×720. Owners get one bid action with purse and balance on a phone. API, bidding rules and lineup confirmation are unchanged. Run `pnpm demo` and open `/auction`.
