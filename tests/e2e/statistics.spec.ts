@@ -162,7 +162,9 @@ test("an owner overrides player of the match and a spectator cannot", async ({
   await button(page, "Save award").click();
   await expect(dialog.getByRole("alert")).toContainText("Award changed");
   await expect(async () => {
-    await button(page, "Save award").click({ timeout: 1000 });
+    // A slow save can close the dialog after this step gave up waiting.
+    if (await dialog.count())
+      await button(page, "Save award").click({ timeout: 1000 });
     await expect(dialog).toHaveCount(0, { timeout: 1000 });
   }).toPass();
   await expect(award).toContainText("Dev");

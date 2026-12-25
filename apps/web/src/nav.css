@@ -1,35 +1,77 @@
-/* The site bars share the scoreboard's navy, gold and condensed lettering. */
+/* The site bars are panes of glass floating over the page. */
 :root {
   --bar-h: 70px;
   --board: #071a36;
   --board-dim: #b9cbe4;
   --board-gold: #ffce59;
+  /* The tint alone keeps labels readable over any page colour. */
+  --glass: #ffffffb8;
+  --glass-clear: #ffffff66;
+  --glass-rim: #ffffffd9;
+  --glass-edge: #0b2a5226;
+  --glass-shade: 0 10px 30px #06203f29, 0 2px 6px #06203f1a;
+  --nav-ink: #06203f;
+  --nav-dim: #1d3856;
+  --nav-on: #06203f;
+  --nav-wash: #06203f17;
+}
+[data-theme="dark"] {
+  --glass: #0a1b33bd;
+  --glass-clear: #0a1b3373;
+  --glass-rim: #ffffff33;
+  --glass-edge: #ffffff24;
+  --glass-shade: 0 12px 34px #0009;
+  --nav-ink: #fff;
+  --nav-dim: #dbe6f5;
+  --nav-on: var(--board-gold);
+  --nav-wash: #ffffff1f;
 }
 .mast {
-  --nav-ink: #fff;
-  --nav-dim: #d3e0f2;
-  --nav-on: var(--board-gold);
-  --nav-wash: #ffffff1f;
   border: 0;
   color: var(--nav-ink);
-  background: var(--board);
+  background: none;
   backdrop-filter: none;
-  box-shadow: 0 1px #ffffff14;
+  /* Page content beside the pane stays clickable. */
+  pointer-events: none;
 }
-/* On Home the bar is part of the sky until the page scrolls. */
-.mast[data-clear] {
-  --nav-ink: #06203f;
-  --nav-dim: #06203f;
-  --nav-on: #06203f;
-  --nav-wash: #ffffff59;
-  background: transparent;
-  box-shadow: none;
+.bar {
+  pointer-events: auto;
 }
-[data-theme="dark"] .mast[data-clear] {
-  --nav-ink: #fff;
-  --nav-dim: #e2ebf8;
-  --nav-on: var(--board-gold);
-  --nav-wash: #ffffff1f;
+/* The blur sits on its own layer. On the bar itself it would become the frame
+   for the fixed menus and panels that open from it. */
+.mast::before,
+.bottom::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  border: 1px solid var(--glass-edge);
+  background: linear-gradient(115deg, #ffffff2e, #fff0 38%), var(--glass);
+  backdrop-filter: blur(18px) saturate(1.8);
+  box-shadow:
+    inset 0 1px var(--glass-rim),
+    var(--glass-shade);
+}
+.mast::before {
+  inset: 6px 0;
+  width: min(calc(100% - 16px), calc(var(--measure) + 48px));
+  margin: auto;
+  border-radius: 20px;
+}
+/* Clearer over the sky on Home until the page scrolls. */
+.mast[data-clear]::before {
+  background: linear-gradient(115deg, #ffffff2e, #fff0 38%), var(--glass-clear);
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass: var(--surface);
+    --glass-clear: var(--surface);
+  }
+}
+@supports not (backdrop-filter: blur(1px)) {
+  :root {
+    --glass: var(--surface);
+    --glass-clear: var(--surface);
+  }
 }
 .mast nav a,
 .mast nav a[aria-current] {
@@ -62,17 +104,12 @@
 }
 .mast .tools > .initials,
 .mast .signin span {
-  color: var(--board);
-  background: #fff;
-  box-shadow: none;
-}
-.mast[data-clear] .tools > .initials,
-.mast[data-clear] .signin span {
   color: #fff;
   background: #06203f;
+  box-shadow: none;
 }
-[data-theme="dark"] .mast[data-clear] .tools > .initials,
-[data-theme="dark"] .mast[data-clear] .signin span {
+[data-theme="dark"] .mast .tools > .initials,
+[data-theme="dark"] .mast .signin span {
   color: var(--board);
   background: #fff;
 }
@@ -109,7 +146,7 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .mast {
+  .mast::before {
     transition: background-color var(--motion-base) var(--ease-out);
   }
 }
@@ -140,17 +177,29 @@ main[data-home]:has(> .notice) .hm-scene {
   .bar {
     min-height: 54px;
   }
+  .mast::before {
+    inset: calc(3px + env(safe-area-inset-top, 0px)) 0 1px;
+    border-radius: 16px;
+  }
   .bottom {
     border: 0;
-    background: var(--board);
-    box-shadow: 0 -1px #ffffff1f;
+    background: none;
+    box-shadow: none;
+    backdrop-filter: none;
+    padding-inline: calc(8px + env(safe-area-inset-left, 0px))
+      calc(8px + env(safe-area-inset-right, 0px));
+    padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+  }
+  .bottom::before {
+    inset: 0 8px calc(6px + env(safe-area-inset-bottom, 0px));
+    border-radius: 18px;
   }
   .bottom :is(a, button) {
     position: relative;
-    color: var(--board-dim);
+    color: var(--nav-dim);
   }
   .bottom :is(a, button)[aria-current] {
-    color: var(--board-gold);
+    color: var(--nav-on);
   }
   .bottom [aria-current]::before {
     content: "";
@@ -162,20 +211,20 @@ main[data-home]:has(> .notice) .hm-scene {
     background: currentColor;
   }
   .bottom [aria-current] svg {
-    fill: #ffce5930;
+    fill: var(--nav-wash);
   }
   .bottom :is(a, button):focus-visible {
-    outline-color: var(--board-gold);
+    outline-color: var(--nav-on);
     box-shadow: none;
   }
 }
 @media (max-width: 950px) and (hover: hover) {
   .bottom :is(a, button):hover {
-    color: #fff;
-    background: #ffffff14;
+    color: var(--nav-ink);
+    background: none;
   }
   .bottom :is(a, button)[aria-current]:hover {
-    color: var(--board-gold);
+    color: var(--nav-on);
   }
 }
 @media (forced-colors: active) {
@@ -184,10 +233,9 @@ main[data-home]:has(> .notice) .hm-scene {
     forced-color-adjust: none;
     background: CanvasText;
   }
-  .mast {
-    border-bottom: 1px solid CanvasText;
-  }
-  .bottom {
-    border-top: 1px solid CanvasText;
+  .mast::before,
+  .bottom::before {
+    border-color: CanvasText;
+    background: Canvas;
   }
 }
