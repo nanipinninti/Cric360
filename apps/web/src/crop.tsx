@@ -35,6 +35,27 @@ function fit(image: HTMLImageElement, crop: Crop): Crop {
   };
 }
 
+// A photo needs four bytes of memory a pixel. Read its size before decoding it,
+// and ask for a smaller one on phones that report little memory.
+export async function openImage(file: File) {
+  const memory = (navigator as { deviceMemory?: number }).deviceMemory ?? 8;
+  const most = memory <= 2 ? 25 : 50;
+  const image = new Image();
+  const problem = await new Promise<void>((done, stop) => {
+    image.onload = () => done();
+    image.onerror = stop;
+    image.src = URL.createObjectURL(file);
+  })
+    .then(async () => {
+      if (image.naturalWidth * image.naturalHeight > most * 1_000_000)
+        return `Choose a smaller image, up to ${most} megapixels.`;
+      await image.decode();
+      return "";
+    })
+    .catch(() => "Unable to read this image. Choose another file.");
+  return { image, problem };
+}
+
 export async function cropped(image: HTMLImageElement, crop: Crop) {
   const scale = scaleOf(image, crop.zoom);
   // A small photo keeps its own size instead of being stretched.
@@ -60,10 +81,12 @@ export async function cropped(image: HTMLImageElement, crop: Crop) {
 export function Cropper({
   image,
   crop,
+  locked,
   change,
 }: {
   image: HTMLImageElement;
   crop: Crop;
+  locked: boolean;
   change: (update: (crop: Crop) => Crop) => void;
 }) {
   const fingers = useRef(new Map<number, { x: number; y: number }>());
@@ -74,7 +97,8 @@ export function Cropper({
     frame.current?.scrollIntoView({ block: "nearest", behavior: "instant" });
   }, [image]);
   const edit = (update: (crop: Crop) => Crop) =>
-    change((now) => fit(image, update(now)));
+    // What is being saved must stay what is shown.
+    !locked && change((now) => fit(image, update(now)));
   const move = (x: number, y: number) =>
     edit((c) => ({ ...c, x: c.x + x, y: c.y + y }));
   const zoomTo = (zoom: number) =>
@@ -178,6 +202,7 @@ export function Cropper({
         <span className="sr">Zoom</span>
         <input
           type="range"
+          disabled={locked}
           min={1}
           max={CLOSEST}
           step={0.01}
@@ -189,6 +214,7 @@ export function Cropper({
       <div className="cropTools">
         <Button
           type="button"
+          disabled={locked}
           onClick={() =>
             edit((c) => ({ ...c, turn: (c.turn + 1) % 4, x: -c.y, y: c.x }))
           }
@@ -198,6 +224,7 @@ export function Cropper({
         </Button>
         <Button
           type="button"
+          disabled={locked}
           onClick={() =>
             // Mirrors what is on screen, whichever way the photo is turned.
             edit((c) => ({
@@ -211,7 +238,11 @@ export function Cropper({
           <FlipHorizontal2 size={17} aria-hidden />
           Flip
         </Button>
-        <Button type="button" onClick={() => change(() => centred)}>
+        <Button
+          type="button"
+          disabled={locked}
+          onClick={() => change(() => centred)}
+        >
           <Undo2 size={17} aria-hidden />
           Reset
         </Button>

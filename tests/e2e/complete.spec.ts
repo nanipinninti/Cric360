@@ -488,6 +488,9 @@ test("a photo is moved, zoomed, turned and flipped, and saved exactly as shown",
       draw.fillStyle = colour;
       draw.fillRect(i * 400, 0, 400, 800);
     });
+    // One dark corner, at the top left of the centred square.
+    draw.fillStyle = "#000";
+    draw.fillRect(400, 0, 160, 160);
     return canvas.toDataURL("image/png").split(",")[1];
   });
   const choose = () =>
@@ -523,7 +526,18 @@ test("a photo is moved, zoomed, turned and flipped, and saved exactly as shown",
         if (Math.min(r, g, b) > 180) return "white";
         return r > 180 ? "red" : g > 180 ? "green" : b > 180 ? "blue" : "none";
       };
-      return [w, h, at(0.1, 0.5), at(0.9, 0.5), at(0.5, 0.1), at(0.5, 0.9)];
+      const corner = (["left", "right"] as const).find(
+        (side) => at(side === "left" ? 0.08 : 0.92, 0.08) === "none",
+      );
+      return [
+        w,
+        h,
+        at(0.1, 0.5),
+        at(0.9, 0.5),
+        at(0.5, 0.1),
+        at(0.5, 0.9),
+        corner,
+      ];
     }, url);
   };
 
@@ -549,13 +563,13 @@ test("a photo is moved, zoomed, turned and flipped, and saved exactly as shown",
 
   await choose();
   await button(page, "Rotate").click();
-  expect((await saved()).slice(4)).toEqual(["green", "blue"]);
+  expect((await saved()).slice(4)).toEqual(["green", "blue", "right"]);
 
   // Flipping a turned photo still mirrors left and right, not up and down.
   await choose();
   await button(page, "Rotate").click();
   await button(page, "Flip").click();
-  expect((await saved()).slice(4)).toEqual(["green", "blue"]);
+  expect((await saved()).slice(4)).toEqual(["green", "blue", "left"]);
 
   // Keyboard only: zoom in fully, then walk to the far right of the photo.
   await choose();
@@ -571,6 +585,49 @@ test("a photo is moved, zoomed, turned and flipped, and saved exactly as shown",
   await button(page, "Reset").click();
   await expect(zoom).toHaveValue("1");
   expect((await saved()).slice(2, 4)).toEqual(["green", "blue"]);
+});
+
+test("a chosen photo is guarded when leaving, and locked while it saves", async ({
+  page,
+}) => {
+  await signIn(page, "Player");
+  await send(page, "/profile", profile("Leave Test"), "put");
+  await page.goto("/photo");
+  await page.locator("input[type=file]").setInputFiles({
+    name: "me.png",
+    mimeType: "image/png",
+    buffer: await page.locator("h1").screenshot(),
+  });
+  const frame = page.getByRole("application", { name: /Photo position/ });
+  await expect(frame).toBeVisible();
+  await page.getByRole("link", { name: "Profile privacy" }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Discard profile changes?" }),
+  ).toBeVisible();
+  await button(page, "Keep editing").click();
+  await expect(frame).toBeVisible();
+
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  await page.route("**/v1/profile/photo", async (route) => {
+    await held;
+    await route.continue();
+  });
+  const zoom = page.getByRole("slider", { name: "Zoom" });
+  await button(page, "Upload photo").click();
+  await expect(button(page, "Saving photo…")).toBeVisible();
+  await expect(page.locator("input[type=file]")).toBeDisabled();
+  await expect(button(page, "Cancel")).toBeDisabled();
+  await expect(zoom).toBeDisabled();
+  const picture = page.getByAltText("Preview of selected photograph");
+  const before = await picture.getAttribute("style");
+  await frame.focus();
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("Escape");
+  expect(await picture.getAttribute("style")).toBe(before);
+  release();
+  await expect(button(page, "Remove")).toBeVisible();
+  await expect(frame).toHaveCount(0);
 });
 
 test("closing the tab warns about unsaved work, and an ended session returns to sign in", async ({
