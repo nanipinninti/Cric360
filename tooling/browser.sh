@@ -2,7 +2,7 @@
 set -euo pipefail
 pnpm exec vite build --config apps/web/vite.config.ts
 export NODE_ENV=test CRIC_DEMO=1
-unset GOOGLE_CLIENT_ID CRIC_ADMIN_SUB CRIC_S3_BUCKET
+unset GOOGLE_CLIENT_ID CRIC_ADMIN_SUB CRIC_S3_BUCKET REDIS_URL
 
 # Journeys leave tournaments, profiles and matches behind. A fresh database for
 # each file keeps empty-state and first-use checks independent of file order.

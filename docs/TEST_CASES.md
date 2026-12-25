@@ -164,6 +164,9 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 - Server: Matches of different lengths count their own overs in one table
 - Server: An empty hosted database is prepared, and preparing it again changes nothing
 - Server: The hosted server is secure behind HTTPS and finishes its work after answering
+- Server: A saved auction change reaches people on every server, and nothing else does
+- Server: Two servers pass auction changes through Redis. Needs CRIC_TEST_REDIS
+- Server: Live auction connections refuse other sites, and close when changes cannot be heard
 - Server: Images go to the bucket, and permission is still checked on every view
 - Server: A bucket that fails changes nothing and never shows a broken page
 - Server: Images saved before the bucket was set up are moved once and stay visible
@@ -231,6 +234,8 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 - Browser: A chosen photo is guarded when leaving, and locked while it saves
 - Browser: Unusable photos are refused before upload and Escape clears a choice
 - Browser: Closing the tab warns about unsaved work, and an ended session returns to sign in
+- Browser: A bid appears at once through the socket, and by asking when there is none
+- Browser: A rival bid announced while my own bid is being confirmed is not missed
 - Browser: Organizers get clear fixture and link messages
 - Browser: An organizer gives one match its own overs until it starts
 - Browser: Auction setup explains bad prices, then a retained player gets a share image

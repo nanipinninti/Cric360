@@ -353,6 +353,7 @@ export function registerAuctions(api: Router, services: Services) {
         'INSERT INTO auction_receipts(event_id,user_id,request_key,digest,result) VALUES($1,$2,$3,$4,$5)',
         [...keys, digest, { version, grantId }],
       )
+      ctx.announce(id)
       const details = c.action === 'claim' ? {} : c
       await audit(db, user, 'auction.' + c.action, id, { ...details, version, admin: user.admin })
       if (c.action === 'close' || c.action === 'retain') await playerSold(db, user.id, id, c.playerId)

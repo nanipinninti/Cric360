@@ -66,6 +66,7 @@ Vercel serves the site and runs the API. Neon keeps the database. Images stay in
 | CRIC_ADMIN_SUB | The administrator's Google subject identifier |
 | CRIC_S3_BUCKET, CRIC_S3_REGION | The live bucket and its region |
 | AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY | The key for that bucket |
+| REDIS_URL | Optional. Turns on instant auction updates. See Live auction updates below |
 
 4. Deploy. The build creates or updates the tables first and stops if that fails, which leaves the previous version running.
 5. In Google Cloud, add the site's exact address, such as https://example.vercel.app, to the authorized JavaScript origins. Repeat this for your own domain.
@@ -74,6 +75,14 @@ Vercel serves the site and runs the API. Neon keeps the database. Images stay in
 A hosted database starts empty, apart from one event named Practice that is used when approving organizers. Demo accounts never work there. Emails and deleted images are handled after a request is answered, because a hosted server runs no timers. Errors appear in the Vercel logs without personal data. Neon keeps a short restore history that depends on the plan, so take your own backup before a tournament.
 
 `pnpm build:vercel` makes the same files locally.
+
+## Live auction updates
+
+An open auction room keeps a WebSocket to the server. After a bid is saved, the server says only that the room changed. Each browser then reads the room through the normal request, which checks what that person may see. Bids are still ordinary requests. While the connection is down the room asks every 1.5 seconds, and every 10 seconds otherwise in case an update was lost. Scores, matches and alerts do not use sockets and ask at a set interval.
+
+One server needs nothing more. When several run at once, as on Vercel, Redis carries the news between them. Create a Redis database near Singapore, for example Upstash from the Vercel Marketplace, and set `REDIS_URL` to its `rediss://` address. `KV_URL`, which the Marketplace may set for you, also works. Redis stores nothing. Without it the hosted site keeps asking every 1.5 seconds.
+
+Vercel ends each connection after at most five minutes. Browsers reconnect by themselves and read the room again.
 
 ## Verification
 

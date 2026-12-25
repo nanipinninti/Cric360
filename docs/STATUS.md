@@ -1,3 +1,13 @@
+# Auction room • Live updates over WebSocket
+
+CRIC-59 • Candidate 05d4a0f on main after CRIC-58. An open auction room hears about a saved change at once and then reads the room through the normal request. Redis carries the news between servers. Without a connection the room asks every 1.5 seconds, as before. Scores, matches and alerts keep their set intervals.
+
+Checks • Lint, builds and 108 server cases passed, one of them against a temporary local Redis with two servers, a cut Redis connection and a fresh start. All 14 Chrome files passed, 110 cases, before the review fixes. After them the auction, journey and account files passed again, 29 cases. In Firefox the auction and journey files passed, 15 cases. With 200 viewers on two hosted builds and one Redis on one computer, the news arrived in 32 ms at the median and 85 ms at the 99th percentile. An independent review found six problems. Five are fixed. The sixth is accepted: a plain request that offers HTTP/2 over HTTP gets 404, which browsers never send.
+
+Gaps • Sockets on Vercel itself, Redis over TLS and real phones are untested. The audit reports five warnings in vitest, a test tool that was already here. Packages used on the live site have none.
+
+Next • Founder creates a Redis database, sets REDIS_URL in Vercel and redeploys, then tries an auction on two devices.
+
 # Sign-in • Drawn ground
 
 CRIC-58 • Candidate 9aaab30 on main after CRIC-57. The sign-in panel uses the home page's own drawing, at night in both themes. It no longer needs the private photo, which was missing on the hosted site.

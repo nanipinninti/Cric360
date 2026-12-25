@@ -1,7 +1,9 @@
 import { attachDatabasePool, waitUntil } from "@vercel/functions";
+import { createServer } from "node:http";
 import { Pool } from "pg";
 import { createApp } from "./app.js";
 import { bucketStore, sweep } from "./images.js";
+import { attachLive, redisBus } from "./live.js";
 import { deliver, mailReady, smtp } from "./mail.js";
 
 // Never fall back to development rules, which would allow demo identities and
@@ -34,11 +36,15 @@ async function chores() {
       console.error("Old images are still waiting to be deleted."),
     );
 }
-const api = createApp(pool, store, waitUntil);
+// Several servers can run at once, so live auctions need Redis between them.
+// Without it there are no sockets here, and rooms keep asking every 1.5 seconds.
+const redis = process.env.REDIS_URL || process.env.KV_URL;
+const bus = redis ? redisBus(redis) : null;
+const api = createApp(pool, store, waitUntil, bus);
 // Vercel sets these headers itself and ends HTTPS before this server.
 api.set("trust proxy", true);
 
-const handler: typeof api = ((req, res, next) => {
+const server = createServer((req, res) => {
   if (send || store)
     waitUntil(
       new Promise<void>((done) => res.once("close", done)).then(() => {
@@ -46,6 +52,8 @@ const handler: typeof api = ((req, res, next) => {
         if (changed || Date.now() - last > 60_000) return chores();
       }),
     );
-  return api(req, res, next);
-}) as typeof api;
-export default handler;
+  api(req, res);
+});
+// Below the longest time vercel.json allows one connection.
+if (bus) attachLive(server, bus, { lifetime: 280_000 });
+export default server;
