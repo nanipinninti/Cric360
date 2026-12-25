@@ -32,8 +32,8 @@ export type ShareCard = {
 );
 const size = 1080,
   edge = 76;
-const figure = '"Barlow Condensed"',
-  text = '"Inter Variable"';
+const figure = '"Archivo Condensed"',
+  text = '"Archivo Variable"';
 
 function draw(canvas: HTMLCanvasElement, card: ShareCard) {
   canvas.width = canvas.height = size;

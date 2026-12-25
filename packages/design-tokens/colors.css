@@ -46,8 +46,8 @@
   --motion-fast: 120ms;
   --motion-base: 180ms;
   --ease-out: var(--curve);
-  --sans: "Inter Variable", Arial, sans-serif;
-  --fig: "Barlow Condensed", var(--sans);
+  --sans: "Archivo Variable", Arial, sans-serif;
+  --fig: "Archivo Condensed", var(--sans);
   /* Role styles keep tabular data independent of prose. */
   --type-display: 700 clamp(3rem, 5vw, 4.75rem)/1 var(--fig);
   --type-title: 680 var(--heading)/1.12 var(--sans);

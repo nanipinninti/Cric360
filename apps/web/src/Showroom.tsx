@@ -385,10 +385,10 @@ export default function Showroom({ appearance }: { appearance: Appearance }) {
               onKeyDown={moveChoice}
             >
               <button aria-pressed={condensed} onClick={() => compact(true)}>
-                Barlow Condensed
+                Condensed
               </button>
               <button aria-pressed={!condensed} onClick={() => compact(false)}>
-                Inter
+                Regular
               </button>
             </div>
             <div className={"between specimen" + (condensed ? "" : " plain")}>
