@@ -586,8 +586,10 @@ export function MatchView({
       { runs: 0, extra: "none", bowler, wicket, ...(shot ? { shot } : {}) },
       title,
     );
-    direct(undefined);
   };
+  // Keep a chosen direction until its ball is recorded, even if the wicket or
+  // extras form is cancelled.
+  useEffect(() => direct(undefined), [score.balls.length]);
   const canWrite = !!record && !end;
   const last = score.balls.length - 1;
   return (

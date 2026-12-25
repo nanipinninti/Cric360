@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent,
+  type ReactNode,
+} from "react";
 import {
   shots,
   type Match,
@@ -108,6 +115,8 @@ function Tooltip({ tip, width }: { tip?: Tip; width: number }) {
   );
 }
 
+// A finger always leaves after a tap. Keep the value it asked for.
+const leave = (e: PointerEvent) => e.pointerType !== "touch";
 type Series = {
   side: number;
   name: string;
@@ -124,6 +133,16 @@ function Lines({
 }) {
   const [ref, width] = useWidth();
   const [at, hover] = useState<number>();
+  const point = (e: PointerEvent<SVGSVGElement>) => {
+    const left = e.currentTarget.getBoundingClientRect().left;
+    const value =
+      ((e.clientX - left - box.left) / (width - box.left - box.right)) * last;
+    hover(
+      stops.reduce((a, b) =>
+        Math.abs(b - value) < Math.abs(a - value) ? b : a,
+      ),
+    );
+  };
   const height = 260;
   const yTicks = ticks(
     Math.max(1, ...series.flatMap((s) => s.points.map((p) => p.y))),
@@ -151,18 +170,9 @@ function Lines({
         height={height}
         role="img"
         aria-label={label}
-        onPointerMove={(e) => {
-          const left = e.currentTarget.getBoundingClientRect().left;
-          const value =
-            ((e.clientX - left - box.left) / (width - box.left - box.right)) *
-            last;
-          hover(
-            stops.reduce((a, b) =>
-              Math.abs(b - value) < Math.abs(a - value) ? b : a,
-            ),
-          );
-        }}
-        onPointerLeave={() => hover(undefined)}
+        onPointerDown={point}
+        onPointerMove={point}
+        onPointerLeave={(e) => leave(e) && hover(undefined)}
       >
         <Axes
           {...{ width, height, yTicks, y }}
@@ -235,6 +245,10 @@ function Manhattan({
 }) {
   const [ref, width] = useWidth();
   const [at, hover] = useState<number>();
+  const point = (e: PointerEvent<SVGSVGElement>) => {
+    const left = e.currentTarget.getBoundingClientRect().left;
+    hover(Math.ceil((e.clientX - left - box.left) / band));
+  };
   const height = 200;
   const yTicks = ticks(top);
   const band = (width - box.left - box.right) / last;
@@ -256,11 +270,9 @@ function Manhattan({
           " runs per over: " +
           innings.overs.map((o) => o.runs).join(", ")
         }
-        onPointerMove={(e) => {
-          const left = e.currentTarget.getBoundingClientRect().left;
-          hover(Math.ceil((e.clientX - left - box.left) / band));
-        }}
-        onPointerLeave={() => hover(undefined)}
+        onPointerDown={point}
+        onPointerMove={point}
+        onPointerLeave={(e) => leave(e) && hover(undefined)}
       >
         <Axes
           {...{ width, height, yTicks, y }}

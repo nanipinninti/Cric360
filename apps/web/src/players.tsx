@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import {
   api,
+  ApiError,
   type Guest,
   type Me,
   type Mutate,
@@ -626,20 +627,25 @@ export function PublicPlayer({
   const [found, setPlayer] = useState<PublicProfile>();
   // A private profile stays readable to its owner.
   const player = found ?? (own ? me?.profile : undefined);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<"" | "missing" | "offline">("");
+  const [attempt, retry] = useState(0);
   useEffect(() => {
     let current = true;
+    setFailed("");
     api<PublicProfile>("/players/" + encodeURIComponent(id))
       .then((p) => {
         if (current) setPlayer(p);
       })
-      .catch(() => {
-        if (current) setFailed(true);
+      .catch((err) => {
+        if (current)
+          setFailed(
+            err instanceof ApiError && err.status < 500 ? "missing" : "offline",
+          );
       });
     return () => {
       current = false;
     };
-  }, [id]);
+  }, [id, attempt]);
   if (!player)
     return (
       <p>
@@ -647,6 +653,17 @@ export function PublicPlayer({
           <>
             Create your player profile to collect statistics.{" "}
             <Action to="profile">Create profile</Action>
+          </>
+        ) : failed === "offline" ? (
+          <>
+            This profile could not load. Check your connection.{" "}
+            <button
+              type="button"
+              className="text"
+              onClick={() => retry(attempt + 1)}
+            >
+              Retry
+            </button>
           </>
         ) : failed && !(own && !me) ? (
           "This profile is private or unavailable."

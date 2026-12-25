@@ -381,9 +381,18 @@ function Signup({
               </Field>
             </div>
             {member && !team && (
-              <Switch name="link">
-                Count these matches in my player statistics
-              </Switch>
+              <div>
+                <Switch name="link">
+                  Count these matches in my player statistics
+                </Switch>
+                <p>
+                  This needs a{" "}
+                  <a href="/profile" target="_blank" rel="noreferrer">
+                    saved player profile
+                  </a>
+                  .
+                </p>
+              </div>
             )}
             <div hidden={!team} className="cup-team">
               <Field label="Team name">

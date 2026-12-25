@@ -83,6 +83,7 @@ function useSave(csrf: string) {
     path: string,
     body: object,
     done: (result: T) => void,
+    conflict?: () => void,
   ) {
     if (lock.current) return;
     lock.current = true;
@@ -101,6 +102,7 @@ function useSave(csrf: string) {
       );
     } catch (err) {
       fail(message(err));
+      if (err instanceof ApiError && err.status === 409) conflict?.();
     } finally {
       lock.current = false;
       wait(false);
@@ -204,18 +206,41 @@ export function MatchAwardCard({
   const [award, set] = useState<MatchAward>();
   const [open, show] = useState(false);
   const { busy, error, save } = useSave(csrf);
+  const [failed, miss] = useState(false);
+  const [attempt, again] = useState(0);
   const revision = match.changes.length;
   useEffect(() => {
     if (!finished) return;
     let live = true;
-    // The scorecard already explains connection problems. Leave the award out.
     api<MatchAward>(url)
-      .then((a) => live && set(a))
-      .catch(() => live && set(undefined));
+      .then((a) => {
+        if (!live) return;
+        set(a);
+        miss(false);
+      })
+      .catch(() => {
+        if (!live) return;
+        // A corrected score can change the award, so drop the old one.
+        set(undefined);
+        miss(true);
+      });
     return () => {
       live = false;
     };
-  }, [url, revision, finished]);
+  }, [url, revision, finished, attempt]);
+  if (finished && failed && !award)
+    return (
+      <p>
+        Player of the match could not load.{" "}
+        <button
+          type="button"
+          className="text"
+          onClick={() => again(attempt + 1)}
+        >
+          Retry
+        </button>
+      </p>
+    );
   if (!finished || !award?.finished) return null;
   const { teams } = match.setup;
   const place = award.chosen ?? award.recommended;
@@ -267,6 +292,7 @@ export function MatchAwardCard({
                 set(next);
                 show(false);
               },
+              () => again(attempt + 1),
             );
           }}
         />
@@ -308,6 +334,7 @@ export function LinkPlayers({
 }) {
   const { busy, error, save } = useSave(csrf);
   const url = "/quick/" + id + "/players";
+  const [sure, ask] = useState("");
   const linked = (side: number, slot: number) =>
     list.some((p) => p.side === side && p.slot === slot);
   return (
@@ -376,21 +403,42 @@ export function LinkPlayers({
         <ul className="st-links">
           {list.map((p) => {
             const name = setup.teams[p.side].players[p.slot];
+            const key = p.side + ":" + p.slot;
+            const remove = () =>
+              save<MatchPlayer[]>(
+                url,
+                { side: p.side, slot: p.slot, code: null },
+                (next) => {
+                  ask("");
+                  update(next);
+                },
+              );
+            if (sure === key)
+              return (
+                <li key={key} className="st-sure">
+                  <p>
+                    Remove {name}'s account? This match leaves their statistics
+                    and cannot be linked again.
+                  </p>
+                  <Actions>
+                    <Button autoFocus onClick={() => ask("")}>
+                      Keep
+                    </Button>
+                    <Button tone="danger" disabled={busy} onClick={remove}>
+                      Remove account
+                    </Button>
+                  </Actions>
+                </li>
+              );
             return (
-              <li key={p.side + ":" + p.slot}>
+              <li key={key}>
                 <span>
                   {name}, {setup.teams[p.side].name}
                 </span>
                 <Button
                   tone="quiet"
                   disabled={busy}
-                  onClick={() =>
-                    save<MatchPlayer[]>(
-                      url,
-                      { side: p.side, slot: p.slot, code: null },
-                      update,
-                    )
-                  }
+                  onClick={() => (started ? ask(key) : void remove())}
                 >
                   <X size={16} aria-hidden />
                   Remove<span className="sr"> {name}</span>
@@ -813,29 +861,49 @@ function Figures({
   );
 }
 export function Career({ id, session }: { id: string; session: Session }) {
-  const [data, set] = useState<CareerData>();
+  const [loaded, set] = useState<{ query: string; data: CareerData }>();
   const [error, fail] = useState("");
   const [filter, choose] = useState({ event: "", season: "", overs: "" });
   const [attempt, again] = useState(0);
   const [leaving, leave] = useState<CareerData["matches"][number]>();
   const [busy, wait] = useState(false);
   const [problem, warn] = useState("");
+  const query = new URLSearchParams(
+    Object.entries(filter).filter(([, v]) => v),
+  ).toString();
   useEffect(() => {
     let live = true;
-    const query = new URLSearchParams(
-      Object.entries(filter).filter(([, v]) => v),
-    ).toString();
     api<CareerData>("/players/" + id + "/career" + (query && "?" + query))
       .then((c) => {
         if (!live) return;
-        set(c);
+        set({ query, data: c });
         fail("");
+        // Removing a match can take its filter option away.
+        choose((f) => {
+          const next = {
+            event:
+              (f.event === "quick" && c.quick) ||
+              c.events.some((e) => e.id === f.event)
+                ? f.event
+                : "",
+            season: c.seasons.some((s) => String(s) === f.season)
+              ? f.season
+              : "",
+            overs: c.overs.some((o) => String(o) === f.overs) ? f.overs : "",
+          };
+          return next.event === f.event &&
+            next.season === f.season &&
+            next.overs === f.overs
+            ? f
+            : next;
+        });
       })
       .catch((e) => live && fail(message(e)));
     return () => {
       live = false;
     };
-  }, [id, filter, attempt]);
+  }, [id, query, attempt]);
+  const data = loaded?.data;
   if (!data)
     return error ? (
       <Notice tone="error">
@@ -853,6 +921,8 @@ export function Career({ id, session }: { id: string; session: Session }) {
     );
   const l = data.line;
   const any = data.seasons.length > 0;
+  // Never show one filter's figures under another filter's name.
+  const current = loaded.query === query;
   return (
     <div className="st-page">
       {data.own && <Code session={session} />}
@@ -911,14 +981,29 @@ export function Career({ id, session }: { id: string; session: Session }) {
                 </select>
               </Field>
             </div>
-            {error && <Notice tone="error">{error}</Notice>}
+            {error && (
+              <Notice tone="error">
+                {error}{" "}
+                <button
+                  type="button"
+                  className="text"
+                  onClick={() => again(attempt + 1)}
+                >
+                  Retry
+                </button>
+              </Notice>
+            )}
             <p role="status">
-              {data.matches.length
-                ? plural(l.matches, "match").replace("matchs", "matches")
-                : "No matches fit these filters."}
+              {!current
+                ? error
+                  ? ""
+                  : "Loading statistics…"
+                : data.matches.length
+                  ? plural(l.matches, "match").replace("matchs", "matches")
+                  : "No matches fit these filters."}
             </p>
           </section>
-          {data.matches.length > 0 && (
+          {current && data.matches.length > 0 && (
             <>
               <Figures
                 caption="Batting"

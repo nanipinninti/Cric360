@@ -86,6 +86,16 @@ async function noOverflow(page: Page) {
   ).toBeLessThanOrEqual(0);
 }
 async function accessible(page: Page) {
+  // Colours fade between themes. Measure them once they have settled.
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every(
+        (a) =>
+          a.playState !== "running" ||
+          a.effect?.getComputedTiming().iterations === Infinity,
+      ),
+  );
   const { violations } = await new AxeBuilder({ page }).analyze();
   expect(violations.map((v) => [v.id, v.nodes[0].html])).toEqual([]);
 }
@@ -227,6 +237,28 @@ test("an owner overrides player of the match and a spectator cannot", async ({
   await other.goto("/card/" + id);
   await expect(other.locator(".aw-match")).toContainText("Hal");
   await expect(other.locator(".aw-match").getByRole("button")).toHaveCount(0);
+  // A choice saved elsewhere is reported once, then this page can continue.
+  await send(page, "/quick/" + id + "/award", {
+    version: 1,
+    player: { side: 0, slot: 0 },
+  });
+  await award.getByRole("button", { name: /Change/ }).click();
+  await dialog.getByLabel("Player").selectOption({ label: "Dev" });
+  await button(page, "Save award").click();
+  await expect(dialog.getByRole("alert")).toContainText("Award changed");
+  await expect(async () => {
+    await button(page, "Save award").click({ timeout: 1000 });
+    await expect(dialog).toHaveCount(0, { timeout: 1000 });
+  }).toPass();
+  await expect(award).toContainText("Dev");
+  await other.route("**/award", (route) => route.abort());
+  await other.reload();
+  await expect(
+    other.getByText("Player of the match could not load."),
+  ).toBeVisible();
+  await other.unroute("**/award");
+  await button(other, "Retry").click();
+  await expect(other.locator(".aw-match")).toContainText("Dev");
   await context.close();
 });
 
@@ -264,6 +296,7 @@ test("a player shares a code, fills career figures and leaves a match", async ({
   const owner = await context.newPage();
   await signIn(owner, "Other");
   const { id } = await send(owner, "/quick", setup(1));
+  const longer = await send(owner, "/quick", setup(2));
   await owner.goto("/quick/" + id);
   await button(owner, "Link players").click();
   const dialog = owner.getByRole("dialog");
@@ -279,6 +312,19 @@ test("a player shares a code, fills career figures and leaves a match", async ({
   await accessible(owner);
   await dialog.getByRole("button", { name: "Close" }).click();
   await record(owner, id, first.slice(0, 7));
+  await send(owner, "/quick/" + longer.id + "/players", {
+    side: 0,
+    slot: 0,
+    code,
+  });
+  await record(owner, longer.id, [{ runs: 6 }]);
+  // Once play has started, removing an account needs a second step.
+  await owner.goto("/quick/" + longer.id);
+  await button(owner, "Link players").click();
+  await dialog.getByRole("button", { name: /^Remove/ }).click();
+  await expect(dialog.getByText(/cannot be linked again/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Keep" }).click();
+  await expect(dialog.getByText("Ari, Comets")).toBeVisible();
   // A private profile never appears beside the public name.
   await owner.goto("/card/" + id);
   await expect(
@@ -291,6 +337,28 @@ test("a player shares a code, fills career figures and leaves a match", async ({
   ).toBeVisible();
   await page.reload();
   const batting = page.getByRole("region", { name: "Batting", exact: true });
+  await expect(batting).toContainText("Runs11");
+  await page
+    .getByRole("combobox", { name: "Format" })
+    .selectOption({ label: "2 overs" });
+  await expect(batting).toContainText("Runs6");
+  // A filter that cannot load never shows the earlier figures as its own.
+  await page.route("**/career?*", (route) => route.abort());
+  await page
+    .getByRole("combobox", { name: "Format" })
+    .selectOption({ label: "1 over" });
+  await expect(page.getByRole("alert")).toContainText("Connection");
+  await expect(batting).toHaveCount(0);
+  await page.unroute("**/career?*");
+  await button(page, "Retry").click();
+  await expect(batting).toContainText("Runs5");
+  // Removing the only match behind a filter returns to every match.
+  await page
+    .getByRole("combobox", { name: "Format" })
+    .selectOption({ label: "2 overs" });
+  await expect(batting).toContainText("Runs6");
+  await page.getByRole("button", { name: /^Remove/ }).click();
+  await button(page, "Remove match").click();
   await expect(batting).toContainText("Runs5");
   await page
     .getByRole("combobox", { name: "Format" })

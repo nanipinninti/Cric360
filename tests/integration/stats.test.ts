@@ -222,6 +222,15 @@ test("partnerships follow a retirement and a last batter standing alone", () => 
   expect(partnerships[2].batters).toHaveLength(1);
 });
 
+test("a partnership counts the balls its batters faced", () => {
+  const [stand] = analyse(
+    setup,
+    play([{ runs: 4, extra: "noBall" }, { extra: "wide" }, { runs: 1 }]),
+  ).innings[0].partnerships;
+  expect(stand.balls).toBe(2);
+  expect(stand.batters.reduce((n, b) => n + b.balls, 0)).toBe(stand.balls);
+});
+
 test("projection and required rate appear only while they mean something", () => {
   const rules = { ...setup, overs: 2 };
   expect(analyse(rules, play([{ runs: 1 }])).innings[0].projected).toBeNull();

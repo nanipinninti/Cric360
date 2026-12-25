@@ -218,6 +218,12 @@
 .st-panel .data th:first-child {
   text-align: left;
 }
+.st-panel .data thead th {
+  white-space: nowrap;
+}
+.st-panel .data td:nth-child(2) {
+  min-width: 8em;
+}
 .qc-views {
   margin-block: var(--s6) 0;
 }
@@ -248,6 +254,14 @@
   font-size: 0.8125rem;
   line-height: 1.15;
   white-space: normal;
+  overflow-wrap: normal;
+}
+@media (max-width: 360px) {
+  .qc-shot .btn {
+    padding-inline: 0;
+    font-size: 0.75rem;
+    letter-spacing: -0.01em;
+  }
 }
 .qc-shot .btn[aria-pressed="true"] {
   background: var(--accent);
@@ -300,6 +314,17 @@
 }
 .aw-list li > div {
   min-width: 0;
+}
+.aw-list .btn {
+  flex: none;
+  white-space: nowrap;
+}
+.st-sure {
+  display: grid;
+  gap: 10px;
+}
+.st-sure p {
+  margin: 0;
 }
 .aw-list strong {
   display: block;

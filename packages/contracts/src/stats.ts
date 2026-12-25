@@ -391,13 +391,14 @@ export function analyse(setup: Setup, changes: Change[]) {
           }),
         );
       const striker = stand.batters.find((b) => b.slot === f.striker)!;
-      if (!wide) striker.balls++;
+      // Balls faced, as in the batting table. Only wides are left out.
+      if (!wide) {
+        striker.balls++;
+        stand.balls++;
+      }
       if (ball.extra === "none" || noBall) striker.runs += ball.runs;
       stand.runs += gained;
-      if (!wide && !noBall) {
-        stand.balls++;
-        legal++;
-      }
+      if (!wide && !noBall) legal++;
       runs += gained;
       group.runs += gained;
       const out = ball.wicket !== "none";
