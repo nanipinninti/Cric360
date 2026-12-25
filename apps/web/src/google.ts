@@ -29,6 +29,8 @@ export function loadGoogle(client: string) {
     script.onerror = () => stop(new Error("Google could not load"));
     script.onload = () => {
       clearTimeout(timer);
+      // A newer client took over while this one was loading.
+      if (loading !== mine) return stop(new Error("Replaced"));
       try {
         const id = (window as GoogleWindow).google!.accounts.id;
         id.initialize({

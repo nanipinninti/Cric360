@@ -120,6 +120,7 @@ export function PhotoPicker({
     <div
       className="picture"
       data-kind={noun}
+      data-opening={stage === "opening" || undefined}
       onKeyDown={(e) => {
         if (selection && !working && e.key === "Escape") {
           e.preventDefault();

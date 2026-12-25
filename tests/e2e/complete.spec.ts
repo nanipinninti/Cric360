@@ -180,7 +180,8 @@ test("a Google script that hangs or breaks still ends with a way to retry", asyn
     return route.fallback();
   });
   await page.clock.install();
-  await page.goto("/signin");
+  // The hanging script also holds back the load event in some browsers.
+  await page.goto("/signin", { waitUntil: "domcontentloaded" });
   await expect(
     page.getByRole("heading", { name: "Sign in or create an account" }),
   ).toBeVisible();
@@ -530,7 +531,15 @@ test("a new player starts public with their photo allowed, and can turn both off
   const { user } = await session(page);
   const guest = await browser.newPage({ baseURL });
   await guest.goto("/player/" + user!.id);
-  await expect(guest.locator('img[src^="/v1/photos/"]')).toHaveCount(1);
+  await expect(guest.locator('img[src^="/v1/photos/"]')).toHaveJSProperty(
+    "complete",
+    true,
+  );
+  expect(
+    await guest
+      .locator('img[src^="/v1/photos/"]')
+      .evaluate((image: HTMLImageElement) => image.naturalWidth),
+  ).toBeGreaterThan(0);
 
   await page.goto("/privacy");
   await photo.uncheck();
@@ -542,6 +551,13 @@ test("a new player starts public with their photo allowed, and can turn both off
   // Hiding the page keeps the photo choice for later.
   await visible.uncheck();
   await expect(photo).toBeDisabled();
+  await button(page, "Save visibility").click();
+  await expect(
+    page.getByText("Your player page is currently private."),
+  ).toBeVisible();
+  await guest.reload();
+  await expect(guest.getByText(/private or unavailable/)).toBeVisible();
+  await page.reload();
   await visible.check();
   await expect(photo).not.toBeChecked();
   await guest.close();
@@ -729,6 +745,53 @@ test("an organizer adds logos that appear on the tournament, lists and auction",
   await expect(page.getByText("Choose logo")).toBeVisible();
   await page.setViewportSize({ width: 320, height: 640 });
   await noOverflow(page);
+});
+
+test("two fingers zoom a photo without moving the page", async ({
+  browser,
+  browserName,
+  baseURL,
+}) => {
+  test.skip(browserName !== "chromium", "Real touch input needs Chrome");
+  const context = await browser.newContext({
+    baseURL,
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 390, height: 844 },
+  });
+  const page = await context.newPage();
+  await signIn(page, "Player");
+  await send(page, "/profile", profile("Touch Test"), "put");
+  await page.goto("/photo");
+  await page.locator("input[type=file]").setInputFiles({
+    name: "me.png",
+    mimeType: "image/png",
+    buffer: await page.locator("h1").screenshot(),
+  });
+  const frame = page.getByRole("application", { name: /Photo position/ });
+  await expect(frame).toBeInViewport({ ratio: 1 });
+  const box = (await frame.boundingBox())!;
+  const x = box.x + box.width / 2,
+    y = box.y + box.height / 2;
+  const scrolled = await page.evaluate(() => scrollY);
+  const touch = await context.newCDPSession(page);
+  const fingers = (type: "touchStart" | "touchMove" | "touchEnd", gap = 0) =>
+    touch.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: gap
+        ? [
+            { x: x - gap, y, id: 1 },
+            { x: x + gap, y, id: 2 },
+          ]
+        : [],
+    });
+  await fingers("touchStart", 30);
+  for (const gap of [40, 50, 60]) await fingers("touchMove", gap);
+  await fingers("touchEnd");
+  const zoom = page.getByRole("slider", { name: "Zoom" });
+  expect(Number(await zoom.inputValue())).toBeCloseTo(2, 1);
+  expect(await page.evaluate(() => scrollY)).toBe(scrolled);
+  await context.close();
 });
 
 test("a chosen photo is guarded when leaving, and locked while it saves", async ({

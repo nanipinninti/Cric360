@@ -979,18 +979,36 @@ test("alert emails stay true, stop once settled and cannot be used to flood", as
     read: true,
   });
 
-  // Many people asking for access still means one email an hour.
-  for (const name of ["Asker A", "Asker B", "Asker C"])
-    await (
-      await account(name)
-    )
-      .send("post", "/applications", { reason: "Please" })
-      .expect(200);
+  // Many people asking at the same moment still means one email an hour.
+  const askers = await Promise.all(
+    ["Asker A", "Asker B", "Asker C"].map((name) => account(name)),
+  );
+  const ask = (who: Account) =>
+    who.send("post", "/applications", { reason: "Please" }).expect(200);
+  const requests = await Promise.all(askers.map(ask));
   await deliverAll();
-  expect(to(admin, "asked for organizer access").length).toBeLessThanOrEqual(1);
+  expect(to(admin, "asked for organizer access")).toHaveLength(1);
   expect(
     (await admin.inbox()).items.filter((n) => n.title.startsWith("Asker")),
   ).toHaveLength(3);
+
+  // An email that will never leave must not hold back the next one.
+  await pool.query(
+    "DELETE FROM email_outbox WHERE notification_id IN (SELECT id FROM notifications WHERE user_id=$1)",
+    [admin.id],
+  );
+  const settle = (request: { body: { id: string } }) =>
+    admin
+      .send("post", "/admin/applications/" + request.body.id, {
+        status: "rejected",
+      })
+      .expect(200);
+  for (const request of requests) await settle(request);
+  const again = await ask(askers[0]);
+  await settle(again);
+  await ask(askers[1]);
+  await deliverAll();
+  expect(to(admin, "asked for organizer access")).toHaveLength(2);
 });
 
 const png = Buffer.from(
