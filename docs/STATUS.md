@@ -1,8 +1,8 @@
-# Typeface • Archivo
+# Typeface • Google Sans Flex
 
-CRIC-40 • Candidate 5829e7d on CRIC-39. Archivo replaces Inter and Barlow Condensed. Text uses its normal width. Scores, prices, navigation and share images use a 68 percent width of the same font files.
+CRIC-40 • Candidate 201cd86 on CRIC-39. Google Sans Flex replaces Inter and Barlow Condensed. The founder chose it from six fonts shown on the home and scoring screens, after rejecting Archivo. Text uses its normal width. Scores, prices, navigation and share images use a 68 percent width of the same font files.
 
-Checks • Lint, build, 88 integration cases and 73 Chrome journeys passed. Home, scoring, scorecard, tournaments and auctions were viewed at 1280 and 390 pixels, with a live auction and a champion image. Firefox was not rerun after this change. There was no independent review.
+Checks • Lint, build, 88 integration cases and 73 Chrome journeys passed. In Firefox 72 of 73 passed. The other uses Chrome-only controls, as before. Home, scoring, a live auction and a champion image were viewed at desktop or phone width. There was no independent review.
 
 Next • Founder review after the three earlier pull requests.
 
