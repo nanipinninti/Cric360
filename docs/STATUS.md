@@ -1,3 +1,23 @@
+# Score a match in the Android app
+
+CRIC-80 • Candidate b01b8d9 on CRIC-79. People create a quick match, record the toss, name every bowler and score ball by ball in the app. They correct any ball, share scoring with a code, and keep scoring without a connection. Tournament organizers reach it from the match on the tournament page. The rules for offline balls moved to `packages/contracts`, so the website and the app act the same. No change to the API or the database.
+
+Checks • Five new app journeys in a phone-sized browser, all earlier app journeys, and the website's scoring, tournament, statistics and account journeys. On a virtual phone with Android 14 and a throwaway database: toss, bowler, balls, and a ball scored with the server unreachable that survived closing the app and arrived once.
+
+Gaps • Not tried on a real phone. Leaving players on the bench when creating a quick match, linking players and deleting a quick match still need the website. TalkBack and low-end speed are untested. An independent reviewer read this change and reported six findings that matter and two small ones for scoring. All are fixed: a failed storage read no longer counts as "nothing saved", two open screens share one copy, a full phone still sends its balls, an ended session is renewed before scoring is refused, and the scorecard offers "Join as scorer". The fixes were tested in a browser, not on a phone.
+
+Next • Auction, organizer pages and insights in the app, then one APK for the founder.
+
+# Register from the Android app, with a photo • Version 0.3.0
+
+CRIC-79 • Candidate 927e38f on main after CRIC-78. People register a player or a team in the app, with or without an account, and organizers add both directly. Players choose, cut, replace and remove their photo, and can leave a tournament. The rules for a team list moved to `packages/contracts`, so the website and the app give the same answers. No change to the API or the database.
+
+Checks • Seven app journeys in a phone-sized browser, two of them new, and 44 website journeys for tournaments, team lists and accounts. On a virtual phone with Android 14 and a throwaway database: choosing, cutting, uploading and removing a drawn picture, a private photo shown to its owner, and a team entered with the on-screen keyboard. That run found that uploading always failed on a phone although it passed in the browser, and it is fixed. The app asks for no camera or storage permission. Lint and Expo's own check passed.
+
+Gaps • Not tried on a real phone or against the live photo storage. TalkBack, low-end speed and very large photos are untested. This change had no independent review.
+
+Next • Scoring in the app, then one APK with sign-in, registration and scoring for the founder to test.
+
 # Sign in with Google inside the Android app • Version 0.2.0
 
 CRIC-78 • Candidate b31507c on main after CRIC-77. The app signs people in with their Google account and keeps the server's normal session. New in the app: sign-in, settings, the player profile with unsaved-change protection, profile privacy, public player pages, following tournaments, teams and players, the Following list on Home, and updates with their choices. The top bar shows unread updates and the account. The choices for playing styles moved to `packages/contracts`, so both read the same ones. No change to the API, the database or what the website shows.

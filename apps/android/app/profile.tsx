@@ -1,16 +1,17 @@
-import { useNavigation, usePreventRemove } from "expo-router";
+import { router, useNavigation, usePreventRemove } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { saveProfile, useAccount } from "../src/account";
 import { message } from "../src/api";
 import { Ask, Field, Mine, Toggle } from "../src/forms";
-import { Minus, Plus } from "../src/icons";
+import { Camera, Minus, Plus } from "../src/icons";
 import { styles, type Profile } from "../src/shared";
 import { useTheme } from "../src/theme";
 import {
   Button,
   Chips,
   Crumbs,
+  LinkRow,
   Notice,
   Screen,
   Section,
@@ -145,6 +146,21 @@ function Editor({ profile, name }: { profile: Profile | null; name: string }) {
         title={profile ? "Edit profile" : "Create player profile"}
         detail={profile?.name || "Only your name is required."}
       />
+      {profile && (
+        <LinkRow
+          icon={Camera}
+          title="Player photo"
+          detail={
+            !profile.photoUrl
+              ? "Add a photo"
+              : profile.visible && profile.photoPublic
+                ? "Public"
+                : "Private"
+          }
+          onPress={() => router.navigate("/photo")}
+        />
+      )}
+      <View style={{ height: 18 }} />
       <Field
         label="Full name"
         autoComplete="name"
