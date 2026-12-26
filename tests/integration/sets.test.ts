@@ -319,6 +319,15 @@ test("sets change during a lot without refusing a bid, until their players are p
     "SELECT action,details FROM audit WHERE target_id=$1 AND action LIKE '%\\_set%' ORDER BY created_at",
     [c.id],
   );
+  // Adding the same set again did nothing, so nothing is recorded.
+  const count = await pool.query("SELECT 1 FROM audit WHERE target_id=$1", [
+    c.id,
+  ]);
+  await c.manager.ask((await c.sets()).add("One")).expect(200);
+  expect(
+    (await pool.query("SELECT 1 FROM audit WHERE target_id=$1", [c.id]))
+      .rowCount,
+  ).toBe(count.rowCount);
   expect(rows.map((r) => r.action)).toContain("auction.order_sets");
   expect(rows.at(-1)).toMatchObject({
     action: "auction.edit_set",

@@ -296,7 +296,8 @@ export function registerQuick(api: Router, services: Services) {
         'This match already has a result. Correct the score instead.',
       )
       match.setup = reason === null ? setup : { ...setup, noResult: reason }
-      validate(match.setup, match.changes)
+      // No delivery is new, so older matches keep their overs here too.
+      const after = readScore(match.setup, match.changes)
       await ctx.db.query('UPDATE quick_matches SET setup=$1 WHERE id=$2', [match.setup, id])
       await matchMoved(
         ctx.db,
@@ -304,7 +305,7 @@ export function registerQuick(api: Router, services: Services) {
         id,
         match.setup.teams.map((t) => t.name),
         before,
-        readScore(match.setup, match.changes),
+        after,
       )
       await audit(ctx.db, ctx.user, reason === null ? 'Match resumed' : 'Match ended without a result', id, {
         about: versus(match.setup),

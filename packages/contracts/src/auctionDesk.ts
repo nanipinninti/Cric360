@@ -127,8 +127,14 @@ function holds(room: Room, run: Run) {
   const first = lots.length ? lots[lots.length - 1].version : room.version + 1;
   return run.version >= first - 1;
 }
-const inSet = (room: Room, set: string) =>
-  room.players.filter((p) => !set || p.category === set);
+// Without a chosen set, the organizer's order of the sets counts.
+function inSet(room: Room, set: string) {
+  if (set) return room.players.filter((p) => p.category === set);
+  const place = new Map(setNames(room).map((name, i) => [name, i]));
+  return [...room.players].sort(
+    (a, b) => place.get(a.category)! - place.get(b.category)!,
+  );
+}
 // Unsold players who were not offered in this re-auction yet. Someone who goes
 // unsold again waits for the next one, so nobody comes round in a circle.
 const round = (room: Room, run: Run) =>

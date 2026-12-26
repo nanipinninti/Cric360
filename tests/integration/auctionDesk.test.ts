@@ -289,6 +289,12 @@ test("the organizer's order decides which set comes next, and an empty set stays
     "Later",
     "Set 2",
   ]);
+  // Also without a chosen set.
+  expect(nextUp(h.room, firstRun, "").eligible.map((p) => p.name)).toEqual([
+    "C",
+    "A",
+    "B",
+  ]);
   const run = h.choose("Set 3");
   h.lot("C", true);
   expect(nextUp(h.room, run, "").following).toBe("Set 1");

@@ -429,6 +429,26 @@ test("an organizer ends a match without a result, and lets it go on", async () =
   await owner.create(randomUUID(), { ...setup, noResult: "Rain" }).expect(400);
 });
 
+test("a match from before the bowling rules can end without a result", async () => {
+  const owner = await actor("other");
+  const { id } = (
+    await owner.create(randomUUID(), { ...setup, overs: 3 }).expect(200)
+  ).body as Match;
+  // Its second over began with the bowler of the first one.
+  for (let i = 0; i < 7; i++) {
+    const old = ball(i, 0);
+    await pool.query(
+      "INSERT INTO quick_changes(match_id,revision,actor_id,change_id,ball_index,ball) VALUES($1,$2,$3,$4,$5,$6)",
+      [id, i + 1, owner.user.id, old.id, i, old.ball],
+    );
+  }
+  const end = (reason: string | null) =>
+    owner.post(base + "/" + id + "/no-result", { changes: 7, reason });
+  const { setup: ended } = (await end("Rain").expect(200)).body as Match;
+  expect(ended.noResult).toBe("Rain");
+  await end(null).expect(200);
+});
+
 test("a last ball and an early end at the same moment never disagree", async () => {
   const owner = await actor("other");
   for (let n = 0; n < 4; n++) {

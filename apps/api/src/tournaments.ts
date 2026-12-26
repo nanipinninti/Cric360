@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import type { RequestHandler, Router } from 'express'
 import { z } from 'zod'
-import { score, type Setup, type Team } from '../../../packages/contracts/src/quick.ts'
+import { readScore, score, type Setup, type Team } from '../../../packages/contracts/src/quick.ts'
 import {
   formats,
   summarize,
@@ -16,7 +16,7 @@ import {
   type Tournament,
   plainName,
 } from '../../../packages/contracts/src/tournament.ts'
-import { entriesReviewed, entryReceived, fixtureMoved, fixtureRemoved, fixtureScheduled, playerAdded, tournamentRemoved } from './notify.js'
+import { entriesReviewed, entryReceived, fixtureMoved, fixtureRemoved, fixtureScheduled, matchMoved, playerAdded, tournamentRemoved } from './notify.js'
 import { logoUrl } from './logos.js'
 import type { Handler, PrivateHandler, audit, check } from './app.js'
 import { auctionRunning, categoriesOf, playerPhoto } from './auctionState.js'
@@ -1219,7 +1219,10 @@ export function registerTournaments(api: Router, services: Services) {
     } = input
     // Without the mark, a match counts again in a format of standings only.
     const plain = ['groups', 'custom'].includes(event.format) ? match.knockout : event.format === 'knockout'
-    const knockout = input.final || (input.knockout ?? (input.final === false && match.final ? plain : match.knockout))
+    const started = !!(await db.query('SELECT 1 FROM quick_changes WHERE match_id=$1 LIMIT 1', [id])).rowCount
+    // A final that has begun stays a knockout match, whatever the format.
+    const unmarked = input.final === false && match.final
+    const knockout = input.final || (input.knockout ?? (unmarked && !started ? plain : match.knockout))
     const final = knockout && (input.final ?? match.final)
     const teams = home !== match.home || away !== match.away
     // A repeat after a lost reply changes nothing, also once scoring has begun.
@@ -1247,7 +1250,6 @@ export function registerTournaments(api: Router, services: Services) {
           : 'overs' in moved
             ? 'overs'
             : ''
-    const started = !!(await db.query('SELECT 1 FROM quick_changes WHERE match_id=$1 LIMIT 1', [id])).rowCount
     check(
       !(started && final && 'knockout' in moved),
       409,
@@ -1255,7 +1257,7 @@ export function registerTournaments(api: Router, services: Services) {
     )
     check(!fixed || !started, 409, `This match has started, so its ${fixed} cannot change.`)
     check(home !== away, 400, 'Choose two different teams.')
-    if ('knockout' in moved || 'final' in moved) suits(event.format, knockout, final)
+    if ('knockout' in moved || ('final' in moved && !(unmarked && started))) suits(event.format, knockout, final)
     if (final && 'final' in moved) await onlyFinal(db, event.id, id)
     if (teams || 'startsAt' in moved) await free(db, event.id, startsAt, home, away, id)
     const setup: Setup = { ...match.setup, overs }
@@ -1278,6 +1280,9 @@ export function registerTournaments(api: Router, services: Services) {
     // Nobody has to come at another time for a match that has begun.
     const tell = !started && (teams || 'startsAt' in moved)
     const names = (m: Setup) => m.teams.map((t) => t.name)
+    // Followers no longer read that it ended.
+    if (match.setup.noResult !== undefined && setup.noResult === undefined)
+      await matchMoved(db, user.id, id, names(match.setup), readScore(match.setup, []), readScore(setup, []))
     const news = randomUUID()
     // Whoever follows only a team that is taken out hears about it as well.
     if (tell) await fixtureMoved(db, user.id, id, news, names(match.setup), names(setup), event.id)

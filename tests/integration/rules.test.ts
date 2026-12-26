@@ -796,6 +796,29 @@ test("taking out a ball never mixes overs or innings", () => {
   expect(none.innings[0]).toMatchObject({ runs: 0, legal: 0, striker: -2 });
 });
 
+test("a delivery never comes back into the other side's innings", () => {
+  const removed = { removed: true } as const;
+  const six = Array.from({ length: 6 }, (_, i) => ball(i, 1));
+  const both = [
+    ...six,
+    ball(6, 4, { bowler: 2 }),
+    ball(6, 4, { bowler: 2, ...removed }),
+    ball(5, 1, removed),
+  ];
+  expect(score(setup, both).innings[0].runs).toBe(5);
+  // The four belongs to the Owls. The Kites have one ball left to face.
+  for (const bowler of [0, 2])
+    expect(() => score(setup, [...both, ball(6, 4, { bowler })])).toThrow();
+  expect(() => score(setup, [...both, ball(6, 4)])).toThrow(
+    "Put the earlier delivery back first",
+  );
+  const back = score(setup, [...both, ball(5, 1), ball(6, 4, { bowler: 2 })]);
+  expect(back.innings.map((i) => [i.side, i.runs])).toEqual([
+    [0, 6],
+    [1, 4],
+  ]);
+});
+
 test("putting a delivery back follows the bowling rules and asks who came in", () => {
   const long: Setup = { ...five, overs: 5 };
   const over = (from: number, bowler: number, count = 6) =>

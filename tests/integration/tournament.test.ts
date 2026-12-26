@@ -941,8 +941,32 @@ test("a match that rain stopped before it began opens again with a new time", as
     manager.post(url + "/fixtures/" + ids[0], body).expect(200);
   await edit({ stage: "Reserve day" });
   expect((await first()).result).toBe("No result · Rain");
+  // Who follows it does not keep reading that it ended.
+  const fan = randomUUID();
+  await pool.query(
+    "INSERT INTO users(id,subject,email,name) VALUES($1,$2,$3,'Fan')",
+    [fan, "test:" + fan, fan + "@example.invalid"],
+  );
+  await pool.query(
+    "INSERT INTO follows(user_id,kind,target_id) VALUES($1,'team',$2)",
+    [fan, home],
+  );
+  const again = { changes: 0, reason: "Fog" };
+  await manager.post("/v1/quick/" + ids[0] + "/no-result", again).expect(200);
+  const told = async () =>
+    (
+      await pool.query<{ title: string }>(
+        "SELECT title FROM notifications WHERE user_id=$1 AND read_at IS NULL ORDER BY title",
+        [fan],
+      )
+    ).rows.map((n) => n.title);
+  expect(await told()).toEqual(["No result · Fog"]);
   await edit({ startsAt: at(20 - 1) });
   expect((await first()).result).toBe("");
+  expect(await told()).toEqual([
+    "Wet Kites v Wet Larks has a new time",
+    "Wet Kites v Wet Larks result withdrawn",
+  ]);
 });
 
 test("the organizer marks one match as the final, whatever its name, and its winner is the champion", async () => {
@@ -1005,8 +1029,15 @@ test("the organizer marks one match as the final, whatever its name, and its win
     winner: away,
   });
   expect((await read()).standings.every((s) => !s.played)).toBe(true);
-  // Taking the mark away would change what a played match counts for.
-  await edit(id, { final: false }).expect(409);
+  // A played match can lose the mark in any format. It stays a knockout match,
+  // so the standings do not change, and the real final can have the mark.
+  await edit(id, { final: false }).expect(200);
+  expect((await read()).fixtures.find((f) => f.quickId === id)).toMatchObject({
+    knockout: true,
+    final: false,
+  });
+  expect((await read()).standings.every((s) => !s.played)).toBe(true);
+  await edit(id, { final: true }).expect(200);
   // The format can change with a final in it.
   await manager.post(url, { format: "round-robin" }).expect(200);
   await manager.post(url, { format: "custom" }).expect(200);

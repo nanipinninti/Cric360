@@ -780,7 +780,9 @@ export function registerAuctions(api: Router, services: Services) {
         details.about = await nameOf(db, id, 'playerId' in c ? c.playerId : c.teamId)
         Object.assign(details, changed(before, await facts(db, id, c)))
       } else if (c.action === 'claim') Object.assign(details, changed({ access: unused }, { access: user.name }))
-      await audit(db, user, 'auction.' + c.action, id, { ...details, ...arranged, version, admin: user.admin })
+      // A repeated set change did nothing.
+      if (!aboutSets(c) || Object.keys(arranged).length)
+        await audit(db, user, 'auction.' + c.action, id, { ...details, ...arranged, version, admin: user.admin })
       if (c.action === 'close' || c.action === 'retain' || (c.action === 'assign' && c.teamId)) await playerSold(db, user.id, id, c.playerId)
       if (c.action === 'finish') await auctionFinished(db, user.id, id)
       return grantId ? { version, code: codeFor(grantId, key) } : { version }

@@ -664,6 +664,8 @@ function settle(s: Setup, changes: Change[]) {
   // named by the newest change is checked against the over before.
   let named: number[] = [],
     came = -1;
+  // The innings each ball had when it was last counted.
+  const seats = new Map<number, number>();
   for (const change of changes) {
     exact(change, "id index ball");
     const { index, id, ball } = change;
@@ -767,6 +769,13 @@ function settle(s: Setup, changes: Change[]) {
         named = starts(balls, after)
           .filter((x) => !old.has(x.at) || old.get(x.at) !== x.last)
           .map((x) => x.at);
+        // Without the balls before it, it would count for the other side.
+        const seat = seats.get(index),
+          now = after.get(index)?.innings;
+        check(
+          seat === undefined || now === undefined || now === seat,
+          "Put the earlier delivery back first. This one would now count in another innings.",
+        );
       }
       check(
         [...before].every(
@@ -776,6 +785,9 @@ function settle(s: Setup, changes: Change[]) {
           ? stays
           : "This correction would move recorded deliveries between innings.",
       );
+      // A correction can end a match early, and what follows does not count.
+      for (const [n, at] of ball.removed ? before : after)
+        seats.set(n, at.innings);
     } else balls.push(ball);
   }
   return { balls, named, came };

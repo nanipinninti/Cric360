@@ -343,3 +343,8 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 - Android app in a browser: Sets are arranged on a phone, before and during the auction, and two organizers do not undo each other
 - Shared rules: An owner is told the last bid the purse allows, which the increments can step over
 - Browser: A server that falls silent is noticed within seconds, on the projector, by an owner and in the app
+- Shared rules: A delivery that is put back never counts for the other side
+- Shared rules: Without a chosen set, players come up in the organizer's order of the sets
+- Server: A final that has begun can lose the mark and stays a knockout match
+- Server: A match from before the bowling rules can end without a result
+- Server: Followers no longer read that a match ended once it has a new time
