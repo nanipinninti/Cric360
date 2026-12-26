@@ -144,3 +144,5 @@
 | CRIC-63 | CTO-01 • Remove a wrongly added player or team | Pull request, founder review pending |
 | CRIC-64 | CTO-01 • Own entry status and profile photos in tournaments | Pull request, founder review pending |
 | CRIC-64 | QA-8d1f6a34-92be-4c07-a5e8-1b7c3f90d462 • Independent review of photos and own entries | Complete, eight points, seven fixed and one accepted |
+| CRIC-65 | CTO-01 • Players and teams page with a finder for existing players | Pull request, founder review pending |
+| CRIC-65 | QA-c27e5b18-4a90-4f3d-b6d1-92e8f0a7314c • Independent review of picking players | Complete, one blocking and nine smaller points fixed, four accepted |

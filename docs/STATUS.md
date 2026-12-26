@@ -1,3 +1,15 @@
+# Players and teams • One page
+
+CRIC-65 • Candidate 5ed4e4c on main after CRIC-64. An organizer manages players and teams on one page. A finder lists names from their own tournaments, and public profiles once two letters are typed. A new name becomes a guest player. Someone picked by profile joins at once with their public photo, is told, and can leave until they are in an auction. Players and teams can be renamed, and a team is filled from the same finder. There is no database change.
+
+Checks • Lint, build and 113 server cases passed and the Redis one was skipped. All 14 Chrome files passed, 112 cases. In Firefox the tournament, journey and auction files passed, 23 cases. The page was checked by eye on a phone-sized screen before the last spacing changes. An independent review by reading found no exposed email or private profile and no way around access. It found that removing the record of someone who left allowed adding them again. That is fixed with nine smaller points.
+
+Correction • The CRIC-64 entry says 119 Chrome cases. The right number is 111, and all passed.
+
+Accepted • Someone who registered without signing in can also be picked by profile, which gives two entries. Leave stays visible once an auction exists and then explains why it is refused. After a rename, repeating a lost request is refused but adds nobody twice. Keeping the focus while the list reorders was not tested.
+
+Next • CRIC-66 lets an organizer create auction categories separately and assign players to them.
+
 # Tournament entries • Own entry and photo
 
 CRIC-64 • Candidate d70f7ec on main after CRIC-63. Someone who has registered sees their status instead of Register, and the registration link shows their entry instead of the form. An approved player shows the photo of their own profile if it is public, on the tournament page and in the auction. A photo the organizer may share comes first. The database moves to version 13, which records the account behind an entry.
