@@ -50,7 +50,11 @@ import { EntryRow, People, type DeskProps } from "./People";
 import { message, useSubmit } from "./submit";
 import { Mark } from "./identity";
 import { FollowButton } from "./Follow";
-import { ShareButton, slug } from "./Share";
+import { ShareButton } from "./Share";
+import {
+  championCard,
+  standingsCard,
+} from "../../../packages/contracts/src/picture";
 import { PhotoPicker } from "./photo";
 import { api, ApiError, type Mutate, type Session } from "./model";
 import { goTo } from "./routes";
@@ -1164,14 +1168,7 @@ function Competition(props: DeskProps) {
             <p>{final.result}</p>
             <ShareButton
               about="champions"
-              card={() => ({
-                kind: "champion",
-                file: slug(t.name, "champions"),
-                label: "Final",
-                context: t.name,
-                name: champion,
-                note: final.result,
-              })}
+              card={() => championCard(t, champion, final.result)}
             />
           </section>
         )}
@@ -1305,21 +1302,7 @@ function Competition(props: DeskProps) {
                     />
                     <ShareButton
                       about={stage + " standings"}
-                      card={() => ({
-                        kind: "table",
-                        file: slug(t.name, stage, "standings"),
-                        label: "Standings",
-                        context: t.name,
-                        headline: stage,
-                        rows: t.standings
-                          .filter((s) => s.stage === stage)
-                          .map((s) => ({
-                            name: names.get(s.teamId) ?? "",
-                            played: String(s.played),
-                            points: String(s.points),
-                            rate: s.nrr === null ? "–" : s.nrr.toFixed(3),
-                          })),
-                      })}
+                      card={() => standingsCard(t, stage)}
                     />
                   </div>
                 ))}
