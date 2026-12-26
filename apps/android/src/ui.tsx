@@ -90,12 +90,15 @@ export function Txt({
   size?: number;
 }) {
   const { colors } = useTheme();
-  const [fontSize, lineHeight, usual, letterSpacing] = sizes[kind];
+  const [normal, lineHeight, usual, letterSpacing] = sizes[kind];
+  // Android closes the app over letters of size zero.
+  if (size !== undefined) size = Math.max(8, size);
   const text: TextStyle = {
     fontFamily: weights[weight ?? usual],
-    fontSize: size ?? fontSize,
+    fontSize: size ?? normal,
     lineHeight: size
-      ? Math.round(size * (weight === "figure" ? 1 : 1.2))
+      ? // Less would cut the tails of letters on Android, as in "ground".
+        Math.round(size * (weight === "figure" ? 1.14 : 1.2))
       : lineHeight,
     letterSpacing: size ? 0 : letterSpacing,
     color: color ?? colors[tone],
@@ -148,9 +151,14 @@ export function Brand({ color }: { color?: string }) {
         weight="black"
         size={20}
         color={ink}
-        style={{ fontStyle: "italic", letterSpacing: -1, paddingRight: 4 }}
+        style={{
+          fontStyle: "italic",
+          letterSpacing: -1,
+          marginRight: -5,
+        }}
       >
-        Cric360
+        {/* Android cuts the slanted 0 without a space after it. */}
+        {"Cric360\u00a0"}
       </Txt>
     </View>
   );
@@ -178,73 +186,89 @@ export function BottomBar() {
     ) ?? tabs[3];
   const on = dark ? board.gold : colors.nav;
   return (
-    <View
-      accessibilityRole="tablist"
-      style={{
-        position: "absolute",
-        left: insets.left + 8,
-        right: insets.right + 8,
-        bottom: insets.bottom + 6,
-        height: barHeight,
-        flexDirection: "row",
-        justifyContent: "space-around",
-        borderRadius: 18,
-        borderWidth: 1,
-        borderColor: colors.glassEdge,
-        backgroundColor: colors.glass,
-        boxShadow: dark ? "0 12px 34px #0009" : "0 10px 30px #06203f29",
-      }}
-    >
-      {tabs.map(([to, name, Icon]) => {
-        const active = to === here[0];
-        const color = active ? on : colors.nav;
-        return (
-          <Pressable
-            key={to}
-            accessibilityRole="tab"
-            accessibilityLabel={name}
-            accessibilityState={{ selected: active }}
-            aria-selected={active}
-            onPress={() => {
-              if (to === path) return;
-              // From a match or tournament, go back to the tabs underneath.
-              if (tabs.some(([t]) => t === path)) router.navigate(to);
-              else router.dismissTo(to);
-            }}
-            style={{
-              minWidth: 72,
-              flexShrink: 1,
-              paddingTop: 9,
-              alignItems: "center",
-              gap: 3,
-            }}
-          >
-            {active && (
-              <View
-                style={{
-                  position: "absolute",
-                  top: -1,
-                  width: 34,
-                  height: 4,
-                  backgroundColor: on,
-                  transform: [{ skewX: "-19deg" }],
-                }}
-              />
-            )}
-            <Icon size={20} color={color} />
-            <Txt
-              weight={active ? "bold" : "strong"}
-              size={13}
-              color={color}
-              numberOfLines={1}
-              maxFontSizeMultiplier={1.15}
+    <>
+      {/* Phones with three buttons keep them on a calm strip. */}
+      {insets.bottom > 30 && (
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: insets.bottom,
+            backgroundColor: colors.page + "f2",
+          }}
+        />
+      )}
+      <View
+        accessibilityRole="tablist"
+        style={{
+          position: "absolute",
+          left: insets.left + 8,
+          right: insets.right + 8,
+          bottom: insets.bottom + 6,
+          height: barHeight,
+          flexDirection: "row",
+          justifyContent: "space-around",
+          borderRadius: 18,
+          borderWidth: 1,
+          borderColor: colors.glassEdge,
+          backgroundColor: colors.glass,
+          boxShadow: dark ? "0 12px 34px #0009" : "0 10px 30px #06203f29",
+        }}
+      >
+        {tabs.map(([to, name, Icon]) => {
+          const active = to === here[0];
+          const color = active ? on : colors.nav;
+          return (
+            <Pressable
+              key={to}
+              accessibilityRole="tab"
+              accessibilityLabel={name}
+              accessibilityState={{ selected: active }}
+              aria-selected={active}
+              onPress={() => {
+                if (to === path) return;
+                // From a match or tournament, go back to the tabs underneath.
+                if (tabs.some(([t]) => t === path)) router.navigate(to);
+                else router.dismissTo(to);
+              }}
+              style={{
+                minWidth: 72,
+                flexShrink: 1,
+                paddingTop: 9,
+                alignItems: "center",
+                gap: 3,
+              }}
             >
-              {name}
-            </Txt>
-          </Pressable>
-        );
-      })}
-    </View>
+              {active && (
+                <View
+                  style={{
+                    position: "absolute",
+                    top: -1,
+                    width: 34,
+                    height: 4,
+                    backgroundColor: on,
+                    transform: [{ skewX: "-19deg" }],
+                  }}
+                />
+              )}
+              <Icon size={20} color={color} />
+              <Txt
+                weight={active ? "bold" : "strong"}
+                size={13}
+                color={color}
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.15}
+              >
+                {name}
+              </Txt>
+            </Pressable>
+          );
+        })}
+      </View>
+    </>
   );
 }
 
@@ -543,7 +567,9 @@ export function Loaded<T>({
   return (
     <>
       {stale && !!error && (
-        <Notice>Showing the last saved update. {error}</Notice>
+        <View style={{ marginVertical: 14 }}>
+          <Notice>Showing the last saved update. {error}</Notice>
+        </View>
       )}
       {children(data)}
     </>

@@ -6,6 +6,7 @@ import { GoogleSansFlex_700Bold } from "@expo-google-fonts/google-sans-flex/700B
 import { GoogleSansFlex_900Black } from "@expo-google-fonts/google-sans-flex/900Black";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
+import { NavigationBar } from "expo-navigation-bar";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { ThemeProvider, useTheme } from "../src/theme";
@@ -50,6 +51,7 @@ function Pages() {
   return (
     <>
       <StatusBar style={dark ? "light" : "dark"} />
+      <NavigationBar style={dark ? "light" : "dark"} />
       <Stack
         screenOptions={{
           headerShown: false,
