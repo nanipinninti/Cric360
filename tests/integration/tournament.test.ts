@@ -274,6 +274,94 @@ test("an organizer removes a wrong entry with everything it owned, but never one
   await remove(await add("player", "Late")).expect(200);
 });
 
+test("a registered player sees their own entry, and their public photo appears once approved", async () => {
+  const { manager, guest, url, entries, review } = await competition("admin");
+  const member = await browser("other");
+  const { id: account, email } = (await member.client.get("/v1/session")).body
+    .user;
+  const mine = async (who: typeof member) => (await who.read(url)).mine;
+  const photo = async () => (await guest.read(url)).players[0]?.photoUrl;
+  expect(await mine(member)).toEqual([]);
+  const enter = () =>
+    member.create(entries, { kind: "player", name: "Mira", players: [] });
+  const { id } = (await enter().expect(200)).body;
+  const waiting = { kind: "player", name: "Mira", status: "pending" };
+  expect(await mine(member)).toEqual([waiting]);
+  // Nobody else learns about it, not even that an email is used.
+  expect(await mine(guest)).toEqual([]);
+  expect(await mine(manager)).toEqual([]);
+  expect(JSON.stringify(await guest.read(url))).not.toContain(email);
+  await review(id).expect(200);
+  expect(await mine(member)).toEqual([{ ...waiting, status: "approved" }]);
+
+  // Other cases use this account too, so its profile goes back as it was.
+  const saved = (
+    await pool.query("SELECT * FROM profiles WHERE user_id=$1", [account])
+  ).rows[0];
+  const own = randomUUID();
+  const set = (visible: boolean, shared: boolean) =>
+    pool.query(
+      `INSERT INTO profiles(user_id,visible,photo_public,photo_id) VALUES($1,$2,$3,$4)
+       ON CONFLICT(user_id) DO UPDATE SET visible=$2,photo_public=$3,photo_id=$4,photo=NULL`,
+      [account, visible, shared, own],
+    );
+  try {
+    await set(true, true);
+    expect(await photo()).toBe("/v1/photos/" + own);
+    // The auction shows the same one.
+    const room = await manager.client.get(
+      "/v1/auctions/" + url.split("/").pop(),
+    );
+    expect(room.body.players[0].photoUrl).toBe("/v1/photos/" + own);
+    for (const [visible, shared] of [
+      [false, true],
+      [true, false],
+    ]) {
+      await set(visible, shared);
+      expect(await photo()).toBeNull();
+    }
+    await set(true, true);
+    // A photo the organizer may share comes first, a private one does not.
+    const other = randomUUID();
+    const upload = (shared: boolean) =>
+      pool.query(
+        "UPDATE guests SET photo_id=$1,photo_public=$2 WHERE id=(SELECT guest_id FROM tournament_entries WHERE id=$3)",
+        [other, shared, id],
+      );
+    await upload(false);
+    expect(await photo()).toBe("/v1/photos/" + own);
+    await upload(true);
+    expect(await photo()).toBe("/v1/photos/" + other);
+  } finally {
+    await pool.query("DELETE FROM profiles WHERE user_id=$1", [account]);
+    if (saved)
+      await pool.query(
+        "INSERT INTO profiles SELECT * FROM jsonb_populate_record(NULL::profiles,$1)",
+        [JSON.stringify(saved)],
+      );
+  }
+
+  // After a rejection the way is open again.
+  const second = await competition("admin");
+  const refused = (
+    await member
+      .create(second.entries, { kind: "player", name: "Mira", players: [] })
+      .expect(200)
+  ).body.id;
+  await second.review(refused, "rejected").expect(200);
+  expect((await member.read(second.url)).mine).toEqual([]);
+  // Someone the organizer added, or a visitor's email, is nobody's account.
+  await second.manager
+    .create(second.entries, { kind: "player", name: "Walk In", players: [] })
+    .expect(200);
+  await second.accept(player());
+  const owners = await pool.query(
+    "SELECT account_id FROM tournament_entries WHERE event_id=$1 AND status='approved'",
+    [second.url.split("/").pop()],
+  );
+  expect(owners.rows).toEqual([{ account_id: null }, { account_id: null }]);
+});
+
 test("lost entry responses survive closure, with contact uniqueness scoped to event and kind", async () => {
   const { manager, guest, url, entries } = await competition();
   const input = player(),

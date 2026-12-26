@@ -2674,6 +2674,13 @@ export interface components {
                 retained: boolean;
             }[];
             entries: components["schemas"]["TournamentEntry"][];
+            mine: {
+                /** @enum {string} */
+                kind: "player" | "team";
+                name: string;
+                /** @enum {string} */
+                status: "pending" | "approved";
+            }[];
             teams: {
                 /** Format: uuid */
                 id: string;

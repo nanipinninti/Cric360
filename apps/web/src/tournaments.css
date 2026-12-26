@@ -427,3 +427,6 @@
   padding-inline: 0;
   margin-inline-end: 18px;
 }
+.cup-signup form[hidden] {
+  display: none;
+}

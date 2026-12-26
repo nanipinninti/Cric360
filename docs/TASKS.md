@@ -142,3 +142,5 @@
 | CRIC-62 | CTO-01 • Add players and teams without emails or approval | Pull request, founder review pending |
 | CRIC-62 | QA-5e2b7c18-0d6a-4f3e-8b91-c4a7d2e6f035 • Independent review of tournament entries | Complete, eight points, six fixed and two accepted |
 | CRIC-63 | CTO-01 • Remove a wrongly added player or team | Pull request, founder review pending |
+| CRIC-64 | CTO-01 • Own entry status and profile photos in tournaments | Pull request, founder review pending |
+| CRIC-64 | QA-8d1f6a34-92be-4c07-a5e8-1b7c3f90d462 • Independent review of photos and own entries | Complete, eight points, seven fixed and one accepted |

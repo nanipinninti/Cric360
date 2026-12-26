@@ -560,4 +560,21 @@ BEGIN
     INSERT INTO schema_migrations(version) VALUES (12);
   END IF;
 END $$;
+
+-- Who registered, so they see their own entry and an approved player shows the
+-- photo they made public. user_id still means a wish to count statistics.
+ALTER TABLE tournament_entries ADD COLUMN IF NOT EXISTS account_id uuid REFERENCES users;
+CREATE INDEX IF NOT EXISTS entries_by_owner ON tournament_entries(event_id,account_id) WHERE account_id IS NOT NULL;
+DO $$
+BEGIN
+  IF NOT EXISTS(SELECT 1 FROM schema_migrations WHERE version=13) THEN
+    -- Earlier entries kept only an email that anyone could type. Accept it as
+    -- the account's own only if one account has it and the name agrees.
+    UPDATE tournament_entries e SET account_id=COALESCE(e.user_id,
+      (SELECT (array_agg(u.id))[1] FROM users u LEFT JOIN profiles p ON p.user_id=u.id
+       WHERE lower(trim(u.email))=e.email HAVING count(*)=1
+         AND bool_or(lower(trim(e.name)) IN (lower(trim(u.name)),lower(trim(p.data->>'name'))))));
+    INSERT INTO schema_migrations(version) VALUES (13);
+  END IF;
+END $$;
 COMMIT;

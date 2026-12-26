@@ -184,7 +184,7 @@ export function Editor({
         {photo}
         <Notice title={shown ? "Public photo" : "Private photo"}>
           {shown
-            ? "Anyone who opens your player page can see it."
+            ? "Anyone can see it on your player page, and in tournaments and auctions you register for."
             : "Only you can see it. You can change this in profile privacy."}
         </Notice>
         <LinkRow to="privacy" title="Profile privacy" />
@@ -206,7 +206,7 @@ export function Editor({
         checked={visible && sharing}
         onChange={(e) => share(e.target.checked)}
       >
-        Allow my photo on my public profile
+        Show my photo on my profile, and in tournaments I register for
       </Switch>
     </div>
   );
@@ -547,7 +547,7 @@ export function Guests({
       <Title
         label="Event roster"
         title="Guest participants"
-        detail="Guest records belong to one event. No account required."
+        detail="Players who registered with their account show their own public photo. A photo you share here replaces it."
       />
       <div className="split settings">
         <section>
@@ -640,6 +640,12 @@ export function Guests({
                           <Switch name="consent" defaultChecked={g.photoPublic}>
                             I have permission to show this photo publicly
                           </Switch>
+                        )}
+                        {g.photoUrl && !g.photoPublic && (
+                          <p>
+                            The tournament page shows this photo after you turn
+                            this on and save.
+                          </p>
                         )}
                         <Actions>
                           <Button tone="primary">Save guest</Button>

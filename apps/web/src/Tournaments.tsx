@@ -253,6 +253,20 @@ function List({
   );
 }
 
+function Registered({ entry }: { entry: Tournament["mine"][number] }) {
+  return (
+    <Notice tone="success">
+      {entry.kind === "team" ? "Your team " : "You are registered as "}
+      <strong>{entry.name}</strong>
+      {entry.kind === "team" ? " is registered" : ""}.{" "}
+      {entry.status === "approved"
+        ? "The organizer has approved it."
+        : "It is waiting for the organizer's approval."}{" "}
+      If something is wrong, contact the organizer.
+    </Notice>
+  );
+}
+
 function Signup({
   t,
   csrf,
@@ -280,6 +294,11 @@ function Signup({
         block: "center",
       });
   }, [error, t.open, manager, uncertain]);
+  const entry =
+    !manager &&
+    !sent &&
+    t.mine.find((e) => e.kind === (team ? "team" : "player"));
+  const blocked = !t.open && !manager;
   const back = <Action to={"tournaments/" + t.id}>View tournament</Action>;
   return (
     <div className="cup-signup">
@@ -301,9 +320,12 @@ function Signup({
           </Notice>
           {back}
         </>
-      ) : !t.open && !manager ? (
+      ) : blocked ? (
         <>
           <Notice>Registration closed</Notice>
+          {t.mine.map((e) => (
+            <Registered key={e.kind} entry={e} />
+          ))}
           {uncertain ? (
             <div className="cup-feedback cup-check" ref={closedFeedback}>
               <p>
@@ -333,7 +355,7 @@ function Signup({
       ) : null}
       {/* Keep drafts in memory during an organizer closure or reconnect. */}
       {!sent && (
-        <div hidden={!t.open && !manager}>
+        <div hidden={blocked}>
           {manager && t.auction && (
             <Notice>
               The auction is already set up. Players and teams added now will
@@ -362,8 +384,15 @@ function Signup({
               </button>
             ))}
           </div>
+          {entry && (
+            <div className="cup-feedback">
+              <Registered entry={entry} />
+              {back}
+            </div>
+          )}
           <form
             ref={form}
+            hidden={!!entry}
             onChange={() => {
               fail("");
               note("");
@@ -1442,10 +1471,28 @@ function EventView(props: DeskProps) {
               </Action>
             )}
             <FollowButton kind="event" id={t.id} name={t.name} />
-            {t.open && (
-              <Action to={"register/" + t.id} primary>
-                Register
-              </Action>
+            {/* An organizer has "Add players and teams" in the desk. */}
+            {t.manager ? null : t.mine.length ? (
+              <>
+                <Status tone="positive">
+                  {t.mine.some((e) => e.status === "pending")
+                    ? "Your entry is waiting for approval"
+                    : "You are registered"}
+                </Status>
+                {t.open && t.mine.length === 1 && (
+                  <Action to={"register/" + t.id}>
+                    {t.mine[0].kind === "team"
+                      ? "Enter as a player too"
+                      : "Enter a team too"}
+                  </Action>
+                )}
+              </>
+            ) : (
+              t.open && (
+                <Action to={"register/" + t.id} primary>
+                  Register
+                </Action>
+              )
             )}
           </div>
         </div>

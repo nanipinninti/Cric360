@@ -2784,6 +2784,27 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/TournamentEntry"
+        mine:
+          type: array
+          items:
+            type: object
+            properties:
+              kind:
+                type: string
+                enum:
+                  - player
+                  - team
+              name:
+                type: string
+              status:
+                type: string
+                enum:
+                  - pending
+                  - approved
+            required:
+              - kind
+              - name
+              - status
         teams:
           type: array
           items:
@@ -2830,6 +2851,7 @@ components:
         - auctionFinished
         - auctionSquads
         - entries
+        - mine
         - teams
         - players
         - fixtures

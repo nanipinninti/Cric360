@@ -1,3 +1,15 @@
+# Tournament entries • Own entry and photo
+
+CRIC-64 • Candidate d70f7ec on main after CRIC-63. Someone who has registered sees their status instead of Register, and the registration link shows their entry instead of the form. An approved player shows the photo of their own profile if it is public, on the tournament page and in the auction. A photo the organizer may share comes first. The database moves to version 13, which records the account behind an entry.
+
+Checks • Lint, build and 112 server cases passed and the Redis one was skipped. All 14 Chrome files passed, 119 cases. In Firefox the tournament, journey and auction files passed, 22 cases. The pages were checked by eye on a phone-sized screen. An independent review by reading found no exposed private photo or email, and eight points. All but one are fixed.
+
+Accepted • An entry sent in the minute between the upgrade and the new server may lack its photo.
+
+Limit • Old entries are linked only when one account has the email and the name agrees. Others need to be removed and entered again to show the profile photo.
+
+Next • Founder checks the registered player on the live site.
+
 # Tournament entries • Remove a mistake
 
 CRIC-63 • Candidate f96b758 on main after CRIC-62. An organizer can remove an approved or rejected player or team after confirming. The guest record with its photo, or the team logo and its followers, go too. An entry in a scheduled match or an auction stays, and the message says why.

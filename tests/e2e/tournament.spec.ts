@@ -457,6 +457,23 @@ test("an organizer adds people by name, and someone who signs in registers witho
     ).toBeVisible();
     await player.goto(url);
     await expect(player.getByText("Asha")).toBeVisible();
+    // Registered once, so nothing offers it again.
+    const register = player.getByRole("link", {
+      name: "Register",
+      exact: true,
+    });
+    await expect(
+      player.getByText("Your entry is waiting for approval"),
+    ).toBeVisible();
+    await expect(register).toHaveCount(0);
+    await expect(
+      player.getByRole("link", { name: "Enter a team too" }),
+    ).toBeVisible();
+    await player.goto(registration);
+    await expect(player.getByText(/^You are registered as/)).toBeVisible();
+    await expect(button(player, "Register player")).toBeHidden();
+    await button(player, "Team entry").click();
+    await expect(button(player, "Register team")).toBeVisible();
   } finally {
     await context.close();
   }
