@@ -1,4 +1,4 @@
-import type { Room } from "../../../packages/contracts/src/auction";
+import type { Room } from "./auction.ts";
 export type Franchise = Room["teams"][number];
 export const number = new Intl.NumberFormat("en-US");
 export const pts = (value: number) => number.format(value) + " pts";

@@ -10,7 +10,7 @@ import { Mark } from "./identity";
 import { Avatar } from "./photo";
 import { api, ApiError } from "./model";
 import { message, useSubmit } from "./submit";
-import { pts, teamFor } from "./auctionDisplay";
+import { pts, teamFor } from "../../../packages/contracts/src/auctionDisplay";
 import { LineupNotice, SquadDialog, SquadList, useSquads } from "./Squads";
 import {
   Action,

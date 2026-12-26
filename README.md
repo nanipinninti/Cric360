@@ -102,6 +102,16 @@ One server needs nothing more. When several run at once, as on Vercel, Redis car
 
 Vercel ends each connection after at most five minutes. Browsers reconnect by themselves and read the room again.
 
+## Android app
+
+The app lives in `apps/android` and is built with Expo and React Native. It uses the website's scoring rules and types from `packages/contracts`. It installs its own packages, so the website never downloads the mobile tools.
+
+This version is for viewing: live scores, scorecards, fixtures, tables, teams and auctions. Scoring, bidding and accounts still need the website.
+
+- `cd apps/android && pnpm install`, then `pnpm start` runs it for development on a phone or an emulator.
+- It reads the live site. Set `EXPO_PUBLIC_API_URL` when building to use another server.
+- `pnpm android` checks types, builds the Android bundle, and opens every screen in a phone-sized browser against a throwaway database. It does not replace a test on a phone.
+
 ## Verification
 
 - `pnpm lint` checks contract drift, TypeScript and unstaged whitespace. `pnpm build` typechecks and builds the browser client.

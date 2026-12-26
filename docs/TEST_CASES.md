@@ -259,3 +259,6 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 - Browser: Every page opens cleanly for Player
 - Browser: Every page opens cleanly for Other
 - Browser: Every page opens cleanly for Super Admin
+- Android app in a browser: Live score, scorecard, tournament and saved data without a connection
+- Android app in a browser: Tabs, search, appearance and pages that do not exist
+- Android app in a browser: An auction moves by itself, with and without the live line
