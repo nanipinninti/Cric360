@@ -1,3 +1,13 @@
+# Fixes after an independent review
+
+CRIC-99 • Candidate b2cc8e2 on CRIC-96. An independent reviewer tried to break the changes from CRIC-90 to CRIC-96 and proved five faults. A removed delivery could come back into the other side's innings. "All sets" ignored the organizer's order. A started final could not lose its mark in a league. Some older matches could not end without a result. Followers kept reading that a match ended after it got a new time. All are fixed, each with its own test.
+
+Checks • Complete server tests. The complete runs are on the pull request.
+
+Gaps • The reviewer did not use the app or a phone.
+
+Next • The rehearsal with 100 players, then one new app file.
+
 # The projector and the owner's view
 
 CRIC-96, first part • Candidate 47a14cf on CRIC-95. When the server falls silent, the projector shows a wide red message with the time of the last answer and dims the price and the purses. That takes about 8 seconds instead of 14. Owners see a grey price and locked buttons, also in the app. Beside the purse they read how many players they have and how far they can bid, counted with the increments.
