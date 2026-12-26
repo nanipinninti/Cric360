@@ -159,3 +159,6 @@
 | CRIC-70 | QA-6c3e0b97-1f42-4a8d-9d75-e2b8c4a01f36 • Independent review of match editing and deletion | Complete, seven points fixed, one recorded |
 | CRIC-72 | CTO-01 • Edit and delete a tournament, reset an auction that has not started | Next |
 | CRIC-71 | CTO-01 • Player photo ahead of the name on the auction screen | Pull request, founder review pending |
+| CRIC-72 | CTO-01 • Edit and delete a tournament, reset an auction before it starts | Pull request, founder review pending |
+| CRIC-72 | QA-6b6c5a0b-3600-4183-b0ee-620f32e40e95 • Independent review of tournament deletion and auction reset | Complete, ten points handled |
+| CRIC-73 | CTO-01 • The scorer picks each bowler, no two overs in a row | Next |
