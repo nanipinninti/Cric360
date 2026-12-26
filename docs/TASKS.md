@@ -138,3 +138,4 @@
 | CRIC-59 | CTO-01 • Live auction updates over WebSocket and Redis | Pull request, founder review pending |
 | CRIC-59 | QA-c9a41e70-5b0f-4b0e-9d53-7e2c60b1f359 • Independent review of the auction socket | Complete, six findings, five fixed and one accepted |
 | CRIC-60 | CTO-01 • Build every merge to main on Vercel | Pull request, founder review pending |
+| CRIC-61 | CTO-01 • Back up, restore and copy the database | Pull request, founder review pending |
