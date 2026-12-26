@@ -29,6 +29,9 @@ import {
 } from "lucide-react";
 import {
   decidedFinal,
+  finalBlock,
+  finalLabel,
+  stageOf,
   description,
   formats,
   labels,
@@ -891,6 +894,7 @@ function Schedule({ t, csrf, refresh }: DeskProps) {
     startsAt: string;
     stage: string;
     knockout: boolean;
+    final: boolean;
     overs: number;
     lineups: Lineups;
     reviewedNames: Lineups;
@@ -944,6 +948,7 @@ function Schedule({ t, csrf, refresh }: DeskProps) {
             warn(
               t.format !== "knockout" &&
                 !data.has("knockout") &&
+                !data.has("final") &&
                 overs > 0 &&
                 overs !== t.overs,
             );
@@ -969,6 +974,7 @@ function Schedule({ t, csrf, refresh }: DeskProps) {
               stage: value(data, "stage"),
               startsAt: date.toISOString(),
               knockout: t.format === "knockout" || data.has("knockout"),
+              final: data.has("final"),
               overs: Number(value(data, "overs")),
             };
             if (t.auction) {
@@ -1062,6 +1068,12 @@ function Schedule({ t, csrf, refresh }: DeskProps) {
               }
             />
           </Field>
+          {!finalBlock(t) && (
+            <label className="toggle">
+              <input name="final" type="checkbox" />
+              {finalLabel}
+            </label>
+          )}
           {flexible && (
             <label className="toggle">
               <input name="knockout" type="checkbox" />
@@ -1178,7 +1190,8 @@ function Competition(props: DeskProps) {
           {t.fixtures.map((f) => (
             <article key={f.quickId} className="cup-fixture">
               <small>
-                {f.stage} · {f.overs !== t.overs && <b>{length(f.overs)} · </b>}
+                {stageOf(f)} ·{" "}
+                {f.overs !== t.overs && <b>{length(f.overs)} · </b>}
                 <time dateTime={f.startsAt}>
                   {new Date(f.startsAt).toLocaleString(undefined, {
                     dateStyle: "medium",
@@ -1324,8 +1337,8 @@ function Competition(props: DeskProps) {
                   <p>
                     Win 2 points, tie or no result 1, loss 0. A match without a
                     result does not change the net run rate. Equal points are
-                    sorted by net run rate, then wins. Knockout fixtures do not
-                    award points.
+                    sorted by net run rate, then wins. Knockout matches and the
+                    final do not award points.
                   </p>
                 </details>
               </>

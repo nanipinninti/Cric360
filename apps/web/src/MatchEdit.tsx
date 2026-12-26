@@ -3,7 +3,11 @@ import type {
   Lineups,
   Tournament,
 } from "../../../packages/contracts/src/tournament";
-import { matchSeen } from "../../../packages/contracts/src/tournament";
+import {
+  finalBlock,
+  finalLabel,
+  matchSeen,
+} from "../../../packages/contracts/src/tournament";
 import {
   keptLineup,
   lineupNames,
@@ -46,6 +50,7 @@ export function MatchEdit({
     time: local(x.startsAt),
     stage: x.stage,
     knockout: x.knockout,
+    final: !!x.final,
     overs: String(x.overs),
   });
   // Only what differs from the match as it was opened is sent, so a change
@@ -54,7 +59,7 @@ export function MatchEdit({
   const [typed, type] = useState(opened);
   // The first ball can fall while this is open. Only these can change then.
   const form = f.started
-    ? { ...opened, time: typed.time, stage: typed.stage }
+    ? { ...opened, time: typed.time, stage: typed.stage, final: typed.final }
     : typed;
   const set = (next: Partial<typeof form>) => {
     fail("");
@@ -73,6 +78,7 @@ export function MatchEdit({
   const flexible = t.format === "groups" || t.format === "custom";
   const teams = form.home !== opened.home || form.away !== opened.away;
   const waiting = t.auction && !t.auctionFinished;
+  const notFinal = finalBlock(t, f);
   const problem =
     form.home === form.away
       ? "Choose two different teams."
@@ -109,6 +115,7 @@ export function MatchEdit({
               ...(form.knockout !== opened.knockout && {
                 knockout: form.knockout,
               }),
+              ...(form.final !== opened.final && { final: form.final }),
               ...(form.overs !== opened.overs && { overs: Number(form.overs) }),
               ...(teams && {
                 home: form.home,
@@ -130,8 +137,8 @@ export function MatchEdit({
       >
         {f.started ? (
           <p>
-            This match has started, so only its time and stage can change. To
-            fix the score, use {f.result ? "Correct score" : "Score match"}.
+            This match has started, so its teams and overs stay. To fix the
+            score, use {f.result ? "Correct score" : "Score match"}.
           </p>
         ) : (
           waiting && <p>Teams can change when the auction has ended.</p>
@@ -160,6 +167,17 @@ export function MatchEdit({
             onChange={(e) => set({ stage: e.target.value })}
           />
         </Field>
+        {!notFinal && (
+          <label className="toggle">
+            <input
+              type="checkbox"
+              checked={form.final}
+              disabled={busy}
+              onChange={(e) => set({ final: e.target.checked })}
+            />
+            {finalLabel}
+          </label>
+        )}
         {!f.started && (
           <>
             {!waiting &&
@@ -204,7 +222,7 @@ export function MatchEdit({
                   }}
                 />
               ))}
-            {flexible && (
+            {flexible && !form.final && (
               <label className="toggle">
                 <input
                   type="checkbox"
@@ -228,6 +246,7 @@ export function MatchEdit({
               />
             </Field>
             {!form.knockout &&
+              !form.final &&
               Number(form.overs) > 0 &&
               Number(form.overs) !== t.overs && <UnevenNote usual={t.overs} />}
           </>

@@ -646,4 +646,10 @@ END $$;
 ALTER TABLE tournament_entries ADD COLUMN IF NOT EXISTS leaders jsonb NOT NULL DEFAULT '{}'
   CONSTRAINT entries_leaders CHECK (jsonb_typeof(leaders)='object' AND (kind='team' OR leaders='{}'));
 INSERT INTO schema_migrations(version) VALUES (16) ON CONFLICT DO NOTHING;
+
+-- The organizer names the match whose winner is the champion.
+ALTER TABLE tournament_fixtures ADD COLUMN IF NOT EXISTS final boolean NOT NULL DEFAULT false
+  CONSTRAINT fixtures_final CHECK (knockout OR NOT final);
+CREATE UNIQUE INDEX IF NOT EXISTS tournament_final ON tournament_fixtures(event_id) WHERE final;
+INSERT INTO schema_migrations(version) VALUES (17) ON CONFLICT DO NOTHING;
 COMMIT;

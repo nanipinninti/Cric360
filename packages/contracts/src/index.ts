@@ -2639,6 +2639,8 @@ export interface paths {
                         /** Format: date-time */
                         startsAt: string;
                         knockout: boolean;
+                        final?: boolean;
+                        overs?: number;
                     } | {
                         /** Format: uuid */
                         home: string;
@@ -2656,6 +2658,8 @@ export interface paths {
                             home: string[];
                             away: string[];
                         };
+                        final?: boolean;
+                        overs?: number;
                     };
                 };
             };
@@ -2724,6 +2728,7 @@ export interface paths {
                         /** Format: date-time */
                         startsAt?: string;
                         knockout?: boolean;
+                        final?: boolean;
                         overs?: number;
                         lineups?: {
                             home: string[];
@@ -2742,6 +2747,7 @@ export interface paths {
                             /** Format: date-time */
                             startsAt?: string;
                             knockout?: boolean;
+                            final?: boolean;
                             overs?: number;
                             lineups?: {
                                 home: string[];
@@ -2870,6 +2876,7 @@ export interface paths {
                             /** Format: date-time */
                             startsAt?: string;
                             knockout?: boolean;
+                            final?: boolean;
                             overs?: number;
                             lineups?: {
                                 home: string[];
@@ -3707,6 +3714,7 @@ export interface components {
             /** Format: date-time */
             startsAt: string;
             knockout: boolean;
+            final: boolean;
             /** Format: uuid */
             quickId: string;
             result: string;

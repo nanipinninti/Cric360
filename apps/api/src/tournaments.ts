@@ -75,6 +75,8 @@ const fixture = z.strictObject({
     .pipe(z.date()),
   stage: label(50),
   knockout: z.boolean(),
+  // Its winner is the champion. A final is always a knockout match.
+  final: z.boolean().optional(),
   // Leave this out to use the tournament's own number.
   overs: length.optional(),
 })
@@ -217,12 +219,27 @@ export function registerTournaments(api: Router, services: Services) {
       )
     return sides
   }
-  const suits = (format: string, knockout: boolean) =>
+  // Any format can end with a final.
+  const suits = (format: string, knockout: boolean, final: boolean) =>
     check(
-      ['groups', 'custom'].includes(format) || knockout === (format === 'knockout'),
+      final || ['groups', 'custom'].includes(format) || knockout === (format === 'knockout'),
       400,
       'Choose a stage that matches the tournament format.',
     )
+  async function onlyFinal(db: Context['db'], event: string, except?: string) {
+    const other = (
+      await db.query<{ setup: Setup }>(
+        `SELECT m.setup FROM tournament_fixtures f JOIN quick_matches m ON m.id=f.quick_id
+         WHERE f.event_id=$1 AND f.final AND f.quick_id IS DISTINCT FROM $2`,
+        [event, except ?? null],
+      )
+    ).rows[0]
+    check(
+      !other,
+      409,
+      `${other?.setup.teams.map((t) => t.name).join(' v ')} is marked as the final. Take the mark away there first.`,
+    )
+  }
   async function free(db: Context['db'], event: string, at: Date, home: string, away: string, except?: string) {
     const busy = await db.query(
       `SELECT 1 FROM tournament_fixtures WHERE event_id=$1 AND starts_at=$2
@@ -384,7 +401,7 @@ export function registerTournaments(api: Router, services: Services) {
       for (const team of teams) team.leaders = present(team.leaders, squadKeys(players, team))
       const games = (
         await db.query<Game>(
-          `SELECT f.quick_id AS "quickId",f.home,f.away,f.starts_at AS "startsAt",f.stage,f.knockout,CASE WHEN $2 THEN f.lineups END AS lineups,m.setup,
+          `SELECT f.quick_id AS "quickId",f.home,f.away,f.starts_at AS "startsAt",f.stage,f.knockout,f.final,CASE WHEN $2 THEN f.lineups END AS lineups,m.setup,
          COALESCE((SELECT jsonb_agg(jsonb_build_object(
           'id',c.change_id,'index',c.ball_index,'ball',c.ball) ORDER BY c.revision)
           FROM quick_changes c WHERE c.match_id=m.id),'[]') AS changes
@@ -420,7 +437,7 @@ export function registerTournaments(api: Router, services: Services) {
       const { name = old, format = event.format, overs = event.overs } = input
       if (name === old && format === event.format && overs === event.overs) return { id: event.id }
       if (format !== event.format && !['groups', 'custom'].includes(format)) {
-        const wrong = await db.query('SELECT 1 FROM tournament_fixtures WHERE event_id=$1 AND knockout<>$2 LIMIT 1', [
+        const wrong = await db.query('SELECT 1 FROM tournament_fixtures WHERE event_id=$1 AND NOT final AND knockout<>$2 LIMIT 1', [
           event.id,
           format === 'knockout',
         ])
@@ -1010,11 +1027,12 @@ export function registerTournaments(api: Router, services: Services) {
       const auction = (await db.query('SELECT finished FROM auctions WHERE event_id=$1', [event.id])).rows[0]
       if (auction) check(await canCreate(ctx))
       const sent = fixture.parse(req.body)
-      const input = { ...sent, overs: sent.overs ?? (event.overs as number) }
+      const final = !!sent.final
+      const input = { ...sent, final, knockout: final || sent.knockout, overs: sent.overs ?? (event.overs as number) }
       const { home, away, stage, knockout, startsAt } = input
       const previous = (
         await db.query(
-          `SELECT quick_id AS id,home,away,starts_at AS "startsAt",stage,knockout,lineups,m.setup
+          `SELECT quick_id AS id,home,away,starts_at AS "startsAt",stage,knockout,final,lineups,m.setup
        FROM tournament_fixtures f JOIN quick_matches m ON m.id=f.quick_id
        WHERE f.event_id=$1 AND f.request_key=$2`,
           [event.id, key],
@@ -1031,7 +1049,8 @@ export function registerTournaments(api: Router, services: Services) {
         return { id }
       }
       check(home !== away, 400, 'Choose two different teams.')
-      suits(event.format, knockout)
+      suits(event.format, knockout, final)
+      if (final) await onlyFinal(db, event.id)
       await free(db, event.id, startsAt, home, away)
       const { lineups } = input
       const setup: Setup = {
@@ -1052,8 +1071,8 @@ export function registerTournaments(api: Router, services: Services) {
         )
       ).rows[0]
       await db.query(
-        'INSERT INTO tournament_fixtures(quick_id,event_id,request_key,home,away,starts_at,stage,knockout,lineups) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)',
-        [id, event.id, key, home, away, startsAt, stage, knockout, lineups ?? null],
+        'INSERT INTO tournament_fixtures(quick_id,event_id,request_key,home,away,starts_at,stage,knockout,lineups,final) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
+        [id, event.id, key, home, away, startsAt, stage, knockout, lineups ?? null, final],
       )
       if (lineups) await linkPlayers(db, event.id, id, lineups)
       await audit(db, user, 'Tournament fixture scheduled', id, { eventId: event.id })
@@ -1099,8 +1118,8 @@ export function registerTournaments(api: Router, services: Services) {
     if ((await db.query('SELECT 1 FROM auctions WHERE event_id=$1', [event.id])).rowCount) check(await canCreate(ctx))
     // Scoring takes this same lock, so a first ball cannot slip in between.
     const match = (
-      await db.query<Planned & { setup: Setup; startsAt: Date; stage: string; knockout: boolean }>(
-        `SELECT m.setup,f.home,f.away,f.lineups,f.starts_at AS "startsAt",f.stage,f.knockout
+      await db.query<Planned & { setup: Setup; startsAt: Date; stage: string; knockout: boolean; final: boolean }>(
+        `SELECT m.setup,f.home,f.away,f.lineups,f.starts_at AS "startsAt",f.stage,f.knockout,f.final
        FROM quick_matches m JOIN tournament_fixtures f ON f.quick_id=m.id
        WHERE m.id=$1 AND f.event_id=$2 FOR UPDATE OF m`,
         [id, event.id],
@@ -1114,9 +1133,12 @@ export function registerTournaments(api: Router, services: Services) {
       away = match.away,
       startsAt = match.startsAt,
       stage = match.stage,
-      knockout = match.knockout,
       overs = match.setup.overs,
     } = input
+    // Without the mark, a match counts again in a format of standings only.
+    const plain = ['groups', 'custom'].includes(event.format) ? match.knockout : event.format === 'knockout'
+    const knockout = input.final || (input.knockout ?? (input.final === false && match.final ? plain : match.knockout))
+    const final = knockout && (input.final ?? match.final)
     const teams = home !== match.home || away !== match.away
     // A repeat after a lost reply changes nothing, also once scoring has begun.
     const players = lineups
@@ -1128,6 +1150,7 @@ export function registerTournaments(api: Router, services: Services) {
       ...(teams && { teams }),
       ...(players && { lineups: true }),
       ...(knockout !== match.knockout && { knockout }),
+      ...(final !== match.final && { final }),
       ...(overs !== match.setup.overs && { overs }),
       ...(stage !== match.stage && { stage }),
       ...(startsAt.getTime() !== match.startsAt.getTime() && { startsAt }),
@@ -1143,9 +1166,15 @@ export function registerTournaments(api: Router, services: Services) {
             ? 'overs'
             : ''
     const started = !!(await db.query('SELECT 1 FROM quick_changes WHERE match_id=$1 LIMIT 1', [id])).rowCount
+    check(
+      !(started && final && 'knockout' in changed),
+      409,
+      'This match has started and counts for the standings, so it cannot become the final.',
+    )
     check(!fixed || !started, 409, `This match has started, so its ${fixed} cannot change.`)
     check(home !== away, 400, 'Choose two different teams.')
-    if ('knockout' in changed) suits(event.format, knockout)
+    if ('knockout' in changed || 'final' in changed) suits(event.format, knockout, final)
+    if (final && 'final' in changed) await onlyFinal(db, event.id, id)
     if (teams || 'startsAt' in changed) await free(db, event.id, startsAt, home, away, id)
     const setup: Setup = { ...match.setup, overs }
     if ('knockout' in changed) setup.superOver = knockout
@@ -1172,8 +1201,8 @@ export function registerTournaments(api: Router, services: Services) {
     if (tell) await fixtureMoved(db, user.id, id, news, names(match.setup), names(setup), event.id)
     await db.query('UPDATE quick_matches SET setup=$1 WHERE id=$2', [setup, id])
     await db.query(
-      'UPDATE tournament_fixtures SET home=$1,away=$2,starts_at=$3,stage=$4,knockout=$5,lineups=$6 WHERE quick_id=$7',
-      [home, away, startsAt, stage, knockout, players ? (lineups ?? null) : match.lineups, id],
+      'UPDATE tournament_fixtures SET home=$1,away=$2,starts_at=$3,stage=$4,knockout=$5,lineups=$6,final=$8 WHERE quick_id=$7',
+      [home, away, startsAt, stage, knockout, players ? (lineups ?? null) : match.lineups, id, final],
     )
     if (players) await relink(db, event.id, id, match, { home, away, lineups: lineups ?? null, setup })
     if (tell) await fixtureMoved(db, user.id, id, news, names(match.setup), names(setup), event.id)
@@ -1187,12 +1216,12 @@ export function registerTournaments(api: Router, services: Services) {
   async function noticed(
     { db }: Context,
     event: string,
-    match: Planned & { startsAt: Date; stage: string; knockout: boolean },
+    match: Planned & { startsAt: Date; stage: string; knockout: boolean; final: boolean },
     input: z.infer<typeof edit>,
     seen: NonNullable<z.infer<typeof edit>['seen']>,
   ) {
-    const { home, away, startsAt, stage, knockout, lineups } = match
-    const now = { home, away, startsAt, stage, knockout, lineups, overs: match.setup.overs }
+    const { home, away, startsAt, stage, knockout, final, lineups } = match
+    const now = { home, away, startsAt, stage, knockout, final, lineups, overs: match.setup.overs }
     const moved = (Object.keys(now) as (keyof typeof now)[]).filter(
       (key) =>
         input[key] !== undefined &&
@@ -1212,6 +1241,7 @@ export function registerTournaments(api: Router, services: Services) {
       startsAt: 'It has a new start time.',
       stage: `The stage is now ${stage}.`,
       knockout: knockout ? 'It is now a knockout match.' : 'It is no longer a knockout match.',
+      final: final ? 'It is now marked as the final.' : 'It is no longer marked as the final.',
       overs: `It now has ${now.overs} overs.`,
       lineups: `The lineups are now ${match.setup.teams.map((t) => t.name + ': ' + t.players.join(', ')).join('; ')}.`,
     }

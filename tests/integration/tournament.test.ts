@@ -7,7 +7,11 @@ import type {
   Person,
   Tournament,
 } from "../../packages/contracts/src/tournament.js";
-import { matchSeen, nowSeen } from "../../packages/contracts/src/tournament.js";
+import {
+  decidedFinal,
+  matchSeen,
+  nowSeen,
+} from "../../packages/contracts/src/tournament.js";
 
 if (
   !process.env.DATABASE_URL?.match(/\/cric_test_\d+_\d+$/) ||
@@ -937,6 +941,101 @@ test("a match that rain stopped before it began opens again with a new time", as
   expect((await first()).result).toBe("No result · Rain");
   await edit({ startsAt: at(20 - 1) });
   expect((await first()).result).toBe("");
+});
+
+test("the organizer marks one match as the final, whatever its name, and its winner is the champion", async () => {
+  const { manager, guest, url, accept } = await competition();
+  const home = await accept(team("Kites")),
+    away = await accept(team("Larks"));
+  const other = await browser("admin");
+  const plan = (day: number, more: object = {}, key = randomUUID() as string) =>
+    manager.create(
+      url + "/fixtures",
+      {
+        home,
+        away,
+        startsAt: `2035-08-0${day}T08:00:00.000Z`,
+        stage: "Cup night",
+        knockout: false,
+        overs: 1,
+        ...more,
+      },
+      key,
+    );
+  const read = () => guest.read(url);
+  const key = randomUUID();
+  // A league can end with one, which counts for no table.
+  const { id } = (await plan(1, { final: true }, key).expect(200)).body;
+  expect((await plan(1, { final: true }, key).expect(200)).body.id).toBe(id);
+  await plan(1, {}, key).expect(409);
+  await plan(2, { knockout: true }).expect(400);
+  expect((await plan(2, { final: true }).expect(409)).body.error).toContain(
+    "Kites v Larks is marked as the final",
+  );
+  const usual = (await plan(3).expect(200)).body.id;
+  const edit = (match: string, body: object, who = manager) =>
+    who.post(url + "/fixtures/" + match, body);
+  await edit(usual, { final: true }).expect(409);
+  const [both] = (await read()).fixtures;
+  expect(both).toMatchObject({ final: true, knockout: true });
+  // Six from the first ball chasing nothing.
+  const play = async (match: string, wins = true) => {
+    for (let n = 0; n < (wins ? 7 : 1); n++)
+      await manager
+        .post("/v1/quick/" + match + "/changes", {
+          revision: n,
+          change: {
+            id: randomUUID(),
+            index: n,
+            ball: {
+              bowler: 0,
+              runs: n === 6 ? 6 : 0,
+              wicket: "none",
+              extra: "none",
+            },
+          },
+        })
+        .expect(200);
+  };
+  await play(id);
+  expect(decidedFinal(await read())).toMatchObject({
+    quickId: id,
+    winner: away,
+  });
+  expect((await read()).standings.every((s) => !s.played)).toBe(true);
+  // Taking the mark away would change what a played match counts for.
+  await edit(id, { final: false }).expect(409);
+  // The format can change with a final in it.
+  await manager.post(url, { format: "round-robin" }).expect(200);
+  await manager.post(url, { format: "custom" }).expect(200);
+  // Now it stays a knockout match, so the mark can go and move.
+  const seen = { final: true };
+  await edit(id, { final: false, seen }).expect(200);
+  expect(decidedFinal(await read())).toBeUndefined();
+  // Somebody else still sees the mark that was taken away.
+  const told = await edit(id, { final: true, seen }, other).expect(409);
+  expect(told.body.error).toContain("no longer marked as the final");
+  await edit(id, { final: true, seen: told.body.changed }, other).expect(200);
+  await edit(id, { final: false }).expect(200);
+  await play(usual, false);
+  expect((await edit(usual, { final: true }).expect(409)).body.error).toContain(
+    "counts for the standings",
+  );
+  // Two organizers mark different matches at the same moment.
+  const [a, b] = [
+    (await plan(4).expect(200)).body.id,
+    (await plan(5).expect(200)).body.id,
+  ];
+  const race = await Promise.all([
+    edit(a, { final: true }),
+    edit(b, { final: true }, other),
+  ]);
+  expect(race.map((r) => r.status).sort()).toEqual([200, 409]);
+  expect((await read()).fixtures.filter((f) => f.final)).toHaveLength(1);
+  // Without its knockout setting it is no final.
+  const marked = (await read()).fixtures.find((f) => f.final)!;
+  await edit(marked.quickId, { knockout: false }).expect(200);
+  expect((await read()).fixtures.some((f) => f.final)).toBe(false);
 });
 
 test("one match can have its own overs until its first ball", async () => {

@@ -282,6 +282,24 @@ test("an organizer goes from a new tournament to a scheduled match", async ({
   await good(page, "edit-match");
   await press(page, "Save match");
   await expect(text(page, /^Final · /)).toBeVisible();
+  // The mark counts, whatever the stage is called.
+  await press(page, "Edit match, Gulls v Terns");
+  await field(page, "Stage").fill("Cup night");
+  // The form for another match has its own Knockout switch.
+  const knockouts = page
+    .getByRole("switch", { name: /^Knockout/ })
+    .and(page.locator(":not([inert] *)"));
+  const before = await knockouts.count();
+  await open(page, "switch", /^This is the final/).click();
+  await expect(knockouts).toHaveCount(before - 1);
+  await good(page, "edit-final");
+  await press(page, "Save match");
+  await expect(text(page, /^Cup night · Final · /)).toBeVisible();
+  expect((await read(page, "/tournaments/" + id)).fixtures[0].final).toBe(true);
+  await press(page, "Edit match, Gulls v Terns");
+  await field(page, "Stage").fill("Final");
+  await press(page, "Save match");
+  await expect(text(page, /^Final · /)).toBeVisible();
   ({ fixtures } = await read(page, "/tournaments/" + id));
   expect(fixtures[0]).toMatchObject({ stage: "Final", knockout: true });
 
@@ -585,7 +603,7 @@ test("deleting a match with a score asks again when the score has grown", async 
   await expect(open(page, "button", "Score match")).toBeVisible();
   await expect(open(page, "button", /^Change lineups/)).toHaveCount(0);
   await press(page, "Edit match, Elks v Bears");
-  await expect(text(page, /only its time and stage can change/)).toBeVisible();
+  await expect(text(page, /so its teams and overs stay/)).toBeVisible();
   await expect(field(page, "Overs per side")).toHaveCount(0);
   await press(page, "Cancel");
   await press(page, "Delete match, Elks v Bears");

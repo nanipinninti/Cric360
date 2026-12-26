@@ -11,6 +11,7 @@ import { MatchTools } from "../../src/MatchTools";
 import { useRemote } from "../../src/remote";
 import {
   decidedFinal,
+  stageOf,
   description,
   leadersOf,
   length,
@@ -354,7 +355,7 @@ function Fixtures({ t, desk, refresh }: Managed) {
             style={{ padding: 16, marginBottom: 12, gap: 8 }}
           >
             <Txt kind="helper" tone="dim">
-              {f.stage} ·{" "}
+              {stageOf(f)} ·{" "}
               {f.overs !== t.overs && (
                 <Txt kind="helper" tone="dim" weight="bold">
                   {length(f.overs)} ·{" "}
@@ -483,7 +484,7 @@ function Standings({ t }: { t: Tournament }) {
           <Txt kind="note" tone="dim">
             Win 2 points, tie or no result 1, loss 0. A match without a result
             does not change the net run rate. Equal points are sorted by net run
-            rate, then wins. Knockout fixtures do not award points.
+            rate, then wins. Knockout matches and the final do not award points.
           </Txt>
         </Fold>
       )}

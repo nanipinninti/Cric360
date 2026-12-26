@@ -386,6 +386,30 @@ test("share images download as readable squares for a final and its champion", a
   await expect(page.locator(".en-champion")).toContainText(event.teams[0].name);
   await themes(page, () => accessible(page));
   await save(/champions$/, "champion", /Champions: Comets/);
+  // The organizer marks the final, whatever the stage is called.
+  const renamed = await cup(owner);
+  const night = await renamed.fixture("Cup night");
+  await owner.goto("/tournaments/" + renamed.id);
+  await button(owner, "Edit match").click();
+  await owner.getByRole("checkbox", { name: /^This is the final/ }).check();
+  await accessible(owner);
+  if (process.env.SHOTS)
+    await owner.screenshot({ path: process.env.SHOTS + "/web-final.png" });
+  await button(owner, "Save match").click();
+  await expect(owner.locator(".cup-fixture")).toContainText(
+    "Cup night · Final",
+  );
+  await record(owner, night, whole);
+  await owner.reload();
+  await expect(owner.locator(".en-champion")).toContainText(
+    renamed.teams[0].name,
+  );
+  // Another match cannot be marked as well.
+  await owner.getByText("Schedule fixture").click();
+  await expect(owner.getByLabel("Start time")).toBeVisible();
+  await expect(
+    owner.getByRole("checkbox", { name: /^This is the final/ }),
+  ).toHaveCount(0);
   // A league table names no champion.
   const league = await cup(owner);
   await record(owner, await league.fixture(), whole);

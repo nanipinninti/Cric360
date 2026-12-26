@@ -16,6 +16,8 @@ import { Field, Toggle } from "./forms";
 import { go } from "./go";
 import { Lineup } from "./Lineup";
 import {
+  finalBlock,
+  finalLabel,
   keptLineup,
   lineupNames,
   matchSeen,
@@ -88,13 +90,20 @@ function MatchEdit({ t, f, refresh, close }: Props & { close: () => void }) {
     ...momentOf(f.startsAt),
     stage: f.stage,
     knockout: f.knockout,
+    final: !!f.final,
     overs: String(f.overs),
   }));
   const [typed, type] = useState(opened);
   const [checked, check] = useState(false);
   // The first ball can fall while this is open. Only these can change then.
   const form = f.started
-    ? { ...opened, date: typed.date, time: typed.time, stage: typed.stage }
+    ? {
+        ...opened,
+        date: typed.date,
+        time: typed.time,
+        stage: typed.stage,
+        final: typed.final,
+      }
     : typed;
   const set = (next: Partial<typeof form>) => {
     fail("");
@@ -138,6 +147,7 @@ function MatchEdit({ t, f, refresh, close }: Props & { close: () => void }) {
       ...(moved && { startsAt: at!.toISOString() }),
       ...(form.stage !== opened.stage && { stage: form.stage.trim() }),
       ...(form.knockout !== opened.knockout && { knockout: form.knockout }),
+      ...(form.final !== opened.final && { final: form.final }),
       ...(form.overs !== opened.overs && { overs }),
       ...(teams && {
         home: form.home,
@@ -171,8 +181,8 @@ function MatchEdit({ t, f, refresh, close }: Props & { close: () => void }) {
     >
       {f.started ? (
         <Txt kind="note" tone="dim">
-          This match has started, so only its time and stage can change. To fix
-          the score, use {f.result ? "Correct score" : "Score match"}.
+          This match has started, so its teams and overs stay. To fix the score,
+          use {f.result ? "Correct score" : "Score match"}.
         </Txt>
       ) : (
         waiting && (
@@ -201,6 +211,16 @@ function MatchEdit({ t, f, refresh, close }: Props & { close: () => void }) {
           error={checked && !form.stage.trim() ? "Enter a stage." : undefined}
           onChangeText={(stage) => set({ stage })}
         />
+        {!finalBlock(t, f) && (
+          <View style={{ marginBottom: 14 }}>
+            <Toggle
+              label={finalLabel}
+              value={form.final}
+              disabled={busy}
+              change={(final) => set({ final })}
+            />
+          </View>
+        )}
         {!f.started && (
           <>
             {!waiting &&
@@ -241,7 +261,7 @@ function MatchEdit({ t, f, refresh, close }: Props & { close: () => void }) {
                   }}
                 />
               ))}
-            {flexible && (
+            {flexible && !form.final && (
               <Toggle
                 label="Knockout · exclude from standings"
                 value={form.knockout}
@@ -257,7 +277,7 @@ function MatchEdit({ t, f, refresh, close }: Props & { close: () => void }) {
                 change={(next) => set({ overs: next })}
               />
             </View>
-            {!form.knockout && !!overs && overs !== t.overs && (
+            {!form.knockout && !form.final && !!overs && overs !== t.overs && (
               <Notice>{unevenNote(t.overs)}</Notice>
             )}
           </>

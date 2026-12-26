@@ -2373,6 +2373,12 @@ paths:
                       format: date-time
                     knockout:
                       type: boolean
+                    final:
+                      type: boolean
+                    overs:
+                      type: integer
+                      minimum: 1
+                      maximum: 50
                   required:
                     - home
                     - away
@@ -2443,6 +2449,12 @@ paths:
                         - home
                         - away
                       additionalProperties: false
+                    final:
+                      type: boolean
+                    overs:
+                      type: integer
+                      minimum: 1
+                      maximum: 50
                   required:
                     - home
                     - away
@@ -2519,6 +2531,8 @@ paths:
                   format: date-time
                 knockout:
                   type: boolean
+                final:
+                  type: boolean
                 overs:
                   type: integer
                   minimum: 1
@@ -2586,6 +2600,8 @@ paths:
                       type: string
                       format: date-time
                     knockout:
+                      type: boolean
+                    final:
                       type: boolean
                     overs:
                       type: integer
@@ -2797,6 +2813,8 @@ paths:
                           type: string
                           format: date-time
                         knockout:
+                          type: boolean
+                        final:
                           type: boolean
                         overs:
                           type: integer
@@ -3974,6 +3992,8 @@ components:
           format: date-time
         knockout:
           type: boolean
+        final:
+          type: boolean
         quickId:
           type: string
           format: uuid
@@ -4017,6 +4037,7 @@ components:
         - stage
         - startsAt
         - knockout
+        - final
         - quickId
         - result
         - overs

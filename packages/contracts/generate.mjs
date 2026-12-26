@@ -325,6 +325,7 @@ const schedule = {
   startsAt: { ...str, format: "date-time" },
   knockout: bool,
 };
+const final = { final: bool };
 schemas.TournamentSummary = obj(summary);
 schemas.TournamentEntry = obj({
   ...submission,
@@ -337,6 +338,7 @@ schemas.TournamentEntry = obj({
 });
 schemas.Fixture = obj({
   ...schedule,
+  ...final,
   quickId: id,
   result: str,
   overs: bounded(1, 50),
@@ -478,6 +480,7 @@ const matchSeen = {
     {},
     {
       ...schedule,
+      ...final,
       overs: bounded(1, 50),
       lineups: nullable(exact({ home: side, away: side })),
     },
@@ -485,12 +488,15 @@ const matchSeen = {
 };
 route("post", cup + "/fixtures", obj({ id }), {
   oneOf: [
-    exact(schedule),
-    exact({
-      ...schedule,
-      lineups: exact({ home: side, away: side }),
-      reviewedNames: exact({ home: names, away: names }),
-    }),
+    exact(schedule, { ...final, overs: bounded(1, 50) }),
+    exact(
+      {
+        ...schedule,
+        lineups: exact({ home: side, away: side }),
+        reviewedNames: exact({ home: names, away: names }),
+      },
+      { ...final, overs: bounded(1, 50) },
+    ),
   ],
 });
 route(
@@ -501,6 +507,7 @@ route(
     {},
     {
       ...schedule,
+      ...final,
       overs: bounded(1, 50),
       lineups: exact({ home: side, away: side }),
       reviewedNames: exact({ home: names, away: names }),

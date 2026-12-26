@@ -36,6 +36,9 @@ export {
 } from "../../../packages/contracts/src/identity.ts";
 export {
   decidedFinal,
+  finalBlock,
+  finalLabel,
+  stageOf,
   description,
   formats,
   labels,

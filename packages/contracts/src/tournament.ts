@@ -54,6 +54,8 @@ export type Fixture = {
   startsAt: string;
   stage: string;
   knockout: boolean;
+  // Its winner is the champion. A page saved on a phone earlier has none.
+  final?: boolean;
   overs: number;
   // For organizers, after an auction. Entry IDs in batting order.
   lineups: Lineups | null;
@@ -325,9 +327,28 @@ export const length = (overs: number) =>
 export const description = (t: Summary) =>
   labels[t.format] + " · " + length(t.overs) + " per side";
 
-// Only one decided match named Final makes a champion. A points table does
-// not, because the organizer may still plan a knockout stage.
+export const finalOf = (t: Pick<Tournament, "fixtures">) =>
+  t.fixtures.find((f) => f.final);
+export const finalLabel = "This is the final · its winner is the champion";
+// Why this match cannot be marked as the final.
+export function finalBlock(t: Tournament, f?: Fixture) {
+  const other = finalOf(t);
+  if (other && other.quickId !== f?.quickId) {
+    const name = (id: string) => t.teams.find((x) => x.id === id)?.name ?? "?";
+    return `${name(other.home)} v ${name(other.away)} is marked as the final.`;
+  }
+  return f?.started && !f.knockout
+    ? "This match has started and counts for the standings, so it cannot become the final."
+    : "";
+}
+export const stageOf = (f: Fixture) =>
+  f.stage + (f.final && !/final/i.test(f.stage) ? " · Final" : "");
+// The match the organizer marked as the final makes the champion. Without a
+// mark, only one decided match named Final does. A points table does not,
+// because the organizer may still plan a knockout stage.
 export function decidedFinal(t: Pick<Tournament, "fixtures">) {
+  const marked = finalOf(t);
+  if (marked) return marked.winner ? marked : undefined;
   const finals = t.fixtures.filter(
     (f) => f.knockout && /^(the |grand )?finals?$/i.test(f.stage.trim()),
   );
@@ -348,6 +369,7 @@ export const matchSeen = (f: Fixture) => ({
   startsAt: f.startsAt,
   stage: f.stage,
   knockout: f.knockout,
+  final: !!f.final,
   overs: f.overs,
   lineups: f.lineups ?? null,
 });
