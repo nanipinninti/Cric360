@@ -1,5 +1,5 @@
 import { Tournaments } from "./Tournaments";
-import { currentRoute, followLink, goTo } from "./routes";
+import { currentRoute, followLink, goTo, memberRoute } from "./routes";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Navigation, Preferences } from "./Shell";
@@ -380,6 +380,13 @@ function App() {
           me={me}
         />
       );
+    if (!memberRoute(route) && !matchRoute)
+      return (
+        <>
+          <Title label="Cric360" title="This page does not exist" />
+          <Action to="home">Back home</Action>
+        </>
+      );
     if (!user || !me) return <Login session={session} save={save} />;
     if (route === "account" || route === "settings" || route === "signin")
       return <Preferences {...{ session, me, appearance, save, route }} />;
@@ -408,23 +415,17 @@ function App() {
           revision={revision}
         />
       );
-    if (["photo", "profile", "privacy"].includes(route))
-      return (
-        <Editor
-          guard={guard}
-          key={route + user.id + String(Boolean(me.profile))}
-          route={route}
-          name={user.name}
-          profile={me.profile}
-          save={save}
-          id={user.id}
-        />
-      );
+    // Only photo, profile and privacy are left.
     return (
-      <>
-        <Title label="Cric360" title="Page unavailable" />
-        <Action to="home">Back home</Action>
-      </>
+      <Editor
+        guard={guard}
+        key={route + user.id + String(Boolean(me.profile))}
+        route={route}
+        name={user.name}
+        profile={me.profile}
+        save={save}
+        id={user.id}
+      />
     );
   }
   return (

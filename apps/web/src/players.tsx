@@ -429,32 +429,33 @@ export function PublicPlayer({
       current = false;
     };
   }, [id, attempt]);
-  if (!player)
+  if (!player) {
+    const create = own && me && !me.profile;
+    if (!create && (!failed || (failed === "missing" && own && !me)))
+      return <p>Loading player…</p>;
     return (
-      <p>
-        {own && me && !me.profile ? (
-          <>
-            Create your player profile to collect statistics.{" "}
-            <Action to="profile">Create profile</Action>
-          </>
+      <>
+        <Title
+          label="Cric360"
+          title="Player profile"
+          detail={
+            create
+              ? "Create your player profile to collect statistics."
+              : failed === "offline"
+                ? "This profile could not load. Check your connection."
+                : "This profile is private or unavailable."
+          }
+        />
+        {create ? (
+          <Action to="profile">Create profile</Action>
         ) : failed === "offline" ? (
-          <>
-            This profile could not load. Check your connection.{" "}
-            <button
-              type="button"
-              className="text"
-              onClick={() => retry(attempt + 1)}
-            >
-              Retry
-            </button>
-          </>
-        ) : failed && !(own && !me) ? (
-          "This profile is private or unavailable."
+          <Button onClick={() => retry(attempt + 1)}>Retry</Button>
         ) : (
-          "Loading player…"
+          <Action to="search">Search</Action>
         )}
-      </p>
+      </>
     );
+  }
   return (
     <>
       <section className="playerHero">

@@ -283,11 +283,34 @@ test("unknown pages, old links, refused events and the skip link lead somewhere 
   await expect(skip).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.locator("main")).toBeFocused();
+  const missing = page.getByRole("heading", {
+    name: "This page does not exist",
+  });
+  // A guest is told the same as a member, and is not asked to sign in for it.
+  for (const path of ["/no-such-page", "/quick/typo", "/profile/typo"]) {
+    await page.goto(path);
+    await expect(missing, path).toBeVisible();
+  }
+  await accessible(page);
+  await page.locator("main").getByRole("link", { name: "Back home" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  // Pages that do exist still ask a guest to sign in.
+  for (const path of [
+    ...["account", "settings", "signin", "updates", "admin", "organizer"],
+    ...["guests", "photo", "profile", "privacy", "quick"],
+    "guests/" + randomUUID(),
+    "quick/" + randomUUID(),
+    "auction/" + randomUUID() + "/join",
+  ]) {
+    await page.goto("/" + path);
+    await expect(
+      page.getByRole("heading", { name: "Sign in or create an account" }),
+      path,
+    ).toBeVisible();
+  }
   await signIn(page, "Player");
   await page.goto("/no-such-page");
-  await expect(
-    page.getByRole("heading", { name: "Page unavailable" }),
-  ).toBeVisible();
+  await expect(missing).toBeVisible();
   await page.goto("/guests/" + randomUUID());
   await expect(
     page.getByText("Event unavailable or access denied."),
@@ -431,6 +454,13 @@ test("a player controls who sees their page and photo", async ({
   const guest = await browser.newPage({ baseURL });
   await guest.goto("/player/" + user.id);
   await expect(guest.getByText(/private or unavailable/)).toBeVisible();
+  await expect(
+    guest.getByRole("heading", { name: "Player profile" }),
+  ).toBeVisible();
+  await accessible(guest);
+  await guest.locator("main").getByRole("link", { name: "Search" }).click();
+  await expect(guest).toHaveURL(/\/search$/);
+  await guest.goto("/player/" + user.id);
   await page.goto("/privacy");
   await expect(
     page.getByText("Your player page is currently private."),
@@ -1440,7 +1470,7 @@ for (const role of ["guest", "Player", "Other", "Super Admin"])
       // The component samples include a loading button.
       if (at !== "/showroom")
         await expect(page.locator("main"), at).not.toContainText("Loading");
-      if (await page.getByText("Page unavailable").count())
+      if (await page.getByText("This page does not exist").count())
         problems.push(at + " is a dead link");
       const wide = await page.evaluate(
         () => document.documentElement.scrollWidth - innerWidth,

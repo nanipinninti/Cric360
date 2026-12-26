@@ -2,6 +2,14 @@ export function routePath(route: string) {
   return route === "home" ? "/" : "/" + route;
 }
 
+// Pages for signed-in people. Any other unknown address does not exist, and
+// asking a guest to sign in for it would lead nowhere.
+export function memberRoute(route: string) {
+  return /^(account|settings|signin|updates|admin|organizer|quick|photo|profile|privacy|guests(\/[a-f0-9-]{36})?)$/.test(
+    route,
+  );
+}
+
 // Only translate recognized legacy fragments. Leave document anchors alone.
 export function currentRoute() {
   const legacy = location.hash.slice(1);
