@@ -17,7 +17,11 @@ export function useSubmit() {
   const [uncertain, remember] = useState<object>();
   const lock = useRef(false);
   const keys = useRef(new Map<string, string>());
-  async function submit(path: string, body: object, done: () => void) {
+  async function submit<T>(
+    path: string,
+    body: object,
+    done: (answer: T) => void,
+  ) {
     if (lock.current) return;
     lock.current = true;
     fail("");
@@ -26,10 +30,10 @@ export function useSubmit() {
     const key = keys.current.get(signature) ?? uuid();
     keys.current.set(signature, key);
     try {
-      await send(path, "POST", body, key);
+      const answer = await send<T>(path, "POST", body, key);
       remember(undefined);
       keys.current.delete(signature);
-      done();
+      done(answer);
     } catch (e) {
       remember(e instanceof ApiError && e.status < 500 ? undefined : body);
       fail(

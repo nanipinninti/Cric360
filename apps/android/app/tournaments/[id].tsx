@@ -328,6 +328,15 @@ function Fixtures({ t }: { t: Tournament }) {
             >
               Scorecard
             </Button>
+            {t.manager && (
+              <Button
+                tone="primary"
+                hint={names}
+                onPress={() => router.push(`/quick/${f.quickId}`)}
+              >
+                {f.result ? "Correct score" : "Score match"}
+              </Button>
+            )}
           </Card>
         );
       })}

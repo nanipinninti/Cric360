@@ -598,13 +598,13 @@ export function Title({
 }: {
   label: string;
   title: string;
-  detail: string;
+  detail?: string;
 }) {
   return (
     <View style={{ gap: 6, marginBottom: 18 }}>
       <Kicker>{label}</Kicker>
       <Txt kind="title">{title}</Txt>
-      <Txt tone="dim">{detail}</Txt>
+      {!!detail && <Txt tone="dim">{detail}</Txt>}
     </View>
   );
 }

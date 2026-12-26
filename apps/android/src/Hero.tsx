@@ -16,7 +16,7 @@ import {
   type Hit,
 } from "./shared";
 import { board, useTheme } from "./theme";
-import { Button, openSite, Txt, Wrap, Picture } from "./ui";
+import { Button, Txt, Wrap, Picture } from "./ui";
 
 const art = {
   light: require("../assets/art/ground-light.webp"),
@@ -112,8 +112,7 @@ export function Hero() {
             <Button
               tone="gold"
               style={{ flexGrow: 1, flexBasis: 140 }}
-              hint="Opens the website"
-              onPress={() => openSite("/quick")}
+              onPress={() => router.navigate("/quick")}
             >
               Score a match
             </Button>

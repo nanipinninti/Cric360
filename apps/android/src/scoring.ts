@@ -32,7 +32,8 @@ export function useScoring(actor: string, id: string) {
   const [journal, show] = useState<Journal>();
   const current = useRef<Journal>(undefined);
   const [problem, report] = useState("");
-  const [stale, late] = useState(true);
+  // Whether the score on the screen is the server's newest.
+  const [link, say] = useState<"asking" | "on" | "off">("asking");
   const [gone, end] = useState(false);
   const ended = useRef(false);
   const [conflict, block] = useState<Match>();
@@ -100,7 +101,7 @@ export function useScoring(actor: string, id: string) {
                 remote = { ...remote, canScore: true };
               void store(taken(remote));
               pause(undefined);
-              late(false);
+              say("on");
               break;
             }
             if (step.do === "block") {
@@ -119,7 +120,7 @@ export function useScoring(actor: string, id: string) {
           }
         } catch (e) {
           if (!active) return;
-          late(true);
+          say("off");
           if (e instanceof ApiError && e.status === 404) {
             ended.current = true;
             end(true);
@@ -173,7 +174,7 @@ export function useScoring(actor: string, id: string) {
   return {
     journal,
     problem,
-    stale,
+    link,
     gone,
     conflict,
     storageError,

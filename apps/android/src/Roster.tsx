@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Pressable, TextInput, View } from "react-native";
-import { ArrowDown, ArrowUp, Ellipsis, Trash2 } from "./icons";
+import { ArrowDown, ArrowUp, Ellipsis, Star, Trash2 } from "./icons";
 import { rosterErrors, rosterLimit } from "./shared";
 import { useTheme } from "./theme";
 import { Button, TextLink, Txt } from "./ui";
@@ -18,10 +18,19 @@ export function Roster({
   rows,
   change,
   locked,
+  label: title = "Batting order",
+  hint = "Optional. Players can be added later.",
+  captain,
+  lead,
 }: {
   rows: Row[];
   change: (rows: Row[]) => void;
   locked: boolean;
+  label?: string;
+  hint?: string;
+  // The captain's row, and what changes it. Without `lead` nobody asks.
+  captain?: number;
+  lead?: (id: number | undefined) => void;
 }) {
   const { colors } = useTheme();
   const [open, show] = useState<number>();
@@ -42,7 +51,7 @@ export function Roster({
     change(next);
   };
   return (
-    <View accessibilityLabel="Batting order" style={{ marginTop: 6 }}>
+    <View accessibilityLabel={title} style={{ marginTop: 6 }}>
       <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
         <Txt kind="nav">Batting order</Txt>
         <Txt kind="nav" tone="dim">
@@ -50,7 +59,7 @@ export function Roster({
         </Txt>
       </View>
       <Txt kind="helper" tone="dim" style={{ marginBottom: 8 }}>
-        Optional. Players can be added later.
+        {hint}
       </Txt>
       {rows.map((row, i) => {
         const label = "Player " + (i + 1);
@@ -113,6 +122,11 @@ export function Roster({
                   color: colors.ink,
                 }}
               />
+              {captain === row.id && (
+                <Txt kind="caption" tone="accent">
+                  Captain
+                </Txt>
+              )}
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={"Actions for " + label}
@@ -149,6 +163,16 @@ export function Roster({
                   marginLeft: 32,
                 }}
               >
+                {lead && (
+                  <TextLink
+                    icon={Star}
+                    onPress={() =>
+                      lead(captain === row.id ? undefined : row.id)
+                    }
+                  >
+                    {captain === row.id ? "Clear captain" : "Make captain"}
+                  </TextLink>
+                )}
                 {i > 0 && (
                   <TextLink icon={ArrowUp} onPress={() => move(i, -1)}>
                     Move up
