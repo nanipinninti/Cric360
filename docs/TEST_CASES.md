@@ -287,3 +287,10 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 - Android app in a browser: Tournament leaders, awards and pictures from known deliveries
 - Android app in a browser: The award follows the last ball and a correction at once, and two organizers cannot overwrite each other
 - Android app in a browser: Linking players stays open through a lost connection, and rows are not disabled
+- Android app in a browser: An organizer goes from a new tournament to a scheduled match
+- Android app in a browser: A request is approved in the app, and two organizers change the same things
+- Android app in a browser: An ordinary user and an organizer of another tournament are refused
+- Android app in a browser: Deleting a match with a score asks again when the score has grown
+- Android app in a browser: Logos are public, and a guest photo needs permission
+- Android app in a browser: After an auction squads change and lineups follow
+- Android app in a browser: An open form stays through a new registration and an answer for a stranger
