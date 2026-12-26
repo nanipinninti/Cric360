@@ -1,3 +1,13 @@
+# The tournament page shows who plays for whom • Names change there too
+
+CRIC-74 • Candidate d6372ce on main after CRIC-73. Each team on the tournament page opens to its players. After an auction these are the players it signed, and the rest stand under "Players without a team". Without an auction they are the names the team registered. Organizers rename players and teams there, and edit a team's own list. No database change.
+
+Checks • Lint, build and 129 server cases passed and the Redis one was skipped. The full Chrome run passed 123 of 124 cases. The other found a button that now appears twice. That test and one that searched the page too early were corrected, and the tournament file passed twice more, 14 cases. Firefox passed it before the last wait was added. The page was checked by eye at phone and laptop size.
+
+Gaps • Real phones are untested. The page does not follow an auction live, it needs a refresh. Two tests failed once while three suites shared the machine and passed alone. This change had no independent review.
+
+Next • Founder review, then a practice match on two phones.
+
 # The scorer names every bowler • No two overs in a row
 
 CRIC-73 • Candidate 4944130 on main after CRIC-72. Scoring starts with no bowler chosen, at the first ball and after every over, and the scoring buttons wait until one is named. The bowler of the last over is greyed out with the reason, and the server refuses them too. When a bowler limit leaves nobody else, the same bowler may continue so the match can finish. No database change.
