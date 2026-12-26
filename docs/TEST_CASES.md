@@ -89,6 +89,7 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 - Browser: A mobile team draft survives entry changes, offline submission and simultaneous retry without publishing contact data
 - Server: Anonymous creation is denied and a verified creator's parallel retries create one event
 - Server: Organizers add people without an email or approval, and accounts register with their own email
+- Server: An organizer removes a wrong entry with everything it owned, but never one in a match or an auction
 - Server: Lost entry responses survive closure, with contact uniqueness scoped to event and kind
 - Server: Opposite review decisions have one winner and create at most one event guest
 - Server: Another verified organizer cannot manage the event or access private guest media

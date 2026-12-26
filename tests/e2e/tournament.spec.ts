@@ -429,6 +429,13 @@ test("an organizer adds people by name, and someone who signs in registers witho
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByText("Batting order · 2 players")).toBeVisible();
   await expect(button(page, "Edit players of Sky")).toBeVisible();
+  await button(page, "Remove Chen").click();
+  await button(page, "Cancel").click();
+  await button(page, "Remove Chen").click();
+  await button(page, "Remove player").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(button(page, "Remove Chen")).toHaveCount(0);
+  await expect(page.getByText("Approved", { exact: true })).toHaveCount(4);
 
   const context = await browser.newContext({
     viewport: { width: 360, height: 740 },

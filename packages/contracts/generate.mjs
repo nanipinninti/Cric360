@@ -333,6 +333,7 @@ route(
   obj({ id }),
   exact({ status: decision }),
 );
+route("delete", cup + "/entries/{entryId}", obj({ id }));
 route(
   "post",
   cup + "/entries/{entryId}/players",

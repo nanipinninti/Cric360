@@ -141,3 +141,4 @@
 | CRIC-61 | CTO-01 • Back up, restore and copy the database | Pull request, founder review pending |
 | CRIC-62 | CTO-01 • Add players and teams without emails or approval | Pull request, founder review pending |
 | CRIC-62 | QA-5e2b7c18-0d6a-4f3e-8b91-c4a7d2e6f035 • Independent review of tournament entries | Complete, eight points, six fixed and two accepted |
+| CRIC-63 | CTO-01 • Remove a wrongly added player or team | Pull request, founder review pending |

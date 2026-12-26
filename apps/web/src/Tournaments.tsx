@@ -79,6 +79,7 @@ function useSubmit(csrf: string) {
     body: object,
     done: (id: string) => void,
     conflict?: () => void,
+    method = "POST",
   ) {
     if (lock.current) return;
     lock.current = true;
@@ -90,7 +91,7 @@ function useSubmit(csrf: string) {
     try {
       const result = await api<{ id: string }>(
         path,
-        "POST",
+        method,
         body,
         csrf,
         key,
@@ -504,6 +505,7 @@ function EntryRow({ entry, t, csrf, refresh }: DeskProps & { entry: Entry }) {
   const { busy, error, submit } = useSubmit(csrf);
   const [decision, setDecision] = useState<Entry["status"]>();
   const [editing, edit] = useState(false);
+  const [removing, remove] = useState(false);
   const status = decision ?? entry.status;
   return (
     <article className="cup-entry">
@@ -526,6 +528,18 @@ function EntryRow({ entry, t, csrf, refresh }: DeskProps & { entry: Entry }) {
             {entry.players.length ? "Edit players" : "Add players"}
             <span className="sr"> of {entry.name}</span>
           </Button>
+        )}
+        {/* A waiting entry has Reject instead. */}
+        {status !== "pending" && (
+          <Button tone="quiet" onClick={() => remove(true)}>
+            Remove<span className="sr"> {entry.name}</span>
+          </Button>
+        )}
+        {removing && (
+          <RemoveEntry
+            {...{ entry, t, csrf, refresh }}
+            close={() => remove(false)}
+          />
         )}
         {editing && (
           <TeamPlayers
@@ -563,6 +577,55 @@ function EntryRow({ entry, t, csrf, refresh }: DeskProps & { entry: Entry }) {
       )}
       {error && <Notice tone="error">{error}</Notice>}
     </article>
+  );
+}
+
+function RemoveEntry({
+  entry,
+  t,
+  csrf,
+  refresh,
+  close,
+}: DeskProps & { entry: Entry; close: () => void }) {
+  const { submit, error, busy } = useSubmit(csrf);
+  return (
+    <Dialog
+      title={"Remove " + entry.kind + "?"}
+      eyebrow={entry.name}
+      onClose={() => {
+        if (!busy) close();
+      }}
+    >
+      <p>
+        {entry.name} leaves this tournament, along with any{" "}
+        {entry.kind === "team" ? "player list and logo" : "photo"} added here.
+        This cannot be undone.
+      </p>
+      {error && <Notice tone="error">{error}</Notice>}
+      <Actions>
+        <Button disabled={busy} onClick={close}>
+          Cancel
+        </Button>
+        <Button
+          tone="danger"
+          disabled={busy}
+          onClick={() =>
+            void submit(
+              "/tournaments/" + t.id + "/entries/" + entry.id,
+              {},
+              () => {
+                close();
+                refresh();
+              },
+              undefined,
+              "DELETE",
+            )
+          }
+        >
+          {busy ? "Removing…" : "Remove " + entry.kind}
+        </Button>
+      </Actions>
+    </Dialog>
   );
 }
 
