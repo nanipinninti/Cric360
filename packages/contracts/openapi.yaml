@@ -937,6 +937,56 @@ paths:
                     type: string
                 required:
                   - error
+    delete:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                required:
+                  - id
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                changes:
+                  type: integer
+                  minimum: 0
+              required:
+                - changes
+              additionalProperties: false
   /quick/{id}/changes:
     post:
       parameters:
@@ -2089,6 +2139,180 @@ paths:
                     - lineups
                     - reviewedNames
                   additionalProperties: false
+  /tournaments/{id}/fixtures/{matchId}:
+    post:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: path
+          name: matchId
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                required:
+                  - id
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                home:
+                  type: string
+                  format: uuid
+                away:
+                  type: string
+                  format: uuid
+                stage:
+                  type: string
+                  minLength: 1
+                  maxLength: 50
+                startsAt:
+                  type: string
+                  format: date-time
+                knockout:
+                  type: boolean
+                overs:
+                  type: integer
+                  minimum: 1
+                  maximum: 50
+                lineups:
+                  type: object
+                  properties:
+                    home:
+                      type: array
+                      items:
+                        type: string
+                        format: uuid
+                      minItems: 2
+                      maxItems: 15
+                      uniqueItems: true
+                    away:
+                      type: array
+                      items:
+                        type: string
+                        format: uuid
+                      minItems: 2
+                      maxItems: 15
+                      uniqueItems: true
+                  required:
+                    - home
+                    - away
+                  additionalProperties: false
+                reviewedNames:
+                  type: object
+                  properties:
+                    home:
+                      type: array
+                      items:
+                        type: string
+                        minLength: 1
+                        maxLength: 50
+                      minItems: 2
+                      maxItems: 15
+                    away:
+                      type: array
+                      items:
+                        type: string
+                        minLength: 1
+                        maxLength: 50
+                      minItems: 2
+                      maxItems: 15
+                  required:
+                    - home
+                    - away
+                  additionalProperties: false
+              required: []
+              additionalProperties: false
+    delete:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: path
+          name: matchId
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                required:
+                  - id
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                changes:
+                  type: integer
+                  minimum: 0
+              required:
+                - changes
+              additionalProperties: false
   /tournaments/{id}/fixtures/{matchId}/lineups:
     post:
       parameters:
@@ -3255,6 +3479,20 @@ components:
           format: uuid
         result:
           type: string
+        overs:
+          type: integer
+          minimum: 1
+          maximum: 50
+        started:
+          type: boolean
+        changes:
+          type: integer
+          minimum: 0
+        winner:
+          anyOf:
+            - type: string
+              format: uuid
+            - type: "null"
         lineups:
           anyOf:
             - type: object
@@ -3281,6 +3519,10 @@ components:
         - knockout
         - quickId
         - result
+        - overs
+        - started
+        - changes
+        - winner
         - lineups
     Standing:
       type: object

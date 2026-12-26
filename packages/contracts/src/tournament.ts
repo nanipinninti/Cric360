@@ -50,6 +50,8 @@ export type Fixture = {
   lineups: Lineups | null;
   // A started match keeps its overs and lineups.
   started: boolean;
+  // Recorded deliveries and corrections. Deleting names the number seen.
+  changes: number;
   result: string;
   // Null for a tie or an unfinished match.
   winner: string | null;
@@ -89,7 +91,7 @@ export type Tournament = Summary & {
 };
 export type Game = Omit<
   Fixture,
-  "result" | "winner" | "overs" | "started" | "lineups"
+  "result" | "winner" | "overs" | "started" | "lineups" | "changes"
 > & {
   lineups?: Lineups | null;
   setup: Setup;
@@ -181,6 +183,7 @@ export function summarize(games: Game[]): {
       lineups: fixture.lineups ?? null,
       overs: setup.overs,
       started: changes.length > 0,
+      changes: changes.length,
       result,
       winner: winner === null ? null : winner ? fixture.away : fixture.home,
     };

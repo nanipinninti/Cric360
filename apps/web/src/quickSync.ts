@@ -27,6 +27,15 @@ export function lastScorer() {
     return null;
   }
 }
+const journalKey = (actor: string | null, id: string) =>
+  "cric-quick:v1:" + actor + ":" + id;
+export function forgetMatch(actor: string | null, id: string) {
+  try {
+    localStorage.removeItem(journalKey(actor, id));
+  } catch {
+    /* Private storage may be blocked. */
+  }
+}
 type Journal = { match: Match; ack: number; seen: number };
 function checkMatch(m: Match) {
   readScore(m.setup, m.changes);
@@ -58,11 +67,13 @@ export function useQuickSync(
   session: Session | undefined,
   actor: string | null,
 ) {
-  const key = "cric-quick:v1:" + actor + ":" + id;
+  const key = journalKey(actor, id);
   const [journal, show] = useState(() => (actor ? read(key) : undefined));
   const current = useRef(journal);
   const [problem, report] = useState("");
   const [stale, setStale] = useState(true);
+  const [gone, setGone] = useState(false);
+  const deleted = useRef(false);
   const [conflict, block] = useState<Match>();
   const [storageError, storageFailed] = useState(false);
   const [refresh, reload] = useState(0);
@@ -104,7 +115,7 @@ export function useQuickSync(
       setStale(true);
     }
     async function run() {
-      if (!active) return;
+      if (!active || deleted.current) return;
       if (!navigator.onLine) {
         offline();
         return;
@@ -223,7 +234,11 @@ export function useQuickSync(
       } catch (e) {
         if (!active) return;
         setStale(true);
-        if (e instanceof ApiError) {
+        if (e instanceof ApiError && e.status === 404 && current.current) {
+          deleted.current = true;
+          setGone(true);
+          report("");
+        } else if (e instanceof ApiError) {
           report(
             e.status === 409
               ? "Score changed elsewhere. Checking the latest score…"
@@ -268,7 +283,7 @@ export function useQuickSync(
   }, [key, session, actor, path, store, refresh]);
   function record(index: number, ball: Ball) {
     const base = current.current;
-    if (!base || !actor || !base.match.canScore || conflict) return;
+    if (!base || !actor || !base.match.canScore || conflict || gone) return;
     if (lastScorer() !== actor) {
       report("Account changed. Reopen this match to continue.");
       return;
@@ -329,6 +344,7 @@ export function useQuickSync(
     problem,
     stale,
     conflict,
+    gone,
     discard,
     storageError,
     retry: () => reload((v) => v + 1),

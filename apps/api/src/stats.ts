@@ -378,7 +378,8 @@ export function registerStats(api: Router, services: Services) {
         return {
           kind,
           version: pick?.version ?? 0,
-          chosen: pick?.player ?? null,
+          // A deleted match can take the chosen player's figures with it.
+          chosen: players.some((p) => p.key === pick?.player) ? pick!.player : null,
           recommended: best ? { key: best.key, points: best.score } : null,
         }
       }),

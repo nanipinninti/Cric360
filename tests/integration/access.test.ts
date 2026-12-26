@@ -226,6 +226,17 @@ const rules = (
       `${e}/fixtures/${match}/overs`,
       { overs: 3 },
     ],
+    "post /tournaments/:id/fixtures/:matchId": [
+      "owner",
+      `${e}/fixtures/${match}`,
+      { stage: "Changed" },
+    ],
+    "delete /tournaments/:id/fixtures/:matchId": [
+      "owner",
+      `${e}/fixtures/${match}`,
+      { changes: 0 },
+    ],
+    "delete /quick/:id": ["owner", q, { changes: 0 }],
     "post /tournaments/:id/fixtures/:matchId/lineups": [
       "owner",
       `${e}/fixtures/${match}/lineups`,
