@@ -2,7 +2,7 @@
   "expo": {
     "name": "Cric360",
     "slug": "cric360",
-    "version": "0.3.0",
+    "version": "0.4.0",
     "scheme": "cric360",
     "platforms": ["android", "web"],
     "orientation": "default",
@@ -10,7 +10,7 @@
     "icon": "./assets/icon.png",
     "android": {
       "package": "app.cric360.mobile",
-      "versionCode": 3,
+      "versionCode": 4,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive.png",
         "backgroundColor": "#06203f"
