@@ -7,6 +7,7 @@ import {
   followRun,
   nextUp,
   recallRun,
+  roleName,
   setCounts,
   setText,
   type Run,
@@ -259,4 +260,12 @@ test("the desk, the owners and the projector name the same set and number", () =
   expect(currentSet(h.room, run)).toMatchObject({ set: "Set 1", waiting: 1 });
   expect(stage({ ...h.room, conductor: false }).set).toBe("Set 1 · 1 waiting");
   expect(stage(h.room).set).toBe("Set 1");
+});
+
+test("an ended auction does not ask anybody to watch", () => {
+  const { room } = hall({ "Set 1": ["A"] });
+  const guest = { ...room, manager: false, conductor: false };
+  expect(roleName(guest)).toBe("Watch only");
+  expect(roleName({ ...guest, finished: true })).toBe("Auction ended");
+  expect(roleName({ ...room, finished: true })).toBe("Auctioneer");
 });

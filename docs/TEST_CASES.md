@@ -318,3 +318,7 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 - Server: An invitation or a claimed code during a lot does not refuse the next bid
 - Browser: Two organizers change one team list, and the second one decides (website and app)
 - Browser: A Follow press before the list has loaded counts
+- Server: The organizer marks one match as the final, whatever its name, and its winner is the champion
+- Browser: Every page names itself and keeps words whole at twice the text size
+- Browser: A title follows a new name, and a refused change keeps the keyboard in place
+- Shared rules: An ended auction does not ask anybody to watch
