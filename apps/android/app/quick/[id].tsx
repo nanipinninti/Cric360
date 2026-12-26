@@ -6,7 +6,7 @@ import { message, site } from "../../src/api";
 import { ScoreBoard } from "../../src/Board";
 import { Ask, Field, Sheet } from "../../src/forms";
 import { KeyRound, Link2 } from "../../src/icons";
-import { Batters, Innings } from "../../src/Innings";
+import { Batters, Innings, Notes } from "../../src/Innings";
 import {
   correction,
   Editor,
@@ -71,6 +71,10 @@ function Scoring({ actor, id }: { actor: string; id: string }) {
         <Crumbs to="/quick" label="Back" />
         {gone ? (
           <Empty title="This match does not exist." />
+        ) : s.unread ? (
+          <Empty title="Your phone could not open the saved score. Balls may still be waiting here.">
+            <Button onPress={s.retry}>Try again</Button>
+          </Empty>
         ) : problem || link === "off" ? (
           <Empty
             title={
@@ -184,6 +188,7 @@ function Scoring({ actor, id }: { actor: string; id: string }) {
         )}
       </View>
       <ScoreBoard match={match} score={score} />
+      <Notes score={score} />
       {!!toss && (
         <View
           style={{

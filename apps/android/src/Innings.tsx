@@ -11,7 +11,7 @@ import {
   type Score,
 } from "./shared";
 import { useTheme } from "./theme";
-import { Card, Table, Txt } from "./ui";
+import { Card, Notice, Table, Txt } from "./ui";
 import { plural } from "./words";
 
 type Props = { match: Match; score: Score };
@@ -52,6 +52,29 @@ export function Batters({ match, score }: Props) {
             </View>
           );
         })}
+    </View>
+  );
+}
+
+// Why the total differs from the runs that were entered.
+export function Notes({ score }: { score: Score }) {
+  const { adjusted, capped } = score;
+  if (adjusted === undefined && capped === undefined) return null;
+  return (
+    <View style={{ gap: 8, marginTop: 10 }}>
+      {adjusted !== undefined && (
+        <Notice>
+          Delivery {adjusted + 1} ended the match on a penalty. Additional runs
+          are excluded from the score. The original entry is preserved.
+        </Notice>
+      )}
+      {capped !== undefined && (
+        <Txt kind="helper" tone="dim">
+          Target reached · only {score.balls[capped].runs} completed{" "}
+          {score.balls[capped].runs === 1 ? "run counts" : "runs count"} on
+          delivery {capped + 1}.
+        </Txt>
+      )}
     </View>
   );
 }

@@ -2,10 +2,10 @@ import { router, useLocalSearchParams } from "expo-router";
 import { Share, View } from "react-native";
 import { site } from "../../src/api";
 import { ScoreBoard } from "../../src/Board";
-import { Award, Link2 } from "../../src/icons";
+import { Award, KeyRound, Link2 } from "../../src/icons";
 import { useRemote } from "../../src/remote";
 import { useAccount } from "../../src/account";
-import { Batters, Innings } from "../../src/Innings";
+import { Batters, Innings, Notes } from "../../src/Innings";
 import {
   readScore,
   tossText,
@@ -68,13 +68,21 @@ function Sheet({
       >
         Share link
       </TextLink>
-      {match.canScore && !!owner && (
+      {match.canScore && !!owner ? (
         <Button
           style={{ marginBottom: 14 }}
           onPress={() => router.push(`/quick/${id}`)}
         >
           {score.result ? "Correct score" : "Score match"}
         </Button>
+      ) : (
+        <TextLink icon={KeyRound} onPress={() => router.push(`/quick/${id}`)}>
+          {owner
+            ? "Join as scorer"
+            : score.result
+              ? "Sign in for corrections"
+              : "Sign in to score"}
+        </TextLink>
       )}
       <Title
         label={score.result ? "Result" : "Quick cricket"}
@@ -82,6 +90,7 @@ function Sheet({
         detail={setup.teams[0].name + " v " + setup.teams[1].name}
       />
       <ScoreBoard match={match} score={score} />
+      <Notes score={score} />
       {!!toss && (
         <Txt kind="note" tone="dim" style={{ marginTop: 12 }}>
           {toss}.

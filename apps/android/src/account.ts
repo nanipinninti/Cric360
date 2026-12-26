@@ -106,7 +106,8 @@ async function enter(path: string, data: object) {
   await request("/auth" + path, { method: "POST", data, csrf });
   await adopt(await request<Session>("/session"));
 }
-const check = () =>
+// Also renews a session that ended.
+export const check = () =>
   alone(async () => {
     const session = await request<Session>("/session");
     // The server ends a session after twelve hours. Google still knows the

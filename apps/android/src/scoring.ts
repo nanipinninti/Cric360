@@ -2,7 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { AppState } from "react-native";
-import { now, send } from "./account";
+import { check, now, send } from "./account";
 import { ApiError, request } from "./api";
 import { journalPrefix } from "./saved";
 import {
@@ -20,17 +20,38 @@ import {
 import { uuid } from "./submit";
 
 const place = (actor: string, id: string) => journalPrefix + actor + ":" + id;
-export const forgetMatch = (actor: string, id: string) =>
-  AsyncStorage.removeItem(place(actor, id)).catch(() => {});
+export const forgetMatch = (actor: string, id: string) => {
+  journals.delete(place(actor, id));
+  return AsyncStorage.removeItem(place(actor, id)).catch(() => {});
+};
+// One copy of each match for every screen that shows it, newer than the phone's
+// storage or the same.
+const journals = new Map<string, Journal>();
 // Writes reach the phone in the order they were made.
 let writes: Promise<boolean> = Promise.resolve(true);
+async function keep(key: string, text: string) {
+  try {
+    await AsyncStorage.setItem(key, text);
+    return true;
+  } catch {
+    // Copies of other pages can be read again. A ball cannot.
+    try {
+      const keys = await AsyncStorage.getAllKeys();
+      await AsyncStorage.multiRemove(keys.filter((k) => k.startsWith("read")));
+      await AsyncStorage.setItem(key, text);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+}
 
 // Keeps one match on the phone and sends its deliveries in order. A delivery is
 // saved here before it is sent, so a lost connection or a closed app loses
 // nothing. Use one component per match and account.
 export function useScoring(actor: string, id: string) {
-  const [journal, show] = useState<Journal>();
-  const current = useRef<Journal>(undefined);
+  const key = place(actor, id);
+  const [journal, show] = useState(() => journals.get(key));
   const [problem, report] = useState("");
   // Whether the score on the screen is the server's newest.
   const [link, say] = useState<"asking" | "on" | "off">("asking");
@@ -40,27 +61,25 @@ export function useScoring(actor: string, id: string) {
   const blocked = useRef(false);
   const [storageError, full] = useState(false);
   const failed = useRef(false);
+  // The phone could not say whether balls are waiting here.
+  const [unread, miss] = useState(false);
+  const [attempt, again] = useState(0);
   const sync = useRef<() => void>(() => {});
 
   const store = useCallback(
     (next: Journal) => {
-      current.current = next;
+      journals.set(key, next);
       show(next);
       const text = JSON.stringify(next);
-      const kept = (ok: boolean) => {
+      writes = writes.then(async () => {
+        const ok = await keep(key, text);
         failed.current = !ok;
         full(!ok);
         return ok;
-      };
-      writes = writes.then(() =>
-        AsyncStorage.setItem(place(actor, id), text).then(
-          () => kept(true),
-          () => kept(false),
-        ),
-      );
+      });
       return writes;
     },
-    [actor, id],
+    [key],
   );
   const pause = (remote: Match | undefined, why = "") => {
     blocked.current = !!remote;
@@ -71,47 +90,52 @@ export function useScoring(actor: string, id: string) {
   useFocusEffect(
     useCallback(() => {
       let active = true,
+        ready = false,
         running = false,
-        again = false;
+        more = false;
       let timer: ReturnType<typeof setInterval> | undefined;
       async function run() {
-        if (!active || ended.current) return;
+        if (!active || !ready || ended.current) return;
         if (running) {
-          again = true;
+          more = true;
           return;
         }
         running = true;
+        let checked = false;
         try {
           // The server's version first, also after an answer that got lost.
           let remote = checkMatch(await request<Match>("/quick/" + id));
           while (active) {
-            const local = current.current;
-            const mine = now().owner?.id === actor;
-            // The session may have ended. Sending renews it, or says why not.
-            const signed = now().session?.user?.id === actor;
+            const local = journals.get(key);
+            if (!remote.canScore && local?.match.canScore && !checked) {
+              // Perhaps only the session ended. Renew it before believing this.
+              checked = true;
+              await check();
+              if (!active) break;
+              remote = checkMatch(await request<Match>("/quick/" + id));
+              continue;
+            }
             const step = nextStep(
               local,
               remote,
-              mine && (remote.canScore || !signed),
+              now().owner?.id === actor && remote.canScore,
             );
             if (step.do === "wait") break;
             if (step.do === "take") {
-              // Read without the account, so it cannot say who may score.
-              if (local?.match.canScore && !remote.canScore && mine && !signed)
-                remote = { ...remote, canScore: true };
               void store(taken(remote));
               pause(undefined);
               say("on");
               break;
             }
+            if (step.ack && step.ack > local!.ack)
+              void store({ ...local!, ack: step.ack, seen: Date.now() });
             if (step.do === "block") {
               pause(remote, step.why);
               break;
             }
-            if (step.ack > local!.ack)
-              void store({ ...local!, ack: step.ack, seen: Date.now() });
-            // Nothing is sent that is not safely on the phone.
-            if (!(await writes) || !active) break;
+            // On the phone first. When it cannot save, the server still can.
+            await writes;
+            if (!active) break;
             remote = checkMatch(
               await send<Match>("/quick/" + id + "/changes", "POST", step.body),
             );
@@ -135,8 +159,8 @@ export function useScoring(actor: string, id: string) {
           else if (!blocked.current) report("");
         } finally {
           running = false;
-          if (active && again) {
-            again = false;
+          if (active && more) {
+            more = false;
             void run();
           }
         }
@@ -148,18 +172,20 @@ export function useScoring(actor: string, id: string) {
         void run();
         timer = setInterval(run, 5000);
       };
-      void writes
-        .then(() => AsyncStorage.getItem(place(actor, id)))
-        .catch(() => null)
-        .then((raw) => {
-          if (!active) return;
-          const saved = openJournal(raw, id);
-          if (saved && !failed.current) {
-            current.current = saved;
-            show(saved);
-          }
-          front(AppState.currentState !== "background");
-        });
+      const begin = async () => {
+        await writes;
+        if (!journals.has(key)) {
+          const saved = openJournal(await AsyncStorage.getItem(key), id);
+          if (saved && !journals.has(key)) journals.set(key, saved);
+        }
+        if (!active) return;
+        ready = true;
+        miss(false);
+        show(journals.get(key));
+        front(AppState.currentState !== "background");
+      };
+      // Never taken for "nothing saved": that would remove balls not sent yet.
+      begin().catch(() => active && miss(true));
       const listener = AppState.addEventListener("change", (s) =>
         front(s === "active"),
       );
@@ -168,7 +194,7 @@ export function useScoring(actor: string, id: string) {
         clearInterval(timer);
         listener.remove();
       };
-    }, [actor, id, store]),
+    }, [actor, id, key, store, attempt]),
   );
 
   return {
@@ -178,11 +204,12 @@ export function useScoring(actor: string, id: string) {
     gone,
     conflict,
     storageError,
+    unread,
     pending: waiting(journal),
     // Returns what the rules do not allow, or an empty text. `revision` is the
     // number of changes on the screen when the button was pressed.
     record(index: number, ball: Ball, revision: number): string {
-      const base = current.current;
+      const base = journals.get(key);
       if (!base?.match.canScore || blocked.current || failed.current || gone)
         return "Scoring is paused.";
       // A second tap before the first ball is on the screen.
@@ -203,7 +230,7 @@ export function useScoring(actor: string, id: string) {
         await send<Match>("/quick/" + id + "/toss", "POST", choice),
       );
       // A ball recorded meanwhile stays, and the next sync compares both.
-      if (!waiting(current.current)) void store(taken(match));
+      if (!waiting(journals.get(key))) void store(taken(match));
       sync.current();
     },
     discard() {
@@ -213,7 +240,9 @@ export function useScoring(actor: string, id: string) {
       sync.current();
     },
     retry() {
-      if (current.current && failed.current) void store(current.current);
+      const mine = journals.get(key);
+      if (mine && failed.current) void store(mine);
+      if (unread) again((n) => n + 1);
       sync.current();
     },
   };

@@ -57,7 +57,8 @@ export type Step =
   | { do: "take" }
   // This answer is older than what is already known.
   | { do: "wait" }
-  | { do: "block"; why: string }
+  // `ack` when the server has more of these changes than this device knew.
+  | { do: "block"; why: string; ack?: number }
   | { do: "send"; ack: number; change: Change; body: object };
 // What to do with the server's version of the match.
 export function nextStep(
@@ -108,6 +109,7 @@ export function nextStep(
   } catch {
     return {
       do: "block",
+      ack: n,
       why:
         "Delivery " +
         (change.index + 1) +

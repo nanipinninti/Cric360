@@ -213,7 +213,9 @@ test("two scorers, codes, a changed toss and an unsent ball after signing out", 
     await browser.newContext({ baseURL, viewport: { width: 360, height: 780 } })
   ).newPage();
   await signIn(helper, "organizer");
-  await helper.goto("/quick/" + id);
+  await helper.goto("/card/" + id);
+  await key(helper, "Join as scorer").click();
+  await expect(helper).toHaveURL("/quick/" + id);
   await expect(text(helper, /^You are watching/)).toBeVisible();
   await expect(key(helper, /^Skip toss/)).toHaveCount(0);
   await key(helper, "Join as scorer").click();
@@ -304,4 +306,85 @@ test("a finished match shows its result and can only be corrected", async ({
   await expect(key(page, "Wicket")).toHaveCount(0);
   await expect(key(page, /^Edit delivery 1\./)).toBeVisible();
   await expect(text(page, /won by/)).toBeVisible();
+});
+
+test("a phone that cannot read or save, two open screens and an ended session lose no ball", async ({
+  page,
+}) => {
+  test.slow();
+  await signIn(page, "player");
+  const { id } = await send(page, "/quick", setup(3));
+  await page.goto("/card/" + id);
+  await key(page, "Score match").click();
+  await skipToss(page);
+  await pick(page, "Gio").click();
+  await key(page, "1").click();
+  await expect(text(page, "Synced")).toBeVisible();
+  await page.route("**/v1/**", (r) => r.abort());
+  await key(page, "2").click();
+  await expect(text(page, "Offline · 1 pending")).toBeVisible();
+
+  // Another screen of the same match goes on from the same balls.
+  await key(page, "Back to Back").click();
+  await key(page, "Score match").click();
+  await expect(text(page, "Offline · 1 pending")).toBeVisible();
+  await key(page, "3").click();
+  await expect(text(page, "Offline · 2 pending")).toBeVisible();
+
+  // Reading fails once. The balls are not taken for absent.
+  await page.addInitScript(() => {
+    const read = Storage.prototype.getItem;
+    let broken = !sessionStorage.length;
+    Storage.prototype.getItem = function (k) {
+      if (broken && k.startsWith("score1:")) {
+        broken = false;
+        sessionStorage.setItem("failed", "once");
+        throw new Error("unreadable");
+      }
+      return read.call(this, k);
+    };
+  });
+  await page.goto("/quick/" + id);
+  await expect(text(page, /could not open the saved score/)).toBeVisible();
+  await accessible(page);
+  await key(page, "Try again").click();
+  await expect(text(page, "Offline · 2 pending")).toBeVisible();
+
+  // Saving fails. The server gets the balls all the same.
+  await page.evaluate(() => {
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) {
+      if (k.startsWith("score1:")) throw new Error("full");
+      write.call(this, k, v);
+    };
+  });
+  await key(page, "4").click();
+  await expect(text(page, /^Your phone could not save/)).toBeVisible();
+  await page.unroute("**/v1/**");
+  await expect
+    .poll(async () => (await score(page, id)).changes.length, {
+      timeout: 15_000,
+    })
+    .toBe(4);
+  expect((await score(page, id)).changes.map((c) => c.ball.runs)).toEqual([
+    1, 2, 3, 4,
+  ]);
+
+  // The session ends while a ball waits. It is still there after signing in.
+  await page.goto("/quick/" + id);
+  await expect(text(page, "Synced")).toBeVisible();
+  await page.route("**/v1/quick/**", (r) => r.abort());
+  await key(page, "6").click();
+  await expect(text(page, "Offline · 1 pending")).toBeVisible();
+  await page.context().clearCookies();
+  await page.unroute("**/v1/quick/**");
+  await expect(text(page, "Sign in to score this match.")).toBeVisible({
+    timeout: 9000,
+  });
+  await signIn(page, "player");
+  await page.goto("/quick/" + id);
+  await expect(text(page, "Synced")).toBeVisible();
+  expect((await score(page, id)).changes.map((c) => c.ball.runs)).toEqual([
+    1, 2, 3, 4, 6,
+  ]);
 });

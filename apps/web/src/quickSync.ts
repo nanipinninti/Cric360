@@ -135,6 +135,8 @@ export function useQuickSync(
             break;
           }
           if (step.do === "block") {
+            if (step.ack && step.ack > local!.ack)
+              store({ ...local!, ack: step.ack, seen: Date.now() });
             block(remote);
             report(step.why);
             break;
