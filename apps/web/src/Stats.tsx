@@ -2,13 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ArrowLeft, Award, ChevronDown, RefreshCw, X } from "lucide-react";
 import type { Match, Setup } from "../../../packages/contracts/src/quick";
 import {
-  awardRules,
-  battingAverage,
-  bowlingAverage,
-  dismissals,
-  economy,
   matchLines,
-  strikeRate,
   type AwardKind,
   type Career as CareerData,
   type Line,
@@ -17,6 +11,20 @@ import {
   type PlayerTotal,
   type TournamentStats,
 } from "../../../packages/contracts/src/stats";
+import {
+  awardNames,
+  awardWeights,
+  boardCells,
+  boardColumns,
+  boardMain,
+  boards,
+  careerFigures,
+  leaders,
+  matchFigures,
+  noLeaders,
+  playerFigures,
+  type Board,
+} from "../../../packages/contracts/src/figures";
 import {
   Action,
   Actions,
@@ -37,12 +45,6 @@ const message = (err: unknown) =>
   err instanceof ApiError
     ? err.message
     : "Connection interrupted. Check your connection and retry.";
-const fixed = (n: number | null, digits = 2) =>
-  n === null ? "–" : n.toFixed(digits);
-const overs = (balls: number) => Math.floor(balls / 6) + "." + (balls % 6);
-const best = (l: Line) => (l.best ? l.best.wickets + "/" + l.best.runs : "–");
-const highest = (l: Line) =>
-  l.innings ? l.highest + (l.highestNotOut ? "*" : "") : "–";
 const plural = (n: number, word: string) =>
   n + " " + word + (n === 1 ? "" : "s");
 
@@ -113,21 +115,13 @@ function useSave(csrf: string) {
   return { busy, error, save };
 }
 function Weights({ rules }: { rules: MatchAward["rules"] }) {
-  const w = awardRules[rules];
   return (
     <details className="cup-fold">
       <summary>
         How recommendations work
         <ChevronDown size={16} />
       </summary>
-      <p>
-        Batting: {w.run} point per run, {w.four} extra per four, {w.six} extra
-        per six, {w.fifty} for a fifty and {w.hundred} for a hundred. Bowling:{" "}
-        {w.wicket} per wicket, {w.threeWickets} for three wickets in an innings
-        and {w.fiveWickets} for five. Fielding: {w.catch} per catch, {w.runOut}{" "}
-        per run-out and {w.stumping} per stumping. All-round awards need both
-        runs and wickets. Super Overs do not count.
-      </p>
+      <p>{awardWeights(rules)}</p>
     </details>
   );
 }
@@ -195,26 +189,6 @@ function Choose({
   );
 }
 
-// Name only what the player did. Nobody's image shows a row of zeros.
-function playerFigures(l: Line) {
-  const list: { value: string; label: string }[] = [];
-  if (l.innings)
-    list.push({
-      value: l.runs + (l.notOuts ? "*" : ""),
-      label: "off " + plural(l.balls, "ball"),
-    });
-  if (l.spells)
-    list.push({
-      value: best(l),
-      label: "in " + overs(l.legal) + " overs",
-    });
-  if (dismissals(l))
-    list.push({
-      value: String(dismissals(l)),
-      label: "in the field",
-    });
-  return list;
-}
 export function MatchAwardCard({
   match,
   finished,
@@ -502,69 +476,14 @@ export function LinkPlayers({
   );
 }
 
-type Board = "batting" | "bowling" | "fielding";
-const boards = [
-  ["batting", "Batting"],
-  ["bowling", "Bowling"],
-  ["fielding", "Fielding"],
-] as const;
 function Leaders({ players }: { players: PlayerTotal[] }) {
   const [board, pick] = useState<Board>("batting");
   const [all, more] = useState(false);
-  const order = {
-    batting: (a: Line, b: Line) =>
-      b.runs - a.runs || (strikeRate(b) ?? 0) - (strikeRate(a) ?? 0),
-    bowling: (a: Line, b: Line) =>
-      b.wickets - a.wickets ||
-      (economy(a) ?? Infinity) - (economy(b) ?? Infinity) ||
-      0,
-    fielding: (a: Line, b: Line) => dismissals(b) - dismissals(a),
-  }[board];
-  const list = players
-    .filter(({ line: l }) =>
-      board === "batting"
-        ? l.innings
-        : board === "bowling"
-          ? l.spells
-          : dismissals(l),
-    )
-    .sort((a, b) => order(a.line, b.line) || a.name.localeCompare(b.name));
-  const columns = {
-    batting: ["M", "Inn", "Runs", "HS", "Avg", "SR", "50", "100", "4s", "6s"],
-    bowling: ["M", "Overs", "Runs", "Wkts", "Best", "Avg", "Econ"],
-    fielding: ["M", "Catches", "Run-outs", "Stumpings", "Total"],
-  }[board];
+  const list = leaders(players, board);
   const cells = (l: Line) =>
-    ({
-      batting: [
-        l.matches,
-        l.innings,
-        <strong>{l.runs}</strong>,
-        highest(l),
-        fixed(battingAverage(l)),
-        fixed(strikeRate(l), 1),
-        l.fifties,
-        l.hundreds,
-        l.fours,
-        l.sixes,
-      ],
-      bowling: [
-        l.matches,
-        overs(l.legal),
-        l.conceded,
-        <strong>{l.wickets}</strong>,
-        best(l),
-        fixed(bowlingAverage(l)),
-        fixed(economy(l)),
-      ],
-      fielding: [
-        l.matches,
-        l.catches,
-        l.runOuts,
-        l.stumpings,
-        <strong>{dismissals(l)}</strong>,
-      ],
-    })[board];
+    boardCells(l, board).map((value, i) =>
+      i === boardMain[board] ? <strong>{value}</strong> : value,
+    );
   return (
     <section>
       <h2>Leaders</h2>
@@ -587,7 +506,7 @@ function Leaders({ players }: { players: PlayerTotal[] }) {
           >
             <DataTable
               caption={board + " statistics"}
-              columns={["Player", ...columns]}
+              columns={["Player", ...boardColumns[board]]}
               rows={list.slice(0, all ? undefined : 10).map((p) => [
                 <span key={p.key}>
                   {p.name}
@@ -604,22 +523,11 @@ function Leaders({ players }: { players: PlayerTotal[] }) {
           )}
         </>
       ) : (
-        <p>
-          {board === "fielding"
-            ? "No fielder has been recorded yet. Scorers can name the fielder when they enter a dismissal."
-            : "No deliveries recorded yet."}
-        </p>
+        <p>{noLeaders(board)}</p>
       )}
     </section>
   );
 }
-const awardNames: Record<AwardKind, string> = {
-  player: "Player of the tournament",
-  batting: "Best batter",
-  bowling: "Best bowler",
-  fielding: "Best fielder",
-  allRound: "Best all-rounder",
-};
 function Awards({
   stats,
   csrf,
@@ -1053,50 +961,16 @@ export function Career({ id, session }: { id: string; session: Session }) {
           </section>
           {current && data.matches.length > 0 && (
             <>
-              <Figures
-                caption="Batting"
-                items={[
-                  ["Innings", l.innings],
-                  ["Runs", l.runs],
-                  ["Highest score", highest(l)],
-                  ["Average", fixed(battingAverage(l))],
-                  ["Strike rate", fixed(strikeRate(l), 1)],
-                  ["Fifties", l.fifties],
-                  ["Hundreds", l.hundreds],
-                  ["Fours", l.fours],
-                  ["Sixes", l.sixes],
-                ]}
-              />
-              <Figures
-                caption="Bowling"
-                items={[
-                  ["Overs", overs(l.legal)],
-                  ["Wickets", l.wickets],
-                  ["Best figures", best(l)],
-                  ["Average", fixed(bowlingAverage(l))],
-                  ["Economy", fixed(economy(l))],
-                ]}
-              />
-              <Figures
-                caption="Fielding"
-                items={[
-                  ["Catches", l.catches],
-                  ["Run-outs", l.runOuts],
-                  ["Stumpings", l.stumpings],
-                ]}
-              />
+              {careerFigures(l).map(([caption, items]) => (
+                <Figures key={caption} caption={caption} items={items} />
+              ))}
               <section>
                 <h2>Matches</h2>
                 <ul className="aw-list">
                   {data.matches.map((m) => (
                     <li key={m.id}>
                       <div>
-                        <strong>
-                          {m.line.innings
-                            ? m.line.runs + (m.line.notOuts ? "*" : "")
-                            : "Did not bat"}
-                          {m.line.best && ", " + best(m.line)}
-                        </strong>
+                        <strong>{matchFigures(m.line)}</strong>
                         <small>
                           {m.team} v {m.opponent},{" "}
                           {new Date(m.played).toLocaleDateString(undefined, {

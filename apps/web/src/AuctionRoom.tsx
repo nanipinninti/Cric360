@@ -1,4 +1,3 @@
-import { isValidBid } from "../../../packages/contracts/src/auction.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Gavel, Pencil, Shuffle, Undo2 } from "lucide-react";
 import type {
@@ -13,6 +12,18 @@ import {
   pts,
   teamFor,
 } from "../../../packages/contracts/src/auctionDisplay";
+import {
+  canFinish,
+  correctedNote,
+  correctionError,
+  floorError,
+  nextUp,
+  ownerError,
+  ownerStatus,
+  reviewOf,
+  roleName,
+  type Decision,
+} from "../../../packages/contracts/src/auctionDesk";
 import { ShareButton, slug } from "./Share";
 import { ignoreRepeatTap } from "./repeatTap";
 import "./auctionRoom.css";
@@ -27,7 +38,6 @@ type Props = {
   projector: boolean;
   connection: string;
 };
-type Decision = Extract<AuctionCommand, { action: "bid" | "close" | "finish" }>;
 type Team = Room["teams"][number];
 
 function Present({
@@ -41,14 +51,7 @@ function Present({
 }) {
   const [category, setCategory] = useState("");
   const [selection, setSelection] = useState("");
-  const pool = room.players.filter(
-    (p) => p.status === "available" || p.status === "unsold",
-  );
-  const eligible = pool.filter((p) => !category || category === p.category);
-  const pick =
-    eligible.find((p) => p.id === selection) ??
-    eligible.find((p) => p.status === "available") ??
-    eligible[0];
+  const { pool, eligible, pick } = nextUp(room, category, selection);
   if (!pool.length) return <Notice>All players have been assigned.</Notice>;
   return (
     <section className="lotControls">
@@ -190,16 +193,7 @@ function Bid({
       value !== undefined && Number(value) < live.next ? undefined : value,
     );
   }, [live.next]);
-  const error =
-    owner.remaining < live.next
-      ? "Insufficient purse for the next bid."
-      : !Number.isSafeInteger(amount) ||
-          amount < live.next ||
-          !isValidBid(room.settings!, live.next, amount)
-        ? "Use " + pts(live.next) + " or a higher bid following the increments."
-        : amount > owner.remaining
-          ? "Bid exceeds the remaining purse."
-          : "";
+  const error = ownerError(room, owner, amount);
   if (room.settings!.mode === "physical")
     return (
       <Notice>Only the auctioneer can enter floor bids in this room.</Notice>
@@ -293,10 +287,8 @@ function Floor({
   const [custom, setCustom] = useState<string>();
   const [fixing, fix] = useState<number>();
   const amount = custom === undefined ? live.next : Number(custom);
-  const valid =
-    Number.isSafeInteger(amount) &&
-    amount >= live.next &&
-    isValidBid(room.settings!, live.next, amount);
+  const problem = floorError(room, amount);
+  const valid = !problem;
   // An amount typed for one bid says nothing about the next.
   // Someone still typing starts over, so half an amount never joins the new one.
   const field = useRef<HTMLInputElement>(null);
@@ -350,9 +342,7 @@ function Floor({
           ? "Recording…"
           : valid
             ? "Change the amount only when a team jumps ahead."
-            : "Use " +
-              pts(live.next) +
-              " or a higher bid following the increments."}
+            : problem}
       </p>
       <div className="lotTeams" role="group" aria-label="Floor bids">
         {room.teams.map((team) => {
@@ -454,13 +444,7 @@ function Correct({
   });
   const team = teamFor(room, teamId)!;
   const amount = Number(value);
-  const { base } = room.settings!;
-  const error =
-    !Number.isSafeInteger(amount) || amount < base
-      ? "Use " + pts(base) + " or more."
-      : amount > team.remaining
-        ? team.name + " has only " + pts(team.remaining) + "."
-        : "";
+  const error = correctionError(room, team, amount);
   const same = teamId === live.teamId && amount === live.amount;
   const player = room.players.find((p) => p.id === live.playerId);
   return (
@@ -541,69 +525,28 @@ function Review({
   cancel: () => void;
   confirm: () => void;
 }) {
-  const bid = decision.action === "bid";
   const finish = decision.action === "finish";
-  const player = room.players.find((p) => p.id === room.live?.playerId);
-  const team = teamFor(room, bid ? decision.teamId : room.live?.teamId);
-  const amount = bid ? decision.amount : (room.live?.amount ?? 0);
-  const action = finish
-    ? "Confirm finish"
-    : bid
-      ? "Confirm bid"
-      : team
-        ? "Confirm sale"
-        : "Mark unsold";
+  const { title, eyebrow, player, team, lines, note, action } = reviewOf(
+    room,
+    decision,
+  );
   return (
-    <Dialog
-      title={finish ? "End auction?" : bid ? "Confirm bid" : "Close lot?"}
-      eyebrow={
-        (bid ? "Owner bid" : room.name) +
-        " · Lot " +
-        room.history.filter((e) => e.action === "present").length
-      }
-      onClose={cancel}
-    >
+    <Dialog title={title} eyebrow={eyebrow} onClose={cancel}>
       <div className="lotReview">
-        {finish ? (
-          <p>
-            End bidding for {room.name}? No more players can be presented after
-            this step.
-          </p>
-        ) : (
-          <>
-            <h2>{player?.name}</h2>
-            {team ? (
-              <>
-                <strong className="auc-lineup">
-                  <Crest room={room} team={team} />
-                  {team.name}
-                </strong>
-                <div className="lotLine">
-                  <span>{bid ? "Bid" : "Sale price"}</span>
-                  <b>{pts(amount)}</b>
-                </div>
-                <div className="lotLine">
-                  <span>Current purse</span>
-                  <b>{pts(team.remaining)}</b>
-                </div>
-                <div className="lotLine">
-                  <span>After sale</span>
-                  <b>{pts(team.remaining - amount)}</b>
-                </div>
-                <p>
-                  {bid
-                    ? "Points are deducted only if this team wins."
-                    : "This assigns the player and deducts the sale price."}
-                </p>
-              </>
-            ) : (
-              <p>
-                No bids received. No points will be deducted. You can present
-                this player again before the auction ends.
-              </p>
-            )}
-          </>
+        {!finish && <h2>{player?.name}</h2>}
+        {team && (
+          <strong className="auc-lineup">
+            <Crest room={room} team={team} />
+            {team.name}
+          </strong>
         )}
+        {lines.map(([name, value]) => (
+          <div className="lotLine" key={name}>
+            <span>{name}</span>
+            <b>{value}</b>
+          </div>
+        ))}
+        <p>{note}</p>
         <Actions>
           <Button onClick={cancel}>Cancel</Button>
           <Button tone={finish ? "danger" : "primary"} onClick={confirm}>
@@ -751,7 +694,7 @@ export function AuctionRoom(props: Props) {
       (decision.action === "bid" && !decision.floor
         ? decision.teamId !== owner?.id
         : !conductor));
-  const { bids, lot } = display(room);
+  const { lot } = display(room);
   const changed = interrupted?.lot === lot ? interrupted.note : undefined;
   const moved = decision?.version !== version;
   useEffect(() => {
@@ -772,18 +715,8 @@ export function AuctionRoom(props: Props) {
   }
   if (projector) return <Projector {...props} />;
   const mode = room.settings!.mode;
-  const status =
-    live && owner
-      ? live.teamId === owner.id
-        ? "Leading"
-        : bids.some((b) => b.teamId === owner.id)
-          ? "Outbid"
-          : mode === "physical"
-            ? "Floor bidding"
-            : owner.remaining < live.next
-              ? "Purse too low"
-              : "Ready"
-      : null;
+  const status = ownerStatus(room);
+  const corrected = correctedNote(room);
   return (
     <div
       className="lotDesk"
@@ -801,15 +734,7 @@ export function AuctionRoom(props: Props) {
         <div className="lotRole">
           <span className="lotLabel">
             {lot > 0 && <>Lot {lot} · </>}
-            {conductor
-              ? props.admin
-                ? "Admin · Auctioneer"
-                : "Auctioneer"
-              : owner
-                ? "Team owner"
-                : room.manager
-                  ? "Organizer"
-                  : "Watch only"}
+            {roleName(room, props.admin)}
           </span>
           {status && (
             <strong data-status={status} role="status">
@@ -856,12 +781,9 @@ export function AuctionRoom(props: Props) {
             )}
             {/* Everyone sees that the price did not move by itself.
                 Below the team buttons, so those never shift. */}
-            {(room.history[0]?.action === "undo" ||
-              room.history[0]?.action === "correct") && (
+            {corrected && (
               <p role="status" className="lotFixed">
-                {room.history[0].action === "undo"
-                  ? "The auctioneer took back the last bid."
-                  : "The auctioneer corrected the last bid."}
+                {corrected}
               </p>
             )}
             {conductor && (
@@ -894,7 +816,7 @@ export function AuctionRoom(props: Props) {
           (conductor ? (
             <>
               <Present room={room} disabled={disabled} send={send} />
-              {!room.players.some((p) => p.status === "available") && (
+              {canFinish(room) && (
                 <div className="lotClose">
                   <span>All lots resolved</span>
                   <Button

@@ -4,6 +4,12 @@ import type {
   Room,
 } from "../../../packages/contracts/src/auction";
 import { pts, teamFor } from "../../../packages/contracts/src/auctionDisplay";
+import {
+  placeable,
+  placement,
+  placementText,
+  type Assignment,
+} from "../../../packages/contracts/src/auctionDesk";
 import { api } from "./model";
 import { ignoreRepeatTap } from "./repeatTap";
 import { message } from "./submit";
@@ -15,7 +21,6 @@ type Props = {
   csrf: string;
   send: (cmd: AuctionCommand) => Promise<boolean>;
 };
-type Assignment = Extract<AuctionCommand, { action: "assign" }>;
 
 // For the organizer, while the auction runs. After it, everything about squads
 // is on the players and teams page.
@@ -168,33 +173,13 @@ function Assign({ room, locked, send }: Props) {
   const [team, choose] = useState("");
   const [price, type] = useState("0");
   const [draft, review] = useState<Assignment>();
-  const listed = [
-    ...room.players.filter((p) => p.status !== "live"),
-    ...room.waiting.map((p) => ({ ...p, teamId: null, price: null })),
-  ].sort((a, b) => a.name.localeCompare(b.name));
-  const player = listed.find((p) => p.id === playerId);
-  const from = teamFor(room, player?.teamId);
-  const to = teamFor(room, team);
-  // Staying in the same team, the earlier price comes back first.
-  const purse = to
-    ? to.remaining + (from?.id === to.id ? (player?.price ?? 0) : 0)
-    : 0;
-  const back = team === "pool";
-  const amount = Number(price);
-  const error =
-    !player || (!to && !back)
-      ? ""
-      : back
-        ? ""
-        : price === "" || !Number.isSafeInteger(amount) || amount < 0
-          ? "Enter a price of 0 or more."
-          : amount > purse
-            ? to!.name + " has only " + pts(purse) + "."
-            : "";
-  const same = !!from && from.id === to?.id && amount === player?.price;
-  const draftPlayer = listed.find((p) => p.id === draft?.playerId);
-  const draftFrom = teamFor(room, draftPlayer?.teamId);
-  const draftTo = teamFor(room, draft?.teamId);
+  const listed = placeable(room);
+  const { player, from, back, error, command } = placement(
+    room,
+    playerId,
+    team,
+    price,
+  );
   return (
     <details>
       <summary>Put a player in a team</summary>
@@ -204,15 +189,9 @@ function Assign({ room, locked, send }: Props) {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (!player || (!to && !back) || error || same) return;
+            if (!command) return;
             ignoreRepeatTap();
-            review({
-              action: "assign",
-              version: room.version,
-              playerId: player.id,
-              teamId: to?.id ?? null,
-              amount: back ? 0 : amount,
-            });
+            review(command);
           }}
         >
           <Field label="Player to place">
@@ -275,24 +254,12 @@ function Assign({ room, locked, send }: Props) {
               already scheduled keep their lineups.
             </p>
           )}
-          <Button
-            disabled={
-              locked || !player || (!to && !(back && from)) || !!error || same
-            }
-          >
-            Review change
-          </Button>
+          <Button disabled={locked || !command}>Review change</Button>
         </form>
       )}
       {draft && (
         <Dialog title="Confirm change" onClose={() => review(undefined)}>
-          <p>
-            {draftTo
-              ? `${draftPlayer?.name} joins ${draftTo.name} for ${pts(draft.amount)}.`
-              : `${draftPlayer?.name} leaves ${draftFrom?.name}.`}
-            {draftFrom &&
-              ` ${draftFrom.name} gets ${pts(draftPlayer?.price ?? 0)} back.`}
-          </p>
+          <p>{placementText(room, draft)}</p>
           {room.version !== draft.version ? (
             <Notice>The auction changed. Close and review again.</Notice>
           ) : (

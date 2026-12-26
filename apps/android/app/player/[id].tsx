@@ -1,18 +1,17 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { View } from "react-native";
+import { useEffect } from "react";
 import { useAccount } from "../../src/account";
 import { Follow } from "../../src/Follow";
 import { useRemote } from "../../src/remote";
 import { publicLine, type PublicProfile } from "../../src/shared";
+import { Career, forget } from "../../src/Stats";
 import { board } from "../../src/theme";
 import {
   Avatar,
   Button,
   Crumbs,
   Empty,
-  LinkRow,
   Loaded,
-  openSite,
   Panel,
   Screen,
   Txt,
@@ -26,6 +25,11 @@ export default function Player() {
     60_000,
   );
   const own = owner?.id === id;
+  // Nothing about somebody who went private stays on this phone.
+  const closed = found.gone && !own;
+  useEffect(() => {
+    if (closed) void forget((owner?.id ?? "") + "/players/" + id);
+  }, [closed, owner?.id, id]);
   // A private profile stays readable to its owner.
   const mine = own && found.gone ? me?.profile : undefined;
   return (
@@ -62,6 +66,7 @@ function Card({
   // Anyone can see it, so it can be followed.
   open?: boolean;
 }) {
+  const { owner } = useAccount();
   return (
     <>
       <Panel style={{ gap: 14, paddingVertical: 26 }}>
@@ -87,15 +92,7 @@ function Card({
           />
         )}
       </Panel>
-      {open && (
-        <View style={{ marginTop: 14 }}>
-          <LinkRow
-            title="Career statistics"
-            detail="Opens the website"
-            onPress={() => openSite("/player/" + id)}
-          />
-        </View>
-      )}
+      <Career key={(owner?.id ?? "") + id} id={id} />
     </>
   );
 }

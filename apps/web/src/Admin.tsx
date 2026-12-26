@@ -9,6 +9,7 @@ import {
   Contact,
   Settings,
 } from "lucide-react";
+import { activity, eventRoles } from "../../../packages/contracts/src/desk";
 import { api, type Admin, type Mutate } from "./model";
 import {
   Title,
@@ -89,11 +90,9 @@ function RoleEditor({
           </Field>
           <Field label="Role">
             <select value={role} onChange={(e) => choose(e.target.value)}>
-              {["organizer", "captain", "owner", "scorer", "auctioneer"].map(
-                (r) => (
-                  <option key={r}>{r}</option>
-                ),
-              )}
+              {eventRoles.map((r) => (
+                <option key={r}>{r}</option>
+              ))}
             </select>
           </Field>
         </div>
@@ -224,10 +223,6 @@ function Accounts({
     </section>
   );
 }
-// "auction.finish" reads as "Auction · finish".
-const activity = (action: string) =>
-  action.charAt(0).toUpperCase() +
-  action.slice(1).replace(/[._]/g, (c) => (c === "." ? " · " : " "));
 function Decisions({
   data,
   save,

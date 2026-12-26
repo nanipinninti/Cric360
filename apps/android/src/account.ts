@@ -3,8 +3,16 @@ import { useEffect, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 import { ApiError, message, request } from "./api";
 import { askGoogle, leaveGoogle, sameGoogle } from "./google";
-import { prefix } from "./saved";
-import type { Followed, FollowKind, Inbox, Me, Session } from "./shared";
+import { journalPrefix, prefix } from "./saved";
+import {
+  openJournal,
+  waiting,
+  type Followed,
+  type FollowKind,
+  type Inbox,
+  type Me,
+  type Session,
+} from "./shared";
 
 type Owner = { id: string; name: string };
 type State = {
@@ -27,7 +35,7 @@ const subscribe = (tell: () => void) => {
   listeners.add(tell);
   return () => void listeners.delete(tell);
 };
-const now = () => state;
+export const now = () => state;
 export const useAccount = () => useSyncExternalStore(subscribe, now, now);
 
 // The session itself is a cookie that this code cannot read. The phone only
@@ -58,9 +66,16 @@ async function forget() {
   await AsyncStorage.removeItem(place).catch(() => {});
   if (!owner) return;
   const keys = await AsyncStorage.getAllKeys().catch(() => []);
-  await AsyncStorage.multiRemove(
-    keys.filter((k) => k.startsWith(prefix + owner.id)),
-  ).catch(() => {});
+  // Balls that never reached the server stay. Only this account can open them.
+  const matches = await AsyncStorage.multiGet(
+    keys.filter((k) => k.startsWith(journalPrefix + owner.id)),
+  ).catch(() => []);
+  await AsyncStorage.multiRemove([
+    ...keys.filter((k) => k.startsWith(prefix + owner.id)),
+    ...matches
+      .filter(([k, raw]) => !waiting(openJournal(raw, k.split(":").at(-1)!)))
+      .map(([k]) => k),
+  ]).catch(() => {});
 }
 
 // Signing in, signing out and checking never overlap.
@@ -91,7 +106,8 @@ async function enter(path: string, data: object) {
   await request("/auth" + path, { method: "POST", data, csrf });
   await adopt(await request<Session>("/session"));
 }
-const check = () =>
+// Also renews a session that ended.
+export const check = () =>
   alone(async () => {
     const session = await request<Session>("/session");
     // The server ends a session after twelve hours. Google still knows the
@@ -160,16 +176,17 @@ export const signOut = () =>
     await forget();
   });
 
-// Saves something for the signed-in account. When the session has ended or
+// Saves something, usually for the signed-in account. When the session has ended or
 // changed in the meantime, it is renewed once for the same person.
 export async function send<T>(
   path: string,
   method: string,
   data: object,
+  key?: string,
 ): Promise<T> {
   const id = state.owner?.id;
   const attempt = () =>
-    request<T>(path, { method, data, csrf: state.session?.csrf });
+    request<T>(path, { method, data, key, csrf: state.session?.csrf });
   if (!state.session) await check();
   try {
     if (id !== state.owner?.id) throw new ApiError("Sign in to continue", 401);
@@ -180,12 +197,16 @@ export async function send<T>(
       (error.status === 401 || error.message.startsWith("Session changed"));
     if (!ended) throw error;
     await check();
-    if (!id || state.owner?.id !== id) throw error;
+    if (state.owner?.id !== id || (!id && error.status === 401)) throw error;
     return attempt();
   }
 }
 export async function saveProfile(data: object) {
   await send("/profile", "PUT", data);
+  await pull().catch(() => {});
+}
+export async function savePhoto(photo: FormData | null) {
+  await send("/profile/photo", photo ? "POST" : "DELETE", photo ?? {});
   await pull().catch(() => {});
 }
 // Answers can arrive out of order. Take only the item each one is about.

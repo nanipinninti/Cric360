@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Plus } from "lucide-react";
-import type { LotPlayer, Room } from "../../../packages/contracts/src/auction";
+import type { Room } from "../../../packages/contracts/src/auction";
+import {
+  outdated,
+  priceProblem,
+  purseFor,
+  seats,
+  type Seat as Player,
+} from "../../../packages/contracts/src/desk";
 import type { Tournament } from "../../../packages/contracts/src/tournament";
 import { pts, teamFor } from "../../../packages/contracts/src/auctionDisplay";
 import { Mark } from "./identity";
@@ -10,12 +17,10 @@ import { message, useSubmit } from "./submit";
 import { Action, Actions, Button, Dialog, Field, Notice } from "./ui";
 
 type DeskProps = { t: Tournament; csrf: string; refresh: () => void };
-type Player = Pick<LotPlayer, "id" | "name" | "photoUrl" | "teamId" | "price">;
 export type Squads = {
   room?: Room;
   error: string;
   reload: () => Promise<void>;
-  // Everyone who can be in a team, also players added after the auction.
   players: Player[];
 };
 
@@ -42,40 +47,9 @@ export function useSquads(t: Tournament): Squads {
       latest.current++;
     };
   }, [t, reload]);
-  const players = room
-    ? [
-        ...room.players,
-        ...room.waiting.map((p) => ({
-          ...p,
-          photoUrl: t.entries.find((e) => e.id === p.id)?.photoUrl ?? null,
-          teamId: null,
-          price: null,
-        })),
-      ]
-    : [];
+  const players = room ? seats(room, t) : [];
   return { room, error, reload, players };
 }
-
-// Scheduled matches that still name someone who left the team.
-export const outdated = (t: Tournament) =>
-  t.fixtures.filter(
-    (f) =>
-      !f.started &&
-      f.lineups &&
-      (["home", "away"] as const).some((side) =>
-        f.lineups![side].some(
-          (id) =>
-            !t.auctionSquads.some((p) => p.id === id && p.teamId === f[side]),
-        ),
-      ),
-  );
-
-const purseFor = (room: Room, player: Player | undefined, teamId: string) => {
-  const team = teamFor(room, teamId);
-  if (!team) return 0;
-  // Staying in the same team, the earlier price comes back first.
-  return team.remaining + (player?.teamId === team.id ? player.price! : 0);
-};
 
 type Task =
   | { kind: "place" | "remove"; player: Player }
@@ -210,15 +184,8 @@ function Place({
   const [teamId, choose] = useState(player.teamId ?? "");
   const [price, type] = useState(String(player.price ?? 0));
   const amount = Number(price);
-  const purse = purseFor(room, player, teamId);
   const problem =
-    remove || !teamId
-      ? ""
-      : price === "" || !Number.isSafeInteger(amount) || amount < 0
-        ? "Enter a price of 0 or more."
-        : amount > purse
-          ? teamFor(room, teamId)!.name + " has only " + pts(purse) + "."
-          : "";
+    remove || !teamId ? "" : priceProblem(room, player, teamId, price);
   const same = !remove && teamId === player.teamId && amount === player.price;
   return (
     <Dialog
@@ -345,12 +312,7 @@ function AddToTeam({
   // A lost reply is repeated as the same request, never as a second one.
   const keys = useRef(new Map<string, string>());
   const amount = Number(price);
-  const problem =
-    price === "" || !Number.isSafeInteger(amount) || amount < 0
-      ? "Enter a price of 0 or more."
-      : amount > team.remaining
-        ? team.name + " has only " + pts(team.remaining) + "."
-        : "";
+  const problem = priceProblem(room, undefined, teamId, price);
   const name = q.trim().normalize();
   const free = squads.players
     .filter((p) => !p.teamId)

@@ -1,22 +1,24 @@
-import { useNavigation, usePreventRemove } from "expo-router";
+import { router, useNavigation, usePreventRemove } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { saveProfile, useAccount } from "../src/account";
 import { message } from "../src/api";
 import { Ask, Field, Mine, Toggle } from "../src/forms";
-import { Minus, Plus } from "../src/icons";
+import { Camera, Minus, Plus } from "../src/icons";
 import { styles, type Profile } from "../src/shared";
 import { useTheme } from "../src/theme";
 import {
   Button,
   Chips,
   Crumbs,
+  LinkRow,
   Notice,
   Screen,
   Section,
   Title,
   Txt,
 } from "../src/ui";
+import { slashes } from "../src/words";
 
 export default function ProfilePage() {
   const { owner } = useAccount();
@@ -64,14 +66,6 @@ function birthday(text: string): string | undefined {
     ? dob
     : undefined;
 }
-const slashes = (text: string) =>
-  [/^\d{1,2}/, /^\d{2}(\d{1,2})/, /^\d{4}(\d{1,4})/]
-    .map((part) => {
-      const found = text.replace(/\D/g, "").match(part);
-      return found?.[1] ?? found?.[0];
-    })
-    .filter(Boolean)
-    .join("/");
 
 function Editor({ profile, name }: { profile: Profile | null; name: string }) {
   const [saved, keep] = useState(() => draftOf(profile, name));
@@ -145,6 +139,21 @@ function Editor({ profile, name }: { profile: Profile | null; name: string }) {
         title={profile ? "Edit profile" : "Create player profile"}
         detail={profile?.name || "Only your name is required."}
       />
+      {profile && (
+        <LinkRow
+          icon={Camera}
+          title="Player photo"
+          detail={
+            !profile.photoUrl
+              ? "Add a photo"
+              : profile.visible && profile.photoPublic
+                ? "Public"
+                : "Private"
+          }
+          onPress={() => router.navigate("/photo")}
+        />
+      )}
+      <View style={{ height: 18 }} />
       <Field
         label="Full name"
         autoComplete="name"
@@ -174,8 +183,7 @@ function Editor({ profile, name }: { profile: Profile | null; name: string }) {
         value={born}
         error={problem.dob}
         onChangeText={(text) => {
-          // Removing a slash should not put it straight back.
-          type(text.length < born.length ? text : slashes(text));
+          type(slashes(text, born));
           point((p) => ({ ...p, dob: undefined }));
           mark("");
         }}

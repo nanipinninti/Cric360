@@ -18,6 +18,17 @@ export const shotNames: Record<Shot, string> = {
   point: "Point",
   third: "Third",
 };
+// Two rows of the field, off side to leg side. Behind the batter comes first.
+export const dial: Shot[] = [
+  "third",
+  "point",
+  "squareLeg",
+  "fineLeg",
+  "longOff",
+  "cover",
+  "midwicket",
+  "longOn",
+];
 export const extras = {
   none: "None",
   wide: "Wide",

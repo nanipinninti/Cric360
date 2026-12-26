@@ -166,11 +166,18 @@ test("guest creation retries, scoped photo consent and wrong-event writes", asyn
     .send({ name, photoPublic: true, photoUrl: url })
     .expect(200);
   await request(app).get(url).expect(200);
+  // A name alone leaves the permission as it is, in both directions.
+  const rename = (name: string) =>
+    client.patch(base).set(headers).send({ name, photoUrl: url }).expect(200);
+  await rename("Renamed");
+  await request(app).get(url).expect(200);
   await client
     .patch(base)
     .set(headers)
     .send({ name, photoPublic: false })
     .expect(200);
+  await request(app).get(url).expect(404);
+  await rename(name);
   await request(app).get(url).expect(404);
   await client
     .delete(base + "/photo")

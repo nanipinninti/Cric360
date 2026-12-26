@@ -3,11 +3,17 @@ import type {
   Lineups,
   Tournament,
 } from "../../../packages/contracts/src/tournament";
+import {
+  lineupNames,
+  playable,
+  sides,
+  squadOf,
+  stillIn,
+} from "../../../packages/contracts/src/desk";
 import { FixtureLineup } from "./FixtureLineup";
 import { useSubmit } from "./submit";
 import { Actions, Button, Dialog, Notice } from "./ui";
 
-const sides = ["home", "away"] as const;
 export function MatchLineups({
   t,
   f,
@@ -24,34 +30,18 @@ export function MatchLineups({
   const { submit, error, busy, fail } = useSubmit(csrf);
   const name = (id: string) =>
     t.teams.find((team) => team.id === id)?.name ?? "";
-  const members = (side: keyof Lineups) =>
-    t.auctionSquads.filter((p) => p.teamId === f[side]);
+  const members = (side: keyof Lineups) => squadOf(t, f[side]);
   // Whoever left a team is dropped, everyone else keeps the place.
   const [chosen, order] = useState<Lineups>(() => {
     const kept = (side: keyof Lineups) =>
-      (f.lineups?.[side] ?? []).filter((id) =>
-        members(side).some((p) => p.id === id),
-      );
+      stillIn(t, f[side], f.lineups?.[side] ?? []);
     return { home: kept("home"), away: kept("away") };
   });
   // Someone may leave a team while this is open.
-  const now = (side: keyof Lineups) =>
-    chosen[side].filter((id) => members(side).some((p) => p.id === id));
+  const now = (side: keyof Lineups) => stillIn(t, f[side], chosen[side]);
   const orders: Lineups = { home: now("home"), away: now("away") };
-  const names = (side: keyof Lineups) =>
-    orders[side].flatMap(
-      (id) => members(side).find((p) => p.id === id)?.name ?? [],
-    );
-  const valid =
-    !t.auction ||
-    sides.every((side) => {
-      const list = names(side).map((n) => n.normalize().toLowerCase());
-      return (
-        list.length >= 2 &&
-        list.length === orders[side].length &&
-        new Set(list).size === list.length
-      );
-    });
+  const names = (side: keyof Lineups) => lineupNames(t, f[side], orders[side]);
+  const valid = !t.auction || sides.every((side) => playable(names(side)));
   return (
     <Dialog
       title="Change lineups"

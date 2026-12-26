@@ -27,7 +27,10 @@ export function watchRoom(id: string, changed: () => void) {
     socket = mine;
     const again = (soon: boolean) => {
       if (socket !== mine) return;
+      const lost = live;
       drop();
+      // Ask once now. The screen would still wait as if the line was live.
+      if (lost) changed();
       // Wait longer after each failure, and never all at the same moment.
       const wait = soon ? 200 : Math.min(60_000, 1000 * 2 ** failures++);
       retry = setTimeout(open, wait * (0.5 + Math.random()));

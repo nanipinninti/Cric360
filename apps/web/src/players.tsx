@@ -429,32 +429,35 @@ export function PublicPlayer({
       current = false;
     };
   }, [id, attempt]);
-  if (!player)
+  if (!player) {
+    const create = own && me && !me.profile;
+    if (!create && (!failed || (failed === "missing" && own && !me)))
+      return <p>Loading player…</p>;
     return (
-      <p>
-        {own && me && !me.profile ? (
-          <>
-            Create your player profile to collect statistics.{" "}
+      <>
+        <Title
+          label="Cric360"
+          title="Player profile"
+          detail={
+            create
+              ? "Create your player profile to collect statistics."
+              : failed === "offline"
+                ? "This profile could not load. Check your connection."
+                : "This profile is private or unavailable."
+          }
+        />
+        <Actions>
+          {create ? (
             <Action to="profile">Create profile</Action>
-          </>
-        ) : failed === "offline" ? (
-          <>
-            This profile could not load. Check your connection.{" "}
-            <button
-              type="button"
-              className="text"
-              onClick={() => retry(attempt + 1)}
-            >
-              Retry
-            </button>
-          </>
-        ) : failed && !(own && !me) ? (
-          "This profile is private or unavailable."
-        ) : (
-          "Loading player…"
-        )}
-      </p>
+          ) : failed === "offline" ? (
+            <Button onClick={() => retry(attempt + 1)}>Retry</Button>
+          ) : (
+            <Action to="search">Search</Action>
+          )}
+        </Actions>
+      </>
     );
+  }
   return (
     <>
       <section className="playerHero">
@@ -592,7 +595,12 @@ export function Guests({
                             path + "/" + g.id,
                             {
                               name: f.get("name"),
-                              photoPublic: f.has("consent"),
+                              // Only a changed permission, so a new name never
+                              // undoes what another organizer decided.
+                              ...(g.photoUrl &&
+                                f.has("consent") !== g.photoPublic && {
+                                  photoPublic: f.has("consent"),
+                                }),
                               photoUrl: g.photoUrl,
                             },
                             "PATCH",

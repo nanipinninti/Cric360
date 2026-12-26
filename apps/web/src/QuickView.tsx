@@ -25,6 +25,7 @@ import {
   canField,
   canShoot,
   score as replay,
+  tidy,
   shots,
   tossText,
   type Ball,
@@ -39,6 +40,7 @@ import {
   boardKicker,
   boardText,
   describe,
+  dial,
   extras,
   inningsDetail,
   legal,
@@ -251,26 +253,6 @@ type Edit = {
   title: string;
   fielders: string[];
 };
-// Drop optional details that no longer fit after another field changes.
-function tidy({ shot, fielder, ...ball }: Ball): Ball {
-  return {
-    ...ball,
-    ...(shot && canShoot(ball) ? { shot } : {}),
-    ...(fielder !== undefined && canField(ball) ? { fielder } : {}),
-  };
-}
-// Two rows of the field, off side to leg side. Behind the batter comes first.
-const dial: Shot[] = [
-  "third",
-  "point",
-  "squareLeg",
-  "fineLeg",
-  "longOff",
-  "cover",
-  "midwicket",
-  "longOn",
-];
-
 function Editor({
   edit,
   match,

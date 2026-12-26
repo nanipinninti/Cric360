@@ -1,0 +1,733 @@
+import { randomUUID } from "node:crypto";
+import {
+  expect,
+  test,
+  type Browser,
+  type BrowserContext,
+  type Page,
+} from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import type { Room } from "../../packages/contracts/src/auction";
+import { noOverflow, send } from "../e2e/helpers";
+
+const phone = { viewport: { width: 360, height: 780 }, hasTouch: true };
+const opened: BrowserContext[] = [];
+test.afterEach(async () => {
+  for (const context of opened.splice(0)) await context.close();
+});
+async function person(browser: Browser, baseURL?: string, identity?: string) {
+  const context = await browser.newContext({ baseURL, ...phone });
+  opened.push(context);
+  const page = await context.newPage();
+  page.setDefaultTimeout(8000);
+  if (identity) await send(page, "/auth/demo", { identity });
+  return page;
+}
+// Approved teams and players, entered through the API.
+async function cup(o: Page, teams: string[], players: string[]) {
+  const name = "Gavel Cup " + randomUUID().slice(0, 4);
+  const { id } = await send(o, "/tournaments", {
+    name,
+    format: "league",
+    overs: 2,
+  });
+  const ids: Record<string, string> = {};
+  for (const n of [...teams, ...players])
+    ids[n] = (
+      await send(o, `/tournaments/${id}/entries`, {
+        kind: teams.includes(n) ? "team" : "player",
+        name: n,
+        players: [],
+      })
+    ).id;
+  return { id, ids, name };
+}
+const state = async (page: Page, id: string): Promise<Room> =>
+  (await page.request.get("/v1/auctions/" + id)).json();
+const rules = {
+  action: "setup",
+  mode: "hybrid",
+  budget: 10000,
+  base: 500,
+  bands: [{ from: 0, step: 100 }],
+  retention: false,
+  categories: [],
+};
+// Gives a role through the API: a team's owner, or the auctioneer without one.
+async function claim(o: Page, who: Page, id: string, teamId: string | null) {
+  const { code } = await send(o, "/auctions/" + id, {
+    action: "invite",
+    expectedVersion: (await state(o, id)).version,
+    teamId,
+  });
+  await send(who, "/auctions/" + id, { action: "claim", code });
+}
+async function room(
+  browser: Browser,
+  baseURL: string | undefined,
+  settings: object = {},
+  players = ["Ravi", "Omar"],
+) {
+  const [desk, sky, hill] = await Promise.all(
+    ["other", "player", "organizer"].map((who) =>
+      person(browser, baseURL, who),
+    ),
+  );
+  const event = await cup(desk, ["Sky", "Hill"], players);
+  const { id, ids } = event;
+  await send(desk, "/auctions/" + id, { ...rules, ...settings });
+  await claim(desk, desk, id, null);
+  await claim(desk, sky, id, ids.Sky);
+  await claim(desk, hill, id, ids.Hill);
+  const act = async (data: object) =>
+    send(desk, "/auctions/" + id, {
+      version: (await state(desk, id)).version,
+      ...data,
+    });
+  return { ...event, desk, sky, hill, act };
+}
+const button = (p: Page, name: string | RegExp) =>
+  p
+    .getByRole("button", { name, exact: true })
+    .and(p.locator(":not([inert] *)"))
+    .last();
+const press = (p: Page, name: string | RegExp) => button(p, name).click();
+// A window that has just opened ignores taps for half a second.
+async function confirm(p: Page, name: string) {
+  await expect(button(p, name)).toBeVisible();
+  await p.waitForTimeout(600);
+  await press(p, name);
+}
+async function choose(p: Page, label: string, option: string | RegExp) {
+  await p.waitForTimeout(600);
+  await press(p, new RegExp("^" + label + ", "));
+  await p.getByRole("radio", { name: option }).click();
+  await p.waitForTimeout(600);
+}
+async function accessible(page: Page) {
+  // Windows fade in. Measure colours when they have settled.
+  await page.waitForTimeout(400);
+  const { violations } = await new AxeBuilder({ page })
+    .disableRules([
+      "region",
+      "scrollable-region-focusable",
+      "landmark-one-main",
+      "page-has-heading-one",
+      "label-content-name-mismatch",
+    ])
+    .analyze();
+  expect(violations.map((v) => [v.id, v.nodes[0].html])).toEqual([]);
+}
+const shot = (page: Page, name: string) =>
+  process.env.SHOTS
+    ? page.screenshot({
+        path: process.env.SHOTS + "/" + name + ".png",
+        fullPage: false,
+      })
+    : undefined;
+const bids = (r: Room) =>
+  r.history
+    .filter((h) => h.action === "bid")
+    .map((h) => [r.teams.find((t) => t.id === h.teamId)!.name, h.amount]);
+
+test("a whole auction in the app, from setup to finish", async ({
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(150_000);
+  const [desk, sky, hill] = await Promise.all(
+    ["other", "player", "organizer"].map((who) =>
+      person(browser, baseURL, who),
+    ),
+  );
+  const failures: string[] = [];
+  for (const p of [desk, sky, hill])
+    p.on("pageerror", (e) => failures.push(String(e)));
+  const { id, name } = await cup(
+    desk,
+    ["Sky", "Hill"],
+    ["Asha", "Ravi", "Zed"],
+  );
+
+  // Nobody else sees the way to set one up.
+  await sky.goto("/tournaments/" + id);
+  await expect(sky.getByText(name)).toBeVisible();
+  await expect(button(sky, "Set up auction")).toHaveCount(0);
+  await sky.goto("/auction/" + id);
+  await expect(
+    sky.getByText("This tournament has no auction yet."),
+  ).toBeVisible();
+
+  await desk.goto("/auctions");
+  await expect(
+    desk.getByRole("link", { name: new RegExp(name + ".*Set up auction") }),
+  ).toBeVisible();
+  await desk.goto("/tournaments/" + id);
+  await press(desk, "Set up auction");
+  await expect(desk.getByText("Rules & pricing")).toBeVisible();
+  await shot(desk, "setup");
+  await noOverflow(desk);
+  await accessible(desk);
+  await desk.getByLabel(/^Opening price · pts/).fill("20,000");
+  await press(desk, "Create auction");
+  await expect(
+    desk.getByText("Opening price must fit within the team purse."),
+  ).toBeVisible();
+  await desk.getByLabel(/^Opening price · pts/).fill("1.5");
+  await expect(
+    desk.getByText("Enter a whole number from 1 to 100,000,000."),
+  ).toBeVisible();
+  await desk.getByLabel(/^Opening price · pts/).fill("500");
+  await press(desk, "Add threshold");
+  await press(desk, "Add threshold");
+  await desk.getByLabel(/^From · pts 2/).fill("2000");
+  await desk.getByLabel(/^Raise by · pts 2/).fill("200");
+  await desk.getByLabel(/^From · pts 3/).fill("1500");
+  await desk.getByLabel(/^Raise by · pts 3/).fill("300");
+  await press(desk, "Create auction");
+  await expect(
+    desk.getByText("Increase each threshold above the previous one."),
+  ).toBeVisible();
+  await accessible(desk);
+  await press(desk, "Remove threshold");
+  await desk
+    .getByRole("switch", { name: "Allow retention before bidding starts" })
+    .click();
+  await button(desk, "Create auction").dblclick();
+  await expect(desk.getByText("Waiting for the auctioneer")).toBeVisible();
+  expect((await state(desk, id)).settings).toEqual({
+    mode: "hybrid",
+    budget: 10000,
+    base: 500,
+    retention: true,
+    bands: [
+      { from: 0, step: 100 },
+      { from: 2000, step: 200 },
+    ],
+  });
+  await noOverflow(desk);
+
+  // Private codes. A wrong one is refused, a used one gives the role.
+  await sky.goto("/auction/" + id);
+  await press(sky, "Enter invitation code");
+  await sky.getByLabel(/^Invitation code/).fill("12");
+  await press(sky, "Claim role");
+  await expect(
+    sky.getByText("Enter the 24 character invitation code."),
+  ).toBeVisible();
+  await sky.getByLabel(/^Invitation code/).fill("A".repeat(24));
+  await press(sky, "Claim role");
+  await expect(
+    sky.getByText("This code is invalid, expired or already used."),
+  ).toBeVisible();
+  await press(sky, "Dismiss");
+  await hill.goto("/auction/" + id);
+  await press(hill, "Enter invitation code");
+  await press(desk, "Manage access");
+  await accessible(desk);
+  await shot(desk, "access");
+  for (const [who, role] of [
+    [sky, "Sky"],
+    [hill, "Hill"],
+    [desk, "Auctioneer"],
+  ] as const) {
+    await press(desk, "Invite " + role);
+    const spoken = desk.getByLabel(/^Invitation code, ([0-9A-F] ?){24}$/);
+    const code = (await spoken.innerText()).trim();
+    if (role === "Sky") {
+      await accessible(desk);
+      await shot(desk, "code");
+    }
+    // Not kept on the phone.
+    expect(
+      await desk.evaluate(
+        (code) => JSON.stringify(localStorage).includes(code),
+        code,
+      ),
+    ).toBe(false);
+    await confirm(desk, "Close");
+    await desk.waitForTimeout(600);
+    if (who === desk) await press(desk, "Enter invitation code");
+    await who.getByLabel(/^Invitation code/).fill(" " + code.toLowerCase());
+    await press(who, "Claim role");
+    await expect(button(who, "Claim role")).toHaveCount(0);
+  }
+  await expect(sky.getByText("Team owner")).toBeVisible();
+  await expect(
+    desk.getByText("Auctioneer", { exact: true }).first(),
+  ).toBeVisible();
+  await expect(button(desk, "Replace Sky")).toBeVisible();
+  // Names of other people's accounts are not kept on the phone either.
+  const saved = await desk.evaluate(
+    (id) =>
+      Object.entries(localStorage).find(([k]) => k.endsWith("/auctions/" + id)),
+    id,
+  );
+  expect(saved![1]).toContain('"teams"');
+  expect(saved![1]).not.toContain('"access"');
+
+  // One player stays with a team before the bidding.
+  await press(desk, "Retain player");
+  await choose(desk, "Retaining team", "Hill");
+  await choose(desk, "Retained player", "Zed");
+  await desk.getByLabel("Retention cost · pts").fill("1200");
+  await expect(desk.getByText(/8,800 pts after retention/)).toBeVisible();
+  await press(desk, "Review retention");
+  await confirm(desk, "Confirm retention");
+  await expect(desk.getByLabel(/^Retained by\. Zed/)).toBeVisible();
+  await expect(
+    hill.getByRole("button", { name: "Hill, 1 in squad, 8,800 pts" }),
+  ).toBeVisible();
+
+  // The first player, bid for by both owners and in the hall.
+  await expect(button(desk, "Reset setup")).toBeVisible();
+  await choose(desk, "Player", "Ravi");
+  await shot(desk, "present");
+  await press(desk, "Present player");
+  await expect(button(desk, "Reset setup")).toHaveCount(0);
+  await expect(button(sky, "Bid 500 pts")).toBeVisible();
+  await shot(sky, "owner");
+  await noOverflow(sky);
+  await accessible(sky);
+  await press(sky, "Bid 500 pts");
+  await expect(sky.getByText("9,500 pts", { exact: true })).toBeVisible();
+  await accessible(sky);
+  await shot(sky, "review");
+  // A second tap reaches nothing.
+  let posts = 0;
+  sky.on("request", (r) => void (r.method() === "POST" && posts++));
+  await sky.waitForTimeout(600);
+  await button(sky, "Confirm bid").dblclick();
+  await expect(sky.getByText(/^Your team is leading/)).toBeVisible();
+  expect(posts).toBe(1);
+  await expect(button(hill, "Bid 600 pts")).toBeEnabled();
+  await press(hill, "Custom bid");
+  await hill.getByLabel("Bid amount").fill("650");
+  await expect(hill.getByText(/^Use 600 pts or a higher bid/)).toBeVisible();
+  await hill.getByLabel("Bid amount").fill("900");
+  await press(hill, "Bid 900 pts");
+  await confirm(hill, "Confirm bid");
+  await expect(sky.getByText("Outbid")).toBeVisible();
+
+  const team = (name: string) =>
+    desk.getByRole("button", {
+      name: new RegExp("^" + name + ", (?!\\d+ in)"),
+    });
+  await expect(team("Hill")).toBeDisabled();
+  await shot(desk, "floor");
+  await noOverflow(desk);
+  await accessible(desk);
+  await team("Sky").click();
+  await expect(
+    desk.getByLabel(/^Leading bid\. Ravi.* 1000 points\. Sky/),
+  ).toBeVisible();
+  await press(desk, "Undo last bid");
+  await expect(desk.getByLabel(/ 900 points\. Hill/)).toBeVisible();
+  await expect(sky.getByText(/took back the last bid/)).toBeVisible();
+  await desk.waitForTimeout(600);
+  await press(desk, "Correct bid");
+  await choose(desk, "Right team", "Sky");
+  await desk.getByLabel(/^Right amount/).fill("400");
+  await expect(desk.getByText("Use 500 pts or more.")).toBeVisible();
+  await expect(button(desk, "Save correction")).toBeDisabled();
+  await desk.getByLabel(/^Right amount/).fill("700");
+  await accessible(desk);
+  await shot(desk, "correct");
+  await press(desk, "Save correction");
+  await expect(desk.getByLabel(/ 700 points\. Sky/)).toBeVisible();
+  await expect(sky.getByText(/corrected the last bid/)).toBeVisible();
+  await desk.waitForTimeout(600);
+  await press(desk, "Close lot");
+  await expect(desk.getByText("Sale price", { exact: true })).toBeVisible();
+  await confirm(desk, "Confirm sale");
+  await expect(
+    sky.getByLabel(/^Sold to\. Ravi.* 700 points\. Sky/),
+  ).toBeVisible();
+
+  // Somebody arrives late. The answer about it is lost once.
+  await press(desk, /^Add players/);
+  await desk.getByLabel("New player name").fill("Late Lee");
+  let lost = 0;
+  await desk.route("**/entries", async (r) => {
+    if (lost++) return r.continue();
+    await r.fetch();
+    await r.abort();
+  });
+  await desk.waitForTimeout(600);
+  await press(desk, "Create and add");
+  await expect(desk.getByText(/^Connection lost\./)).toBeVisible();
+  await press(desk, "Create and add");
+  await expect(desk.getByText("Late Lee can now be presented.")).toBeVisible();
+  expect(
+    (await state(desk, id)).players.filter((p) => p.name === "Late Lee"),
+  ).toHaveLength(1);
+
+  // Asha gets no bid, is offered again, and is placed by the organizer.
+  const present = async (who: string, again = false) => {
+    await choose(desk, "Player", new RegExp("^" + who));
+    await press(desk, again ? "Re-auction player" : "Present player");
+    await expect(
+      desk.getByLabel(new RegExp("Opening bid\\. " + who)),
+    ).toBeVisible();
+    await press(desk, "Close lot");
+    await confirm(desk, "Mark unsold");
+    await expect(
+      desk.getByLabel(new RegExp("^Lot closed\\. " + who)),
+    ).toBeVisible();
+  };
+  await present("Asha");
+  await expect(button(desk, "End auction")).toHaveCount(0);
+  await present("Late Lee");
+  await present("Asha", true);
+  await press(desk, "Put a player in a team");
+  await choose(desk, "Player to place", /^Asha/);
+  await choose(desk, "Team", /^Sky/);
+  await desk.getByLabel(/^Price · pts/).fill("99999");
+  await expect(desk.getByText("Sky has only 9,300 pts.")).toBeVisible();
+  await desk.getByLabel(/^Price · pts/).fill("300");
+  await shot(desk, "assign");
+  await press(desk, "Review change");
+  await expect(desk.getByText("Asha joins Sky for 300 pts.")).toBeVisible();
+  await confirm(desk, "Confirm change");
+  await expect(button(desk, "Player to place, Select player")).toBeVisible();
+  await noOverflow(desk);
+  await accessible(desk);
+
+  await desk.waitForTimeout(600);
+  await press(desk, "End auction");
+  await confirm(desk, "Confirm finish");
+  for (const p of [desk, sky, hill])
+    await expect(p.getByText("Auction complete")).toBeVisible();
+  await accessible(desk);
+  await shot(desk, "finished");
+  const end = await state(desk, id);
+  expect(end.finished).toBe(true);
+  expect(
+    Object.fromEntries(end.teams.map((t) => [t.name, t.remaining])),
+  ).toEqual({ Hill: 8800, Sky: 9000 });
+  expect(failures).toEqual([]);
+});
+
+test("two owners bid at the same moment: one leads, the other is told why not", async ({
+  browser,
+  baseURL,
+}) => {
+  const { id, ids, sky, hill, act } = await room(browser, baseURL);
+  await act({ action: "present", playerId: ids.Ravi });
+  for (const p of [sky, hill]) {
+    await p.goto("/auction/" + id);
+    await press(p, "Bid 500 pts");
+  }
+  // Both requests are on their way before either is answered.
+  let waiting: (() => void)[] = [];
+  for (const p of [sky, hill])
+    await p.route("**/v1/auctions/*", async (r) => {
+      if (r.request().method() === "POST")
+        await new Promise<void>((go) => {
+          waiting.push(go);
+          if (waiting.length === 2) waiting.forEach((done) => done());
+        });
+      await r.continue();
+    });
+  await sky.waitForTimeout(600);
+  await Promise.all([press(sky, "Confirm bid"), press(hill, "Confirm bid")]);
+  // Before the answer nobody is told that they lead.
+  const leads = (p: Page) => p.getByText(/^Your team is leading/);
+  await expect
+    .poll(async () => (await leads(sky).count()) + (await leads(hill).count()))
+    .toBe(1);
+  const loser = (await leads(sky).count()) ? hill : sky;
+  await expect(
+    loser.getByText(
+      "The auction changed. Refresh and check the current player and price.",
+    ),
+  ).toBeVisible();
+  await expect(leads(loser)).toHaveCount(0);
+  await expect(button(loser, "Bid 600 pts")).toBeEnabled();
+  await shot(loser, "too-late");
+  await accessible(loser);
+  expect(bids(await state(sky, id))).toEqual([
+    [loser === hill ? "Sky" : "Hill", 500],
+  ]);
+});
+
+test("a review closes when a rival bid arrives first", async ({
+  browser,
+  baseURL,
+}) => {
+  const { id, ids, sky, act } = await room(browser, baseURL);
+  await act({ action: "present", playerId: ids.Ravi });
+  await sky.goto("/auction/" + id);
+  await press(sky, "Bid 500 pts");
+  await expect(button(sky, "Confirm bid")).toBeVisible();
+  await act({
+    action: "bid",
+    playerId: ids.Ravi,
+    teamId: ids.Hill,
+    amount: 500,
+    floor: true,
+  });
+  await expect(button(sky, "Confirm bid")).toHaveCount(0);
+  await expect(
+    sky.getByText("Room changed. Check the latest bid."),
+  ).toBeVisible();
+  await expect(button(sky, "Bid 600 pts")).toBeEnabled();
+});
+
+test("a lost answer never becomes a second bid", async ({
+  browser,
+  baseURL,
+}) => {
+  const { id, ids, sky, act } = await room(browser, baseURL);
+  await act({ action: "present", playerId: ids.Ravi });
+  await sky.goto("/auction/" + id);
+  const keys: (string | undefined)[] = [];
+  await sky.route("**/v1/auctions/*", async (r) => {
+    if (r.request().method() !== "POST") return r.continue();
+    keys.push(r.request().headers()["idempotency-key"]);
+    if (keys.length > 1) return r.continue();
+    await r.fetch();
+    await r.abort();
+  });
+  await press(sky, "Bid 500 pts");
+  await confirm(sky, "Confirm bid");
+  await expect(
+    sky.getByText("Unconfirmed bid. Check the room before retrying."),
+  ).toBeVisible();
+  await shot(sky, "unconfirmed");
+  // The room already shows the truth.
+  await expect(sky.getByText(/^Your team is leading/)).toBeVisible();
+  await sky.waitForTimeout(600);
+  await button(sky, "Retry same request").dblclick();
+  await expect(sky.getByText(/^Unconfirmed/)).toHaveCount(0);
+  expect(keys).toHaveLength(2);
+  expect(keys[0]).toBe(keys[1]);
+  expect(bids(await state(sky, id))).toEqual([["Sky", 500]]);
+});
+
+test("the purse is the limit, in the app and on the server", async ({
+  browser,
+  baseURL,
+}) => {
+  const { id, ids, sky, act } = await room(browser, baseURL, { budget: 1000 });
+  await act({ action: "present", playerId: ids.Ravi });
+  await sky.goto("/auction/" + id);
+  await press(sky, "Custom bid");
+  await sky.getByLabel("Bid amount").fill("1100");
+  await expect(sky.getByText("Bid exceeds the remaining purse.")).toBeVisible();
+  await expect(button(sky, "Bid")).toBeDisabled();
+  const refused = async (data: object) => {
+    const { csrf } = await (await sky.request.get("/v1/session")).json();
+    const { version } = await state(sky, id);
+    const answer = await sky.request.post("/v1/auctions/" + id, {
+      headers: { "X-CSRF-Token": csrf, "Idempotency-Key": randomUUID() },
+      data: { action: "bid", version, floor: false, teamId: ids.Sky, ...data },
+    });
+    return [answer.status(), (await answer.json()).error];
+  };
+  expect(await refused({ playerId: ids.Ravi, amount: 1100 })).toEqual([
+    409,
+    "Insufficient points in this team’s purse.",
+  ]);
+  await sky.getByLabel("Bid amount").fill("800");
+  await press(sky, "Bid 800 pts");
+  await confirm(sky, "Confirm bid");
+  await expect(sky.getByText(/^Your team is leading/)).toBeVisible();
+  await act({ action: "close", playerId: ids.Ravi });
+  await act({ action: "present", playerId: ids.Omar });
+  await expect(
+    sky.getByText("Insufficient purse for the next bid."),
+  ).toBeVisible();
+  await expect(sky.getByText("Purse too low")).toBeVisible();
+  await expect(button(sky, "Bid")).toBeDisabled();
+  await noOverflow(sky);
+});
+
+test("a lost connection during a lot locks bidding until the room is known again", async ({
+  browser,
+  baseURL,
+}) => {
+  const { id, ids, sky, act } = await room(browser, baseURL);
+  await act({ action: "present", playerId: ids.Ravi });
+  let cut = false;
+  const lines: { close(): Promise<void> }[] = [];
+  await sky.routeWebSocket(/\/live$/, (socket) => {
+    if (cut) return void socket.close();
+    lines.push(socket);
+    socket.connectToServer();
+  });
+  await sky.goto("/auction/" + id);
+  await expect(button(sky, "Bid 500 pts")).toBeEnabled();
+  await expect.poll(() => lines.length).toBeGreaterThan(0);
+  cut = true;
+  await sky.route("**/v1/**", (r) => r.abort());
+  await Promise.all(lines.map((l) => l.close()));
+  await expect(sky.getByText("Reconnecting", { exact: true })).toBeVisible();
+  await expect(sky.getByText(/Showing the last saved update/)).toBeVisible();
+  await expect(sky.getByLabel(/^Last confirmed · Opening bid/)).toBeVisible();
+  await expect(button(sky, "Bid 500 pts")).toBeDisabled();
+  await shot(sky, "offline");
+  await accessible(sky);
+  await act({
+    action: "bid",
+    playerId: ids.Ravi,
+    teamId: ids.Hill,
+    amount: 700,
+    floor: true,
+  });
+  await sky.unroute("**/v1/**");
+  cut = false;
+  await expect(button(sky, "Bid 800 pts")).toBeEnabled({ timeout: 9000 });
+  await expect(sky.getByText("Connected", { exact: true })).toBeVisible();
+  await press(sky, "Bid 800 pts");
+  await confirm(sky, "Confirm bid");
+  await expect(sky.getByText(/^Your team is leading/)).toBeVisible();
+  expect(bids(await state(sky, id))).toEqual([
+    ["Sky", 800],
+    ["Hill", 700],
+  ]);
+});
+
+test("news keeps coming often after the live line is lost for good", async ({
+  browser,
+  baseURL,
+}) => {
+  const { id, ids, sky, act } = await room(browser, baseURL);
+  await act({ action: "present", playerId: ids.Ravi });
+  let lose = () => {},
+    lines = 0;
+  await sky.routeWebSocket(/\/live$/, (socket) => {
+    if (lines++) return void socket.close({ code: 1013 });
+    socket.send("ready");
+    lose = () => void socket.close({ code: 1013 });
+  });
+  await sky.goto("/auction/" + id);
+  await expect(button(sky, "Bid 500 pts")).toBeEnabled();
+  await sky.waitForTimeout(1000);
+  lose();
+  // The question asked at once must not be the last one for half a minute.
+  await sky.waitForTimeout(1500);
+  await act({
+    action: "bid",
+    playerId: ids.Ravi,
+    teamId: ids.Hill,
+    amount: 500,
+    floor: true,
+  });
+  await expect(button(sky, "Bid 600 pts")).toBeEnabled({ timeout: 6000 });
+});
+
+test("an owner who is outbid after a custom bid can bid at once", async ({
+  browser,
+  baseURL,
+}) => {
+  const { id, ids, sky, act } = await room(browser, baseURL);
+  await act({ action: "present", playerId: ids.Ravi });
+  await sky.goto("/auction/" + id);
+  await press(sky, "Custom bid");
+  // A phone does not say that a field lost the focus when it is taken away.
+  await sky.evaluate(() =>
+    window.addEventListener(
+      "focusout",
+      (e) => e.stopImmediatePropagation(),
+      true,
+    ),
+  );
+  await sky.getByLabel("Bid amount").fill("800");
+  await press(sky, "Bid 800 pts");
+  await confirm(sky, "Confirm bid");
+  await expect(sky.getByText(/^Your team is leading/)).toBeVisible();
+  await act({
+    action: "bid",
+    playerId: ids.Ravi,
+    teamId: ids.Hill,
+    amount: 900,
+    floor: true,
+  });
+  await expect(button(sky, "Bid 1,000 pts")).toBeEnabled();
+});
+
+test("outsiders and a revoked owner cannot bid", async ({
+  browser,
+  baseURL,
+}) => {
+  const { id, ids, desk, sky, act } = await room(browser, baseURL);
+  await act({ action: "present", playerId: ids.Ravi });
+  // A visitor only watches, and is offered to sign in.
+  const guest = await person(browser, baseURL);
+  await guest.goto("/auction/" + id);
+  await expect(guest.getByText(/Watch only/)).toBeVisible();
+  await expect(button(guest, "Sign in to join")).toBeVisible();
+  await expect(button(guest, /^(Bid|Close lot|Manage access)/)).toHaveCount(0);
+  await accessible(guest);
+  await shot(guest, "guest");
+  await press(guest, "Sign in to join");
+  await expect(guest).toHaveURL("/signin");
+
+  // The owner's screen still shows the bid button when the role is taken away.
+  await sky.goto("/auction/" + id);
+  await press(sky, "Bid 500 pts");
+  await expect(button(sky, "Confirm bid")).toBeVisible();
+  await sky.route("**/v1/auctions/*", (r) =>
+    r.request().method() === "GET" ? new Promise(() => {}) : r.continue(),
+  );
+  await desk.goto("/auction/" + id);
+  await press(desk, "Manage access");
+  await press(desk, "Revoke Sky");
+  await expect(
+    desk.getByText("This immediately cancels the existing code or assignment."),
+  ).toBeVisible();
+  await accessible(desk);
+  await confirm(desk, "Revoke access");
+  await expect(button(desk, "Invite Sky")).toBeVisible();
+  await confirm(sky, "Confirm bid");
+  await sky.unroute("**/v1/auctions/*");
+  await expect(
+    sky.getByText("You cannot bid for this team in this auction."),
+  ).toBeVisible();
+  await expect(sky.getByText(/Watch only/)).toBeVisible({ timeout: 20_000 });
+  await expect(button(sky, /^Bid/)).toHaveCount(0);
+  expect(bids(await state(sky, id))).toEqual([]);
+});
+
+test("a floor-only room, and starting the setup again", async ({
+  browser,
+  baseURL,
+}) => {
+  const { id, ids, desk, sky, act } = await room(browser, baseURL, {
+    mode: "physical",
+  });
+  await desk.goto("/auction/" + id);
+  await sky.goto("/auction/" + id);
+  await expect(sky.getByText("Waiting for the auctioneer")).toBeVisible();
+  await press(desk, "Reset setup");
+  await expect(desk.getByText("Reset auction setup?")).toBeVisible();
+  await accessible(desk);
+  await desk.waitForTimeout(600);
+  // The second is in the window, the first is on the page behind it.
+  await press(desk, "Reset setup");
+  await expect(desk.getByText("Rules & pricing")).toBeVisible();
+  await expect(
+    sky.getByText("This tournament has no auction yet."),
+  ).toBeVisible();
+  await desk.waitForTimeout(600);
+  await desk.getByRole("radio", { name: "Physical" }).click();
+  await expect(
+    desk.getByText(/^Only the auctioneer can record bids\./),
+  ).toBeVisible();
+  await press(desk, "Create auction");
+  await expect(desk.getByText("Waiting for the auctioneer")).toBeVisible();
+  await claim(desk, desk, id, null);
+  await claim(desk, sky, id, ids.Sky);
+  await act({ action: "present", playerId: ids.Ravi });
+  await expect(
+    sky.getByText("Only the auctioneer can enter floor bids in this room."),
+  ).toBeVisible();
+  await expect(button(sky, /^Bid/)).toHaveCount(0);
+  await expect(sky.getByText("Floor bidding")).toBeVisible();
+  // Dark, with everything the auctioneer has.
+  await desk.emulateMedia({ colorScheme: "dark" });
+  await expect(button(desk, "Close lot")).toBeVisible();
+  await accessible(desk);
+  await shot(desk, "floor-dark");
+});

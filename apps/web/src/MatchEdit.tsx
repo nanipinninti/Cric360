@@ -3,12 +3,20 @@ import type {
   Lineups,
   Tournament,
 } from "../../../packages/contracts/src/tournament";
+import {
+  keptLineup,
+  lineupNames,
+  playable,
+  sides,
+  squadOf,
+  stillIn,
+  unevenNote,
+} from "../../../packages/contracts/src/desk";
 import { FixtureLineup } from "./FixtureLineup";
 import { useSubmit } from "./submit";
 import { Actions, Button, Dialog, Field, Notice } from "./ui";
 
 type Fixture = Tournament["fixtures"][number];
-const sides = ["home", "away"] as const;
 const local = (iso: string) => {
   const d = new Date(iso);
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000)
@@ -50,43 +58,23 @@ export function MatchEdit({
     fail("");
     type({ ...typed, ...next });
   };
-  const members = (id: string) =>
-    t.auctionSquads.filter((p) => p.teamId === id);
-  const everyone = (id: string) =>
-    members(id)
-      .slice(0, 15)
-      .map((p) => p.id);
-  // A team that stays in the match keeps its lineup.
-  const kept = (id: string) => {
-    const side = sides.find((s) => f[s] === id);
-    const old = side && f.lineups?.[side];
-    return old
-      ? old.filter((p) => members(id).some((m) => m.id === p))
-      : everyone(id);
-  };
+  const members = (id: string) => squadOf(t, id);
+  const kept = (id: string) => keptLineup(t, f, id);
   const [chosen, order] = useState<Lineups>({
     home: kept(f.home),
     away: kept(f.away),
   });
-  const now = (side: keyof Lineups) =>
-    chosen[side].filter((id) => members(form[side]).some((p) => p.id === id));
+  const now = (side: keyof Lineups) => stillIn(t, form[side], chosen[side]);
   const lineups: Lineups = { home: now("home"), away: now("away") };
   const names = (side: keyof Lineups) =>
-    lineups[side].flatMap(
-      (id) => members(form[side]).find((p) => p.id === id)?.name ?? [],
-    );
+    lineupNames(t, form[side], lineups[side]);
   const flexible = t.format === "groups" || t.format === "custom";
   const teams = form.home !== opened.home || form.away !== opened.away;
   const waiting = t.auction && !t.auctionFinished;
   const problem =
     form.home === form.away
       ? "Choose two different teams."
-      : teams &&
-          t.auction &&
-          sides.some((side) => {
-            const list = names(side).map((n) => n.normalize().toLowerCase());
-            return list.length < 2 || new Set(list).size < list.length;
-          })
+      : teams && t.auction && sides.some((side) => !playable(names(side)))
         ? "Choose 2–15 different players per team."
         : "";
   const same = JSON.stringify(form) === JSON.stringify(opened);
@@ -261,15 +249,8 @@ export function MatchEdit({
   );
 }
 
-// Net run rate compares runs per over, so it favours nobody only while the
-// matches in one table are equally long.
 export function UnevenNote({ usual }: { usual: number }) {
-  return (
-    <Notice>
-      This tournament normally plays {usual} {usual === 1 ? "over" : "overs"}.
-      Different lengths in one points table make net run rate less fair.
-    </Notice>
-  );
+  return <Notice>{unevenNote(usual)}</Notice>;
 }
 
 export function DeleteMatch({

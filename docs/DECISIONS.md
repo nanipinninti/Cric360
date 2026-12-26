@@ -74,3 +74,11 @@
 - CRIC-78 • The app uses the same server session as the website, a cookie the app's code cannot read, and never stores a Google token. The server still ends a session after twelve hours. The app then asks Google for the same account without a window, so people do not choose it again every day. Signing out ends this.
 - CRIC-78 • What the phone keeps for reading without a connection is stored per account and removed on signing out. Only requests about the person carry the session. Other pages are read without it.
 - CRIC-78 • Player photos, career statistics and the organizer request still open the website. They come with registration, statistics and the organizer pages.
+- CRIC-79 • The app opens Android's own photo picker and sees only the chosen photo, so it needs no camera or storage permission. It cuts the photo to a square and makes it smaller before sending.
+- CRIC-79 • Entries carry email addresses that only organizers may see. The app never keeps them on the phone, so an organizer needs a connection to read them.
+- CRIC-80 • The rules for sending balls, spotting a conflict and stopping safely are one shared file for the website and the app. The app saves a ball on the phone before sending it. When the phone cannot save, it removes copies of other pages and tries again, and still sends the ball, because the server accepts each ball only once. This replaces the first version, which stopped sending.
+- CRIC-80 • Signing out removes saved matches, except balls that never reached the server. Only the same account can open those again.
+- CRIC-81 • The checks and wording for bids, corrections, setup and squad places are one shared file for the website and the app. Every bid in the app is reviewed before it is sent, and "leading" appears only after the server says so.
+- CRIC-83 • The website and the app draw the same share pictures from one shared layout. An open award choice keeps the version it started from, so the server refuses it when another organizer decided meanwhile.
+- CRIC-82 • Organizers manage tournaments in the app with the website's rules. Email addresses of entrants, the administration pages and guest photos are never saved on the phone.
+- CRIC-82 • Changing a guest's name no longer needs the photo permission in the request. Without it, the permission stays as it is, so a new name cannot publish a photo again.
