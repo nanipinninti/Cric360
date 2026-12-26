@@ -74,3 +74,5 @@
 - CRIC-78 • The app uses the same server session as the website, a cookie the app's code cannot read, and never stores a Google token. The server still ends a session after twelve hours. The app then asks Google for the same account without a window, so people do not choose it again every day. Signing out ends this.
 - CRIC-78 • What the phone keeps for reading without a connection is stored per account and removed on signing out. Only requests about the person carry the session. Other pages are read without it.
 - CRIC-78 • Player photos, career statistics and the organizer request still open the website. They come with registration, statistics and the organizer pages.
+- CRIC-79 • The app opens Android's own photo picker and sees only the chosen photo, so it needs no camera or storage permission. It cuts the photo to a square and makes it smaller before sending.
+- CRIC-79 • Entries carry email addresses that only organizers may see. The app never keeps them on the phone, so an organizer needs a connection to read them.

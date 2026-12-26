@@ -15,14 +15,14 @@ export const message = (error: unknown) =>
     ? error.message
     : "Can't reach Cric360. Check your connection.";
 
-// Images come as a path on the same server.
+// Images come as a path on the same server, or as a file on this phone.
 export const image = (path: string | null | undefined) =>
-  path ? base + path : undefined;
+  path ? (path.startsWith("/") ? base + path : path) : undefined;
 
 // Only these answers depend on who is asking. Every other request goes out
 // without the account.
 const personal = (path: string) =>
-  path === "/session" || path === "/feed" || /^\/(me|auth)(\/|$)/.test(path);
+  /^\/(session|feed|me|auth|tournaments\/[^/]+)(\/|$)/.test(path);
 
 export async function request<T>(
   path: string,
@@ -30,11 +30,14 @@ export async function request<T>(
     method = "GET",
     data,
     csrf,
+    key,
     signal,
   }: {
     method?: string;
     data?: object;
     csrf?: string;
+    // The server saves a repeated request with the same key only once.
+    key?: string;
     signal?: AbortSignal;
   } = {},
 ): Promise<T> {
@@ -51,9 +54,12 @@ export async function request<T>(
       headers: {
         Accept: "application/json",
         ...(csrf ? { "X-CSRF-Token": csrf } : {}),
-        ...(data ? { "Content-Type": "application/json" } : {}),
+        ...(key ? { "Idempotency-Key": key } : {}),
+        ...(data && !(data instanceof FormData)
+          ? { "Content-Type": "application/json" }
+          : {}),
       },
-      body: data && JSON.stringify(data),
+      body: data instanceof FormData ? data : data && JSON.stringify(data),
       credentials: method !== "GET" || personal(path) ? "include" : "omit",
     });
     const body = await response.json().catch(() => null);
@@ -68,4 +74,18 @@ export async function request<T>(
     clearTimeout(timer);
     signal?.removeEventListener("abort", stop);
   }
+}
+
+// A photo only its owner may see. Pictures on the screen load without the
+// account, so this one is read here.
+export async function ownPhoto(path: string): Promise<string> {
+  const response = await fetch(base + path, { credentials: "include" });
+  if (!response.ok) throw new ApiError("Photo not found", response.status);
+  const file = await response.blob();
+  return new Promise((done, stop) => {
+    const reader = new FileReader();
+    reader.onload = () => done(String(reader.result));
+    reader.onerror = () => stop(reader.error);
+    reader.readAsDataURL(file);
+  });
 }

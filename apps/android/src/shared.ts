@@ -42,6 +42,7 @@ export type {
   Summary,
   Tournament,
 } from "../../../packages/contracts/src/tournament.ts";
+export * from "../../../packages/contracts/src/roster.ts";
 export { publicLine, styles } from "../../../packages/contracts/src/profile.ts";
 import type { components } from "../../../packages/contracts/src/index.ts";
 export type Session = components["schemas"]["Session"];

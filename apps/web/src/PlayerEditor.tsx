@@ -19,9 +19,12 @@ import {
   ArrowLeftRight,
 } from "lucide-react";
 import type { Team } from "../../../packages/contracts/src/quick";
+import {
+  rosterErrors,
+  rosterLimit as limit,
+} from "../../../packages/contracts/src/roster";
 import "./playerEditor.css";
 
-const limit = 15;
 function player(id: number, name = "", captain = false) {
   return { id, name, captain, bench: false, pasteError: false };
 }
@@ -40,21 +43,6 @@ export type PlayerEditorHandle = {
   // Fills the first empty row. Returns what went wrong, or nothing.
   add: (name: string) => string;
 };
-
-function validate(rows: Row[], optional = false) {
-  const seen = new Map<string, number>();
-  return rows.map((row, index) => {
-    const value = row.name.trim();
-    if (row.pasteError || /\p{Cc}/u.test(value))
-      return "Use one name without line breaks or control characters.";
-    if (!value) return optional ? "" : "Enter a player name.";
-    if (value.length > 50) return "Use 50 characters or fewer.";
-    const key = value.normalize().toLowerCase();
-    if (seen.has(key)) return `Already listed as player ${seen.get(key)}.`;
-    seen.set(key, index + 1);
-    return "";
-  });
-}
 
 export const PlayerEditor = forwardRef<PlayerEditorHandle, Props>(
   function PlayerEditor(
@@ -75,7 +63,7 @@ export const PlayerEditor = forwardRef<PlayerEditorHandle, Props>(
     const [announcement, announce] = useState("");
     const root = useRef<HTMLDivElement>(null);
     const prefix = useId();
-    const errors = validate(rows, optional);
+    const errors = rosterErrors(rows, optional);
     const named = rows.filter((row) => row.name.trim());
     const playing = named.filter((row) => !row.bench);
     const tooFew = rows.filter((row) => !row.bench).length < 2;

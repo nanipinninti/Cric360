@@ -1,14 +1,18 @@
 // One file each. The package's main entry loads thousands.
+export { default as ArrowDown } from "lucide-react-native/icons/arrow-down";
 export { default as ArrowLeft } from "lucide-react-native/icons/arrow-left";
+export { default as ArrowUp } from "lucide-react-native/icons/arrow-up";
 export { default as Award } from "lucide-react-native/icons/award";
 export { default as Bell } from "lucide-react-native/icons/bell";
 export { default as CalendarDays } from "lucide-react-native/icons/calendar-days";
+export { default as Camera } from "lucide-react-native/icons/camera";
 export { default as Check } from "lucide-react-native/icons/check";
 export { default as ChevronDown } from "lucide-react-native/icons/chevron-down";
 export { default as ChevronRight } from "lucide-react-native/icons/chevron-right";
 export { default as ChevronUp } from "lucide-react-native/icons/chevron-up";
 export { default as CircleAlert } from "lucide-react-native/icons/circle-alert";
 export { default as CirclePlus } from "lucide-react-native/icons/circle-plus";
+export { default as Ellipsis } from "lucide-react-native/icons/ellipsis";
 export { default as Flag } from "lucide-react-native/icons/flag";
 export { default as Gavel } from "lucide-react-native/icons/gavel";
 export { default as Globe } from "lucide-react-native/icons/globe";
@@ -28,6 +32,7 @@ export { default as Settings } from "lucide-react-native/icons/settings";
 export { default as ShieldCheck } from "lucide-react-native/icons/shield-check";
 export { default as Star } from "lucide-react-native/icons/star";
 export { default as Sun } from "lucide-react-native/icons/sun";
+export { default as Trash2 } from "lucide-react-native/icons/trash-2";
 export { default as Trophy } from "lucide-react-native/icons/trophy";
 export { default as Undo2 } from "lucide-react-native/icons/undo-2";
 export { default as UserRound } from "lucide-react-native/icons/user-round";
