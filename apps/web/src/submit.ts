@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { nowSeen } from "../../../packages/contracts/src/tournament";
 import { api, ApiError } from "./model";
 
 export const message = (err: unknown) =>
@@ -33,7 +34,7 @@ export function useSubmit(csrf: string) {
     if (lock.current) return;
     const body =
       clash?.path === path && "seen" in input
-        ? { ...input, seen: clash.now }
+        ? { ...input, seen: nowSeen(input.seen, clash.now) }
         : input;
     lock.current = true;
     fail("");
@@ -55,7 +56,13 @@ export function useSubmit(csrf: string) {
       if (alive.current) done(result.id);
     } catch (err) {
       if (err instanceof ApiError && err.changed !== undefined)
-        know({ path, now: err.changed });
+        know({
+          path,
+          now:
+            clash?.path === path
+              ? nowSeen(clash.now, err.changed)
+              : err.changed,
+        });
       // Something the page still shows has changed or is gone.
       if (err instanceof ApiError && [404, 409].includes(err.status))
         conflict?.();

@@ -7,7 +7,7 @@ import type {
   Person,
   Tournament,
 } from "../../packages/contracts/src/tournament.js";
-import { matchSeen } from "../../packages/contracts/src/tournament.js";
+import { matchSeen, nowSeen } from "../../packages/contracts/src/tournament.js";
 
 if (
   !process.env.DATABASE_URL?.match(/\/cric_test_\d+_\d+$/) ||
@@ -1188,4 +1188,24 @@ test("a second organizer is told about a change instead of undoing it", async ()
   await conflict(path, { stage: "Finale", seen: opened }, "Opening day");
   expect(await match()).toMatchObject({ stage: "Finale", overs: 7 });
   await manager.post(path, { seen: { invented: 1 } }).expect(400);
+  // The refusal names only what was sent, so replacing that says nothing about
+  // the overs, which changed as well.
+  const now = matchSeen(await match());
+  await manager.post(path, { stage: "Last", overs: 9, seen: now }).expect(200);
+  const { body: told } = await admin
+    .post(path, { stage: "Mine", seen: now })
+    .expect(409);
+  expect(told.changed).toEqual({ stage: "Last" });
+  const merged = nowSeen(now, told.changed);
+  await admin.post(path, { stage: "Mine", overs: 5, seen: merged }).expect(409);
+  await admin.post(path, { stage: "Mine", seen: merged }).expect(200);
+  expect(await match()).toMatchObject({ stage: "Mine", overs: 9 });
+  // Lists and plain values are replaced as a whole.
+  expect(nowSeen(["a"], ["b"])).toEqual(["b"]);
+  expect(nowSeen("a", null)).toBeNull();
+  // A guest's name can be longer than a new one may be.
+  const long = "Iv" + "y".repeat(88);
+  await manager
+    .post(at(p) + "/name", { name: "Ivy B", seen: long })
+    .expect(409);
 });

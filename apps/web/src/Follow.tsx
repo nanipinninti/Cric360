@@ -54,8 +54,12 @@ export function EngageProvider({
     failed: boolean;
   }>({ owner: null, failed: false });
   const latest = useRef(0);
+  const reading = useRef(false);
+  const now = useRef(user);
+  now.current = user;
   const refresh = useCallback(() => {
     const n = ++latest.current;
+    reading.current = !!user;
     if (!user) return;
     Promise.all([
       api<Followed[]>("/me/follows"),
@@ -72,8 +76,19 @@ export function EngageProvider({
               ? { ...s, failed: true }
               : { owner: user, failed: true },
           );
+      })
+      .finally(() => {
+        if (n === latest.current) reading.current = false;
       });
   }, [user]);
+  // A read that was on its way is out of date now, so its answer is dropped and
+  // it is asked for again. False when the answer is for an earlier account.
+  const overtake = useCallback(() => {
+    if (now.current !== user) return false;
+    latest.current++;
+    if (reading.current) refresh();
+    return true;
+  }, [user, refresh]);
   useEffect(() => {
     refresh();
     if (!user) return;
@@ -100,34 +115,26 @@ export function EngageProvider({
       failed: mine && state.failed,
       // Answers can arrive out of order. Take only the item each one is about.
       setFollow: (kind, id, list) => {
-        latest.current++;
-        // Pressed before the list was there. The answer has all of it, and the
-        // rest that was still on its way is asked for again.
-        if (!mine || !state.follows) {
-          set({ owner: user, follows: list, failed: false });
-          refresh();
-          return;
-        }
+        if (!overtake()) return;
         const same = (f: Followed) => f.kind === kind && f.id === id;
-        set((s) =>
-          s.owner === user
-            ? {
-                ...s,
-                follows: [
-                  ...(s.follows ?? []).filter((f) => !same(f)),
-                  ...list.filter(same),
-                ].sort((a, b) => a.name.localeCompare(b.name)),
-              }
-            : s,
-        );
+        set((s) => {
+          const own = s.owner === user ? s : { owner: user, failed: false };
+          // Pressed before the list was there. The answer has all of it.
+          const follows =
+            "follows" in own && own.follows
+              ? [...own.follows.filter((f) => !same(f)), ...list.filter(same)]
+              : [...list];
+          follows.sort((a, b) => a.name.localeCompare(b.name));
+          return { ...own, follows };
+        });
       },
       setInbox: (inbox) => {
-        latest.current++;
+        if (!overtake()) return;
         set((s) => (s.owner === user ? { ...s, inbox } : s));
       },
       refresh,
     }),
-    [user, session?.csrf, state, mine, refresh],
+    [user, session?.csrf, state, mine, refresh, overtake],
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

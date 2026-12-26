@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { send, useAccount } from "./account";
 import { ApiError } from "./api";
+import { nowSeen } from "./shared";
 
 export const uuid = () =>
   "xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx".replace(/[x]/g, () =>
@@ -41,7 +42,7 @@ export function useSubmit(
     if (lock.current) return;
     const body =
       clash?.path === path && "seen" in input
-        ? { ...input, seen: clash.now }
+        ? { ...input, seen: nowSeen(input.seen, clash.now) }
         : input;
     lock.current = true;
     fail("");
@@ -56,7 +57,10 @@ export function useSubmit(
       if (alive.current) done(answer);
     } catch (e) {
       if (e instanceof ApiError && e.changed !== undefined)
-        know({ path, now: e.changed });
+        know({
+          path,
+          now: clash?.path === path ? nowSeen(clash.now, e.changed) : e.changed,
+        });
       const refused = e instanceof ApiError && e.status < 500;
       remember(refused ? undefined : body);
       fail(e instanceof ApiError ? e.message : lost);

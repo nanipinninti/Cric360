@@ -421,6 +421,16 @@ export async function removeAuction(db: PoolClient, id: string) {
   await db.query('DELETE FROM auctions WHERE event_id=$1', [id])
 }
 
+// Whether access changed without a new version since the last one.
+const hidden = async (db: PoolClient, id: string, version: number) =>
+  !!(
+    await db.query(
+      `SELECT 1 FROM auction_receipts WHERE event_id=$1 AND (result->>'version')::int=$2
+       AND result ? 'quiet' LIMIT 1`,
+      [id, version],
+    )
+  ).rowCount
+
 export function registerAuctions(api: Router, services: Services) {
   const { route, auth, audit } = services
   const check: Services['check'] = services.check
@@ -455,7 +465,7 @@ export function registerAuctions(api: Router, services: Services) {
   )
   api.post(
     path,
-    auth(async (ctx): Promise<AuctionReceipt> => {
+    auth(async (ctx): Promise<AuctionReceipt | { error: string }> => {
       const { db, req, user } = ctx
       const key = z.uuidv4().toLowerCase().parse(req.get('Idempotency-Key'))
       const c = command.parse(req.body)
@@ -490,10 +500,10 @@ export function registerAuctions(api: Router, services: Services) {
       }
       let grantId: string | undefined
       // More players or another owner change no price, so they must not refuse
-      // the next bid.
-      // An older app says nothing about the assignment it replaces, only which
-      // version it saw, so its changes still count.
-      const quiet = c.action === 'add' || c.action === 'claim' || ('expectedVersion' in c && c.seen !== undefined)
+      // the next bid. An older app says nothing about the assignment it replaces,
+      // only which version it saw, so its changes still count.
+      const swap = (c.action === 'claim' || ('expectedVersion' in c && c.seen !== undefined)) && !!(await openLot(db, id))
+      const quiet = c.action === 'add' || swap
       let version = (auction?.version ?? 0) + (quiet ? 0 : 1)
       if (c.action === 'setup') {
         check(!auction, 409, 'This tournament already has an auction.')
@@ -503,6 +513,15 @@ export function registerAuctions(api: Router, services: Services) {
         check(auction, 409, 'Set up the auction first.')
         // A squad can still be put right after the auction.
         check(!auction.finished || c.action === 'assign', 409, 'This auction has finished.')
+        // It cannot name what it replaces, and a quiet change left the version as
+        // it was. With another version it looks again before it asks again.
+        if ('expectedVersion' in c && c.seen === undefined && (await hidden(db, id, auction.version))) {
+          await db.query('UPDATE auctions SET version=version+1 WHERE event_id=$1', [id])
+          ctx.announce(id)
+          // Throwing would undo the new version.
+          ctx.res.status(409)
+          return { error: 'Access may have changed. Review the latest assignment.' }
+        }
         if ('expectedVersion' in c) {
           const now = await db.query<{ stamp: string }>(
             `SELECT ${grantStamp} AS stamp FROM auction_grants g
@@ -539,7 +558,7 @@ export function registerAuctions(api: Router, services: Services) {
       }
       await db.query(
         'INSERT INTO auction_receipts(event_id,user_id,request_key,digest,result) VALUES($1,$2,$3,$4,$5)',
-        [...keys, digest, { version, grantId }],
+        [...keys, digest, { version, grantId, ...(swap && { quiet: true }) }],
       )
       ctx.announce(id)
       const details = c.action === 'claim' ? {} : c

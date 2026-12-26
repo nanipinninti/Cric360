@@ -487,6 +487,33 @@ test("a session that ended signs out, and a new account starts empty", async ({
   await expect(open(page, "button", "Follow " + name)).toBeVisible();
 });
 
+test("following before the list has loaded does not lose the updates", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const o = await organizer(browser, baseURL);
+  const name = "Early Cup " + randomUUID().slice(0, 4);
+  const { id } = await cup(o, name, [], []);
+  await o.close();
+  await send(page, "/auth/demo", { identity: "player" });
+  let ready = () => {};
+  const list = new Promise<void>((done) => (ready = done));
+  await page.route("**/v1/me/notifications", (route) =>
+    route.fulfill({ json: { unread: 1, items: [] } }),
+  );
+  await page.route("**/v1/me/follows", async (route) => {
+    if (route.request().method() === "GET") await list;
+    await route.continue().catch(() => {});
+  });
+  await page.goto("/tournaments/" + id);
+  await open(page, "button", "Follow " + name).click();
+  await expect(open(page, "button", "Following " + name)).toBeVisible();
+  ready();
+  await expect(page.getByLabel(/1 unread/).first()).toBeVisible();
+  await expect(open(page, "button", "Following " + name)).toBeVisible();
+});
+
 test("register a player and a team, once each, with and without an account", async ({
   page,
   browser,

@@ -41,6 +41,7 @@ export {
   leaderNames,
   leadersOf,
   length,
+  nowSeen,
   matchSeen,
   placesOf,
   plainName,

@@ -209,6 +209,12 @@ export async function savePhoto(photo: FormData | null) {
   await send("/profile/photo", photo ? "POST" : "DELETE", photo ?? {});
   await pull().catch(() => {});
 }
+// A read that was on its way is out of date now, so its answer is dropped and
+// it is asked for again.
+function overtake() {
+  latest++;
+  void refreshing?.then(refresh);
+}
 // Answers can arrive out of order. Take only the item each one is about.
 export async function follow(kind: FollowKind, id: string, on: boolean) {
   const owner = state.owner?.id;
@@ -218,14 +224,9 @@ export async function follow(kind: FollowKind, id: string, on: boolean) {
     follow: on,
   });
   if (state.owner?.id !== owner) return;
-  latest++;
-  // Pressed before the list was there. The answer has all of it, and the rest
-  // that was still on its way is asked for again.
-  if (!state.follows) {
-    put({ follows: list });
-    void refresh();
-    return;
-  }
+  overtake();
+  // Pressed before the list was there. The answer has all of it.
+  if (!state.follows) return put({ follows: list });
   const same = (f: Followed) => f.kind === kind && f.id === id;
   put({
     follows: [
@@ -238,7 +239,7 @@ export async function read(what: { ids: string[] } | { through: string }) {
   const owner = state.owner?.id;
   const inbox = await send<Inbox>("/me/notifications/read", "POST", what);
   if (state.owner?.id !== owner) return;
-  latest++;
+  overtake();
   put({ inbox });
 }
 

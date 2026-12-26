@@ -178,6 +178,80 @@ test("follow buttons survive slow answers and explain a failed load", async ({
   await owner.context().close();
 });
 
+test("a late follow answer keeps the updates and never reaches another account", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const owner = await organizer(browser, baseURL);
+  const event = await cup(owner);
+  const [a, b] = event.teams.map((t) =>
+    page.getByRole("button", { name: "Follow " + t.name }),
+  );
+  // The organizer follows the second team and has unread updates.
+  await signIn(page, "Player");
+  let answer = () => {};
+  const late = new Promise<void>((done) => (answer = done));
+  const list = [
+    { kind: "team", id: event.teams[1].id, name: event.teams[1].name },
+  ];
+  await page.route("**/v1/me/notifications", (route) =>
+    route.fulfill({ json: { unread: 1, items: [] } }),
+  );
+  await page.route("**/v1/me/follows", async (route) => {
+    if (route.request().method() === "GET")
+      return route.fulfill({ json: list });
+    await late;
+    list.push({ ...list[0], id: event.teams[0].id, name: event.teams[0].name });
+    await route.fulfill({ json: list });
+  });
+  let hold = true,
+    ready = () => {};
+  const inbox = new Promise<void>((done) => (ready = done));
+  await page.goto("/tournaments/" + event.id);
+  const bell = page.getByRole("button", { name: /1 unread/ }).first();
+  await expect(bell).toBeVisible();
+  // While the next read is on its way, the answer to a press overtakes it.
+  await page.route("**/v1/me/notifications", async (route) => {
+    if (hold) await inbox;
+    await route.fulfill({ json: { unread: 1, items: [] } }).catch(() => {});
+  });
+  await page.reload();
+  await a.click();
+  hold = false;
+  answer();
+  await expect(a).toHaveAttribute("aria-pressed", "true");
+  await expect(bell).toBeVisible();
+  ready();
+  // Another tab signs in as somebody else before the next answer arrives.
+  const again = new Promise<void>((done) => (answer = done));
+  await page.route("**/v1/me/follows", async (route) => {
+    if (route.request().method() === "GET")
+      return route.fulfill({ json: list });
+    await again;
+    await route.fulfill({ json: [] });
+  });
+  await page.reload();
+  await expect(b).toHaveAttribute("aria-pressed", "true");
+  const who = page.getByRole("button", { name: /Open account for/ });
+  const before = await who.getAttribute("aria-label");
+  await b.click();
+  await send(page, "/auth/demo", { identity: "other" });
+  await page.evaluate(() =>
+    dispatchEvent(new StorageEvent("storage", { key: "cric-account" })),
+  );
+  await expect(who).not.toHaveAttribute("aria-label", before!);
+  await expect(b).toHaveAttribute("aria-pressed", "true");
+  const answered = page.waitForResponse(
+    (r) => r.url().endsWith("/me/follows") && r.request().method() === "PUT",
+  );
+  answer();
+  await answered;
+  await page.waitForTimeout(300);
+  await expect(b).toHaveAttribute("aria-pressed", "true", { timeout: 1 });
+  await owner.context().close();
+});
+
 test("update choices save, recover and fit every screen", async ({ page }) => {
   await signIn(page, "Player");
   await page.goto("/updates");

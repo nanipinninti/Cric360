@@ -61,7 +61,7 @@ const submission = z.strictObject({
   // An organizer picks someone's public profile. Its own name is used.
   person: uuid.optional(),
 })
-const renaming = z.strictObject({ name: label(50), seen: z.string().max(80).optional() })
+const renaming = z.strictObject({ name: label(50), seen: z.string().max(200).optional() })
 const side = z.array(uuid).min(2).max(15)
 const names = z.array(z.string().min(1).max(50)).min(2).max(15)
 const fixture = z.strictObject({
@@ -1217,7 +1217,8 @@ export function registerTournaments(api: Router, services: Services) {
       false,
       409,
       `Another organizer changed this match while it was open. ${moved.map((key) => said[key]).join(' ')} Replace it with yours, or close this to keep it.`,
-      now,
+      // Only what the text names, so the sender hears about the rest as well.
+      Object.fromEntries(moved.map((key) => [key, now[key]])),
     )
   }
 

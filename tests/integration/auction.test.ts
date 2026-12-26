@@ -1971,3 +1971,56 @@ test("an invitation or a claimed code during a lot does not refuse the next bid"
   expect((await read()).live).toMatchObject({ amount: 50, teamId: Y });
   expect((await read()).access).toEqual([]);
 });
+
+test("an older app, which only knows the version, still displaces nobody unseen", async () => {
+  const { manager, X, open, run, read } = await fixture();
+  const version = async () => (await read(manager)).version;
+  const invite = (expectedVersion: number, more = {}) => ({
+    action: "invite",
+    teamId: X,
+    expectedVersion,
+    ...more,
+  });
+  const claim = async (code: string) => {
+    const owner = await actor();
+    await run(owner, { action: "claim", code }).expect(200);
+    return owner;
+  };
+  await open();
+  const next = await run(manager, invite(await version())).expect(200);
+  // During a lot a claim leaves the version alone, so that bids go on.
+  const seen = await version();
+  const owner = await claim(next.body.code);
+  expect(await version()).toBe(seen);
+  expect((await run(manager, invite(seen)).expect(409)).body.error).toContain(
+    "Access may have changed",
+  );
+  expect((await read(owner)).ownerTeamId).toBe(X);
+  // It reads the room again, and then the same action works.
+  expect(await version()).toBe(seen + 1);
+  await run(manager, invite(seen)).expect(409);
+  await run(manager, invite(seen + 1)).expect(200);
+  expect((await read(owner)).ownerTeamId).toBeNull();
+  // Two of its own changes in a row need no second look.
+  await run(manager, invite(await version())).expect(200);
+  // A newer app replaced it meanwhile.
+  const before = await version();
+  const grant = (await read(manager)).access.find((g) => g.teamId === X)!;
+  await run(manager, invite(before, { seen: grant.id })).expect(200);
+  await run(await actor("admin"), invite(before)).expect(409);
+  // Without a player on the stage a claim counts as a change like any other.
+  const calm = await fixture();
+  await calm.run(calm.manager, calm.setup).expect(200);
+  const now = async () => (await calm.read(calm.manager)).version;
+  const early = await calm
+    .run(calm.manager, { ...invite(await now()), teamId: calm.X })
+    .expect(200);
+  const waiting = await now();
+  await calm
+    .run(await actor(), { action: "claim", code: early.body.code })
+    .expect(200);
+  expect(await now()).toBe(waiting + 1);
+  await calm
+    .run(calm.manager, { ...invite(waiting), teamId: calm.X })
+    .expect(409);
+});

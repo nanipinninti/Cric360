@@ -326,6 +326,12 @@ export function decidedFinal(t: Pick<Tournament, "fixtures">) {
 
 // What a form showed when it opened, sent along so that the server notices a
 // change made by somebody else meanwhile.
+// After a refusal, the saved values the sender was told about count as seen.
+// Whatever else the form shows still has to match.
+const parts = (v: unknown): v is object =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+export const nowSeen = (seen: unknown, told: unknown) =>
+  parts(seen) && parts(told) ? { ...seen, ...told } : told;
 export const matchSeen = (f: Fixture) => ({
   home: f.home,
   away: f.away,
