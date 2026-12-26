@@ -713,3 +713,149 @@ test("a ball scored offline on an old lineup is not given to someone else", asyn
     page.getByRole("list", { name: "Sky players" }).getByRole("listitem"),
   ).toHaveText(["Ari", "Cole"]);
 });
+
+test("an organizer edits a match, then deletes matches with and without a score", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await page.goto("/");
+  await send(page, "/auth/demo", { identity: "admin" });
+  const { id } = await send(page, "/tournaments", {
+    name: "Edit Cup",
+    format: "groups",
+    overs: 1,
+  });
+  const base = "/tournaments/" + id;
+  const ids: string[] = [];
+  for (const name of ["Sky", "Hill", "Lake"])
+    ids.push(
+      (
+        await send(page, base + "/entries", {
+          kind: "team",
+          name,
+          players: [name + " One", name + " Two"],
+        })
+      ).id,
+    );
+  await send(page, base + "/entries", {
+    kind: "team",
+    name: "Empty",
+    players: [],
+  });
+  const schedule = async (startsAt: string) =>
+    (
+      await send(page, base + "/fixtures", {
+        home: ids[0],
+        away: ids[1],
+        startsAt,
+        stage: "Group A",
+        knockout: false,
+      })
+    ).id;
+  const first = await schedule("2035-01-01T09:00:00.000Z");
+  await schedule("2035-02-01T09:00:00.000Z");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(base);
+  const card = page.locator(".cup-fixture");
+  const dialog = page.getByRole("dialog");
+  await button(card.first(), "Edit match").click();
+  await expect(button(dialog, "Save match")).toBeDisabled();
+  await dialog.getByLabel("Second team").selectOption({ label: "Sky" });
+  await expect(dialog.getByText("Choose two different teams.")).toBeVisible();
+  await dialog.getByLabel("Second team").selectOption({ label: "Empty" });
+  await expect(dialog.getByText(/Empty needs at least two/)).toBeVisible();
+  await expect(button(dialog, "Save match")).toBeDisabled();
+  await dialog.getByLabel("Second team").selectOption({ label: "Lake" });
+  await dialog.getByLabel("Start time").fill("2035-03-04T18:30");
+  await dialog.getByLabel("Stage").fill("Semi-final");
+  await dialog.getByLabel(/Knockout/).check();
+  await button(dialog, "Save match").click();
+  await expect(dialog).toHaveCount(0);
+  // It is the later match now.
+  await expect(card.last()).toContainText("Semi-final");
+  await expect(card.last()).toContainText("Lake");
+  await expect(card.last()).toContainText(/Mar 4, 2035/);
+
+  // The other one is called off before it began.
+  await button(card.first(), "Delete match").click();
+  await expect(dialog).toContainText("Sky v Hill");
+  await expect(dialog).toContainText("No ball has been recorded.");
+  await button(dialog, "Keep match").click();
+  await expect(card).toHaveCount(2);
+  await button(card.first(), "Delete match").click();
+  await button(dialog, "Delete match").click();
+  await expect(card).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: "Fixtures" })).toBeFocused();
+
+  // A score arrives while the question is open, so it is asked again.
+  const context = await browser.newContext({ baseURL });
+  const scorer = await context.newPage();
+  await scorer.goto("/");
+  await send(scorer, "/auth/demo", { identity: "admin" });
+  await scorer.goto("/quick/" + first);
+  await expect(scorer.getByText("Synced", { exact: true })).toBeVisible();
+  await button(card, "Delete match").click();
+  await skipToss(scorer);
+  await button(scorer, "4").click();
+  await expect(scorer.getByText("Synced", { exact: true })).toBeVisible();
+  await expect
+    .poll(
+      async () =>
+        (await (await page.request.get("/v1/quick/" + first)).json()).changes
+          .length,
+    )
+    .toBe(1);
+  await button(dialog, "Delete match").click();
+  await expect(dialog.getByText(/The score changed/)).toBeVisible();
+  await expect(dialog.getByText(/has a recorded score/)).toBeVisible();
+  await expect(button(dialog, "Delete match")).toBeDisabled();
+  await dialog.getByLabel("Delete the score too").check();
+  await button(dialog, "Delete match").click();
+  await expect(card).toHaveCount(0);
+  // Nothing can be recorded into it, and the scorer can clear it away.
+  await expect(scorer.getByText(/This match was deleted/)).toBeVisible({
+    timeout: 15000,
+  });
+  await expect(button(scorer, "4")).toHaveCount(0);
+  await button(scorer, "Remove from this device").click();
+  await expect(scorer).toHaveURL(/\/quick$/);
+  expect(
+    await scorer.evaluate(
+      (match) =>
+        Object.keys(localStorage).filter((key) => key.endsWith(match)).length,
+      first,
+    ),
+  ).toBe(0);
+  await context.close();
+});
+
+test("a quick match can be deleted by its creator", async ({ page }) => {
+  await page.goto("/");
+  await send(page, "/auth/demo", { identity: "admin" });
+  const { id } = await send(page, "/quick", {
+    teams: [
+      { name: "Oak", players: ["Ari", "Bex"] },
+      { name: "Elm", players: ["Cy", "Di"] },
+    ],
+    overs: 1,
+    wide: 1,
+    noBall: 1,
+    freeHit: true,
+    lastMan: false,
+    maxOvers: 0,
+    superOver: false,
+  });
+  await page.goto("/quick/" + id);
+  await skipToss(page);
+  await button(page, "4").click();
+  await expect(page.getByText("Synced", { exact: true })).toBeVisible();
+  await button(page, "Delete match").click();
+  const dialog = page.getByRole("dialog");
+  await expect(button(dialog, "Delete match")).toBeDisabled();
+  await dialog.getByLabel("Delete the score too").check();
+  await button(dialog, "Delete match").click();
+  await expect(page).toHaveURL(/\/quick$/);
+  expect((await page.request.get("/v1/quick/" + id)).status()).toBe(404);
+  await expect(page.getByText("Oak v Elm")).toHaveCount(0);
+});

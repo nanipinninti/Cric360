@@ -16,6 +16,19 @@ type Services = {
 }
 type Context = Parameters<Handler>[0]
 const uuid = z.string().uuid()
+// How much of the score the person had seen when they chose to delete it.
+export const deletion = z.strictObject({ changes: z.number().int().nonnegative() })
+export async function unchanged(db: Context['db'], id: string, seen: number, ensure: typeof check) {
+  const { count } = (await db.query('SELECT count(*)::int AS count FROM quick_changes WHERE match_id=$1', [id])).rows[0]
+  ensure(count === seen, 409, 'The score changed. Check the match again before deleting it.')
+  return count as number
+}
+// The caller holds the match lock and has taken it out of its tournament.
+export async function removeMatch(db: Context['db'], id: string) {
+  for (const table of ['match_awards', 'match_players', 'quick_codes', 'quick_scorers', 'quick_changes'])
+    await db.query(`DELETE FROM ${table} WHERE match_id=$1`, [id])
+  await db.query('DELETE FROM quick_matches WHERE id=$1', [id])
+}
 
 // This projection also serves anonymous spectators. Never select creator or scorer
 // identities, invitation fields, or the idempotency key into the public response.
@@ -202,6 +215,30 @@ export function registerQuick(api: Router, services: Services) {
         readScore(match.setup, match.changes),
       )
       return match
+    }),
+  )
+
+  api.delete(
+    matchPath,
+    auth(async (ctx) => {
+      const { db, user } = ctx
+      const { changes } = deletion.parse(ctx.req.body)
+      const wanted = uuid.parse(ctx.req.params.id)
+      // Already gone, so a repeated request has nothing to add.
+      if (!(await db.query('SELECT 1 FROM quick_matches WHERE id=$1', [wanted])).rowCount) return { id: wanted }
+      const id = await locked(ctx, true)
+      const fixture = await db.query('SELECT 1 FROM tournament_fixtures WHERE quick_id=$1', [id])
+      check(!fixture.rowCount, 409, 'Delete this match on its tournament page.')
+      await unchanged(db, id, changes, check)
+      // Their link would open nothing.
+      await db.query(
+        'DELETE FROM email_outbox WHERE notification_id IN (SELECT id FROM notifications WHERE path=$1)',
+        ['card/' + id],
+      )
+      await db.query('DELETE FROM notifications WHERE path=$1', ['card/' + id])
+      await removeMatch(db, id)
+      await audit(db, user, 'Quick match deleted', id, { changes })
+      return { id }
     }),
   )
 

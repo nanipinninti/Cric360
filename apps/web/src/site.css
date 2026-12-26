@@ -299,6 +299,12 @@ html {
   grid-row: 1/4;
   margin: 0;
 }
+/* An organizer has more buttons than fit beside two team names. */
+.cup-fixture:has(.actions > :nth-child(3)) .actions {
+  grid-column: 1/-1;
+  grid-row: auto;
+  justify-content: flex-start;
+}
 .cup-result {
   color: var(--success);
   font-weight: 600;

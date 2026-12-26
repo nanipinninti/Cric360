@@ -8,6 +8,7 @@ import {
   Link2,
   KeyRound,
   RefreshCw,
+  Trash2,
   UserRoundCheck,
 } from "lucide-react";
 import {
@@ -31,7 +32,8 @@ import { MatchView, SetupView } from "./QuickView";
 import { LinkPlayers, MatchAwardCard, useMatchPlayers } from "./Stats";
 import { ShareButton, slug } from "./Share";
 import { winningSide } from "../../../packages/contracts/src/stats";
-import { useQuickSync } from "./quickSync";
+import { forgetMatch, useQuickSync } from "./quickSync";
+import { DeleteMatch } from "./MatchEdit";
 import "./quickPage.css";
 
 function message(err: unknown) {
@@ -279,6 +281,7 @@ export function QuickMatch({
     stale,
     storageError,
     conflict,
+    gone,
     discard,
     retry,
   } = useQuickSync(id, session, card ? null : actor);
@@ -313,20 +316,22 @@ export function QuickMatch({
   const { match } = journal;
   const computed = readScore(match.setup, match.changes);
   const editable =
-    !card && match.canScore && !!actor && !conflict && !storageError;
-  const status = conflict
-    ? "Sync paused"
-    : offline
-      ? "Offline"
-      : stale
-        ? "Last known score"
-        : pending
-          ? "Syncing"
-          : card
-            ? computed.result
-              ? "Final"
-              : "Live updates"
-            : "Synced";
+    !card && match.canScore && !!actor && !conflict && !gone && !storageError;
+  const status = gone
+    ? "Match deleted"
+    : conflict
+      ? "Sync paused"
+      : offline
+        ? "Offline"
+        : stale
+          ? "Last known score"
+          : pending
+            ? "Syncing"
+            : card
+              ? computed.result
+                ? "Final"
+                : "Live updates"
+              : "Synced";
   const when = new Date(journal.seen).toLocaleTimeString([], {
     hour: "2-digit",
     minute: "2-digit",
@@ -356,7 +361,7 @@ export function QuickMatch({
           {pending ? " · " + pending + " pending" : ""}
           {stale || offline ? " · " + when : ""}
         </span>
-        <div className="quickLinks">
+        <div className="quickLinks" hidden={gone}>
           {!card && <a href={"/card/" + id}>Scorecard</a>}
           <button
             type="button"
@@ -394,6 +399,19 @@ export function QuickMatch({
                 Link players
               </button>
             )}
+          {/* A tournament match is deleted on its tournament page. */}
+          {!card &&
+            !offline &&
+            !pending &&
+            !conflict &&
+            !match.logos &&
+            session?.user &&
+            (match.owner || session.user.admin) && (
+              <button type="button" onClick={() => open("delete")}>
+                <Trash2 size={16} />
+                Delete match
+              </button>
+            )}
           {card && match.canScore && session?.user ? (
             <a href={"/quick/" + id}>
               {computed.result ? "Correct score" : "Score match"}
@@ -419,6 +437,27 @@ export function QuickMatch({
           Delivery {computed.adjusted + 1} ended the match on a penalty.
           Additional runs are excluded from the score. The original entry is
           preserved.
+        </Notice>
+      )}
+      {gone && (
+        <Notice tone="error">
+          This match was deleted.
+          {pending > 0 &&
+            " Its " +
+              pending +
+              (pending === 1 ? " ball" : " balls") +
+              " not sent yet cannot be saved."}{" "}
+          {!card && (
+            <button
+              className="text"
+              onClick={() => {
+                forgetMatch(actor, id);
+                goTo("quick");
+              }}
+            >
+              Remove from this device
+            </button>
+          )}
         </Notice>
       )}
       {storageError && (
@@ -476,6 +515,7 @@ export function QuickMatch({
         award={
           !offline &&
           !pending &&
+          !gone &&
           !conflict && (
             <>
               <MatchAwardCard
@@ -503,6 +543,21 @@ export function QuickMatch({
           update={setPlayers}
           csrf={session.csrf}
           close={() => open("")}
+        />
+      )}
+      {dialog === "delete" && session && (
+        <DeleteMatch
+          path={"/quick/" + id}
+          teams={match.setup.teams.map((t) => t.name).join(" v ")}
+          changes={match.changes.length}
+          tournament={false}
+          csrf={session.csrf}
+          refresh={retry}
+          close={() => open("")}
+          done={() => {
+            forgetMatch(actor, id);
+            goTo("quick");
+          }}
         />
       )}
       {dialog === "discard" && (

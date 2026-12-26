@@ -939,24 +939,24 @@ test("an organizer gives one match its own overs until it starts", async ({
   await guest.goto("/tournaments/" + id);
   const seen = guest.locator(".cup-fixture");
   await expect(seen).toContainText(usual + 5 + " overs");
-  await expect(button(guest, "Change overs")).toHaveCount(0);
+  await expect(button(guest, "Edit match")).toHaveCount(0);
 
-  await button(card, "Change overs").click();
+  await button(card, "Edit match").click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Overs per side").fill(String(usual + 7));
-  await button(dialog, "Save overs").click();
+  await button(dialog, "Save match").click();
   await expect(dialog).toHaveCount(0);
   await expect(card).toContainText(usual + 7 + " overs");
   for (const width of [320, 1280]) {
     await page.setViewportSize({ width, height: 800 });
-    await button(card, "Change overs").click();
+    await button(card, "Edit match").click();
     await noOverflow(page);
     await accessible(page);
     await button(dialog, "Cancel").click();
   }
 
   // Somebody scores the first ball while the box is open.
-  await button(card, "Change overs").click();
+  await button(card, "Edit match").click();
   const { fixtures } = await (
     await page.request.get("/v1/tournaments/" + id)
   ).json();
@@ -969,11 +969,17 @@ test("an organizer gives one match its own overs until it starts", async ({
     },
   });
   await dialog.getByLabel("Overs per side").fill(String(usual));
-  await button(dialog, "Save overs").click();
-  await expect(dialog.getByText(/This match has started/)).toBeVisible();
-  await expect(button(dialog, "Save overs")).toBeDisabled();
+  await button(dialog, "Save match").click();
+  await expect(dialog.getByText(/its overs cannot change/)).toBeVisible();
+  await expect(button(dialog, "Save match")).toBeDisabled();
   await button(dialog, "Cancel").click();
-  await expect(button(card, "Change overs")).toHaveCount(0);
+  // The time and stage can still be put right.
+  await button(card, "Edit match").click();
+  await expect(dialog.getByLabel("Overs per side")).toHaveCount(0);
+  await expect(dialog.getByLabel("First team")).toHaveCount(0);
+  await dialog.getByLabel("Stage").fill("Grand final");
+  await button(dialog, "Save match").click();
+  await expect(card).toContainText("Grand final");
   await guest.goto("/card/" + fixtures[0].quickId);
   await expect(guest.getByText(usual + 7 + " overs").first()).toBeVisible();
   await context.close();

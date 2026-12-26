@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import type { RequestHandler, Router } from 'express'
 import { z } from 'zod'
@@ -13,12 +14,14 @@ import {
   type Summary,
   type Tournament,
 } from '../../../packages/contracts/src/tournament.ts'
-import { entriesReviewed, entryReceived, fixtureScheduled, playerAdded } from './notify.js'
+import { entriesReviewed, entryReceived, fixtureMoved, fixtureRemoved, fixtureScheduled, playerAdded } from './notify.js'
 import { logoUrl } from './logos.js'
 import type { Handler, PrivateHandler, audit, check } from './app.js'
 import { auctionRunning, playerPhoto } from './auctionState.js'
+import { deletion, removeMatch, unchanged } from './quick.js'
 
 type Context = Parameters<Handler>[0]
+type User = Parameters<PrivateHandler>[0]['user']
 type Services = {
   route: (fn: Handler) => RequestHandler
   auth: (fn: PrivateHandler) => RequestHandler
@@ -71,6 +74,8 @@ const fixture = z.strictObject({
   // Leave this out to use the tournament's own number.
   overs: length.optional(),
 })
+// Only what changes is sent, so two organizers do not undo each other.
+const edit = fixture.partial()
 const summary = `
   SELECT t.event_id AS id,e.name,t.format,t.overs,t.open,${logoUrl('t.event_id')} AS "logoUrl",
     EXISTS(SELECT 1 FROM auctions a WHERE a.event_id=t.event_id) AS auction,
@@ -181,6 +186,20 @@ export function registerTournaments(api: Router, services: Services) {
         'Player names changed. Review the updated lineups before confirming.',
       )
     return sides
+  }
+  const suits = (format: string, knockout: boolean) =>
+    check(
+      ['groups', 'custom'].includes(format) || knockout === (format === 'knockout'),
+      400,
+      'Choose a stage that matches the tournament format.',
+    )
+  async function free(db: Context['db'], event: string, at: Date, home: string, away: string, except?: string) {
+    const busy = await db.query(
+      `SELECT 1 FROM tournament_fixtures WHERE event_id=$1 AND starts_at=$2
+       AND (home IN ($3,$4) OR away IN ($3,$4)) AND quick_id IS DISTINCT FROM $5::uuid`,
+      [event, at, home, away, except ?? null],
+    )
+    check(!busy.rowCount, 409, 'A team is already scheduled for this start time.')
   }
   function playable(setup: Setup) {
     try {
@@ -780,17 +799,8 @@ export function registerTournaments(api: Router, services: Services) {
         return { id }
       }
       check(home !== away, 400, 'Choose two different teams.')
-      check(
-        ['groups', 'custom'].includes(event.format) || knockout === (event.format === 'knockout'),
-        400,
-        'Choose a stage that matches the tournament format.',
-      )
-      const busy = await db.query(
-        `SELECT 1 FROM tournament_fixtures WHERE event_id=$1 AND starts_at=$2
-       AND (home IN ($3,$4) OR away IN ($3,$4))`,
-        [event.id, startsAt, home, away],
-      )
-      check(!busy.rowCount, 409, 'A team is already scheduled for this start time.')
+      suits(event.format, knockout)
+      await free(db, event.id, startsAt, home, away)
       const { lineups } = input
       const setup: Setup = {
         teams: await squads(db, event.id, input),
@@ -827,6 +837,7 @@ export function registerTournaments(api: Router, services: Services) {
       const { db, user, req } = ctx
       const event = await lock(ctx, true)
       const id = uuid.parse(req.params.matchId)
+      if ((await db.query('SELECT 1 FROM auctions WHERE event_id=$1', [event.id])).rowCount) check(await canCreate(ctx))
       const { overs } = z.strictObject({ overs: length }).parse(req.body)
       // Scoring takes this same lock, so a first ball cannot slip in between.
       const match = (
@@ -846,77 +857,174 @@ export function registerTournaments(api: Router, services: Services) {
     }),
   )
 
-  // A squad can change after a match is scheduled. Every ball is stored by
-  // position in these lists, so they are fixed with the first one.
+  // Everything an organizer can put right in a scheduled match. The time and
+  // stage can always change. Every ball is stored by position in the lineups
+  // and counts under the match rules, so the rest is fixed with the first one.
+  async function change(ctx: Context & { user: User }, input: z.infer<typeof edit>, relist = false) {
+    const { db, user, req } = ctx
+    const event = await lock(ctx, true)
+    const id = uuid.parse(req.params.matchId)
+    if ((await db.query('SELECT 1 FROM auctions WHERE event_id=$1', [event.id])).rowCount) check(await canCreate(ctx))
+    // Scoring takes this same lock, so a first ball cannot slip in between.
+    const match = (
+      await db.query<Planned & { setup: Setup; startsAt: Date; stage: string; knockout: boolean }>(
+        `SELECT m.setup,f.home,f.away,f.lineups,f.starts_at AS "startsAt",f.stage,f.knockout
+       FROM quick_matches m JOIN tournament_fixtures f ON f.quick_id=m.id
+       WHERE m.id=$1 AND f.event_id=$2 FOR UPDATE OF m`,
+        [id, event.id],
+      )
+    ).rows[0]
+    check(match, 404, 'Match not found')
+    const { lineups, reviewedNames } = input
+    const {
+      home = match.home,
+      away = match.away,
+      startsAt = match.startsAt,
+      stage = match.stage,
+      knockout = match.knockout,
+      overs = match.setup.overs,
+    } = input
+    const teams = home !== match.home || away !== match.away
+    // A repeat after a lost reply changes nothing, also once scoring has begun.
+    const players = lineups
+      ? teams ||
+        !isDeepStrictEqual(lineups, match.lineups) ||
+        !isDeepStrictEqual([reviewedNames?.home, reviewedNames?.away], match.setup.teams.map((t) => t.players))
+      : teams || relist
+    const changed = {
+      ...(teams && { teams }),
+      ...(players && { lineups: true }),
+      ...(knockout !== match.knockout && { knockout }),
+      ...(overs !== match.setup.overs && { overs }),
+      ...(stage !== match.stage && { stage }),
+      ...(startsAt.getTime() !== match.startsAt.getTime() && { startsAt }),
+    }
+    if (!Object.keys(changed).length) return { id }
+    const fixed = teams
+      ? 'teams'
+      : players
+        ? 'lineups'
+        : 'knockout' in changed
+          ? 'knockout setting'
+          : 'overs' in changed
+            ? 'overs'
+            : ''
+    const started = !!(await db.query('SELECT 1 FROM quick_changes WHERE match_id=$1 LIMIT 1', [id])).rowCount
+    check(!fixed || !started, 409, `This match has started, so its ${fixed} cannot change.`)
+    check(home !== away, 400, 'Choose two different teams.')
+    if ('knockout' in changed) suits(event.format, knockout)
+    if (teams || 'startsAt' in changed) await free(db, event.id, startsAt, home, away, id)
+    const setup: Setup = { ...match.setup, overs }
+    if ('knockout' in changed) setup.superOver = knockout
+    if (players) {
+      const now = await squads(db, event.id, { home, away, lineups, reviewedNames })
+      // Without a change of teams, their names stay as they were scheduled.
+      setup.teams = teams
+        ? now
+        : [
+            { name: match.setup.teams[0].name, players: now[0].players },
+            { name: match.setup.teams[1].name, players: now[1].players },
+          ]
+    }
+    // Sides are positions, so another pairing needs its own toss.
+    if (teams) delete setup.toss
+    if (fixed) playable(setup)
+    // Nobody has to come at another time for a match that has begun.
+    const tell = !started && (teams || 'startsAt' in changed)
+    const names = (m: Setup) => m.teams.map((t) => t.name)
+    const news = randomUUID()
+    // Whoever follows only a team that is taken out hears about it as well.
+    if (tell) await fixtureMoved(db, user.id, id, news, names(match.setup), names(setup), event.id)
+    await db.query('UPDATE quick_matches SET setup=$1 WHERE id=$2', [setup, id])
+    await db.query(
+      'UPDATE tournament_fixtures SET home=$1,away=$2,starts_at=$3,stage=$4,knockout=$5,lineups=$6 WHERE quick_id=$7',
+      [home, away, startsAt, stage, knockout, players ? (lineups ?? null) : match.lineups, id],
+    )
+    if (players) await relink(db, event.id, id, match, { home, away, lineups: lineups ?? null, setup })
+    if (tell) await fixtureMoved(db, user.id, id, news, names(match.setup), names(setup), event.id)
+    await audit(db, user, fixed === 'lineups' ? 'Match lineups changed' : 'Match edited', id, {
+      eventId: event.id,
+      ...changed,
+    })
+    return { id }
+  }
+  type Planned = { home: string; away: string; lineups: Lineups | null; setup: Setup }
+  // An account stays with its player, wherever that player now stands.
+  async function relink(db: Context['db'], event: string, id: string, before: Planned, after: Planned) {
+    const linked = (
+      await db.query<{ side: 0 | 1; slot: number; user_id: string }>(
+        'DELETE FROM match_players WHERE match_id=$1 RETURNING side,slot,user_id',
+        [id],
+      )
+    ).rows
+    const sides = ['home', 'away'] as const
+    const places = ([0, 1] as const).flatMap((side) =>
+      after.setup.teams[side].players.map((name, slot) => ({
+        side,
+        slot,
+        name,
+        team: after[sides[side]],
+        entry: after.lineups?.[sides[side]][slot],
+      })),
+    )
+    for (const { side, slot, user_id } of linked) {
+      const entry = before.lineups?.[sides[side]][slot]
+      const name = before.setup.teams[side].players[slot]
+      const team = before[sides[side]]
+      const place = places.find((p) =>
+        entry && after.lineups ? p.entry === entry : p.team === team && p.name === name,
+      )
+      if (place)
+        await db.query('INSERT INTO match_players(match_id,side,slot,user_id) VALUES($1,$2,$3,$4)', [
+          id,
+          place.side,
+          place.slot,
+          user_id,
+        ])
+    }
+    // Someone who was here without a link was taken off, so that stays.
+    if (after.lineups)
+      await linkPlayers(
+        db,
+        event,
+        id,
+        after.lineups,
+        before.lineups ? [...before.lineups.home, ...before.lineups.away] : [],
+      )
+  }
+  const one = path + '/fixtures/:matchId'
   api.post(
-    path + '/fixtures/:matchId/lineups',
+    one,
+    auth(async (ctx) => change(ctx, edit.parse(ctx.req.body))),
+  )
+  // An empty request takes over the current team lists.
+  api.post(
+    one + '/lineups',
+    auth(async (ctx) => change(ctx, edit.pick({ lineups: true, reviewedNames: true }).parse(ctx.req.body), true)),
+  )
+  api.delete(
+    one,
     auth(async (ctx) => {
       const { db, user, req } = ctx
       const event = await lock(ctx, true)
       const id = uuid.parse(req.params.matchId)
       if ((await db.query('SELECT 1 FROM auctions WHERE event_id=$1', [event.id])).rowCount) check(await canCreate(ctx))
-      const input = fixture.pick({ lineups: true, reviewedNames: true }).parse(req.body)
+      const seen = deletion.parse(req.body)
       const match = (
-        await db.query<{ setup: Setup; home: string; away: string; lineups: Lineups | null }>(
-          `SELECT m.setup,f.home,f.away,f.lineups FROM quick_matches m JOIN tournament_fixtures f ON f.quick_id=m.id
+        await db.query<{ setup: Setup }>(
+          `SELECT m.setup FROM quick_matches m JOIN tournament_fixtures f ON f.quick_id=m.id
        WHERE m.id=$1 AND f.event_id=$2 FOR UPDATE OF m`,
           [id, event.id],
         )
       ).rows[0]
-      check(match, 404, 'Match not found')
-      const { lineups, reviewedNames } = input
-      // A repeat after a lost reply, also when scoring has begun meanwhile.
-      if (
-        lineups &&
-        isDeepStrictEqual(lineups, match.lineups) &&
-        isDeepStrictEqual([reviewedNames?.home, reviewedNames?.away], match.setup.teams.map((t) => t.players))
-      )
-        return { id }
-      const started = await db.query('SELECT 1 FROM quick_changes WHERE match_id=$1 LIMIT 1', [id])
-      check(!started.rowCount, 409, 'This match has started, so its lineups cannot change.')
-      const teams = await squads(db, event.id, { ...input, home: match.home, away: match.away })
-      // Team names stay as they were scheduled.
-      const setup: Setup = {
-        ...match.setup,
-        teams: [
-          { name: match.setup.teams[0].name, players: teams[0].players },
-          { name: match.setup.teams[1].name, players: teams[1].players },
-        ],
-      }
-      playable(setup)
-      await db.query('UPDATE quick_matches SET setup=$1 WHERE id=$2', [setup, id])
-      await db.query('UPDATE tournament_fixtures SET lineups=$1 WHERE quick_id=$2', [lineups ?? null, id])
-      const linked = (
-        await db.query<{ side: 0 | 1; slot: number; user_id: string }>(
-          'DELETE FROM match_players WHERE match_id=$1 RETURNING side,slot,user_id',
-          [id],
-        )
-      ).rows
-      // An account stays with its player, wherever that player now stands.
-      const before = match.lineups
-      const places = ([0, 1] as const).flatMap((side) =>
-        setup.teams[side].players.map((name, slot) => ({
-          side,
-          slot,
-          name,
-          entry: lineups?.[side ? 'away' : 'home'][slot],
-        })),
-      )
-      for (const { side, slot, user_id } of linked) {
-        const entry = before?.[side ? 'away' : 'home'][slot]
-        const name = match.setup.teams[side].players[slot]
-        const place = places.find((p) =>
-          entry && lineups ? p.entry === entry : p.side === side && p.name === name,
-        )
-        if (place)
-          await db.query(
-            'INSERT INTO match_players(match_id,side,slot,user_id) VALUES($1,$2,$3,$4)',
-            [id, place.side, place.slot, user_id],
-          )
-      }
-      // Someone who was here without a link was taken off, so that stays.
-      if (lineups) await linkPlayers(db, event.id, id, lineups, before ? [...before.home, ...before.away] : [])
-      await audit(db, user, 'Match lineups changed', id, { eventId: event.id })
+      // Already gone, so a repeated request has nothing to add.
+      if (!match) return { id }
+      const changes = await unchanged(db, id, seen.changes, check)
+      const teams = match.setup.teams.map((t) => t.name)
+      await fixtureRemoved(db, user.id, id, teams, event.id, !changes)
+      await db.query('DELETE FROM tournament_fixtures WHERE quick_id=$1', [id])
+      await removeMatch(db, id)
+      await audit(db, user, 'Match deleted', id, { eventId: event.id, teams, changes })
       return { id }
     }),
   )

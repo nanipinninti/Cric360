@@ -47,7 +47,9 @@ export function useSubmit(csrf: string) {
       keys.current.delete(signature);
       if (alive.current) done(result.id);
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409) conflict?.();
+      // Something the page still shows has changed or is gone.
+      if (err instanceof ApiError && [404, 409].includes(err.status))
+        conflict?.();
       remember(err instanceof ApiError && err.status < 500 ? undefined : body);
       fail(message(err));
     } finally {

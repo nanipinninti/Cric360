@@ -272,6 +272,7 @@ route(
     },
   ),
 );
+route("delete", quick, obj({ id }), exact({ changes: nonnegative }));
 route("post", quick + "/toss", match, ref("QuickToss"));
 route("post", quick + "/code", obj({ code: str }));
 route("delete", quick + "/code", match);
@@ -313,6 +314,10 @@ schemas.Fixture = obj({
   ...schedule,
   quickId: id,
   result: str,
+  overs: bounded(1, 50),
+  started: bool,
+  changes: nonnegative,
+  winner: nullable(id),
   lineups: nullable(obj({ home: list(id), away: list(id) })),
 });
 schemas.Standing = obj({
@@ -413,6 +418,26 @@ route("post", cup + "/fixtures", obj({ id }), {
     }),
   ],
 });
+route(
+  "post",
+  cup + "/fixtures/{matchId}",
+  obj({ id }),
+  exact(
+    {},
+    {
+      ...schedule,
+      overs: bounded(1, 50),
+      lineups: exact({ home: side, away: side }),
+      reviewedNames: exact({ home: names, away: names }),
+    },
+  ),
+);
+route(
+  "delete",
+  cup + "/fixtures/{matchId}",
+  obj({ id }),
+  exact({ changes: nonnegative }),
+);
 route("post", cup + "/fixtures/{matchId}/lineups", obj({ id }), {
   oneOf: [
     exact({}),

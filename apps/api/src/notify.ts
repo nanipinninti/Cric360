@@ -81,6 +81,72 @@ export async function fixtureScheduled(db: PoolClient, actor: string, id: string
     [id],
   )
 }
+// Only the latest news about a schedule matters. Read messages send no email.
+const settleMoves = (db: PoolClient, id: string, except = '') =>
+  db.query(
+    'UPDATE notifications SET read_at=now() WHERE starts_with(key,$1) AND key<>$2 AND read_at IS NULL',
+    ['moved:' + id + ':', except],
+  )
+// Called before and after the change with one key, so followers of the old and
+// the new teams each get it once.
+export async function fixtureMoved(
+  db: PoolClient,
+  actor: string,
+  id: string,
+  change: string,
+  before: string[],
+  after: string[],
+  event: string,
+) {
+  const { name } = (await db.query('SELECT name FROM events WHERE id=$1', [event])).rows[0]
+  const key = 'moved:' + id + ':' + change
+  await settleMoves(db, id, key)
+  const old = before.join(' v '),
+    now = after.join(' v ')
+  await notify(
+    db,
+    actor,
+    {
+      key,
+      kind: 'match',
+      title: old === now ? now + ' has a new time' : old + ' is now ' + now,
+      body: name + '. Open the tournament to see the schedule.',
+      path: 'tournaments/' + event,
+    },
+    matchFollowers,
+    [id],
+  )
+}
+export async function fixtureRemoved(
+  db: PoolClient,
+  actor: string,
+  id: string,
+  teams: string[],
+  event: string,
+  upcoming: boolean,
+) {
+  const { name } = (await db.query('SELECT name FROM events WHERE id=$1', [event])).rows[0]
+  await notify(
+    db,
+    actor,
+    {
+      key: 'removed:' + id,
+      kind: 'match',
+      title: teams.join(' v ') + (upcoming ? ' was cancelled' : ' was deleted'),
+      body: name + (upcoming ? '' : '. Its score no longer counts.'),
+      path: 'tournaments/' + event,
+    },
+    matchFollowers,
+    [id],
+  )
+  // Earlier messages keep their text, but their link would open nothing.
+  // Email that has not left yet is dropped once its message counts as read.
+  await db.query(
+    'UPDATE notifications SET path=$1,read_at=COALESCE(read_at,now()) WHERE path=$2',
+    ['tournaments/' + event, 'card/' + id],
+  )
+  await settleMoves(db, id)
+}
 // Compare the replayed score before and after an accepted change.
 export async function matchMoved(
   db: PoolClient,

@@ -567,6 +567,8 @@ test("categories are made once, filled with players and copied into the auction"
   // The same name is the same category, also at the same moment.
   const [batter, again] = await Promise.all([make("Batter"), make("batter ")]);
   expect(again).toBe(batter);
+  // Either spelling can be first.
+  await manager.post(`${base}/${batter}/name`, { name: "Batter" }).expect(200);
   const bowler = await make("Bowler");
   await manager.post(base, { name: " " }).expect(400);
   await guest.post(base, { name: "Keeper" }).expect(401);

@@ -1,5 +1,6 @@
 import { FixtureLineup } from "./FixtureLineup";
 import { MatchLineups } from "./MatchLineups";
+import { DeleteMatch, MatchEdit, UnevenNote } from "./MatchEdit";
 import { outdated } from "./Squads";
 import { PlayerEditor, type PlayerEditorHandle } from "./PlayerEditor";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -663,16 +664,6 @@ function Logos({ t, csrf, refresh }: DeskProps) {
   );
 }
 
-// Net run rate compares runs per over, so it favours nobody only while the
-// matches in one table are equally long.
-function UnevenNote({ usual }: { usual: number }) {
-  return (
-    <Notice>
-      This tournament normally plays {length(usual)}. Different lengths in one
-      points table make net run rate less fair.
-    </Notice>
-  );
-}
 function OversField({ value }: { value: number }) {
   return (
     <Field label="Overs per side">
@@ -688,63 +679,6 @@ function OversField({ value }: { value: number }) {
     </Field>
   );
 }
-function MatchOvers({
-  t,
-  f,
-  csrf,
-  refresh,
-  close,
-}: DeskProps & { f: Tournament["fixtures"][number]; close: () => void }) {
-  const { submit, error, busy, fail } = useSubmit(csrf);
-  const [overs, set] = useState(f.overs);
-  return (
-    <Dialog
-      title="Change overs"
-      eyebrow={f.stage}
-      onClose={() => {
-        if (!busy) close();
-      }}
-    >
-      <form
-        onChange={(e) => {
-          fail("");
-          set(Number(new FormData(e.currentTarget).get("overs")));
-        }}
-        onSubmit={(e) => {
-          e.preventDefault();
-          void submit(
-            "/tournaments/" + t.id + "/fixtures/" + f.quickId + "/overs",
-            { overs },
-            () => {
-              close();
-              refresh();
-            },
-            refresh,
-          );
-        }}
-      >
-        <p>
-          Only this match changes. The number is fixed once the first ball is
-          recorded.
-        </p>
-        <OversField value={f.overs} />
-        {!f.knockout && overs > 0 && overs !== t.overs && (
-          <UnevenNote usual={t.overs} />
-        )}
-        {error && <Notice tone="error">{error}</Notice>}
-        <Actions>
-          <Button type="button" disabled={busy} onClick={close}>
-            Cancel
-          </Button>
-          <Button tone="primary" disabled={busy || f.started}>
-            {busy ? "Saving…" : "Save overs"}
-          </Button>
-        </Actions>
-      </form>
-    </Dialog>
-  );
-}
-
 function Schedule({ t, csrf, refresh }: DeskProps) {
   const { submit, error, busy, fail } = useSubmit(csrf);
   const [added, mark] = useState(false);
@@ -1009,6 +943,14 @@ function Competition(props: DeskProps) {
   const { t } = props;
   const [editing, edit] = useState("");
   const [lining, line] = useState("");
+  const [removing, remove] = useState("");
+  // The button that opened the question disappears with its match.
+  const [deleted, told] = useState(0);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (deleted) heading.current?.focus();
+  }, [deleted]);
+  const removed = t.fixtures.find((f) => f.quickId === removing);
   const lined = t.fixtures.find((f) => f.quickId === lining);
   const old = new Set(outdated(t).map((f) => f.quickId));
   const edited = t.fixtures.find((f) => f.quickId === editing);
@@ -1050,7 +992,12 @@ function Competition(props: DeskProps) {
           </section>
         )}
         <section>
-          <h2>Fixtures</h2>
+          <h2 ref={heading} tabIndex={-1}>
+            Fixtures
+          </h2>
+          <span role="status" className="sr" key={deleted}>
+            {deleted > 0 && "Match deleted"}
+          </span>
           {!t.fixtures.length && (
             <p>The organizer hasn’t scheduled a match yet.</p>
           )}
@@ -1090,8 +1037,8 @@ function Competition(props: DeskProps) {
                     {f.result ? "Correct score" : "Score match"}
                   </Action>
                 )}
-                {t.manager && !f.started && (
-                  <Button onClick={() => edit(f.quickId)}>Change overs</Button>
+                {t.manager && (
+                  <Button onClick={() => edit(f.quickId)}>Edit match</Button>
                 )}
                 {t.manager &&
                   !f.started &&
@@ -1100,6 +1047,11 @@ function Competition(props: DeskProps) {
                       Change lineups
                     </Button>
                   )}
+                {t.manager && (
+                  <Button tone="quiet" onClick={() => remove(f.quickId)}>
+                    Delete match
+                  </Button>
+                )}
               </Actions>
             </article>
           ))}
@@ -1111,8 +1063,25 @@ function Competition(props: DeskProps) {
               close={() => line("")}
             />
           )}
+          {t.manager && removed && (
+            <DeleteMatch
+              key={"delete" + removing}
+              path={"/tournaments/" + t.id + "/fixtures/" + removing}
+              teams={names.get(removed.home) + " v " + names.get(removed.away)}
+              changes={removed.changes}
+              tournament
+              csrf={props.csrf}
+              refresh={props.refresh}
+              close={() => remove("")}
+              done={() => {
+                remove("");
+                told((n) => n + 1);
+                props.refresh();
+              }}
+            />
+          )}
           {t.manager && edited && (
-            <MatchOvers
+            <MatchEdit
               key={editing}
               {...props}
               f={edited}
