@@ -1249,7 +1249,9 @@ test("a wrong scorer code is explained and a correction can change the run type"
   await kind.selectOption("completed");
   await kind.selectOption("");
   await kind.selectOption("overthrow");
-  await dialog.locator("select").nth(1).selectOption("1");
+  await dialog
+    .getByRole("combobox", { name: "Runs", exact: true })
+    .selectOption("1");
   await dialog.locator(".btn.primary").click();
   await expect(dialog).toHaveCount(0);
   await expect
@@ -1261,6 +1263,8 @@ test("a wrong scorer code is explained and a correction can change the run type"
     .toBe(2);
   // One completed run and four overthrows.
   await expect(page.locator("main")).toContainText("5/0");
+  // The batters were not touched, so the correction says nothing about them.
+  await expect(page.locator("main")).not.toContainText("in to bat");
 });
 
 test("administration recovers from a failed load and long lists keep keyboard focus", async ({

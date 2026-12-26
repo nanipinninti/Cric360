@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 import {
   arrival,
   assumed,
+  untouched,
   batted,
   score,
   readScore,
@@ -385,4 +386,20 @@ test("a retired batter is replaced by the scorer's choice, and a Super Over open
   expect(
     seats([...level, ball(12, 0, { batters: [3, 1] })], tie).at(-1),
   ).toEqual([3, 1]);
+});
+
+test("a correction of the runs keeps the batters as they were recorded", () => {
+  const old = ball(0, 4).ball;
+  const shown = { ...old, batters: [0, 1] };
+  // An older match has no chosen batters, and gets none by accident.
+  expect(untouched({ ...shown, runs: 1 }, shown, old)).toEqual({
+    ...old,
+    runs: 1,
+  });
+  const chosen = { ...old, batters: [2, 1] };
+  expect(untouched({ ...chosen, runs: 1 }, chosen, chosen).batters).toEqual([
+    2, 1,
+  ]);
+  const changed = { ...shown, batters: [2, 1] };
+  expect(untouched(changed, shown, old)).toEqual(changed);
 });

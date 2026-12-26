@@ -527,7 +527,9 @@ test("the scorer chooses the openers and who comes in after a wicket", async ({
 
   // The wicket fell on the first ball. Now the second one needs a batter.
   await page.getByRole("button", { name: "Edit delivery 1" }).click();
-  await dialog.getByLabel("Runs").selectOption("0");
+  await dialog
+    .getByRole("combobox", { name: "Runs", exact: true })
+    .selectOption("0");
   await dialog.getByLabel("Dismissal").selectOption("bowled");
   await key("Save correction").click();
   await expect(dialog).toContainText("Check the new batter");

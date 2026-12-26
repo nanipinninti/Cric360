@@ -450,6 +450,10 @@ test("the scorer chooses who bats, and corrects it", async ({ page }) => {
   await pick(page, "0").click();
   await key(page, "Save correction").click();
   await expect(text(page, /Check the new batter/)).toBeVisible();
+  // The first form is still fading out.
+  await expect(
+    page.locator('[aria-modal="true"]:not([role="dialog"])'),
+  ).toHaveCount(0);
   await accessible(page);
   await shot(page, "quick-ask-batter");
   await sendIn(page, "New batter", "Cole");

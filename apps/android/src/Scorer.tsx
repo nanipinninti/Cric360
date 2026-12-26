@@ -7,6 +7,7 @@ import {
   arrival,
   arrivals,
   assumed,
+  untouched,
   battingFirst,
   canField,
   canShoot,
@@ -118,6 +119,8 @@ export type Edit = {
   batters: string[];
   // Who could come in for this delivery, when somebody did.
   free?: boolean[];
+  // The delivery as stored, when this corrects one.
+  recorded?: Ball;
   // An earlier correction needs an answer here, even if nothing changes.
   ask: boolean;
 };
@@ -133,6 +136,9 @@ export function editOf(
   const inn =
     score.innings.filter((i) => i.start <= index).at(-1) ??
     score.innings[score.innings.length - 1];
+  const recorded = ball
+    ? undefined
+    : match.changes.filter((c) => c.index === index).at(-1)!.ball;
   const came = ball ? undefined : arrival(match.setup, match.changes, index);
   return {
     index,
@@ -140,11 +146,12 @@ export function editOf(
     ask,
     // As it was entered, not as it counted.
     ball: {
-      ...(ball ?? match.changes.filter((c) => c.index === index).at(-1)!.ball),
+      ...(ball ?? recorded!),
       ...(came ? { batters: came.joined } : {}),
     },
     batters: match.setup.teams[inn.side].players,
     free: came?.free,
+    recorded,
     revision: match.changes.length,
     setup: match.setup,
     fielders: match.setup.teams[1 - inn.side].players,
@@ -207,7 +214,11 @@ export function Editor({
               style={{ flex: 2 }}
               busy={stale || same}
               onPress={() => {
-                const next = { ball, index, id: uuid() };
+                const sent =
+                  edit.recorded && !edit.ask
+                    ? untouched(ball, edit.ball, edit.recorded)
+                    : ball;
+                const next = { ball: sent, index, id: uuid() };
                 let ask: number | undefined;
                 try {
                   replay(match.setup, [...match.changes, next]);
@@ -215,7 +226,7 @@ export function Editor({
                 } catch (e) {
                   return fail((e as Error).message);
                 }
-                const refused = record(index, ball, edit.revision);
+                const refused = record(index, sent, edit.revision);
                 if (refused) fail(refused);
                 else close(ask);
               }}

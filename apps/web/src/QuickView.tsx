@@ -22,6 +22,7 @@ import {
 import {
   arrival,
   assumed,
+  untouched,
   batted,
   missing,
   nextBatters,
@@ -262,6 +263,8 @@ type Edit = {
   batters: string[];
   // Who could come in for this delivery, when somebody did.
   free?: boolean[];
+  // The delivery as stored, when this corrects one.
+  recorded?: Ball;
   // An earlier correction needs an answer here, even if nothing changes.
   ask: boolean;
 };
@@ -297,7 +300,11 @@ function Editor({
         onSubmit={(e) => {
           e.preventDefault();
           if (stale) return;
-          const next = { ball, index, id: crypto.randomUUID() };
+          const sent =
+            edit.recorded && !edit.ask
+              ? untouched(ball, edit.ball, edit.recorded)
+              : ball;
+          const next = { ball: sent, index, id: crypto.randomUUID() };
           let ask: number | undefined;
           try {
             replay(match.setup, [...match.changes, next]);
@@ -306,7 +313,7 @@ function Editor({
             fail((err as Error).message);
             return;
           }
-          record(index, ball);
+          record(index, sent);
           close(ask);
         }}
       >
@@ -603,6 +610,7 @@ export function MatchView({
       fielders: setup.teams[1 - side].players,
       batters: setup.teams[side].players,
       free: came?.free,
+      recorded,
       ask,
     });
   };

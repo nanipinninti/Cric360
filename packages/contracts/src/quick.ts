@@ -442,6 +442,13 @@ export function arrival(s: Setup, changes: Change[], index: number) {
     ? { joined, free }
     : undefined;
 }
+// A corrected ball as it is stored. Batters nobody touched stay as recorded,
+// so a correction of the runs does not claim that somebody chose them.
+export function untouched(ball: Ball, shown: Ball, recorded: Ball): Ball {
+  if (ball.batters?.join() !== shown.batters?.join()) return ball;
+  const { batters: _, ...rest } = ball;
+  return recorded.batters ? { ...rest, batters: recorded.batters } : rest;
+}
 // The later delivery whose new batter is only assumed because of this change.
 export function assumed(s: Setup, changes: Change[], next: Change) {
   const before = trace(s, changes).facings;

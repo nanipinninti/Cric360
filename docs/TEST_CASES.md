@@ -294,3 +294,7 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 - Android app in a browser: Logos are public, and a guest photo needs permission
 - Android app in a browser: After an auction squads change and lineups follow
 - Android app in a browser: An open form stays through a new registration and an answer for a stranger
+- Android app in a browser: The scorer chooses who bats, and corrects it
+- Website: The scorer chooses the openers and who comes in after a wicket
+- Website: A correction of the runs leaves the batters as they were recorded
+- Server rules: Chosen openers and new batters, refused choices, old matches, corrections, retirement and Super Over
