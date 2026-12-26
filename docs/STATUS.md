@@ -1,3 +1,13 @@
+# The Android app can be installed • First signed APK, tried on a virtual phone
+
+CRIC-77 • Candidate 599f492 on main after CRIC-76. `pnpm apk` builds one signed file for sharing without a store, for 64-bit and 32-bit phones with Android 7 or later. It asks for internet access only and refuses to finish with the wrong signature or an address other than the live site. The signing key stays in the private folder. Running on Android showed faults that the browser could not: the auction page closed the app, the tails of large letters were cut, and the phone's own buttons did not follow the theme. All are fixed. No change to the website, API or database.
+
+Checks • On a virtual phone with Android 14: every kind of page in light or dark, larger text, the Back button, a lost connection and a start without one. An auction from a throwaway database moved over the live line, also after the app returned from the background. The app's 3 browser journeys, lint and Expo's own check passed.
+
+Gaps • The virtual phone used a build for computers' processors. The shared file itself has not been opened on a real phone. TalkBack, low-end speed and an update over an installed version are untested. Changing the phone's text size while the app is open returns it to Home. This change had no independent review.
+
+Next • The founder installs the APK on a real phone. Sign-in follows.
+
 # The Android app looks like the website • Both change together from now on
 
 CRIC-76 • Candidate 656a18e on main after CRIC-75. Every screen of the app was drawn again after the current website at phone size, in light and dark: the ground and the practice chase on Home, the match list, tournament cards, tournament page, scorecard and auction stage. It has the website's top bar, floating bottom bar, letters, colours and team shields. Search, a list of auctions and the player of the match are new in the app. The website looks and works as before. Its practice chase, team shields and the wording of the scoreboard and auction stage moved to `packages/contracts`, so the app reads the same ones. No change to the API or database.
