@@ -90,6 +90,8 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 - Server: Anonymous creation is denied and a verified creator's parallel retries create one event
 - Server: Organizers add people without an email or approval, and accounts register with their own email
 - Server: An organizer removes a wrong entry with everything it owned, but never one in a match or an auction
+- Server: An organizer picks existing players, who are told and can leave, and renames entries
+- Browser: An organizer finds existing players, creates guests, fills a team and renames, and a picked player can leave
 - Server: The upgrade links an old entry only to the account that surely made it
 - Server: A registered player sees their own entry, and their public photo appears once approved
 - Server: Lost entry responses survive closure, with contact uniqueness scoped to event and kind

@@ -392,7 +392,7 @@ test("an organizer adds people by name, and someone who signs in registers witho
 }) => {
   const { url, registration } = await create(page);
   const cup = page.url();
-  await page.getByRole("link", { name: "Add players and teams" }).click();
+  await page.goto(registration);
   await expect(field(page, "Email")).toHaveCount(0);
   for (const name of ["Asha", "Bela"]) {
     await field(page, "Display name").fill(name);
@@ -479,4 +479,98 @@ test("an organizer adds people by name, and someone who signs in registers witho
   }
   await page.reload();
   await expect(button(page, "Approve")).toHaveCount(1);
+});
+
+test("an organizer finds existing players, creates guests, fills a team and renames, and a picked player can leave", async ({
+  page,
+  browser,
+}) => {
+  // Somebody with a public profile of their own.
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 780 },
+  });
+  const player = await context.newPage();
+  try {
+    await player.goto("/signin");
+    await button(player, "Player").click();
+    await expect(player).not.toHaveURL(/signin/);
+    const { csrf } = await (await player.request.get("/v1/session")).json();
+    const saved = await player.request.put("/v1/profile", {
+      headers: { "X-CSRF-Token": csrf },
+      data: {
+        name: "Zubin Pickle",
+        nickname: "",
+        location: "Pune",
+        batting: "",
+        bowling: "",
+        playingRole: "",
+        jersey: "",
+        dob: "",
+        visible: true,
+        photoPublic: true,
+      },
+    });
+    expect(saved.status()).toBe(200);
+
+    const { url } = await create(page);
+    await page.getByRole("link", { name: "Players and teams" }).click();
+    const finder = field(page, "Find or add a player");
+    for (const name of ["Asha", "Bela"]) {
+      await finder.fill(name);
+      await page.keyboard.press("Enter");
+      await expect(page.getByText(name + " is added.")).toBeVisible();
+      await expect(finder).toHaveValue("");
+      await expect(finder).toBeFocused();
+    }
+    await finder.fill("Zubin");
+    await button(page, "Add Zubin Pickle").click();
+    await expect(page.getByText("Zubin Pickle is added.")).toBeVisible();
+    await expect(button(page, "Players · 3")).toBeVisible();
+    // Already here, so only the list below shows them.
+    await finder.fill("Zubin");
+    await expect(button(page, "Rename Asha")).toHaveCount(0);
+    await expect(button(page, "Rename Zubin Pickle")).toBeVisible();
+    await expect(button(page, "Add Zubin Pickle")).toHaveCount(0);
+    await finder.fill("");
+
+    await button(page, "Rename Asha").click();
+    await field(page, "Name").fill("Asha Rao");
+    await button(page, "Save name").click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(button(page, "Rename Asha Rao")).toBeVisible();
+
+    await page.getByRole("button", { name: /^Teams/ }).click();
+    await field(page, "New team name").fill("Sky");
+    await button(page, "Add team").click();
+    await button(page, "Add players of Sky").click();
+    const dialog = page.getByRole("dialog");
+    await button(page, "Add Bela").click();
+    await expect(field(page, "Player 1")).toHaveValue("Bela");
+    await dialog.getByLabel("Find or add a player").fill("bela");
+    await page.keyboard.press("Enter");
+    await expect(dialog.getByRole("alert")).toContainText("already in this");
+    // It stays after the list has answered.
+    await page.waitForTimeout(700);
+    await expect(dialog.getByRole("alert")).toContainText("already in this");
+    await dialog.getByLabel("Find or add a player").fill("Newcomer");
+    await page.keyboard.press("Enter");
+    await expect(field(page, "Player 2")).toHaveValue("Newcomer");
+    await button(page, "Save players").click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByText("Batting order · 2 players")).toBeVisible();
+
+    // The picked player hears about it, and leaves.
+    await player.goto(url);
+    await expect(player.getByText("You are registered")).toBeVisible();
+    await button(player, "Leave tournament").click();
+    await button(player, "Leave").click();
+    await expect(player.getByRole("dialog")).toHaveCount(0);
+    await expect(
+      player.getByRole("link", { name: "Register", exact: true }),
+    ).toBeVisible();
+    await page.reload();
+    await expect(page.getByText("Left", { exact: true })).toBeVisible();
+  } finally {
+    await context.close();
+  }
 });

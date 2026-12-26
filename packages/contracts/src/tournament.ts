@@ -20,11 +20,22 @@ export type Entry = {
   id: string;
   kind: "player" | "team";
   name: string;
-  // Null when an organizer added the entry.
+  // Null when an organizer added the entry. Rejected as well: the player left.
   email: string | null;
   players: string[];
   status: "pending" | "approved" | "rejected";
   guestId: string | null;
+  // The photo spectators see.
+  photoUrl: string | null;
+};
+export type Person = {
+  // The public profile, or null for a name used before.
+  id: string | null;
+  name: string;
+  detail: string;
+  photoUrl: string | null;
+  // Already a player in this tournament.
+  added: boolean;
 };
 export type Fixture = {
   quickId: string;
@@ -62,7 +73,8 @@ export type Tournament = Summary & {
   auctionSquads: Acquisition[];
   entries: Entry[];
   // What the signed-in person entered here, waiting or approved.
-  mine: Pick<Entry, "kind" | "name" | "status">[];
+  // An entry an organizer added can be left.
+  mine: (Pick<Entry, "id" | "kind" | "name" | "status"> & { added: boolean })[];
   teams: { id: string; name: string; logoUrl: string | null }[];
   players: { name: string; photoUrl: string | null }[];
   fixtures: Fixture[];

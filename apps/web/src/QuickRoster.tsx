@@ -53,7 +53,7 @@ export function lineup(data: FormData, side: string): Team {
   };
 }
 export const Roster = forwardRef<
-  PlayerEditorHandle,
+  Pick<PlayerEditorHandle, "read">,
   {
     side: string;
     squads: ReturnType<typeof useSquads>;

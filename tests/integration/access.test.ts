@@ -173,6 +173,17 @@ const rules = (
       "owner",
       `${e}/entries/${entry}`,
     ],
+    // Only for the player themselves, and only when an organizer added them.
+    "post /tournaments/:id/entries/:entryId/leave": [
+      "owner",
+      `${e}/entries/${entry}/leave`,
+    ],
+    "post /tournaments/:id/entries/:entryId/name": [
+      "owner",
+      `${e}/entries/${entry}/name`,
+      { name: "Changed" },
+    ],
+    "get /tournaments/:id/people": ["owner", e + "/people?q=as"],
     "post /tournaments/:id/entries/:entryId/players": [
       "owner",
       `${e}/entries/${entry}/players`,

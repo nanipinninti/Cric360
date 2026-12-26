@@ -344,7 +344,7 @@ function App() {
       return sessionError || error ? null : (
         <Skeleton label="Loading Cric360…" />
       );
-    if (/^(tournaments|(register|tournaments)\/[a-f0-9-]{36})$/.test(route))
+    if (/^(tournaments|(register|people|tournaments)\/[a-f0-9-]{36})$/.test(route))
       return (
         <Tournaments key={route + actor} session={session} route={route} />
       );

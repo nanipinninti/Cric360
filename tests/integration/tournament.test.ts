@@ -1,9 +1,12 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import request from "supertest";
 import { afterAll, expect, test } from "vitest";
 import { createApp } from "../../apps/api/src/app.js";
-import type { Tournament } from "../../packages/contracts/src/tournament.js";
+import type {
+  Person,
+  Tournament,
+} from "../../packages/contracts/src/tournament.js";
 
 if (
   !process.env.DATABASE_URL?.match(/\/cric_test_\d+_\d+$/) ||
@@ -35,8 +38,16 @@ const team = (name: string) => ({
 });
 
 // Keep M1's player logout and organizer verification fixtures independent.
-async function browser(identity?: "admin" | "other") {
+async function browser(identity?: "admin" | "other", account?: string) {
   const client = request.agent(app);
+  if (account) {
+    const sid = randomUUID();
+    await pool.query(
+      "INSERT INTO sessions(hash,user_id,expires_at) VALUES($1,$2,now()+interval '1 hour')",
+      [createHash("sha256").update(sid).digest("hex"), account],
+    );
+    client.jar.setCookie("cric_session=" + sid + "; Path=/v1", "127.0.0.1");
+  }
   const session = async () =>
     (await client.get("/v1/session").expect(200)).body;
   if (identity) {
@@ -48,7 +59,7 @@ async function browser(identity?: "admin" | "other") {
       .expect(200);
   }
   const { csrf, user } = await session();
-  if (!identity) expect(user).toBeNull();
+  if (!identity && !account) expect(user).toBeNull();
   const headers = { "X-CSRF-Token": csrf };
   const post = (url: string, data: object) =>
     client.post(url).set(headers).send(data);
@@ -285,7 +296,13 @@ test("a registered player sees their own entry, and their public photo appears o
   const enter = () =>
     member.create(entries, { kind: "player", name: "Mira", players: [] });
   const { id } = (await enter().expect(200)).body;
-  const waiting = { kind: "player", name: "Mira", status: "pending" };
+  const waiting = {
+    id,
+    kind: "player",
+    name: "Mira",
+    status: "pending",
+    added: false,
+  };
   expect(await mine(member)).toEqual([waiting]);
   // Nobody else learns about it, not even that an email is used.
   expect(await mine(guest)).toEqual([]);
@@ -360,6 +377,171 @@ test("a registered player sees their own entry, and their public photo appears o
     [second.url.split("/").pop()],
   );
   expect(owners.rows).toEqual([{ account_id: null }, { account_id: null }]);
+});
+
+test("an organizer picks existing players, who are told and can leave, and renames entries", async () => {
+  const { manager, guest, url, entries } = await competition();
+  const event = url.split("/").pop();
+  // A person of its own, so other cases keep their profiles.
+  const tag = "Zara" + randomUUID().slice(0, 6),
+    photo = randomUUID();
+  const person = (
+    await pool.query(
+      "INSERT INTO users(subject,email,name) VALUES($1,$2,$3) RETURNING id",
+      ["fixture:" + tag, tag.toLowerCase() + "@example.invalid", tag],
+    )
+  ).rows[0].id;
+  await pool.query(
+    `INSERT INTO profiles(user_id,data,visible,photo_public,photo_id,photo) VALUES($1,$2,true,true,$3,'x')`,
+    [person, JSON.stringify({ name: tag, location: "Pune" }), photo],
+  );
+  const people = async (q = "") =>
+    (
+      await manager.client
+        .get(url + "/people")
+        .query({ q })
+        .expect(200)
+    ).body as Person[];
+  const found = async (q = "") =>
+    (await people(q)).filter((p) => p.name === tag);
+  try {
+    // Public profiles need a name in mind, and never show an email.
+    expect(await found()).toEqual([]);
+    expect(await found("z")).toEqual([]);
+    expect(await found(tag)).toEqual([
+      {
+        id: person,
+        name: tag,
+        detail: "Pune",
+        photoUrl: "/v1/photos/" + photo,
+        added: false,
+      },
+    ]);
+    const pick = (who = manager, key: string = randomUUID()) =>
+      who.create(
+        entries,
+        { kind: "player", name: "Another name", players: [], person },
+        key,
+      );
+    await pick(guest).expect(403);
+    await manager
+      .create(entries, { ...team("Sky"), email: undefined, person })
+      .expect(400);
+    const key = randomUUID();
+    const [a, b] = await Promise.all([1, 2].map(() => pick(manager, key)));
+    expect([a.status, b.status]).toEqual([200, 200]);
+    expect(b.body).toEqual(a.body);
+    const id = a.body.id;
+    await pick().expect(409);
+    const view = await guest.read(url);
+    // Their own name, never one the organizer typed.
+    expect(view.players).toEqual([
+      { name: tag, photoUrl: "/v1/photos/" + photo },
+    ]);
+    expect((await found())[0].added).toBe(true);
+    const row = async () =>
+      (
+        await pool.query(
+          "SELECT status,email,user_id,guest_id FROM tournament_entries WHERE id=$1",
+          [id],
+        )
+      ).rows[0];
+    expect(await row()).toMatchObject({ email: null, user_id: null });
+    const alerts = await pool.query(
+      "SELECT key,path FROM notifications WHERE user_id=$1",
+      [person],
+    );
+    expect(alerts.rows).toEqual([
+      { key: "added:" + id, path: "tournaments/" + event },
+    ]);
+
+    // Only that person can leave. Nobody can be pulled back in.
+    await manager.post(`${entries}/${id}/leave`, {}).expect(404);
+    const member = await browser(undefined, person);
+    expect((await member.read(url)).mine).toEqual([
+      { id, kind: "player", name: tag, status: "approved", added: true },
+    ]);
+    await member
+      .create(entries, { kind: "player", name: tag, players: [] })
+      .expect(409);
+    await member.post(`${entries}/${id}/leave`, {}).expect(200);
+    await member.post(`${entries}/${id}/leave`, {}).expect(200);
+    expect(await row()).toMatchObject({ status: "rejected", guest_id: null });
+    expect((await guest.read(url)).players).toEqual([]);
+    expect((await pick().expect(409)).body.error).toContain("left");
+    // Clearing the record would open the way to add them again.
+    const { csrf } = (await manager.client.get("/v1/session")).body;
+    await manager.client
+      .delete(`${entries}/${id}`)
+      .set("X-CSRF-Token", csrf)
+      .expect(409);
+    await member
+      .create(entries, { kind: "player", name: tag, players: [] })
+      .expect(200);
+
+    // A hidden profile cannot be found or picked.
+    await pool.query("UPDATE profiles SET visible=false WHERE user_id=$1", [
+      person,
+    ]);
+    expect(await found(tag)).toEqual([]);
+    const other = await competition();
+    await other.manager
+      .create(other.entries, {
+        kind: "player",
+        name: tag,
+        players: [],
+        person,
+      })
+      .expect(404);
+  } finally {
+    await pool.query("DELETE FROM sessions WHERE user_id=$1", [person]);
+    await pool.query("DELETE FROM notifications WHERE user_id=$1", [person]);
+    await pool.query("DELETE FROM profiles WHERE user_id=$1", [person]);
+    await pool.query("UPDATE users SET suspended=true WHERE id=$1", [person]);
+  }
+
+  // Names from this organizer's tournaments, players and team members alike.
+  const add = async (kind: string, name: string, players: string[] = []) =>
+    (await manager.create(entries, { kind, name, players }).expect(200)).body
+      .id as string;
+  const solo = await add("player", tag + " Solo");
+  const sky = await add("team", tag + " Sky", [tag + " Bat"]);
+  const hill = await add("team", tag + " Hill");
+  // A longer name from the guest page is offered in a length that fits.
+  await pool.query(
+    "UPDATE guests SET name=$1 WHERE id=(SELECT guest_id FROM tournament_entries WHERE id=$2)",
+    [tag + " Solo" + " ".repeat(40) + "x".repeat(20), solo],
+  );
+  const later = await competition();
+  const names = async (who: typeof later) =>
+    (
+      await who.manager.client
+        .get(who.url + "/people")
+        .query({ q: tag })
+        .expect(200)
+    ).body.map((p: Person) => [p.id, p.name, p.added]);
+  expect(await names(later)).toEqual([
+    [null, tag + " Bat", false],
+    [null, tag + " Solo", false],
+  ]);
+  const stranger = await competition("admin");
+  expect(await names(stranger)).toEqual([]);
+
+  const rename = (id: string, name: string, who = manager) =>
+    who.post(`${entries}/${id}/name`, { name });
+  await rename(solo, "New name", guest).expect(401);
+  await rename(solo, " ").expect(400);
+  await rename(solo, tag + " Star").expect(200);
+  await rename(hill, (tag + " sky").toUpperCase()).expect(409);
+  await rename(sky, tag + " SKY").expect(200);
+  const view = await guest.read(url);
+  expect(view.players.map((p) => p.name)).toEqual([tag + " Star"]);
+  expect(view.teams.map((t) => t.name).sort()).toEqual(
+    [tag + " Hill", tag + " SKY"].sort(),
+  );
+  await manager
+    .post(`${later.entries}/${solo}/name`, { name: "Wrong cup" })
+    .expect(404);
 });
 
 test("lost entry responses survive closure, with contact uniqueness scoped to event and kind", async () => {

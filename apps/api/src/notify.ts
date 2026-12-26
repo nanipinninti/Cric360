@@ -177,6 +177,15 @@ export async function auctionFinished(db: PoolClient, actor: string, event: stri
 export function tellAccount(db: PoolClient, actor: string, user: string, note: Omit<Note, 'kind'>) {
   return notify(db, actor, { ...note, kind: 'account' }, 'SELECT $7::uuid', [user])
 }
+export async function playerAdded(db: PoolClient, actor: string, user: string, event: string, entry: string) {
+  const { name } = (await db.query('SELECT name FROM events WHERE id=$1', [event])).rows[0]
+  await tellAccount(db, actor, user, {
+    key: 'added:' + entry,
+    title: 'You were added to ' + name,
+    body: 'Open the tournament to see it. You can leave if this is a mistake.',
+    path: 'tournaments/' + event,
+  })
+}
 // The reason stays on the administration page, never in an email.
 export function accessRequested(db: PoolClient, user: { id: string; name: string }, id: string) {
   return notify(
