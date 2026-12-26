@@ -1316,6 +1316,16 @@ test("a reset or a deletion at the same moment as other work leaves one clear ou
     const f = await fixture();
     const { manager, desk, x, X, Y, P, url, run, read } = f;
     const cup = "/v1/tournaments/" + f.id;
+    const { name } = await manager.read(cup);
+    const { body: match } = await manager
+      .post(cup + "/fixtures", {
+        home: X,
+        away: Y,
+        startsAt: "2035-01-01T09:00:00.000Z",
+        stage: "One",
+        knockout: false,
+      })
+      .expect(200);
     await run(manager, f.setup).expect(200);
     await f.grant(desk, null);
     const { version } = await read();
@@ -1331,16 +1341,6 @@ test("a reset or a deletion at the same moment as other work leaves one clear ou
     ]).toContainEqual([reset.status, present.status]);
     expect(!!(await read()).live).toBe(present.status === 200);
 
-    const { name } = await manager.read(cup);
-    const { body: match } = await manager
-      .post(cup + "/fixtures", {
-        home: X,
-        away: Y,
-        startsAt: "2035-01-01T09:00:00.000Z",
-        stage: "One",
-        knockout: false,
-      })
-      .expect(200);
     const answers = await Promise.all([
       manager.del(cup, { name }),
       manager.del(cup, { name }),

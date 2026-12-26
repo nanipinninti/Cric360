@@ -420,14 +420,8 @@ export function registerTournaments(api: Router, services: Services) {
       check(user.admin || event.creator_id === user.id, 403, 'Only the creator or an administrator can delete it.')
       const { name: current } = (await db.query('SELECT name FROM events WHERE id=$1', [id])).rows[0]
       check(plainName(name) === plainName(current), 409, 'Type the current name of the tournament to delete it.')
-      // An upload keeps its organizer's role for as long as it takes. Give up
-      // soon instead of holding up every page of the tournament.
-      await db.query("SET LOCAL lock_timeout='3s'")
-      await db.query('SELECT 1 FROM roles WHERE event_id=$1 ORDER BY user_id,role FOR UPDATE', [id])
-      // After the roles, as everything that adds to an event does.
-      await db.query('SELECT 1 FROM events WHERE id=$1 FOR UPDATE', [id])
-      await db.query('SET LOCAL lock_timeout TO DEFAULT')
-      // Scoring holds these one at a time, so taking them in order is safe.
+      // Scoring holds these one at a time, so taking them in order is
+      // safe. It takes the match before the role, and so must this.
       const matches = (
         await db.query<{ id: string }>(
           `SELECT m.id FROM quick_matches m JOIN tournament_fixtures f ON f.quick_id=m.id
@@ -435,6 +429,13 @@ export function registerTournaments(api: Router, services: Services) {
           [id],
         )
       ).rows.map((m) => m.id)
+      // An upload keeps its organizer's role for as long as it takes. Give up
+      // soon instead of holding up every page of the tournament.
+      await db.query("SET LOCAL lock_timeout='3s'")
+      await db.query('SELECT 1 FROM roles WHERE event_id=$1 ORDER BY user_id,role FOR UPDATE', [id])
+      // After the roles, as everything that adds to an event does.
+      await db.query('SELECT 1 FROM events WHERE id=$1 FOR UPDATE', [id])
+      await db.query('SET LOCAL lock_timeout TO DEFAULT')
       await tournamentRemoved(db, user.id, id, current, matches)
       await db.query('DELETE FROM tournament_fixtures WHERE event_id=$1', [id])
       for (const match of matches) await removeMatch(db, match)
