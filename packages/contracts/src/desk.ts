@@ -1,6 +1,12 @@
 import type { LotPlayer, Room } from "./auction.ts";
+import type { components } from "./index.ts";
 import { pts, teamFor } from "./auctionDisplay.ts";
-import type { Entry, Tournament } from "./tournament.ts";
+import {
+  labels,
+  leaderNames,
+  type Entry,
+  type Tournament,
+} from "./tournament.ts";
 // What organizers work with, the same on the website and in the app.
 export const sides = ["home", "away"] as const;
 
@@ -119,3 +125,164 @@ export const eventRoles = [
   "scorer",
   "auctioneer",
 ] as const;
+
+type Admin = components["schemas"]["Admin"];
+type StuckEmail = Admin["emails"]["items"][number];
+
+type Tone = "normal" | "live" | "positive";
+// How open auction rooms learn of a new bid.
+const liveWords: Record<Admin["live"], [string, Tone, string]> = {
+  redis: ["Connected", "positive", "New bids appear at once."],
+  local: ["Connected", "positive", "New bids appear at once."],
+  none: [
+    "Not set up",
+    "normal",
+    "Auction rooms check for new bids themselves.",
+  ],
+  down: [
+    "Not connected",
+    "live",
+    "Auction rooms check for new bids themselves.",
+  ],
+};
+// What works, in one line each.
+export function healthOf({ live, emails }: Pick<Admin, "live" | "emails">) {
+  const stuck = emails.items.length;
+  const mail: [string, Tone, string] = [
+    stuck ? "Needs a look" : emails.ready ? "On" : "Not set up",
+    stuck ? "live" : emails.ready ? "positive" : "normal",
+    !stuck
+      ? "No email is stuck."
+      : stuck === 1
+        ? "1 email did not leave."
+        : stuck + " emails did not leave.",
+  ];
+  return (
+    [
+      ["Live auctions", liveWords[live]],
+      ["Email", mail],
+    ] as const
+  ).map(([title, [state, tone, detail]]) => ({ title, state, tone, detail }));
+}
+export const emailKinds: Record<StuckEmail["kind"], string> = {
+  match: "Match update",
+  auction: "Auction update",
+  account: "Account update",
+};
+const reasons: Record<string, string> = {
+  EAUTH: "The mail server refused our sign-in.",
+  EENVELOPE: "The mail server refused this address.",
+  EMESSAGE: "The mail server refused the message.",
+  ETIMEDOUT: "The mail server did not answer in time.",
+  ECONNECTION: "The mail server could not be reached.",
+  ECONNREFUSED: "The mail server could not be reached.",
+  ESOCKET: "The connection to the mail server broke.",
+  EDNS: "The mail server was not found.",
+  ETLS: "No safe connection to the mail server.",
+  STOPPED: "Sending stopped before it finished.",
+};
+export const emailReason = (e: Pick<StuckEmail, "reason">) =>
+  e.reason
+    ? (reasons[e.reason] ?? "The mail server refused it.")
+    : "It has not been sent yet.";
+export const emailState = (e: StuckEmail, ready: boolean) =>
+  (e.attempts === 1 ? "Tried once" : `Tried ${e.attempts} times`) +
+  " · " +
+  (!e.failed
+    ? "Still waiting"
+    : e.again || !ready
+      ? "Given up"
+      : "Not needed any more");
+
+// In the order to read them. The database keeps none.
+const fields: Record<string, string> = {
+  name: "Name",
+  format: "Format",
+  teams: "Teams",
+  team: "Team",
+  amount: "Points",
+  startsAt: "Start",
+  stage: "Stage",
+  knockout: "Knockout match",
+  final: "The final",
+  noResult: "Ended without a result",
+  overs: "Overs",
+  toss: "Toss",
+  firstLineup: "First lineup",
+  secondLineup: "Second lineup",
+  players: "Players",
+  ...leaderNames,
+  role: "Role",
+  access: "Access",
+  scorers: "Scorers",
+  status: "Status",
+  active: "Account is active",
+  photoPublic: "Photo is public",
+};
+const text = (key: string, value: unknown, when: (date: string) => string) =>
+  value === null || value === undefined || value === ""
+    ? "none"
+    : typeof value === "boolean"
+      ? value
+        ? "yes"
+        : "no"
+      : key === "startsAt"
+        ? when(String(value))
+        : key === "format"
+          ? (labels[value as keyof typeof labels] ?? String(value))
+          : Array.isArray(value)
+            ? value.join(", ") || "nobody"
+            : // Older records name a player of an auction by number only.
+              /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(String(value))
+              ? "a player"
+              : String(value);
+// One activity record in words: what it was about, and every detail that
+// changed. Older records have no details.
+export function history(
+  { target, details }: Admin["audit"][number],
+  { users, events }: Pick<Admin, "users" | "events">,
+  when: (date: string) => string,
+) {
+  const row = (value: unknown) =>
+    (value && typeof value === "object" ? value : {}) as Record<
+      string,
+      unknown
+    >;
+  const before = row(details.before),
+    after = row(details.after);
+  const about = [
+    users.find((u) => u.id === (details.userId ?? target))?.name ??
+      details.about,
+    events.find((e) => e.id === (details.eventId ?? target))?.name,
+  ]
+    .filter((x) => typeof x === "string")
+    .join(" · ");
+  const changes = Object.keys(fields)
+    .filter(
+      (key) =>
+        key in after &&
+        JSON.stringify(before[key]) !== JSON.stringify(after[key]),
+    )
+    .map((key) => {
+      const old = before[key],
+        now = after[key];
+      const name = fields[key] + ": ";
+      if (Array.isArray(old) && Array.isArray(now)) {
+        const added = now.filter((x) => !old.includes(x)),
+          gone = old.filter((x) => !now.includes(x));
+        // A list that is mostly the same says only what is different.
+        if (gone.length < old.length && (added.length || gone.length))
+          return (
+            name +
+            [
+              added.length && "added " + added.join(", "),
+              gone.length && "removed " + gone.join(", "),
+            ]
+              .filter(Boolean)
+              .join("; ")
+          );
+      }
+      return `${name}from ${text(key, old, when)} to ${text(key, now, when)}`;
+    });
+  return { about, changes };
+}

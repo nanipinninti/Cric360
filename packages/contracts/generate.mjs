@@ -39,6 +39,7 @@ const exact = (properties, optional = {}) => ({
   properties: { ...properties, ...optional },
   additionalProperties: false,
 });
+const live = choice("redis", "local", "none", "down");
 const schemas = {
   QuickTeam: exact(
     {
@@ -152,7 +153,32 @@ const schemas = {
     users: list(obj({ ...user, roles: list(ref("Role")) })),
     applications: list(ref("Application")),
     events: list(ref("Tournament")),
-    audit: list(obj({ action: str, createdAt: str, actor: id })),
+    audit: list(
+      obj({
+        action: str,
+        createdAt: str,
+        actor: id,
+        target: nullable(id),
+        // What changed is in `before` and `after`, in names and words.
+        details: { type: "object", additionalProperties: true },
+      }),
+    ),
+    live,
+    emails: obj({
+      ready: bool,
+      items: list(
+        obj({
+          id,
+          kind: choice("match", "auction", "account"),
+          address: str,
+          failed: bool,
+          attempts: nonnegative,
+          reason: nullable(str),
+          createdAt: str,
+          again: bool,
+        }),
+      ),
+    }),
   }),
 };
 const json = (schema) => ({ "application/json": { schema } });
@@ -242,6 +268,8 @@ route("put", "/profile", undefined, obj({ ...player, dob: str }));
 route("get", "/players/{id}", ref("PublicProfile"));
 route("post", "/applications", obj({ id }), obj({ reason: str }));
 route("get", "/admin", ref("Admin"));
+route("get", "/health", obj({ ok: bool, database: bool, live }));
+route("post", "/admin/emails/{id}");
 route(
   "post",
   "/admin/applications/{id}",

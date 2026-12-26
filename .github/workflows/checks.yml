@@ -75,7 +75,7 @@ jobs:
           - part: 1
             files: complete
           - part: 2
-            files: auctions engage home
+            files: auctions engage failures home
           - part: 3
             files: journey m1 quick roster-layout rules
           - part: 4
@@ -104,7 +104,7 @@ jobs:
       matrix:
         include:
           - part: 1
-            files: app organizer
+            files: app failures organizer
           - part: 2
             files: auction insights scoring
     steps:

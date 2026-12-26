@@ -6,6 +6,7 @@ import { z } from 'zod'
 import type { AuctionCommand, AuctionReceipt, Settings } from '../../../packages/contracts/src/auction.ts'
 import { auctionFinished, playerSold, signingsUndone } from './notify.js'
 import type { Handler, PrivateHandler, audit, check } from './app.js'
+import { changed } from './changed.js'
 import { grantStamp, lockAuction, openLot, snapshot, nextPrice, type Session } from './auctionState.js'
 
 type Services = {
@@ -431,6 +432,41 @@ const hidden = async (db: PoolClient, id: string, version: number) =>
     )
   ).rowCount
 
+// What an activity record says about a corrected bid, a squad place or access.
+type Told = Extract<Action, { action: 'undo' | 'correct' | 'assign' }> | Extract<AuctionCommand, { action: 'invite' | 'revoke' }>
+const told = (c: AuctionCommand): c is Told => ['undo', 'correct', 'assign', 'invite', 'revoke'].includes(c.action)
+const nameOf = async (db: PoolClient, id: string, entry: string | null | undefined): Promise<string | null> =>
+  (
+    await db.query<{ name: string }>(
+      `SELECT COALESCE(g.name,e.name) AS name FROM tournament_entries e
+       LEFT JOIN guests g ON g.id=e.guest_id AND g.event_id=e.event_id WHERE e.event_id=$1 AND e.id=$2`,
+      [id, entry ?? null],
+    )
+  ).rows[0]?.name ?? null
+const unused = 'unused invitation'
+async function facts(db: PoolClient, id: string, c: Told) {
+  if ('expectedVersion' in c) {
+    const grant = (
+      await db.query<{ name: string | null }>(
+        `SELECT u.name FROM auction_grants g LEFT JOIN users u ON u.id=g.user_id
+         WHERE g.event_id=$1 AND g.team_id IS NOT DISTINCT FROM $2::uuid AND NOT g.revoked`,
+        [id, c.teamId],
+      )
+    ).rows[0]
+    return { access: grant ? (grant.name ?? unused) : null }
+  }
+  const place =
+    c.action === 'assign'
+      ? (
+          await db.query<{ teamId: string; amount: number }>(
+            'SELECT team_id AS "teamId",amount FROM auction_sales WHERE event_id=$1 AND player_id=$2',
+            [id, c.playerId],
+          )
+        ).rows[0]
+      : await openLot(db, id)
+  return { team: await nameOf(db, id, place?.teamId), amount: place?.amount ?? null }
+}
+
 export function registerAuctions(api: Router, services: Services) {
   const { route, auth, audit } = services
   const check: Services['check'] = services.check
@@ -499,6 +535,7 @@ export function registerAuctions(api: Router, services: Services) {
         return grantId ? { version, code: codeFor(grantId, key) } : { version }
       }
       let grantId: string | undefined
+      let before = {}
       // More players or another owner change no price, so they must not refuse
       // the next bid. An older app says nothing about the assignment it replaces,
       // only which version it saw, so its changes still count.
@@ -534,6 +571,7 @@ export function registerAuctions(api: Router, services: Services) {
             'Access may have changed. Review the latest assignment.',
           )
         }
+        if (told(c)) before = await facts(db, id, c)
         if ('version' in c) {
           check(
             c.version === auction.version,
@@ -561,7 +599,11 @@ export function registerAuctions(api: Router, services: Services) {
         [...keys, digest, { version, grantId, ...(swap && { quiet: true }) }],
       )
       ctx.announce(id)
-      const details = c.action === 'claim' ? {} : c
+      const details: Record<string, unknown> = c.action === 'claim' ? {} : { ...c }
+      if (told(c)) {
+        details.about = await nameOf(db, id, 'playerId' in c ? c.playerId : c.teamId)
+        Object.assign(details, changed(before, await facts(db, id, c)))
+      } else if (c.action === 'claim') Object.assign(details, changed({ access: unused }, { access: user.name }))
       await audit(db, user, 'auction.' + c.action, id, { ...details, version, admin: user.admin })
       if (c.action === 'close' || c.action === 'retain' || (c.action === 'assign' && c.teamId)) await playerSold(db, user.id, id, c.playerId)
       if (c.action === 'finish') await auctionFinished(db, user.id, id)

@@ -1,5 +1,5 @@
 import { createTransport } from 'nodemailer'
-import type { Pool } from 'pg'
+import type { Pool, PoolClient } from 'pg'
 
 export type Message = { id: string; to: string; subject: string; text: string }
 export type Transport = (message: Message) => Promise<unknown>
@@ -27,6 +27,12 @@ export function smtp(): Transport {
     })
 }
 const limit = 5
+// Consent, and whether it was read or settled meanwhile.
+const wanted = `(COALESCE(s.email,false) AND n.read_at IS NULL AND NOT u.suspended AND u.subject NOT LIKE 'demo:%')`
+const people = 'JOIN users u ON u.id=n.user_id LEFT JOIN notification_settings s ON s.user_id=u.id'
+// Another email already carries, or will carry, what this one has to say.
+const repeated = `EXISTS(SELECT 1 FROM email_outbox x WHERE x.notification_id=n.id AND x.id<>o.id
+  AND x.status IN ('pending','sent') AND x.title=n.title AND x.body=n.body)`
 // Lease one row, send it with no transaction open, then record the outcome. A
 // slow mail server never holds a lock that a scorer is waiting for. If the
 // process stops while sending, the lease ends and the message is tried again.
@@ -46,17 +52,17 @@ export async function deliver(pool: Pool, send: Transport): Promise<number> {
            SELECT id FROM email_outbox WHERE status='pending' AND next_at<=now() AND attempts<$1
            ORDER BY next_at,id LIMIT 1 FOR UPDATE SKIP LOCKED)
          UPDATE email_outbox o SET attempts=attempts+1,next_at=now()+interval '10 minutes'
-         FROM due,notifications n JOIN users u ON u.id=n.user_id LEFT JOIN notification_settings s ON s.user_id=u.id
+         FROM due,notifications n ${people}
          WHERE o.id=due.id AND n.id=o.notification_id
          RETURNING o.id,o.title,o.body,o.attempts,n.path,u.email,
-           (COALESCE(s.email,false) AND n.read_at IS NULL AND NOT u.suspended AND u.subject NOT LIKE 'demo:%') AS wanted`,
+           ${wanted} AS wanted`,
         [limit],
       )
     ).rows[0]
     if (!row) break
     let status = 'skipped',
       failure: string | null = null
-    // Checked again here: consent, and whether it was read or settled meanwhile.
+    // Checked again here, because it may have waited.
     if (row.wanted)
       try {
         await send({
@@ -79,6 +85,46 @@ export async function deliver(pool: Pool, send: Transport): Promise<number> {
     )
   }
   return sent
+}
+// For administrators: what failed in the last 30 days, was refused at least
+// once, or should have left ten minutes ago. Addresses are not shown in full.
+export async function stuckEmails(db: PoolClient) {
+  const { rows } = await db.query(
+    `SELECT o.id,n.kind,u.email AS address,o.status='failed' AS failed,o.attempts,o.error AS reason,
+       n.created_at AS "createdAt",(o.status='failed' AND ${wanted} AND NOT ${repeated}) AS again
+     FROM email_outbox o JOIN notifications n ON n.id=o.notification_id ${people}
+     WHERE (o.status='failed' AND o.next_at>now()-interval '30 days')
+       OR (o.status='pending' AND (o.error IS NOT NULL OR o.next_at<now()-interval '10 minutes'))
+     ORDER BY n.created_at DESC,o.id LIMIT 50`,
+  )
+  const ready = mailReady()
+  return {
+    ready,
+    items: rows.map((row) => ({
+      ...row,
+      address: row.address.slice(0, 1) + '•••' + row.address.slice(row.address.lastIndexOf('@')),
+      again: ready && row.again,
+    })),
+  }
+}
+// Only an email that has given up starts over, so nothing is under way and a
+// second press changes nothing. It leaves with the newest text of its message.
+export async function sendAgain(db: PoolClient, id: string): Promise<'missing' | 'waiting' | 'unwanted' | 'queued'> {
+  // A newer update of the same message takes this lock as well.
+  await db.query(
+    'SELECT 1 FROM notifications WHERE id=(SELECT notification_id FROM email_outbox WHERE id=$1) FOR UPDATE',
+    [id],
+  )
+  const row = (await db.query('SELECT status FROM email_outbox WHERE id=$1 FOR UPDATE', [id])).rows[0]
+  if (!row) return 'missing'
+  if (row.status === 'pending' || row.status === 'sent') return 'waiting'
+  const queued = await db.query(
+    `UPDATE email_outbox o SET status='pending',attempts=0,next_at=now(),error=NULL,title=n.title,body=n.body
+     FROM notifications n ${people}
+     WHERE o.id=$1 AND n.id=o.notification_id AND o.status='failed' AND ${wanted} AND NOT ${repeated}`,
+    [id],
+  )
+  return queued.rowCount ? 'queued' : 'unwanted'
 }
 export function startMail(pool: Pool) {
   if (!mailReady()) return () => {}

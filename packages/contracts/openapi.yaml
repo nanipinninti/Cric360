@@ -341,6 +341,82 @@ paths:
                   changed: {}
                 required:
                   - error
+  /health:
+    get:
+      parameters: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  database:
+                    type: boolean
+                  live:
+                    type: string
+                    enum:
+                      - redis
+                      - local
+                      - none
+                      - down
+                required:
+                  - ok
+                  - database
+                  - live
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  changed: {}
+                required:
+                  - error
+  /admin/emails/{id}:
+    post:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                required:
+                  - ok
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  changed: {}
+                required:
+                  - error
   /admin/applications/{id}:
     post:
       parameters:
@@ -3871,15 +3947,80 @@ components:
               actor:
                 type: string
                 format: uuid
+              target:
+                anyOf:
+                  - type: string
+                    format: uuid
+                  - type: "null"
+              details:
+                type: object
+                additionalProperties: true
             required:
               - action
               - createdAt
               - actor
+              - target
+              - details
+        live:
+          type: string
+          enum:
+            - redis
+            - local
+            - none
+            - down
+        emails:
+          type: object
+          properties:
+            ready:
+              type: boolean
+            items:
+              type: array
+              items:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  kind:
+                    type: string
+                    enum:
+                      - match
+                      - auction
+                      - account
+                  address:
+                    type: string
+                  failed:
+                    type: boolean
+                  attempts:
+                    type: integer
+                    minimum: 0
+                  reason:
+                    anyOf:
+                      - type: string
+                      - type: "null"
+                  createdAt:
+                    type: string
+                  again:
+                    type: boolean
+                required:
+                  - id
+                  - kind
+                  - address
+                  - failed
+                  - attempts
+                  - reason
+                  - createdAt
+                  - again
+          required:
+            - ready
+            - items
       required:
         - users
         - applications
         - events
         - audit
+        - live
+        - emails
     TournamentSummary:
       type: object
       properties:

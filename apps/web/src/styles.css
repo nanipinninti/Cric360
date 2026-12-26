@@ -728,6 +728,13 @@ form .notice {
   grid-template-columns: 1fr 1fr;
   gap: var(--s8);
 }
+.broken:focus {
+  outline: none;
+}
+.logged small {
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
 .metrics {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

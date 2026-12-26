@@ -4,6 +4,7 @@ import type { RequestHandler, Router } from 'express'
 import { z } from 'zod'
 import { battingFirst, lineupsOf, entered, validateTeam, readScore, score, type Change, type Match, type Setup } from '../../../packages/contracts/src/quick.ts'
 import type { Handler, PrivateHandler, audit, check } from './app.js'
+import { changed } from './changed.js'
 import { logoUrl } from './logos.js'
 import { matchMoved } from './notify.js'
 
@@ -23,6 +24,10 @@ export async function unchanged(db: Context['db'], id: string, seen: number, ens
   ensure(count === seen, 409, 'The score changed. Check the match again before deleting it.')
   return count as number
 }
+// For the activity record.
+export const versus = (setup: Setup) => setup.teams.map((t) => t.name).join(' v ')
+export const tossText = ({ teams, toss }: Setup) =>
+  toss ? `${teams[toss.winner].name} chose to ${toss.chose}` : null
 // The caller holds the match lock and has taken it out of its tournament.
 export async function removeMatch(db: Context['db'], id: string) {
   for (const table of ['match_awards', 'match_players', 'quick_codes', 'quick_scorers', 'quick_changes'])
@@ -260,10 +265,14 @@ export function registerQuick(api: Router, services: Services) {
         .parse(ctx.req.body)
       if (isDeepStrictEqual(match.setup.toss, toss)) return match
       check(!match.changes.length, 409, 'This match has started, so the toss cannot change.')
-      match.setup = { ...match.setup, toss }
+      const before = match.setup
+      match.setup = { ...before, toss }
       validate(match.setup, [])
       await ctx.db.query('UPDATE quick_matches SET setup=$1 WHERE id=$2', [match.setup, id])
-      await audit(ctx.db, ctx.user, `Toss: side ${toss.winner + 1} chose to ${toss.chose}`, id)
+      await audit(ctx.db, ctx.user, before.toss ? 'Toss changed' : 'Toss recorded', id, {
+        about: versus(before),
+        ...changed({ toss: tossText(before) }, { toss: tossText(match.setup) }),
+      })
       return match
     }),
   )
@@ -298,7 +307,8 @@ export function registerQuick(api: Router, services: Services) {
         readScore(match.setup, match.changes),
       )
       await audit(ctx.db, ctx.user, reason === null ? 'Match resumed' : 'Match ended without a result', id, {
-        ...(reason && { reason }),
+        about: versus(match.setup),
+        ...changed({ noResult: noResult ?? null }, { noResult: reason }),
       })
       return match
     }),
@@ -324,9 +334,19 @@ export function registerQuick(api: Router, services: Services) {
     auth(async (ctx) => {
       const id = await locked(ctx, true)
       await ctx.db.query('DELETE FROM quick_codes WHERE match_id=$1', [id])
-      await ctx.db.query('DELETE FROM quick_scorers WHERE match_id=$1', [id])
-      await audit(ctx.db, ctx.user, 'Scorer access revoked', id)
-      return read(ctx, id)
+      const scorers = (
+        await ctx.db.query<{ name: string }>(
+          `WITH gone AS (DELETE FROM quick_scorers WHERE match_id=$1 RETURNING user_id)
+           SELECT name FROM gone JOIN users ON id=user_id ORDER BY name`,
+          [id],
+        )
+      ).rows.map((u) => u.name)
+      const match = await read(ctx, id)
+      await audit(ctx.db, ctx.user, 'Scorer access revoked', id, {
+        about: versus(match.setup),
+        ...changed({ scorers }, { scorers: [] }),
+      })
+      return match
     }),
   )
   api.post(
@@ -351,8 +371,12 @@ export function registerQuick(api: Router, services: Services) {
         return { error: 'Invalid or expired code. Ask the creator for a new code.' }
       }
       await db.query('INSERT INTO quick_scorers(match_id,user_id) VALUES($1,$2)', [id, user.id])
-      await audit(db, user, 'Scorer joined', id)
-      return read(ctx, id)
+      const match = await read(ctx, id)
+      await audit(db, user, 'Scorer joined', id, {
+        about: versus(match.setup),
+        ...changed({ access: null }, { access: 'scorer' }),
+      })
+      return match
     }),
   )
 }

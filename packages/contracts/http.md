@@ -10,6 +10,13 @@ See [OpenAPI](openapi.yaml) and [generated client types](src/index.ts). All path
 - Use a stable Idempotency-Key header for retries of a single guest submission. A new event or input with a reused key returns conflict. Repeating an identical organizer decision has no additional effect. Competing decisions serialize on the request row.
 - Native clients must share session cookies across API and private image loads. Android emulator loopback can use adb reverse tcp:5173 tcp:5173. No native runtime is required for this web milestone.
 
+## Health and administration
+
+- GET `/health` is public and needs no account. It answers `ok`, `database` and `live`, and the status is 503 when the database does not answer within about two seconds. `live` is `redis` or `local` while open auction rooms hear of changes at once, `none` when the server has no live line and `down` when it is lost. Rooms ask by themselves then, so `live` alone never makes it 503. It never tells a version, an address or an error text.
+- GET `/admin` also returns `live` and `emails`. `emails.ready` is false without mail settings. `emails.items` holds at most 50 emails that failed in the last 30 days, were refused at least once, or should have left ten minutes ago. Addresses are masked, and `reason` is a short code.
+- POST `/admin/emails/{id}` sends a failed email again, with the newest text of its message. Only one that has given up starts over, and pressing it twice sends it once. It returns 409 when the message was read, is no longer wanted, or another email already carries it.
+- `audit` entries carry `target` and `details`. A change has `before` and `after` in `details`, with only what differs, in names and words. `about` names the team, player or match. Records never hold email addresses, codes or digests. Older ones have no `before` and `after`.
+
 ## Quick matches
 
 - POST `/quick` as an active account with the match setup and a fresh UUID in `Idempotency-Key`. Reuse the key for the same setup after a timeout. A duplicate returns the current match. Changing setup under that key returns 409.

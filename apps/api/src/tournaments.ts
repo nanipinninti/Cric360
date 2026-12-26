@@ -20,7 +20,8 @@ import { entriesReviewed, entryReceived, fixtureMoved, fixtureRemoved, fixtureSc
 import { logoUrl } from './logos.js'
 import type { Handler, PrivateHandler, audit, check } from './app.js'
 import { auctionRunning, playerPhoto } from './auctionState.js'
-import { deletion, removeMatch, unchanged } from './quick.js'
+import { changed } from './changed.js'
+import { deletion, removeMatch, tossText, unchanged, versus } from './quick.js'
 import { removeAuction } from './auctions.js'
 
 type Context = Parameters<Handler>[0]
@@ -451,7 +452,9 @@ export function registerTournaments(api: Router, services: Services) {
       }
       await db.query('UPDATE events SET name=$1 WHERE id=$2', [name, event.id])
       await db.query('UPDATE tournaments SET format=$1,overs=$2 WHERE event_id=$3', [format, overs, event.id])
-      await audit(db, user, 'Tournament edited', event.id, input)
+      await audit(db, user, 'Tournament edited', event.id, {
+        ...changed({ name: old, format: event.format, overs: event.overs }, { name, format, overs }),
+      })
       if (name !== old) ctx.announce(event.id)
       return { id: event.id }
     }),
@@ -645,7 +648,11 @@ export function registerTournaments(api: Router, services: Services) {
         id,
         event.id,
       ])
-      await audit(db, user, 'Tournament entry ' + status, id, { eventId: event.id })
+      await audit(db, user, 'Tournament entry ' + status, id, {
+        eventId: event.id,
+        about: entry.name,
+        ...changed({ status: 'pending' }, { status }),
+      })
       await entriesReviewed(db, event.id)
       return { id }
     }),
@@ -795,7 +802,10 @@ export function registerTournaments(api: Router, services: Services) {
       }
       await db.query('UPDATE tournament_entries SET name=$1 WHERE id=$2', [name, id])
       if (entry.guest_id) await db.query('UPDATE guests SET name=$1 WHERE id=$2 AND event_id=$3', [name, entry.guest_id, event.id])
-      await audit(db, user, 'Tournament entry renamed', id, { eventId: event.id })
+      await audit(db, user, 'Tournament entry renamed', id, {
+        eventId: event.id,
+        ...changed({ name: entry.name }, { name }),
+      })
       return { id }
     }),
   )
@@ -859,7 +869,10 @@ export function registerTournaments(api: Router, services: Services) {
       )
       check(!taken.rowCount, 409, 'A category with this name already exists.')
       await ctx.db.query('UPDATE tournament_categories SET name=$1 WHERE id=$2', [name, id])
-      await audit(ctx.db, ctx.user, 'Player category renamed', id, { eventId: event.id })
+      await audit(ctx.db, ctx.user, 'Player category renamed', id, {
+        eventId: event.id,
+        ...changed({ name: old }, { name }),
+      })
       return { id }
     }),
   )
@@ -933,8 +946,8 @@ export function registerTournaments(api: Router, services: Services) {
         .parse(req.body)
       await settled(db, event.id)
       const old = (
-        await db.query<{ players: string[]; leaders: Partial<Leaders> }>(
-          `SELECT players,leaders FROM tournament_entries
+        await db.query<{ name: string; players: string[]; leaders: Partial<Leaders> }>(
+          `SELECT name,players,leaders FROM tournament_entries
          WHERE id=$1 AND event_id=$2 AND kind='team' AND status<>'rejected' FOR UPDATE`,
           [id, event.id],
         )
@@ -953,7 +966,11 @@ export function registerTournaments(api: Router, services: Services) {
         JSON.stringify(leaders),
         id,
       ])
-      await audit(db, user, 'Team players changed', id, { eventId: event.id })
+      await audit(db, user, 'Team players changed', id, {
+        eventId: event.id,
+        about: old.name,
+        ...changed({ players: old.players }, { players }),
+      })
       return { id }
     }),
   )
@@ -971,10 +988,11 @@ export function registerTournaments(api: Router, services: Services) {
       const team = (
         await db.query<{
           id: string
+          name: string
           players: string[]
           leaders: Partial<Leaders>
         }>(
-          `SELECT id,players,leaders FROM tournament_entries
+          `SELECT id,name,players,leaders FROM tournament_entries
          WHERE id=$1 AND event_id=$2 AND kind='team' AND status='approved' FOR UPDATE`,
           [id, event.id],
         )
@@ -1001,7 +1019,13 @@ export function registerTournaments(api: Router, services: Services) {
         'The captain and the vice-captain must be different players.',
       )
       const now = present(team.leaders, squad)
-      const called = (key: string | null) => signed.find((p) => p.id === key)?.name ?? key ?? 'nobody'
+      const known = (key: string | null) => signed.find((p) => p.id === key)?.name ?? key
+      const called = (key: string | null) => known(key) ?? 'nobody'
+      const named = (l: Leaders) => ({
+        captain: known(l.captain),
+        viceCaptain: known(l.viceCaptain),
+        keeper: known(l.keeper),
+      })
       fresh(
         seen,
         now,
@@ -1011,8 +1035,8 @@ export function registerTournaments(api: Router, services: Services) {
       await db.query('UPDATE tournament_entries SET leaders=$1 WHERE id=$2', [JSON.stringify(leaders), id])
       await audit(db, user, 'Team captain changed', id, {
         eventId: event.id,
-        before: now,
-        after: leaders,
+        about: team.name,
+        ...changed(named(now), named(leaders)),
       })
       return { id }
     }),
@@ -1103,7 +1127,11 @@ export function registerTournaments(api: Router, services: Services) {
       const started = await db.query('SELECT 1 FROM quick_changes WHERE match_id=$1 LIMIT 1', [id])
       check(!started.rowCount, 409, 'This match has started, so its overs cannot change.')
       await db.query('UPDATE quick_matches SET setup=$1 WHERE id=$2', [{ ...match.setup, overs }, id])
-      await audit(db, user, `Match overs changed from ${match.setup.overs} to ${overs}`, id, { eventId: event.id })
+      await audit(db, user, 'Match overs changed', id, {
+        eventId: event.id,
+        about: versus(match.setup),
+        ...changed({ overs: match.setup.overs }, { overs }),
+      })
       return { id }
     }),
   )
@@ -1146,7 +1174,7 @@ export function registerTournaments(api: Router, services: Services) {
         !isDeepStrictEqual(lineups, match.lineups) ||
         !isDeepStrictEqual([reviewedNames?.home, reviewedNames?.away], match.setup.teams.map((t) => t.players))
       : teams || relist
-    const changed = {
+    const moved = {
       ...(teams && { teams }),
       ...(players && { lineups: true }),
       ...(knockout !== match.knockout && { knockout }),
@@ -1155,29 +1183,29 @@ export function registerTournaments(api: Router, services: Services) {
       ...(stage !== match.stage && { stage }),
       ...(startsAt.getTime() !== match.startsAt.getTime() && { startsAt }),
     }
-    if (!Object.keys(changed).length) return { id }
+    if (!Object.keys(moved).length) return { id }
     const fixed = teams
       ? 'teams'
       : players
         ? 'lineups'
-        : 'knockout' in changed
+        : 'knockout' in moved
           ? 'knockout setting'
-          : 'overs' in changed
+          : 'overs' in moved
             ? 'overs'
             : ''
     const started = !!(await db.query('SELECT 1 FROM quick_changes WHERE match_id=$1 LIMIT 1', [id])).rowCount
     check(
-      !(started && final && 'knockout' in changed),
+      !(started && final && 'knockout' in moved),
       409,
       'This match has started and counts for the standings, so it cannot become the final.',
     )
     check(!fixed || !started, 409, `This match has started, so its ${fixed} cannot change.`)
     check(home !== away, 400, 'Choose two different teams.')
-    if ('knockout' in changed || 'final' in changed) suits(event.format, knockout, final)
-    if (final && 'final' in changed) await onlyFinal(db, event.id, id)
-    if (teams || 'startsAt' in changed) await free(db, event.id, startsAt, home, away, id)
+    if ('knockout' in moved || 'final' in moved) suits(event.format, knockout, final)
+    if (final && 'final' in moved) await onlyFinal(db, event.id, id)
+    if (teams || 'startsAt' in moved) await free(db, event.id, startsAt, home, away, id)
     const setup: Setup = { ...match.setup, overs }
-    if ('knockout' in changed) setup.superOver = knockout
+    if ('knockout' in moved) setup.superOver = knockout
     if (players) {
       const now = await squads(db, event.id, { home, away, lineups, reviewedNames })
       // Without a change of teams, their names stay as they were scheduled.
@@ -1191,10 +1219,10 @@ export function registerTournaments(api: Router, services: Services) {
     // Sides are positions, so another pairing needs its own toss.
     if (teams) delete setup.toss
     // A match that rain stopped before it began is played after all.
-    if (teams || (!started && 'startsAt' in changed)) delete setup.noResult
+    if (teams || (!started && 'startsAt' in moved)) delete setup.noResult
     if (fixed) playable(setup)
     // Nobody has to come at another time for a match that has begun.
-    const tell = !started && (teams || 'startsAt' in changed)
+    const tell = !started && (teams || 'startsAt' in moved)
     const names = (m: Setup) => m.teams.map((t) => t.name)
     const news = randomUUID()
     // Whoever follows only a team that is taken out hears about it as well.
@@ -1208,10 +1236,23 @@ export function registerTournaments(api: Router, services: Services) {
     if (tell) await fixtureMoved(db, user.id, id, news, names(match.setup), names(setup), event.id)
     await audit(db, user, fixed === 'lineups' ? 'Match lineups changed' : 'Match edited', id, {
       eventId: event.id,
-      ...changed,
+      about: versus(match.setup),
+      ...changed(facts(match.setup, match), facts(setup, { startsAt, stage, knockout, final })),
     })
     return { id }
   }
+  const facts = (setup: Setup, times: { startsAt: Date; stage: string; knockout: boolean; final: boolean }) => ({
+    teams: versus(setup),
+    startsAt: times.startsAt,
+    stage: times.stage,
+    knockout: times.knockout,
+    final: times.final,
+    overs: setup.overs,
+    toss: tossText(setup),
+    noResult: setup.noResult ?? null,
+    firstLineup: setup.teams[0].players,
+    secondLineup: setup.teams[1].players,
+  })
   // Which of the details being sent somebody else changed meanwhile.
   async function noticed(
     { db }: Context,

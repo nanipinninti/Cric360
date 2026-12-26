@@ -6,7 +6,16 @@ import { Select, useSave } from "../src/deskParts";
 import { Ask, Field, Mine } from "../src/forms";
 import { ChevronDown, ChevronUp } from "../src/icons";
 import { useRemote } from "../src/remote";
-import { activity, eventRoles, type Admin } from "../src/shared";
+import {
+  activity,
+  emailKinds,
+  emailReason,
+  emailState,
+  eventRoles,
+  healthOf,
+  history,
+  type Admin,
+} from "../src/shared";
 import { useTheme } from "../src/theme";
 import {
   Button,
@@ -136,6 +145,7 @@ function Dashboard({ show, ...props }: Props & { show: (tab: Tab) => void }) {
           </Card>
         ))}
       </View>
+      <Health {...props} />
       <Requests {...props} />
       <Section title="People by role">
         <Table
@@ -177,11 +187,117 @@ function Dashboard({ show, ...props }: Props & { show: (tab: Tab) => void }) {
       <Section title="Recent activity">
         {!data.audit.length && <Txt tone="dim">No activity yet.</Txt>}
         {data.audit.slice(0, 3).map((a, i) => (
-          <Txt key={i} kind="note" style={{ paddingVertical: 8 }}>
-            {activity(a.action)}
-          </Txt>
+          <View key={i} style={{ paddingVertical: 8 }}>
+            <Logged data={data} entry={a} />
+          </View>
         ))}
       </Section>
+    </>
+  );
+}
+
+// What does not work right now, and emails that did not leave.
+function Health({ data, reload }: Props) {
+  const { colors } = useTheme();
+  const { submit, busy, error } = useSave();
+  const [all, show] = useState(false);
+  const [said, say] = useState("");
+  const { emails } = data;
+  const row = {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.line,
+  } as const;
+  const count = emails.items.length;
+  return (
+    <Section title="Health">
+      {healthOf(data).map((h) => (
+        <View key={h.title} style={row}>
+          <View style={{ flex: 1 }}>
+            <Txt kind="nav">{h.title}</Txt>
+            <Txt kind="helper" tone="dim">
+              {h.detail}
+            </Txt>
+          </View>
+          <Txt
+            kind="caption"
+            color={
+              h.tone === "live"
+                ? colors.danger
+                : h.tone === "positive"
+                  ? colors.good
+                  : colors.dim
+            }
+          >
+            {h.state}
+          </Txt>
+        </View>
+      ))}
+      {emails.items.slice(0, all ? undefined : 3).map((e) => (
+        <View key={e.id} style={row}>
+          <View style={{ flex: 1 }}>
+            <Txt kind="nav">{emailKinds[e.kind] + " to " + e.address}</Txt>
+            <Txt kind="helper" tone="dim">
+              {emailReason(e)}
+            </Txt>
+            <Txt kind="helper" tone="dim">
+              {emailState(e, emails.ready) + " · " + day(e.createdAt)}
+            </Txt>
+          </View>
+          {e.again && (
+            <Button
+              label={"Send again to " + e.address}
+              busy={busy}
+              onPress={() => {
+                say("");
+                void submit(
+                  "/admin/emails/" + e.id,
+                  {},
+                  () => {
+                    say("The email will be sent again.");
+                    void reload();
+                  },
+                  reload,
+                );
+              }}
+            >
+              Send again
+            </Button>
+          )}
+        </View>
+      ))}
+      {!all && count > 3 && (
+        <Button style={{ marginTop: 14 }} onPress={() => show(true)}>
+          {"Show all · " + count}
+        </Button>
+      )}
+      {!!(error || said) && (
+        <View style={{ marginTop: 14 }}>
+          <Notice>{error || said}</Notice>
+        </View>
+      )}
+    </Section>
+  );
+}
+function Logged({
+  data,
+  entry,
+}: {
+  data: Admin;
+  entry: Admin["audit"][number];
+}) {
+  const { about, changes } = history(entry, data, day);
+  return (
+    <>
+      <Txt kind="nav">{activity(entry.action)}</Txt>
+      {[about, ...changes].filter(Boolean).map((line) => (
+        <Txt key={line} kind="helper" tone="dim">
+          {line}
+        </Txt>
+      ))}
     </>
   );
 }
@@ -520,7 +636,7 @@ function Audit({ data }: { data: Admin }) {
             borderBottomColor: colors.line,
           }}
         >
-          <Txt kind="nav">{activity(a.action)}</Txt>
+          <Logged data={data} entry={a} />
           <Txt kind="helper" tone="dim">
             {users.find((u) => u.id === a.actor)?.name ?? "Administrator"} ·{" "}
             {day(a.createdAt)}

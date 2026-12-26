@@ -9,7 +9,15 @@ import {
   Contact,
   Settings,
 } from "lucide-react";
-import { activity, eventRoles } from "../../../packages/contracts/src/desk";
+import {
+  activity,
+  emailKinds,
+  emailReason,
+  emailState,
+  eventRoles,
+  healthOf,
+  history,
+} from "../../../packages/contracts/src/desk";
 import { api, type Admin, type Mutate } from "./model";
 import {
   Title,
@@ -22,6 +30,7 @@ import {
   Actions,
   DataTable,
   LinkRow,
+  Status,
   moveChoice,
 } from "./ui";
 
@@ -33,6 +42,7 @@ const tabs = [
 ] as const;
 type Tab = (typeof tabs)[number][0];
 type Account = Admin["users"][number];
+type Entry = Admin["audit"][number];
 function RoleEditor({
   user,
   events,
@@ -296,6 +306,69 @@ function Decisions({
     </section>
   );
 }
+const clock = (date: string) => new Date(date).toLocaleString();
+// What does not work right now, and emails that did not leave.
+function Health({ data, save }: { data: Admin; save: Mutate }) {
+  const [all, show] = useState(false);
+  const { emails } = data;
+  const some = all ? emails.items : emails.items.slice(0, 3);
+  return (
+    <Card title="Health">
+      {healthOf(data).map((h) => (
+        <div key={h.title} className="ruled between">
+          <span>
+            {h.title}
+            <small>{h.detail}</small>
+          </span>
+          <Status tone={h.tone}>{h.state}</Status>
+        </div>
+      ))}
+      {some.map((e) => (
+        <div key={e.id} className="ruled between">
+          <span>
+            {emailKinds[e.kind]} to {e.address}
+            <small>{emailReason(e)}</small>
+            <small>
+              {emailState(e, emails.ready)} · {clock(e.createdAt)}
+            </small>
+          </span>
+          {e.again && (
+            <Button
+              aria-label={"Send again to " + e.address}
+              onClick={() =>
+                void save(
+                  "/admin/emails/" + e.id,
+                  {},
+                  "POST",
+                  "The email will be sent again.",
+                )
+              }
+            >
+              Send again
+            </Button>
+          )}
+        </div>
+      ))}
+      {!all && emails.items.length > 3 && (
+        <Button onClick={() => show(true)}>
+          Show all · {emails.items.length}
+        </Button>
+      )}
+    </Card>
+  );
+}
+function Activity({ data, entry }: { data: Admin; entry: Entry }) {
+  const { about, changes } = history(entry, data, clock);
+  return (
+    <div className="logged">
+      {activity(entry.action)}
+      {about && <small>{about}</small>}
+      {changes.map((c) => (
+        <small key={c}>{c}</small>
+      ))}
+    </div>
+  );
+}
 export function Dashboard({
   save,
   revision,
@@ -413,7 +486,8 @@ export function Dashboard({
                 </div>
               ))}
             </div>
-            <div className="opsGrid">
+            <Health data={data} save={save} />
+            <div className="opsGrid spaced">
               <div>
                 <Card title="People by role">
                   <div className="bars" aria-hidden>
@@ -466,7 +540,7 @@ export function Dashboard({
                 {!data.audit.length && <p>No activity yet.</p>}
                 {data.audit.slice(0, 3).map((a, i) => (
                   <div key={i} className="ruled">
-                    {activity(a.action)}
+                    <Activity data={data} entry={a} />
                   </div>
                 ))}
               </div>
@@ -493,10 +567,10 @@ export function Dashboard({
                   rows={data.audit
                     .slice(0, logged)
                     .map((a) => [
-                      activity(a.action),
+                      <Activity data={data} entry={a} />,
                       data.users.find((u) => u.id === a.actor)?.name ||
                         "Administrator",
-                      new Date(a.createdAt).toLocaleString(),
+                      clock(a.createdAt),
                     ])}
                 />
                 {/* The button stays mounted so keyboard focus is not lost. */}

@@ -322,3 +322,11 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 - Browser: Every page names itself and keeps words whole at twice the text size
 - Browser: A title follows a new name, and a refused change keeps the keyboard in place
 - Shared rules: An ended auction does not ask anybody to watch
+- Server: Health says what works to anyone, answers 503 within seconds when the database is silent, and tells no reason
+- Server: An administrator sees emails that did not leave with a masked address, and Send again sends one email however often it is pressed
+- Server: The activity log keeps what changed, from what to what, for names, teams, leaders, matches, toss, roles, access and corrected bids, without addresses or codes
+- Browser: A page that crashes says so, keeps the menu and can be tried again (website and app)
+- Browser: A page file that is gone after an update offers to reload
+- Browser: A failure around every page is not a blank page
+- Browser: A crash loses no ball that was scored without a connection (website and app)
+- Browser: An administrator sees stuck emails, the live state and what changed (website and app)

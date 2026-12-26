@@ -300,7 +300,9 @@ const rules = (
       "/applications",
       { note: "Local community league organizer" },
     ],
+    "get /health": ["open", "/health"],
     "get /admin": ["admin", "/admin"],
+    "post /admin/emails/:id": ["admin", "/admin/emails/" + randomUUID()],
     "post /admin/applications/:id": [
       "admin",
       "/admin/applications/" + randomUUID(),

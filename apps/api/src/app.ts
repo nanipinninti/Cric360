@@ -14,6 +14,9 @@ import { registerLogos } from './logos.js'
 import type { Bus } from './live.js'
 import { bucketStore, Picture, type Store } from './images.js'
 import { accessRequested, organizerRemoved, requestReviewed, tellAccount } from './notify.js'
+import { changed } from './changed.js'
+import { watchHealth } from './health.js'
+import { mailReady, sendAgain, stuckEmails } from './mail.js'
 import { registerQuick } from './quick.js'
 import { registerTournaments } from './tournaments.js'
 
@@ -237,6 +240,12 @@ export function createApp(
       if (admin) check(user.admin)
       return fn({ ...ctx, user })
     })
+  const health = watchHealth(pool, bus)
+  // Public, so it says what works and never why something does not.
+  api.get('/health', async (_req, res) => {
+    const [database, live] = await Promise.all([health.database(), health.live()])
+    res.status(database ? 200 : 503).json({ ok: database, database, live })
+  })
   registerQuick(api, { route, auth, check, audit, digest })
   registerAuctions(api, { route, auth, audit, check })
   registerTournaments(api, { route, auth, audit, check })
@@ -390,7 +399,20 @@ export function createApp(
           await db.query(`SELECT action,created_at AS "createdAt",actor_id AS actor,target_id AS target,details
         FROM audit ORDER BY created_at DESC LIMIT 100`)
         ).rows,
+        live: await health.live(),
+        emails: await stuckEmails(db),
       }
+    }, true),
+  )
+  api.post(
+    '/admin/emails/:id',
+    auth(async ({ db, user, req }) => {
+      const id = uuid.parse(req.params.id)
+      check(mailReady(), 409, 'Email is not set up on this server.')
+      const outcome = await sendAgain(db, id)
+      check(outcome !== 'missing', 404, 'Email not found')
+      check(outcome !== 'unwanted', 409, 'This email is not needed any more.')
+      if (outcome === 'queued') await audit(db, user, 'Email sent again', id)
     }, true),
   )
   api.post(
@@ -436,7 +458,12 @@ export function createApp(
         { ...row.data, note, eventId },
         id,
       ])
-      await audit(db, user, 'Organizer ' + status, id, { eventId, note, userId: row.user_id })
+      await audit(db, user, 'Organizer ' + status, id, {
+        eventId,
+        note,
+        userId: row.user_id,
+        ...changed({ status: 'pending' }, { status }),
+      })
       await requestReviewed(db, id)
       // The review note stays inside the account page, never in an email.
       await tellAccount(db, user.id, row.user_id, {
@@ -466,7 +493,7 @@ export function createApp(
         if (target.suspended === !input.active) return
         await db.query('UPDATE users SET suspended=$1 WHERE id=$2', [!input.active, id])
         if (!input.active) await db.query('DELETE FROM sessions WHERE user_id=$1', [id])
-        await audit(db, user, input.active ? 'Account restored' : 'Account suspended', id)
+        await audit(db, user, input.active ? 'Account restored' : 'Account suspended', id, changed({ active: !input.active }, input))
       } else {
         // Registrations hold this lock while they alert the current organizers.
         if (input.role === 'organizer')
@@ -488,7 +515,13 @@ export function createApp(
             [id],
           )
         if (result.rowCount && !input.grant && input.role === 'organizer') await organizerRemoved(db, input.eventId, id)
-        await audit(db, user, input.grant ? 'Role granted' : 'Role revoked', id, input)
+        await audit(db, user, input.grant ? 'Role granted' : 'Role revoked', id, {
+          ...input,
+          ...changed(
+            { role: !input.grant && result.rowCount ? input.role : null },
+            { role: input.grant ? input.role : null },
+          ),
+        })
       }
     }, true),
   )
@@ -556,6 +589,9 @@ export function createApp(
       }
       // Without it only the name changes.
       if (data.photoPublic) await confirmPhoto(db, id, eventId, req.body.photoUrl)
+      const old = (
+        await db.query('SELECT name,photo_public FROM guests WHERE id=$1 AND event_id=$2 FOR UPDATE', [id, eventId])
+      ).rows[0]
       const row = (
         await db.query(
           `UPDATE guests SET name=$1,photo_public=COALESCE($2,photo_public) AND photo_id IS NOT NULL
@@ -564,7 +600,14 @@ export function createApp(
         )
       ).rows[0]
       check(row, 404, 'Guest not found')
-      await audit(db, user, 'Guest updated', id, { eventId, photoPublic: row.photo_public })
+      await audit(db, user, 'Guest updated', id, {
+        eventId,
+        about: row.name,
+        ...changed(
+          { name: old.name, photoPublic: old.photo_public },
+          { name: row.name, photoPublic: row.photo_public },
+        ),
+      })
       return guest(row)
     }),
   )

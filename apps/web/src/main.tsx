@@ -1,6 +1,7 @@
 import { Tournaments } from "./Tournaments";
 import { currentRoute, followLink, goTo, memberRoute } from "./routes";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Crash, Drawn, page } from "./Crash";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Navigation, Preferences } from "./Shell";
 import { Action, Loading, Notice, Title } from "./ui";
@@ -36,8 +37,8 @@ import { usePageTitle } from "./pageTitle";
 import { Skeleton } from "./ui";
 import { startPace } from "./pace";
 import { stopAsking, useGoogleAnswer, useGooglePrompt } from "./google";
-const Showroom = lazy(() => import("./Showroom"));
-const Auctions = lazy(() => import("./Auctions"));
+const Showroom = page(() => import("./Showroom"));
+const Auctions = page(() => import("./Auctions"));
 function App() {
   const [route, navigate] = useState(currentRoute);
   const [session, setSession] = useState<Session>();
@@ -557,7 +558,9 @@ function App() {
             }}
             key={user?.id || "anonymous"}
           >
-            {content()}
+            <Crash route={route}>
+              <Drawn draw={content} />
+            </Crash>
           </fieldset>
         </main>
         {auctionRoute?.[1] !== "projector" && <Footer signedIn={!!user} />}
@@ -566,4 +569,8 @@ function App() {
   );
 }
 startPace();
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+  <Crash>
+    <App />
+  </Crash>,
+);
