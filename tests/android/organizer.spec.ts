@@ -199,7 +199,7 @@ test("an organizer goes from a new tournament to a scheduled match", async ({
   await press(page, "Save name");
   await expect(open(page, "button", "Rename Solo Star")).toBeVisible();
   await good(page, "players");
-  await open(page, "tab", "Categories · 0").click();
+  await open(page, "tab", "Sets · 0").click();
   await press(page, "Add Batter");
   await expect(text(page, "Batter is added.")).toBeVisible();
   await press(page, "Choose players for Batter");

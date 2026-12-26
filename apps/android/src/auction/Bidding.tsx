@@ -211,10 +211,10 @@ function Present({
         </Txt>
       </View>
       <Select
-        label="Category"
-        empty="All categories"
+        label="Set"
+        empty="All sets"
         options={[
-          { value: "", label: "All categories" },
+          { value: "", label: "All sets" },
           ...setCounts(room).map(({ name }) => ({ value: name, label: name })),
         ]}
         value={run.set}
@@ -297,7 +297,7 @@ function Present({
 }
 
 const widths = [54, 42, 50];
-// Every category with its counts, like the website's table.
+// Every set with its counts, like the website's table.
 export function SetTable({ room, sets }: { room: Room; sets: Sets }) {
   const { colors } = useTheme();
   const { set } = currentSet(room, sets.run);
@@ -313,7 +313,7 @@ export function SetTable({ room, sets }: { room: Room; sets: Sets }) {
         style={{ flexDirection: "row", paddingRight: 8, paddingBottom: 6 }}
       >
         <Txt kind="caption" tone="dim" style={{ flex: 1, paddingLeft: 11 }}>
-          Category
+          Set
         </Txt>
         {["Waiting", "Sold", "Unsold"].map((name, i) => (
           <Txt key={name} kind="caption" tone="dim" style={cell(widths[i])}>

@@ -421,7 +421,9 @@ test("two organizers never undo each other's sets, and a repeated request counts
   const price = (base: number, was: number | null) =>
     desk.edit("Two", { base }, { name: "Two", base: was });
   await c.manager.ask(price(200, null)).expect(200);
-  expect(await conflict(price(300, null), "now 200 points")).toBe(200);
+  expect(await conflict(price(300, null), "now 200 points")).toEqual({
+    base: 200,
+  });
   await admin.ask(price(300, 200)).expect(200);
   // A new name does not touch the new price, and the old name is gone.
   await c.manager

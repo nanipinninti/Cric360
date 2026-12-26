@@ -11,6 +11,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 const button = (p: Page, name: string) =>
   p.getByRole("button", { name, exact: true });
+const field = (p: Page, name: string) => p.getByLabel(name, { exact: true });
 async function client(page: Page, identity?: string) {
   let csrf = await csrfFor(page);
   async function post(path: string, data: object) {
@@ -1325,7 +1326,7 @@ test("the chosen set stays through lots and reloads, and unsold players wait for
 
   const category = page
     .locator(".lotStage")
-    .getByRole("combobox", { name: "Category" });
+    .getByRole("combobox", { name: "Set", exact: true });
   const player = page
     .locator(".lotStage")
     .getByRole("combobox", { name: "Player" });
@@ -1333,7 +1334,7 @@ test("the chosen set stays through lots and reloads, and unsold players wait for
   const now = page.locator(".lotNow");
   const row = (name: string) =>
     page
-      .getByRole("group", { name: "Categories" })
+      .getByRole("group", { name: "Auction sets" })
       .getByRole("row", { name: new RegExp("^" + name + " ") });
   // Everyone sees the same set and number.
   const agree = async (text: string) => {
@@ -1353,7 +1354,7 @@ test("the chosen set stays through lots and reloads, and unsold players wait for
     await expect(category).toBeVisible();
   };
   await expect(category.locator("option")).toHaveText([
-    "All categories",
+    "All sets",
     "Set 1",
     "Set 2",
     long,
@@ -1452,12 +1453,12 @@ test("the chosen set stays through lots and reloads, and unsold players wait for
   await accessible(page);
   await lot(true);
   await category.selectOption("");
-  await expect(pick).toHaveText("All categories finished. 1 player unsold.");
+  await expect(pick).toHaveText("All sets finished. 1 player unsold.");
   await expect(button(page, "End auction")).toBeVisible();
   await context.close();
 });
 
-test("another auction, a new setup and a device without storage start with all categories", async ({
+test("another auction, a new setup and a device without storage start with all sets", async ({
   page,
 }) => {
   await send(page, "/auth/demo", { identity: "admin" });
@@ -1466,7 +1467,7 @@ test("another auction, a new setup and a device without storage start with all c
   const other = await sets(page, groups);
   const category = page
     .locator(".lotStage")
-    .getByRole("combobox", { name: "Category" });
+    .getByRole("combobox", { name: "Set", exact: true });
   await page.goto("/auction/" + cup.id);
   await category.selectOption("Set 2");
   await page.reload();
@@ -1502,4 +1503,177 @@ test("another auction, a new setup and a device without storage start with all c
   await expect(category).toHaveValue("Set 2");
   await page.reload();
   await expect(category).toHaveValue("");
+});
+
+test("an organizer arranges sets before and during the auction, and a second one is asked first", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(120_000);
+  await send(page, "/auth/demo", { identity: "admin" });
+  const { id } = await send(page, "/tournaments", {
+    name: "Order Cup " + randomUUID().slice(0, 4),
+    format: "league",
+    overs: 2,
+  });
+  const ids: Record<string, string> = {};
+  const guests = Array.from({ length: 20 }, (_, i) => "Guest " + (i + 1));
+  for (const name of ["Sky", "Hill", ...guests])
+    ids[name] = (
+      await send(page, `/tournaments/${id}/entries`, {
+        kind: ["Sky", "Hill"].includes(name) ? "team" : "player",
+        name,
+        players: [],
+      })
+    ).id;
+  await page.setViewportSize({ width: 360, height: 780 });
+  const dialog = page.getByRole("dialog");
+  // The playing role belongs to the player, not to a set.
+  await page.goto("/people/" + id);
+  await button(page, "Playing role of Guest 1").click();
+  await dialog
+    .getByLabel("How this player plays")
+    .selectOption("Wicketkeeper-batter");
+  await shot(page, "web-role");
+  await button(page, "Save role").click();
+  await expect(page.getByText("Player · Wicketkeeper-batter")).toBeVisible();
+
+  await page.goto("/people/" + id + "/categories");
+  for (const name of ["Set 1", "Set 2", "Marquee"]) {
+    await field(page, "New set").fill(name);
+    await page.keyboard.press("Enter");
+    await expect(page.getByText(name + " is added.")).toBeVisible();
+  }
+  const listed = page.locator(".cats > li > strong");
+  await expect(listed).toHaveText(["Marquee", "Set 1", "Set 2"]);
+  // By keyboard. The focus moves with the row, and the result is announced.
+  await button(page, "Change order").press("Enter");
+  await button(page, "Move Marquee down").press("Enter");
+  await expect(dialog.getByRole("status")).toHaveText("Marquee is now 2 of 3.");
+  await expect(button(page, "Move Marquee down")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(dialog.getByRole("status")).toHaveText("Marquee is now 3 of 3.");
+  await expect(button(page, "Move Marquee down")).toBeFocused();
+  await shot(page, "web-order");
+  await noOverflow(page);
+  await accessible(page);
+  await button(page, "Save order").click();
+  await expect(dialog).toHaveCount(0);
+  await expect(listed).toHaveText(["Set 1", "Set 2", "Marquee"]);
+
+  // A few chosen ones together, then everybody else with one press.
+  await button(page, "Choose players for Marquee").click();
+  await dialog.getByLabel("Search by name or playing role").fill("keeper");
+  await expect(dialog.getByRole("checkbox")).toHaveCount(1);
+  await button(page, "Choose all").click();
+  await dialog.getByLabel("Search by name or playing role").fill("");
+  await dialog.getByRole("checkbox", { name: "Guest 2", exact: true }).check();
+  await shot(page, "web-choose");
+  await button(page, "Save players").click();
+  await expect(dialog).toHaveCount(0);
+  await button(page, "Add all 18 players without a set to Set 1").click();
+  await expect(page.getByText("18 players are now in Set 1.")).toBeVisible();
+  await shot(page, "web-sets");
+  await noOverflow(page);
+  await accessible(page);
+
+  await page.goto("/auction/" + id);
+  const check = page.locator(".auc-check");
+  await expect(check.getByRole("listitem")).toHaveText([
+    "Sets without players: Set 2.",
+  ]);
+  await shot(page, "web-setup");
+  await field(page, "Team purse · pts").fill("900");
+  await button(page, "Create auction").click();
+  await expect(check.getByRole("listitem")).toHaveText([
+    "Sets without players: Set 2.",
+    "Teams without an owner: Hill, Sky.",
+    "The purse is too small for 2 players at the lowest opening price, 500 pts: Hill, Sky.",
+    "All players at their opening prices cost 10,000 pts, and all purses together hold 1,800 pts. Some players will stay unsold.",
+  ]);
+  const tool = page.locator(".auc-access details", {
+    has: page.locator("summary", { hasText: /^Auction sets$/ }),
+  });
+  await tool.locator("summary").click();
+  await button(page, "Name and price · Marquee").click();
+  await field(page, "Name").fill("Stars");
+  await field(page, "Opening price · pts").fill("300");
+  await shot(page, "web-price");
+  await button(page, "Save set").click();
+  await expect(tool.getByText("Opens at 300 pts")).toBeVisible();
+  await shot(page, "web-room");
+  await noOverflow(page);
+  await accessible(page);
+
+  // The second organizer changes the order while the first one looks at it.
+  await button(page, "Change order").click();
+  await button(page, "Move Stars up").click();
+  const context = await browser.newContext({ baseURL });
+  const other = await context.newPage();
+  await send(other, "/auth/demo", { identity: "admin" });
+  await send(other, "/auctions/" + id, {
+    action: "order_sets",
+    order: ["Set 2", "Set 1", "Stars"],
+  });
+  await button(page, "Save order").click();
+  await expect(dialog.getByRole("alert")).toContainText(
+    "The order is now Set 2, Set 1, Stars.",
+  );
+  await shot(page, "web-conflict");
+  await button(page, "Replace with mine").click();
+  await expect(dialog).toHaveCount(0);
+  await expect(listed).toHaveText(["Set 1", "Stars", "Set 2"]);
+
+  // During a lot. The order everyone at the desk sees is the new one.
+  const set = page
+    .locator(".lotStage")
+    .getByRole("combobox", { name: "Set", exact: true });
+  await expect(set.locator("option")).toHaveText([
+    "All sets",
+    "Set 1",
+    "Stars",
+    "Set 2",
+  ]);
+  await set.selectOption("Stars");
+  await button(page, "Present player").click();
+  await expect(page.locator(".castCaption")).toContainText(
+    "Wicketkeeper-batter",
+  );
+  await expect(page.locator(".lotValue")).toContainText("300");
+  await shot(page, "web-stage");
+  await page.goto("/projector/" + id);
+  await expect(page.locator(".castCaption small")).toHaveText(
+    "Wicketkeeper-batter",
+  );
+  await shot(page, "web-projector");
+  await page.goto("/auction/" + id);
+  const { version } = await (
+    await page.request.get("/v1/auctions/" + id)
+  ).json();
+  await tool.locator("summary").click();
+  await expect(tool.getByText(/its name and price stay/)).toBeVisible();
+  await expect(button(page, "Name and price · Stars")).toHaveCount(0);
+  await button(page, "Choose players for Set 2").click();
+  await expect(
+    dialog.getByRole("checkbox", { name: /^Guest 1 .*Already presented/ }),
+  ).toBeDisabled();
+  await dialog.getByRole("checkbox", { name: /^Guest 2 / }).check();
+  await button(page, "Save players").click();
+  await expect(dialog).toHaveCount(0);
+  // The bid that was being prepared still counts.
+  await send(page, "/auctions/" + id, {
+    action: "bid",
+    playerId: ids["Guest 1"],
+    teamId: ids.Sky,
+    amount: 300,
+    floor: true,
+    version,
+  });
+  await button(page, "Close lot").click();
+  await button(page, "Confirm sale").click();
+  await expect(page.locator(".lotPick")).toHaveText(/^Stars finished/);
+  await expect(button(page, "Go to Set 2")).toBeVisible();
+  await expect(check).toHaveCount(0);
+  await context.close();
 });

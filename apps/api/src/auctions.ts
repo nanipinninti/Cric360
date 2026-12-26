@@ -328,7 +328,7 @@ async function arrangeSets(
   const { name = set.name, base = set.base } = c
   if (c.base !== undefined) {
     const price = set.base ?? auction.base
-    fresh(c.seen?.base, set.base, c.base, `The opening price is now ${price} points.`)
+    fresh(c.seen, { base: set.base }, { base: c.base }, `The opening price is now ${price} points.`)
     ensure(base === null || base <= auction.budget, 400, 'Opening price must fit within the team purse.')
   }
   if (name !== set.name) {

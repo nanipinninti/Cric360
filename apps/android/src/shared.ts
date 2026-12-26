@@ -52,6 +52,7 @@ export {
   squadList,
 } from "../../../packages/contracts/src/tournament.ts";
 export * from "../../../packages/contracts/src/auctionDesk.ts";
+export * from "../../../packages/contracts/src/sets.ts";
 export type {
   AuctionCommand,
   AuctionReceipt,

@@ -20,10 +20,11 @@ import { Access } from "../../src/auction/Access";
 import { Bidding, SetTable } from "../../src/auction/Bidding";
 import { Act, Crest } from "../../src/auction/parts";
 import { useRoom, useRun, type Desk } from "../../src/auction/room";
-import { Invitation, Reset, Setup } from "../../src/auction/Setup";
+import { Checklist, Invitation, Reset, Setup } from "../../src/auction/Setup";
 import { Squads } from "../../src/auction/Squads";
 import { ArrowLeft, Monitor, Trophy } from "../../src/icons";
 import {
+  canReset,
   currentSet,
   display,
   number,
@@ -213,7 +214,8 @@ function Floor({
       {!finished && (manager || (!conductor && !owner)) && <Access {...desk} />}
       {manager && (
         <>
-          <Squads {...desk} />
+          {canReset(room) && <Checklist room={room} />}
+          <Squads {...desk} refresh={refresh} />
           <Reset room={room} locked={locked} refresh={refresh} />
         </>
       )}
@@ -389,6 +391,7 @@ function Lot({
         // Not repeated aloud with every bid.
         player &&
           player.name + ", " + (state === "bid" ? player.category : now.set),
+        now.role,
         price != null && price + " points",
         now.leader,
         now.sub + " " + now.next,
@@ -422,7 +425,9 @@ function Lot({
         <Rect width={split} height={height} fill={`url(#${id}p)`} />
       </Svg>
       <Picture
-        source={own ? { uri } : drawing(player?.category)}
+        source={
+          own ? { uri } : drawing(player?.playingRole ?? player?.category)
+        }
 
         contentFit={own ? "cover" : "contain"}
         contentPosition={own ? { left: "50%", top: "28%" } : "bottom"}
@@ -464,6 +469,11 @@ function Lot({
           >
             {player?.name ?? "Up next"}
           </Txt>
+          {!!now.role && (
+            <Txt weight="strong" size={12.5} color="#dcecff">
+              {now.role}
+            </Txt>
+          )}
         </View>
       </View>
       {/* The slanted edge belongs to this side, over the picture. */}

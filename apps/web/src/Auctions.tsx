@@ -364,7 +364,11 @@ function Venue({
                   )}
                 {room.manager && (
                   <>
-                    <AuctionRoster {...props} csrf={session.csrf} />
+                    <AuctionRoster
+                      {...props}
+                      csrf={session.csrf}
+                      refresh={() => void refresh()}
+                    />
                     <ResetAuction
                       room={room}
                       locked={locked}

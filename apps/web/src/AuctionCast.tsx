@@ -32,7 +32,15 @@ function art(category = "") {
   if (/keep/i.test(category)) return keeper;
   return /bowl|spin|seam/i.test(category) ? bowler : batter;
 }
-function Portrait({ player, set }: { player?: LotPlayer; set: string }) {
+function Portrait({
+  player,
+  set,
+  role,
+}: {
+  player?: LotPlayer;
+  set: string;
+  role: string;
+}) {
   const [bad, fail] = useState("");
   const photo = player?.photoUrl;
   // Keep the illustration until a failed portrait can load.
@@ -50,13 +58,18 @@ function Portrait({ player, set }: { player?: LotPlayer; set: string }) {
       {photo && bad !== photo ? (
         <img key={photo} alt="" src={photo} onError={() => fail(photo)} />
       ) : (
-        <img className="castArt" src={art(player?.category)} alt="" />
+        <img
+          className="castArt"
+          src={art(player?.playingRole ?? player?.category)}
+          alt=""
+        />
       )}
       <div className="castCaption">
         <span>{set}</span>
         <h2 data-long={(player?.name.length ?? 0) > 22}>
           {player?.name ?? "Up next"}
         </h2>
+        {role && <small>{role}</small>}
       </div>
     </div>
   );
@@ -78,7 +91,7 @@ export function Stage({
       aria-live="polite"
       aria-atomic="true"
     >
-      <Portrait player={player} set={now.set} />
+      <Portrait player={player} set={now.set} role={now.role} />
       <div className="lotQuote">
         <div className="castEyebrow">{eyebrow}</div>
         <div className="castLeader" data-long={(team?.name.length ?? 0) > 22}>

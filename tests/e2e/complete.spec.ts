@@ -1116,8 +1116,7 @@ test("a floor-only room tells owners who bids, and a lost room hides old prices"
   await owner.goto("/auction/" + room.id);
   await page.goto("/auction/" + room.id);
   await page
-    .getByLabel(/categor/i)
-    .first()
+    .getByRole("combobox", { name: "Set", exact: true })
     .selectOption({ index: 1 });
   await button(page, "Present player").click();
   await expect(

@@ -189,6 +189,12 @@
   letter-spacing: -0.035em;
   text-wrap: balance;
 }
+.castCaption small {
+  display: block;
+  margin-top: 0.2em;
+  font: 600 1.3cqw/1.3 var(--sans);
+  color: #dcecff;
+}
 .castCaption h2[data-long="true"] {
   font-size: 2.2cqw;
 }
@@ -540,6 +546,7 @@
   .lotVenue
     :is(
       .castCaption span,
+      .castCaption small,
       .castEyebrow,
       .castNext,
       .castStats span,

@@ -8,6 +8,8 @@ import {
   setupProblem,
   type Retention,
 } from "../../../packages/contracts/src/auctionDesk";
+import { checklist } from "../../../packages/contracts/src/sets";
+import { Checklist } from "./AuctionSets";
 import { ignoreRepeatTap } from "./repeatTap";
 import { useSubmit } from "./submit";
 import { useState } from "react";
@@ -69,7 +71,7 @@ export function ResetAuction({
         >
           <p>
             You choose purses, prices and teams again. The tournament keeps its
-            teams and players.
+            teams, players and the sets it had before the setup.
           </p>
           <p>
             Invitations and roles in the room end
@@ -136,7 +138,7 @@ export function AuctionSetup({ room, locked, pending, send }: Props) {
           base,
           retention: data.has("retain"),
           bands: increments,
-          // The server copies the categories saved in the tournament.
+          // The server copies the sets saved in the tournament.
           categories: [],
         });
       }}
@@ -252,7 +254,7 @@ export function AuctionSetup({ room, locked, pending, send }: Props) {
         ))}
         {room.players.length > 0 && (
           <>
-            <h3>Player categories</h3>
+            <h3>Auction sets</h3>
             {/* A new tab keeps what is typed here, and this page follows. */}
             <a
               className="btn secondary"
@@ -260,7 +262,7 @@ export function AuctionSetup({ room, locked, pending, send }: Props) {
               target="_blank"
               rel="noreferrer"
             >
-              Manage categories
+              Manage sets
               <span className="sr"> (opens in a new tab)</span>
             </a>
           </>
@@ -272,6 +274,7 @@ export function AuctionSetup({ room, locked, pending, send }: Props) {
             <span>{p.category}</span>
           </div>
         ))}
+        {ready && checklist(room).length > 0 && <Checklist room={room} />}
         {!ready ? (
           <Notice>
             Approve at least two teams and one individual player.{" "}
@@ -279,8 +282,8 @@ export function AuctionSetup({ room, locked, pending, send }: Props) {
           </Notice>
         ) : (
           <p>
-            Creating the auction locks the rules. You can still add players
-            later in the auction room.
+            Creating the auction locks the rules. You can still add players and
+            change sets later in the auction room.
           </p>
         )}
 

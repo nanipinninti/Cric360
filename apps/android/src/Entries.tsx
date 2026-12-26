@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { message, request } from "./api";
-import { Task, useSave, type DeskProps } from "./deskParts";
+import { Select, Task, useSave, type DeskProps } from "./deskParts";
 import { Choice, Field } from "./forms";
 import { Names } from "./MatchTools";
 import { Roster, rosterNames, type Row } from "./Roster";
@@ -9,6 +9,7 @@ import {
   addProblem,
   leaderNames,
   leadersOf,
+  playingRoles,
   removable,
   rosterErrors,
   squadList,
@@ -21,7 +22,7 @@ import { useTheme } from "./theme";
 import { Avatar, Button, Fold, Mark, Notice, TextLink, Txt } from "./ui";
 import { plural } from "./words";
 
-type Job = "players" | "name" | "remove";
+type Job = "players" | "name" | "role" | "remove";
 export function EntryRow({
   entry,
   t,
@@ -67,8 +68,13 @@ export function EntryRow({
           <Txt kind="caption" tone="dim">
             {team
               ? "Team"
-              : (t.categories.find((c) => c.id === entry.categoryId)?.name ??
-                "Player")}
+              : [
+                  t.categories.find((c) => c.id === entry.categoryId)?.name ??
+                    "Player",
+                  entry.playingRole,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
           </Txt>
           <Txt kind="card">{name}</Txt>
           {place && (
@@ -103,6 +109,8 @@ export function EntryRow({
       )}
       {job === "name" ? (
         <Rename {...{ entry, t, refresh, close }} />
+      ) : job === "role" ? (
+        <PlayingRole {...{ entry, t, refresh, close }} />
       ) : job === "remove" ? (
         <RemoveEntry {...{ entry, t, refresh, close }} />
       ) : job === "players" ? (
@@ -135,6 +143,14 @@ export function EntryRow({
             {status !== "rejected" && !t.auctionRuns && (
               <TextLink label={"Rename " + name} onPress={() => open("name")}>
                 Rename
+              </TextLink>
+            )}
+            {!team && status !== "rejected" && (
+              <TextLink
+                label={"Playing role of " + name}
+                onPress={() => open("role")}
+              >
+                Playing role
               </TextLink>
             )}
             {!kept && removable(t, { status, email }) && (
@@ -173,6 +189,56 @@ export function EntryRow({
       )}
       {!!error && <Notice>{error}</Notice>}
     </View>
+  );
+}
+
+// Everyone sees it on the auction stage. The set is something else.
+function PlayingRole({
+  entry,
+  t,
+  refresh,
+  close,
+}: DeskProps & { entry: Entry; close: () => void }) {
+  const { submit, error, busy, clash } = useSave();
+  const [seen] = useState(entry.playingRole ?? null);
+  const [role, choose] = useState(seen ?? "");
+  return (
+    <Task
+      title="Playing role"
+      about={entry.name}
+      error={error}
+      yes={clash ? "Replace with mine" : "Save role"}
+      busy={busy}
+      close={close}
+      onYes={() =>
+        void submit(
+          "/tournaments/" + t.id + "/entries/" + entry.id + "/role",
+          { role: role || null, seen },
+          () => {
+            close();
+            void refresh();
+          },
+          refresh,
+        )
+      }
+    >
+      <View>
+        <Select
+          label="How this player plays"
+          options={[
+            ["", "Not set"],
+            ...playingRoles.map((r) => [r, r] as const),
+          ]}
+          value={role}
+          busy={busy}
+          change={choose}
+        />
+        <Txt kind="note" tone="dim">
+          Shown on the auction stage. It does not change the auction set of the
+          player.
+        </Txt>
+      </View>
+    </Task>
   );
 }
 

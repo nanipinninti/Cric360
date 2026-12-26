@@ -206,6 +206,7 @@
 .lotDesk
   :is(
     .castCaption span,
+    .castCaption small,
     .castEyebrow,
     .castNext,
     .castStats span,

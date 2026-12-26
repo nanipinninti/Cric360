@@ -119,13 +119,13 @@ function Present({
         <small>{eligible.length} eligible</small>
       </h2>
       <div className="lotFields">
-        <Field label="Category">
+        <Field label="Set">
           <select
             ref={sets}
             value={run.set}
             onChange={(e) => choose({ set: e.target.value, again: 0, version })}
           >
-            <option value="">All categories</option>
+            <option value="">All sets</option>
             {setCounts(room).map(({ name }) => (
               <option key={name}>{name}</option>
             ))}
@@ -206,11 +206,16 @@ function Present({
 function Sets({ room, run }: { room: Room; run: Run }) {
   const { set } = currentSet(room, run);
   return (
-    <div className="lotSets" role="group" aria-label="Categories" tabIndex={0}>
+    <div
+      className="lotSets"
+      role="group"
+      aria-label="Auction sets"
+      tabIndex={0}
+    >
       <table>
         <thead>
           <tr>
-            <th scope="col">Category</th>
+            <th scope="col">Set</th>
             <th scope="col">Waiting</th>
             <th scope="col">Sold</th>
             <th scope="col">Unsold</th>
