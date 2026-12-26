@@ -1,6 +1,7 @@
 import { Tournaments } from "./Tournaments";
 import { currentRoute, followLink, goTo, memberRoute } from "./routes";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { Navigation, Preferences } from "./Shell";
 import { Action, Loading, Notice, Title } from "./ui";
@@ -123,12 +124,15 @@ function App() {
       }
       index = next;
       bypass.current = false;
-      leave(null);
-      navigate(currentRoute());
-      notify("");
-      fail("");
       window.scrollTo(0, 0);
       main.current?.focus({ preventScroll: true });
+      // At once, so the page never lags behind its address.
+      flushSync(() => {
+        leave(null);
+        navigate(currentRoute());
+        notify("");
+        fail("");
+      });
     }
     function invalidate() {
       leave(null);
