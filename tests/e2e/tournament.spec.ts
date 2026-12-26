@@ -1,4 +1,4 @@
-import { send, skipToss } from "./helpers";
+import { send, skipToss, tap } from "./helpers";
 import { roster } from "./roster";
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
@@ -212,7 +212,7 @@ test("team applications become an M2 fixture and the public table follows a scor
     await page.getByRole("link", { name: "Score match" }).click();
     await skipToss(page);
     for (const runs of ["4", "0", "0", "0", "0", "0", "6"])
-      await button(page, runs).click();
+      await tap(page, runs);
     await expect(page.getByText("Synced", { exact: true })).toBeVisible();
     await visitor.goto(url);
     const table = visitor.getByRole("table", { name: "North standings" });
@@ -226,7 +226,7 @@ test("team applications become an M2 fixture and the public table follows a scor
       .getByRole("combobox", { name: "Runs", exact: true })
       .selectOption("4");
     await button(page, "Save correction").click();
-    for (let i = 0; i < 5; i++) await button(page, "0").click();
+    for (let i = 0; i < 5; i++) await tap(page, "0");
     await expect(page.getByText("Synced", { exact: true })).toBeVisible();
     await visitor.reload();
     await expect(
@@ -679,7 +679,7 @@ test("a ball scored offline on an old lineup is not given to someone else", asyn
   await expect(page.getByText("Synced", { exact: true })).toBeVisible();
   await page.route("**/v1/quick/**", (route) => route.abort());
   await skipToss(page);
-  await button(page, "4").click();
+  await tap(page, "4");
   await expect(page.getByText(/1 pending/).first()).toBeVisible();
   await send(page, `${base}/entries/${away}/players`, {
     players: ["Hal", "Gio", "Finn"],
@@ -692,6 +692,7 @@ test("a ball scored offline on an old lineup is not given to someone else", asyn
   await button(page, "Use server score").click();
   await button(page, "Discard draft").click();
   await expect(page.getByLabel("Bowler").locator("option")).toHaveText([
+    "Choose the bowler",
     "Hal",
     "Gio",
     "Finn",
@@ -797,7 +798,7 @@ test("an organizer edits a match, then deletes matches with and without a score"
   await expect(scorer.getByText("Synced", { exact: true })).toBeVisible();
   await button(card, "Delete match").click();
   await skipToss(scorer);
-  await button(scorer, "4").click();
+  await tap(scorer, "4");
   await expect(scorer.getByText("Synced", { exact: true })).toBeVisible();
   await expect
     .poll(
@@ -848,7 +849,7 @@ test("a quick match can be deleted by its creator", async ({ page }) => {
   });
   await page.goto("/quick/" + id);
   await skipToss(page);
-  await button(page, "4").click();
+  await tap(page, "4");
   await expect(page.getByText("Synced", { exact: true })).toBeVisible();
   await button(page, "Delete match").click();
   const dialog = page.getByRole("dialog");

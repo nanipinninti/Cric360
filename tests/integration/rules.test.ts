@@ -182,3 +182,49 @@ test("corrections cannot orphan super-over deliveries or move the second super-o
   expect(score(tiebreak, changes).innings[3].start).toBe(19);
   expect(() => score(tiebreak, [...changes, ball(12, 1)])).toThrow();
 });
+
+test("nobody bowls two overs in a row unless the limit leaves nobody else", () => {
+  const named = (count: number, bowler: number, from: number) =>
+    Array.from({ length: count }, (_, n) => ball(from + n, 0, { bowler }));
+  const rules = { ...setup, overs: 6, maxOvers: 0 };
+  const over = named(6, 0, 0);
+  const again = "A bowler cannot bowl two overs in a row.";
+  expect(() => score(rules, [...over, ball(6)])).toThrow(again);
+  // Not by an over that opens with a wide, nor by naming someone else later.
+  expect(() => score(rules, [...over, ball(6, 0, { extra: "wide" })])).toThrow(
+    again,
+  );
+  const next = [...over, ball(6, 0, { bowler: 1 })];
+  expect(score(rules, next).innings[0].bowler).toBe(1);
+  expect(() => score(rules, [...next, ball(6)])).toThrow(again);
+  const third = [...over, ...named(6, 1, 6), ball(12)];
+  expect(score(rules, third).innings[0].bowlers[0].balls).toBe(7);
+
+  // Matches from before the rule still open, continue and accept corrections.
+  const old = [...over, ...named(5, 0, 6)];
+  expect(readScore(rules, [...over, ball(6)]).innings[0].legal).toBe(7);
+  expect(score(rules, [...old, ball(11)]).innings[0].legal).toBe(12);
+  expect(score(rules, [...over, ball(6), ball(6, 4)]).innings[0].runs).toBe(4);
+  expect(() => score(rules, [...old, ball(11), ball(12)])).toThrow(again);
+
+  // Everyone else has used their overs, so the match goes on.
+  const count = rules.teams[1].players.length;
+  const capped: Setup = {
+    ...rules,
+    teams: [{ name: "Kites", players: ["A", "B", "C", "D"] }, rules.teams[1]],
+    overs: count * 2,
+    maxOvers: 2,
+  };
+  const order = [
+    ...Array.from({ length: count - 1 }, (_, n) => n),
+    ...Array.from({ length: count - 1 }, (_, n) => n),
+    count - 1,
+  ];
+  const nearly = order.flatMap((bowler, n) => named(6, bowler, n * 6));
+  const end = nearly.length;
+  expect(
+    score(capped, [...nearly, ball(end, 0, { bowler: count - 1 })]).innings[0]
+      .bowlers[count - 1].balls,
+  ).toBe(7);
+  expect(() => score(capped, [...nearly, ball(end)])).toThrow("over limit");
+});

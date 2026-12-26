@@ -20,6 +20,7 @@ import {
   Title,
 } from "./ui";
 import {
+  nextBowlers,
   samePlaces,
   canField,
   canShoot,
@@ -558,15 +559,23 @@ export function MatchView({
   const atStart =
     score.balls.length === current.start ||
     (current.legal % 6 === 0 && legal(score.balls[score.balls.length - 1]));
-  const eligible = (i: number) =>
-    tieBreak ||
-    !setup.maxOvers ||
-    current.bowlers[i].balls < setup.maxOvers * 6;
-  const bowler = atStart
-    ? choice.start === score.balls.length && samePlaces(choice.setup, setup)
+  const limit = tieBreak ? 0 : setup.maxOvers;
+  const allowed = nextBowlers(limit, current);
+  // The scorer names every bowler. A guess would count for the wrong player.
+  const bowler = !atStart
+    ? current.bowler
+    : choice.start === score.balls.length &&
+        samePlaces(choice.setup, setup) &&
+        allowed[choice.index]
       ? choice.index
-      : field.players.findIndex((_, i) => eligible(i))
-    : current.bowler;
+      : -1;
+  const unnamed = bowler < 0;
+  const refusal = (i: number) =>
+    !atStart || allowed[i]
+      ? ""
+      : i === current.bowler
+        ? " · bowled the last over"
+        : " · no overs left";
   const change = (index: number, ball: Ball, title: string) =>
     open({
       index,
@@ -623,6 +632,19 @@ export function MatchView({
       ?.focus();
   }, [tossing]);
   const last = score.balls.length - 1;
+  // The button of the over's last ball is disabled now, so a keyboard moves on
+  // to the next bowler.
+  const counted = useRef(score.balls.length);
+  useEffect(() => {
+    if (counted.current === score.balls.length) return;
+    counted.current = score.balls.length;
+    const at = document.activeElement;
+    if (
+      unnamed &&
+      (at === document.body || at?.matches(".qc-keys button, .qc-shot button"))
+    )
+      play.current?.querySelector<HTMLElement>(".qc-pad select")?.focus();
+  }, [score.balls.length, unnamed]);
   return (
     <section className="qc">
       <Title
@@ -783,7 +805,9 @@ export function MatchView({
           >
             <Field label="Bowler">
               <select
-                value={bowler}
+                className={unnamed ? "qc-unnamed" : undefined}
+                aria-describedby={unnamed ? "qc-unnamed" : undefined}
+                value={unnamed ? "" : bowler}
                 disabled={!atStart}
                 onChange={(e) =>
                   choose({
@@ -793,13 +817,24 @@ export function MatchView({
                   })
                 }
               >
+                {unnamed && (
+                  <option value="" disabled>
+                    Choose the bowler
+                  </option>
+                )}
                 {field.players.map((name, i) => (
-                  <option key={i} disabled={atStart && !eligible(i)} value={i}>
-                    {name}
+                  <option key={i} disabled={!!refusal(i)} value={i}>
+                    {name + refusal(i)}
                   </option>
                 ))}
               </select>
             </Field>
+            {unnamed && (
+              <p id="qc-unnamed" className="qc-next">
+                Choose who bowls over {Math.floor(current.legal / 6) + 1} to
+                start scoring.
+              </p>
+            )}
             {aiming && (
               <fieldset className="qc-shot">
                 <legend>
@@ -820,6 +855,7 @@ export function MatchView({
               {[0, 1, 2, 3, 4, 5, 6].map((n) => (
                 <Button
                   key={n}
+                  disabled={unnamed}
                   className={n === 4 || n === 6 ? "qc-boundary" : ""}
                   onClick={() => submit(n)}
                 >
@@ -828,14 +864,20 @@ export function MatchView({
               ))}
               <Button
                 aria-label="More extras"
+                disabled={unnamed}
                 onClick={() => special("More extras")}
               >
                 Extras
               </Button>
-              <Button onClick={() => submit(0, "wide")}>Wide</Button>
-              <Button onClick={() => submit(0, "noBall")}>No-ball</Button>
+              <Button disabled={unnamed} onClick={() => submit(0, "wide")}>
+                Wide
+              </Button>
+              <Button disabled={unnamed} onClick={() => submit(0, "noBall")}>
+                No-ball
+              </Button>
               <Button
                 tone="danger"
+                disabled={unnamed}
                 onClick={() =>
                   special("Wicket", current.freeHit ? "runOut" : "bowled")
                 }

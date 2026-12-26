@@ -539,3 +539,10 @@
   padding-inline-start: 1.6em;
   line-height: 1.9;
 }
+.qc-pad select.qc-unnamed {
+  border-color: var(--blue, #0a56b8);
+  box-shadow: 0 0 0 3px #0a56b826;
+}
+.qc-next {
+  margin: 0;
+}

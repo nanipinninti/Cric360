@@ -1,7 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import type { Room } from "../../packages/contracts/src/auction";
-import { accessible, button, send, setup, signIn, skipToss } from "./helpers";
+import {
+  accessible,
+  button,
+  send,
+  setup,
+  signIn,
+  skipToss,
+  tap,
+} from "./helpers";
 import { roster } from "./roster";
 
 // One tournament from public registration to a shared champion image. Each
@@ -197,7 +205,7 @@ test("a tournament runs from registration to champions with every figure agreein
     await page.context().setOffline(true);
     await skipToss(page);
     for (const runs of ["4", "0", "0", "0", "0", "0", "6"])
-      await button(page, runs).click();
+      await tap(page, runs);
     await expect(page.getByText(/7 pending/)).toBeVisible();
     expect((await read("/quick/" + group)).changes).toEqual([]);
     await page.context().setOffline(false);
@@ -226,12 +234,12 @@ test("a tournament runs from registration to champions with every figure agreein
     await button(page, "Save correction").click();
     for (let ball = 0; ball < 5; ball++) {
       if (ball === 4) {
-        await button(page, "Wicket").click();
+        await tap(page, "Wicket");
         await page
           .getByRole("dialog")
           .getByRole("button", { name: /Save|Record/ })
           .click();
-      } else await button(page, "0").click();
+      } else await tap(page, "0");
     }
     await expect(page.locator(".qc-board")).toContainText("Match tied");
     await expect(page.getByText("Synced", { exact: true })).toBeVisible();
@@ -248,8 +256,7 @@ test("a tournament runs from registration to champions with every figure agreein
     ).quickId;
     await page.goto("/quick/" + final);
     await skipToss(page);
-    for (const runs of ["6", ...Array(11).fill("0")])
-      await button(page, runs).click();
+    for (const runs of ["6", ...Array(11).fill("0")]) await tap(page, runs);
     await expect(page.locator(".qc-board")).toContainText("Falcons won");
     await expect(page.getByText("Synced", { exact: true })).toBeVisible();
 
@@ -367,7 +374,7 @@ test("saved deliveries sync after a silent network recovery", async ({
   await expect(button(page, "4")).toBeVisible();
   // Connected to Wi-Fi, but nothing answers. The browser reports no change.
   await page.route("**/v1/**", (route) => route.abort());
-  await button(page, "4").click();
+  await tap(page, "4");
   await expect(page.getByText(/1 pending/).first()).toBeVisible();
   await page.reload();
   await expect(page.getByText(/Could not load your session/)).toBeVisible();

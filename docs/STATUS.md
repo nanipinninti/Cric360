@@ -1,3 +1,13 @@
+# The scorer names every bowler • No two overs in a row
+
+CRIC-73 • Candidate 4944130 on main after CRIC-72. Scoring starts with no bowler chosen, at the first ball and after every over, and the scoring buttons wait until one is named. The bowler of the last over is greyed out with the reason, and the server refuses them too. When a bowler limit leaves nobody else, the same bowler may continue so the match can finish. No database change.
+
+Checks • Lint, build and 128 server cases passed and the Redis one was skipped. The full Chrome run passed 122 of 123 cases. The other was a waiting time in the test helper, corrected, and the seven files that score passed again. Firefox passed the quick match, journey and rules files, 16 cases, and one case there cannot run because Firefox ignores simulated paste data. The screens were checked by eye at phone and laptop size.
+
+Gaps • Real phones are untested. A bowler named by mistake cannot be changed after the first ball of the over. This change had no independent review.
+
+Next • Founder review of the open pull requests in order, then a practice match on two phones.
+
 # Tournaments can be corrected • Edit, delete and set the auction up again
 
 CRIC-72 • Candidate d47991a on main after CRIC-71. Organizers change the name, format and default overs. The creator, while still an organizer, or an administrator deletes a tournament with everything in it after typing its name. An auction can be set up again until its first player is presented. One added column, no data change.

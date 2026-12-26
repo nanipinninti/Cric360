@@ -1,4 +1,4 @@
-import { skipToss } from "./helpers";
+import { skipToss, tap } from "./helpers";
 import { roster } from "./roster";
 import { randomUUID } from "node:crypto";
 import { expect, test, type Browser, type Page } from "@playwright/test";
@@ -59,9 +59,9 @@ test("winning penalty rejects further runs in the editor and the recovered score
   browser,
 }) => {
   await openMatch(page);
-  for (let i = 0; i < 11; i++) await button(page, "0").click();
+  for (let i = 0; i < 11; i++) await tap(page, "0");
   await expect(page.locator(".qc-board")).toContainText("Need 1 from 1");
-  await button(page, "More extras").click();
+  await tap(page, "More extras");
   const dialog = page.getByRole("dialog");
   const choose = (name: string, value: string) =>
     dialog.getByRole("combobox", { name, exact: true }).selectOption(value);
@@ -109,8 +109,8 @@ for (const [ball, status] of [
       " even with zero balls faced",
     async ({ page, browser }) => {
       const team = await openMatch(page);
-      for (let i = 1; i < ball; i++) await button(page, "0").click();
-      await button(page, "Wicket").click();
+      for (let i = 1; i < ball; i++) await tap(page, "0");
+      await tap(page, "Wicket");
       await page
         .getByRole("combobox", { name: "Dismissal" })
         .selectOption("caught");
@@ -131,7 +131,7 @@ test("an older offline winning extra can be reviewed and re-entered without send
   page,
 }) => {
   await openMatch(page);
-  for (let i = 0; i < 11; i++) await button(page, "0").click();
+  for (let i = 0; i < 11; i++) await tap(page, "0");
   await expect(page.getByText("Synced", { exact: true })).toBeVisible();
   await page.evaluate(() => {
     const key =
@@ -159,7 +159,7 @@ test("an older offline winning extra can be reviewed and re-entered without send
   await button(page, "Use server score").click();
   await button(page, "Discard draft").click();
   expect(posts).toHaveLength(0);
-  await button(page, "Wide").click();
+  await tap(page, "Wide");
   await expect(page.getByText("Synced", { exact: true })).toBeVisible();
   await expect(page.locator(".qc-score b")).toHaveText("1/0");
   expect(posts).toEqual(["POST"]);

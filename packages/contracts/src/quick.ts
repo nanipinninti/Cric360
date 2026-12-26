@@ -245,12 +245,23 @@ function innings(setup: Setup, side: number, start: number): Innings {
     })),
   };
 }
+// Who may bowl the next over. Nobody bowls two in a row, unless the limit
+// leaves nobody else, because the match has to go on.
+export function nextBowlers(
+  maxOvers: number,
+  i: Pick<Innings, "bowler" | "bowlers">,
+) {
+  const left = i.bowlers.map((b) => !maxOvers || b.balls < maxOvers * 6);
+  const others = left.map((ok, n) => ok && n !== i.bowler);
+  return others.includes(true) ? others : left;
+}
 function play(
   s: Setup,
   i: Innings,
   b: Ball,
   firstInOver: boolean,
   winning: boolean,
+  chosen: boolean,
 ) {
   const { extra, wicket, runs, bowler } = b;
   const wide = extra === "wide",
@@ -275,6 +286,10 @@ function play(
   check(
     !s.maxOvers || bowling.balls < s.maxOvers * 6,
     "Bowler has reached the over limit.",
+  );
+  check(
+    !chosen || !firstInOver || nextBowlers(s.maxOvers, i)[bowler],
+    "A bowler cannot bowl two overs in a row.",
   );
   check(
     wicket !== "oneTip" || s.oneTip,
@@ -359,6 +374,9 @@ function calculate(
   check(Array.isArray(changes), "Invalid delivery history.");
   const balls: Ball[] = [];
   const ids = new Set<string>();
+  // Matches scored before this rule existed keep their overs. Only a bowler
+  // named by the newest change is checked against the over before.
+  let named = -1;
   for (const change of changes) {
     exact(change, "id index ball");
     const { index, id, ball } = change;
@@ -403,6 +421,7 @@ function calculate(
         ].includes(ball.wicket),
       "Invalid delivery.",
     );
+    named = balls[index]?.bowler === ball.bowler ? -1 : index;
     if (index < balls.length) {
       // Keep previously recorded balls attached to the same batting side.
       const before = replay(s, balls, true)
@@ -420,13 +439,14 @@ function calculate(
       );
     } else balls.push(ball);
   }
-  return replay(s, balls, historical, facings);
+  return replay(s, balls, historical, facings, historical ? -1 : named);
 }
 function replay(
   s: Setup,
   balls: Ball[],
   historical: boolean,
   facings?: Facing[],
+  named = -1,
 ): Score {
   const opener = battingFirst(s);
   const state: Score = {
@@ -493,7 +513,7 @@ function replay(
       partner: i.partner,
       ball,
     });
-    play(rules, i, ball, opening, ball.runs >= needed);
+    play(rules, i, ball, opening, ball.runs >= needed, index === named);
     opening =
       ball.extra !== "wide" && ball.extra !== "noBall" && i.legal % 6 === 0;
     const limit = tieBreak
