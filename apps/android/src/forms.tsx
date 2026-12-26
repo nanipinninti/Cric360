@@ -231,11 +231,14 @@ export function Sheet({
   title,
   detail,
   close,
+  foot,
   children,
 }: {
   title: string;
   detail?: string;
   close: () => void;
+  // Buttons that stay in view while the rest scrolls.
+  foot?: ReactNode;
   children: ReactNode;
 }) {
   const { colors } = useTheme();
@@ -270,6 +273,7 @@ export function Sheet({
             maxHeight: "88%",
             borderTopLeftRadius: 20,
             borderTopRightRadius: 20,
+            overflow: "hidden",
             backgroundColor: colors.surface,
           }}
         >
@@ -278,7 +282,7 @@ export function Sheet({
             contentContainerStyle={{
               gap: 18,
               padding: 20,
-              paddingBottom: insets.bottom + 20,
+              paddingBottom: foot ? 20 : insets.bottom + 20,
               width: "100%",
               maxWidth: 620,
               alignSelf: "center",
@@ -294,6 +298,20 @@ export function Sheet({
             </View>
             {children}
           </ScrollView>
+          {foot && (
+            <View
+              style={{
+                gap: 10,
+                paddingHorizontal: 20,
+                paddingTop: 12,
+                paddingBottom: insets.bottom + 14,
+                borderTopWidth: 1,
+                borderTopColor: colors.line,
+              }}
+            >
+              {foot}
+            </View>
+          )}
         </View>
       </KeyboardAvoidingView>
     </Modal>

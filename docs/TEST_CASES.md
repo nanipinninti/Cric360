@@ -266,3 +266,7 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 - Android app in a browser: A session that ended signs out, and a new account starts empty
 - Android app in a browser: Register a player and a team, once each, with and without an account
 - Android app in a browser: A player photo, private and public, and leaving a tournament
+- Android app in a browser: A quick match from its teams to a corrected score
+- Android app in a browser: Balls scored without a connection wait on the phone and are saved once
+- Android app in a browser: Two scorers, codes, a changed toss and an unsent ball after signing out
+- Android app in a browser: A finished match shows its result and can only be corrected

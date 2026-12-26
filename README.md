@@ -106,7 +106,9 @@ Vercel ends each connection after at most five minutes. Browsers reconnect by th
 
 The app lives in `apps/android` and is built with Expo and React Native. It uses the website's scoring rules and types from `packages/contracts`. It installs its own packages, so the website never downloads the mobile tools.
 
-People can follow live scores, scorecards, fixtures, tables, teams and auctions, sign in with Google, edit their player profile and photo, follow tournaments, teams and players, and register a player or a team. Scoring, bidding and statistics still open the website.
+People can follow live scores, scorecards, fixtures, tables, teams and auctions, sign in with Google, edit their player profile and photo, follow tournaments, teams and players, register a player or a team, and score a match. Bidding, organizing and statistics still open the website.
+
+Balls scored without a connection are saved on the phone first and sent in order later. The rules for that are in `packages/contracts/src/journal.ts`, used by the website too.
 
 - `cd apps/android && pnpm install`, then `pnpm start` runs it for development on a phone or an emulator.
 - It reads the live site. Set `EXPO_PUBLIC_API_URL` when building to use another server.

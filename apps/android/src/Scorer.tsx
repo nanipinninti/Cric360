@@ -163,7 +163,48 @@ export function Editor({
       (k) => ball[k] === edit.ball[k],
     );
   return (
-    <Sheet title={edit.title} detail={"Delivery " + (index + 1)} close={close}>
+    <Sheet
+      title={edit.title}
+      detail={"Delivery " + (index + 1)}
+      close={close}
+      foot={
+        <>
+          <Txt weight="bold" accessibilityLiveRegion="polite">
+            {describe(ball, match.setup, false, edit.fielders)}
+          </Txt>
+          {(stale || !!error) && (
+            <Notice>
+              {stale ? "Score changed. Close and reopen the delivery." : error}
+            </Notice>
+          )}
+          <View style={{ flexDirection: "row", gap: 10 }}>
+            <Button style={{ flex: 1 }} onPress={close}>
+              Cancel
+            </Button>
+            <Button
+              tone="primary"
+              style={{ flex: 2 }}
+              busy={stale || same}
+              onPress={() => {
+                try {
+                  replay(match.setup, [
+                    ...match.changes,
+                    { ball, index, id: uuid() },
+                  ]);
+                } catch (e) {
+                  return fail((e as Error).message);
+                }
+                const refused = record(index, ball, edit.revision);
+                if (refused) fail(refused);
+                else close();
+              }}
+            >
+              {correcting ? "Save correction" : "Record ball"}
+            </Button>
+          </View>
+        </>
+      }
+    >
       {correcting && (
         <Txt kind="helper" tone="dim">
           Current · {describe(edit.ball, match.setup, false, edit.fielders)}
@@ -244,39 +285,6 @@ export function Editor({
           ? "Enter runs completed at the throw. The boundary adds four only if play is still live."
           : "Exclude automatic penalties. Wickets apply to the striker."}
       </Txt>
-      <Txt weight="bold" accessibilityLiveRegion="polite">
-        {describe(ball, match.setup, false, edit.fielders)}
-      </Txt>
-      {(stale || !!error) && (
-        <Notice>
-          {stale ? "Score changed. Close and reopen the delivery." : error}
-        </Notice>
-      )}
-      <View style={{ flexDirection: "row", gap: 10 }}>
-        <Button style={{ flex: 1 }} onPress={close}>
-          Cancel
-        </Button>
-        <Button
-          tone="primary"
-          style={{ flex: 2 }}
-          busy={stale || same}
-          onPress={() => {
-            try {
-              replay(match.setup, [
-                ...match.changes,
-                { ball, index, id: uuid() },
-              ]);
-            } catch (e) {
-              return fail((e as Error).message);
-            }
-            const refused = record(index, ball, edit.revision);
-            if (refused) fail(refused);
-            else close();
-          }}
-        >
-          {correcting ? "Save correction" : "Record ball"}
-        </Button>
-      </View>
     </Sheet>
   );
 }
