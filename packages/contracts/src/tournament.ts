@@ -46,7 +46,9 @@ export type Fixture = {
   stage: string;
   knockout: boolean;
   overs: number;
-  // A started match keeps its overs.
+  // For organizers, after an auction. Entry IDs in batting order.
+  lineups: Lineups | null;
+  // A started match keeps its overs and lineups.
   started: boolean;
   result: string;
   // Null for a tie or an unfinished match.
@@ -71,6 +73,8 @@ export type Acquisition = {
 export type Lineups = { home: string[]; away: string[] };
 export type Tournament = Summary & {
   auctionFinished: boolean;
+  // From the first player presented until the end. Entries are locked then.
+  auctionRuns: boolean;
   auctionSquads: Acquisition[];
   entries: Entry[];
   // For organizers only, like the entries.
@@ -83,7 +87,11 @@ export type Tournament = Summary & {
   fixtures: Fixture[];
   standings: Standing[];
 };
-export type Game = Omit<Fixture, "result" | "winner" | "overs" | "started"> & {
+export type Game = Omit<
+  Fixture,
+  "result" | "winner" | "overs" | "started" | "lineups"
+> & {
+  lineups?: Lineups | null;
   setup: Setup;
   changes: Change[];
 };
@@ -170,6 +178,7 @@ export function summarize(games: Game[]): {
         : null;
     return {
       ...fixture,
+      lineups: fixture.lineups ?? null,
       overs: setup.overs,
       started: changes.length > 0,
       result,

@@ -345,7 +345,7 @@ function App() {
         <Skeleton label="Loading Cric360…" />
       );
     if (
-      /^(tournaments|(register|people|tournaments)\/[a-f0-9-]{36}|people\/[a-f0-9-]{36}\/categories)$/.test(
+      /^(tournaments|(register|people|tournaments)\/[a-f0-9-]{36}|people\/[a-f0-9-]{36}\/(categories|teams))$/.test(
         route,
       )
     )

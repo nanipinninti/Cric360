@@ -97,6 +97,13 @@ export const canField = (b: Pick<Ball, "wicket">) =>
 
 export const battingFirst = ({ toss }: Pick<Setup, "toss">): 0 | 1 =>
   !toss || (toss.winner === 0) === (toss.chose === "bat") ? 0 : 1;
+// Deliveries name players by position. They mean the same people only while the
+// lineups and the batting side are the same.
+export const lineupsOf = ({ teams }: Pick<Setup, "teams">) =>
+  teams.map((t) => t.players);
+export const samePlaces = (a: Setup, b: Setup) =>
+  battingFirst(a) === battingFirst(b) &&
+  JSON.stringify(lineupsOf(a)) === JSON.stringify(lineupsOf(b));
 export const tossText = ({ teams, toss }: Pick<Setup, "teams" | "toss">) =>
   toss
     ? teams[toss.winner].name + " won the toss and chose to " + toss.chose

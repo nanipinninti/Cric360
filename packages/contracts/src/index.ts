@@ -1219,6 +1219,7 @@ export interface paths {
                         revision: number;
                         change: components["schemas"]["QuickChange"];
                         first?: number;
+                        players?: string[][];
                     };
                 };
             };
@@ -2379,6 +2380,73 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tournaments/{id}/fixtures/{matchId}/lineups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": string;
+                };
+                path: {
+                    id: string;
+                    matchId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": Record<string, never> | {
+                        lineups: {
+                            home: string[];
+                            away: string[];
+                        };
+                        reviewedNames: {
+                            home: string[];
+                            away: string[];
+                        };
+                    };
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auctions/{id}": {
         parameters: {
             query?: never;
@@ -2618,6 +2686,7 @@ export interface paths {
                         side: 0 | 1;
                         slot: number;
                         code: string | null;
+                        name?: string;
                     };
                 };
             };
@@ -3111,6 +3180,10 @@ export interface components {
             /** Format: uuid */
             quickId: string;
             result: string;
+            lineups: {
+                home: string[];
+                away: string[];
+            } | null;
         };
         Standing: {
             /** Format: uuid */
@@ -3134,6 +3207,7 @@ export interface components {
             manager: boolean;
             auction: boolean;
             auctionFinished: boolean;
+            auctionRuns: boolean;
             auctionSquads: {
                 /** Format: uuid */
                 id: string;

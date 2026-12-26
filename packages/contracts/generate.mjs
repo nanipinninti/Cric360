@@ -266,7 +266,10 @@ route(
   match,
   exact(
     { revision: nonnegative, change: ref("QuickChange") },
-    { first: bounded(0, 1) },
+    {
+      first: bounded(0, 1),
+      players: { ...list(list(str)), minItems: 2, maxItems: 2 },
+    },
   ),
 );
 route("post", quick + "/toss", match, ref("QuickToss"));
@@ -306,7 +309,12 @@ schemas.TournamentEntry = obj({
   categoryId: nullable(id),
   photoUrl: nullable(str),
 });
-schemas.Fixture = obj({ ...schedule, quickId: id, result: str });
+schemas.Fixture = obj({
+  ...schedule,
+  quickId: id,
+  result: str,
+  lineups: nullable(obj({ home: list(id), away: list(id) })),
+});
 schemas.Standing = obj({
   teamId: id,
   stage: str,
@@ -320,6 +328,7 @@ schemas.Standing = obj({
 schemas.TournamentDetail = obj({
   ...summary,
   auctionFinished: bool,
+  auctionRuns: bool,
   auctionSquads: list(obj({ id, teamId: id, name: str, retained: bool })),
   entries: list(ref("TournamentEntry")),
   categories: list(obj({ id, name: displayName })),
@@ -399,6 +408,15 @@ route("post", cup + "/fixtures", obj({ id }), {
     exact(schedule),
     exact({
       ...schedule,
+      lineups: exact({ home: side, away: side }),
+      reviewedNames: exact({ home: names, away: names }),
+    }),
+  ],
+});
+route("post", cup + "/fixtures/{matchId}/lineups", obj({ id }), {
+  oneOf: [
+    exact({}),
+    exact({
       lineups: exact({ home: side, away: side }),
       reviewedNames: exact({ home: names, away: names }),
     }),
@@ -611,7 +629,7 @@ route(
   "post",
   quick + "/players",
   list(ref("MatchPlayer")),
-  exact({ ...place, code: nullable(str) }),
+  exact({ ...place, code: nullable(str) }, { name: str }),
 );
 route("delete", "/me/matches/{id}");
 route("post", "/me/code", obj({ code: str }), exact({ replace: bool }));

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   battingFirst,
+  lineupsOf,
+  samePlaces,
   score,
   readScore,
   type Match,
@@ -174,10 +176,13 @@ export function useQuickSync(
             break;
           }
           // Nobody's ball may move to the other team.
-          if (battingFirst(remote.setup) !== battingFirst(local.match.setup)) {
+          if (!samePlaces(remote.setup, local.match.setup)) {
             block(remote);
             report(
-              "The toss was recorded on another device and changed who bats first. Choose Use server score, then record these deliveries again.",
+              (battingFirst(remote.setup) !== battingFirst(local.match.setup)
+                ? "The toss was recorded on another device and changed who bats first."
+                : "The lineups were changed on another device.") +
+                " Choose Use server score, then record these deliveries again.",
             );
             break;
           }
@@ -204,6 +209,7 @@ export function useQuickSync(
                 revision: n,
                 // Left out when it is the usual side, which an older server accepts.
                 ...(battingFirst(local.match.setup) ? { first: 1 } : {}),
+                ...(n ? {} : { players: lineupsOf(local.match.setup) }),
                 change: local.match.changes[n],
               },
               session.csrf,

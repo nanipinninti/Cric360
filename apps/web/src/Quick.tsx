@@ -11,6 +11,7 @@ import {
   UserRoundCheck,
 } from "lucide-react";
 import {
+  lineupsOf,
   readScore,
   type Match,
   type Setup,
@@ -285,7 +286,11 @@ export function QuickMatch({
     [copy, copied] = useState(false);
   const [pressed, press] = useState(false);
   const link = location.origin + "/card/" + id;
-  const [players, setPlayers] = useMatchPlayers(id, offline);
+  const [players, setPlayers] = useMatchPlayers(
+    id,
+    offline,
+    journal ? JSON.stringify(lineupsOf(journal.match.setup)) : "",
+  );
   useEffect(() => {
     if (copy) {
       const t = setTimeout(() => copied(false), 2200);

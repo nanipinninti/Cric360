@@ -132,3 +132,59 @@
   font: var(--type-helper);
   color: var(--dim);
 }
+
+.squad {
+  padding-block: 18px 8px;
+  border-top: var(--rule);
+}
+.squad header,
+.squad li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.squad header > span:not(.castMark),
+.squad li > span:not(.avatar) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.squad .castMark {
+  flex: none;
+}
+.squad small {
+  display: block;
+  font: var(--type-helper);
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+.squad ul {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.squad li {
+  padding-block: 4px;
+}
+.squad li .avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  flex: none;
+  display: grid;
+  place-items: center;
+  object-fit: cover;
+  background: var(--action-tint);
+  color: var(--accent);
+  font: var(--type-helper);
+}
+.squad .btn {
+  flex: none;
+  width: auto;
+}
+.squad li .btn {
+  padding-inline: 8px;
+}
+.cup-place {
+  font-variant-numeric: tabular-nums;
+}

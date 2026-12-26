@@ -7,7 +7,7 @@ import { pts, teamFor } from "./auctionDisplay";
 import { api } from "./model";
 import { ignoreRepeatTap } from "./repeatTap";
 import { message } from "./submit";
-import { Actions, Button, Dialog, Field, Notice } from "./ui";
+import { Action, Actions, Button, Dialog, Field, Notice } from "./ui";
 
 type Props = {
   room: Room;
@@ -17,13 +17,22 @@ type Props = {
 };
 type Assignment = Extract<AuctionCommand, { action: "assign" }>;
 
-// For the organizer, while the auction runs. Squads can be put right after it.
+// For the organizer, while the auction runs. After it, everything about squads
+// is on the players and teams page.
 export function AuctionRoster(props: Props) {
   return (
     <div className="auc-access">
       <h2>Players and squads</h2>
-      {!props.room.finished && <AddPlayers {...props} />}
-      <Assign {...props} />
+      {props.room.finished ? (
+        <Action to={"people/" + props.room.id + "/teams"}>
+          Edit squads and players
+        </Action>
+      ) : (
+        <>
+          <AddPlayers {...props} />
+          <Assign {...props} />
+        </>
+      )}
     </div>
   );
 }

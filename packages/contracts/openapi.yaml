@@ -985,6 +985,14 @@ paths:
                   type: integer
                   minimum: 0
                   maximum: 1
+                players:
+                  type: array
+                  items:
+                    type: array
+                    items:
+                      type: string
+                  minItems: 2
+                  maxItems: 2
               required:
                 - revision
                 - change
@@ -2081,6 +2089,112 @@ paths:
                     - lineups
                     - reviewedNames
                   additionalProperties: false
+  /tournaments/{id}/fixtures/{matchId}/lineups:
+    post:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: path
+          name: matchId
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                required:
+                  - id
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  properties: {}
+                  required: []
+                  additionalProperties: false
+                - type: object
+                  properties:
+                    lineups:
+                      type: object
+                      properties:
+                        home:
+                          type: array
+                          items:
+                            type: string
+                            format: uuid
+                          minItems: 2
+                          maxItems: 15
+                          uniqueItems: true
+                        away:
+                          type: array
+                          items:
+                            type: string
+                            format: uuid
+                          minItems: 2
+                          maxItems: 15
+                          uniqueItems: true
+                      required:
+                        - home
+                        - away
+                      additionalProperties: false
+                    reviewedNames:
+                      type: object
+                      properties:
+                        home:
+                          type: array
+                          items:
+                            type: string
+                            minLength: 1
+                            maxLength: 50
+                          minItems: 2
+                          maxItems: 15
+                        away:
+                          type: array
+                          items:
+                            type: string
+                            minLength: 1
+                            maxLength: 50
+                          minItems: 2
+                          maxItems: 15
+                      required:
+                        - home
+                        - away
+                      additionalProperties: false
+                  required:
+                    - lineups
+                    - reviewedNames
+                  additionalProperties: false
   /auctions/{id}:
     get:
       parameters:
@@ -2323,6 +2437,8 @@ paths:
                   anyOf:
                     - type: string
                     - type: "null"
+                name:
+                  type: string
               required:
                 - side
                 - slot
@@ -3139,6 +3255,24 @@ components:
           format: uuid
         result:
           type: string
+        lineups:
+          anyOf:
+            - type: object
+              properties:
+                home:
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+                away:
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+              required:
+                - home
+                - away
+            - type: "null"
       required:
         - home
         - away
@@ -3147,6 +3281,7 @@ components:
         - knockout
         - quickId
         - result
+        - lineups
     Standing:
       type: object
       properties:
@@ -3212,6 +3347,8 @@ components:
         auction:
           type: boolean
         auctionFinished:
+          type: boolean
+        auctionRuns:
           type: boolean
         auctionSquads:
           type: array
@@ -3324,6 +3461,7 @@ components:
         - manager
         - auction
         - auctionFinished
+        - auctionRuns
         - auctionSquads
         - entries
         - categories

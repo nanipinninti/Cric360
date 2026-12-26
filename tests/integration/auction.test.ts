@@ -702,6 +702,181 @@ test("an organizer adds players to a running auction and puts anyone into any te
     ).toBe(100);
 });
 
+test("names and squads are locked while the auction runs, and lineups follow the squads until the first ball", async () => {
+  const f = await fixture();
+  const { manager, desk, guest, x, X, Y, P, Q, run, read, close } = f;
+  const cup = "/v1/tournaments/" + f.id;
+  const rename = (id: string, name: string) =>
+    manager.post(`${cup}/entries/${id}/name`, { name });
+  const roster = (players: string[]) =>
+    manager.post(`${cup}/entries/${X}/players`, { players });
+  const state = async () => {
+    const t = await manager.get(cup);
+    return [t.auction, t.auctionRuns, t.auctionFinished];
+  };
+  const R = await f.register("R"),
+    S = await f.register("S"),
+    late = await f.register("Late");
+  expect(await state()).toEqual([false, false, false]);
+  await rename(P, "Pat").expect(200);
+  const version = await f.open();
+  expect(await state()).toEqual([true, true, false]);
+  await rename(P, "Peter").expect(409);
+  await rename(X, "Xenon").expect(409);
+  await roster(["A", "B"]).expect(409);
+  const { guestId } = (await manager.get(cup)).entries.find(
+    (e: { id: string }) => e.id === P,
+  );
+  const guests = `/v1/events/${f.id}/guests/${guestId}`;
+  await manager
+    .patch(guests, { name: "Peter", photoPublic: false })
+    .expect(409);
+  await manager.patch(guests, { name: "Pat", photoPublic: false }).expect(200);
+  await run(desk, close(version)).expect(200);
+  const v = async () => (await read()).version;
+  for (const playerId of (await read()).players
+    .filter((p) => p.status === "available")
+    .map((p) => p.id))
+    for (const action of ["present", "close"])
+      await run(desk, { action, playerId, version: await v() }).expect(200);
+  await run(desk, { action: "finish", version: await v() }).expect(200);
+  expect(await state()).toEqual([true, false, true]);
+  await rename(P, "Peter").expect(200);
+
+  const put = async (playerId: string, teamId: string | null) =>
+    run(manager, {
+      action: "assign",
+      version: await v(),
+      playerId,
+      teamId,
+      amount: 0,
+    }).expect(200);
+  for (const [player, team] of [
+    [P, X],
+    [Q, X],
+    [R, Y],
+    [S, Y],
+  ])
+    await put(player, team);
+  // Q asked to count matches in the own statistics.
+  await pool.query("UPDATE tournament_entries SET user_id=$1 WHERE id=$2", [
+    x.id,
+    Q,
+  ]);
+  const { id } = (
+    await manager
+      .post(cup + "/fixtures", {
+        home: X,
+        away: Y,
+        startsAt: "2035-01-01T09:00:00.000Z",
+        stage: "League",
+        knockout: false,
+        lineups: { home: [P, Q], away: [R, S] },
+        reviewedNames: { home: ["Peter", "Q"], away: ["R", "S"] },
+      })
+      .expect(200)
+  ).body;
+  const match = "/v1/quick/" + id;
+  const url = `${cup}/fixtures/${id}/lineups`;
+  const linked = async () =>
+    (
+      await pool.query(
+        "SELECT side,slot FROM match_players WHERE match_id=$1 AND user_id=$2",
+        [id, x.id],
+      )
+    ).rows;
+  expect(await linked()).toEqual([{ side: 0, slot: 1 }]);
+  await manager.post(match + "/toss", { winner: 1, chose: "bat" }).expect(200);
+  // Spectators see the match, never the entries behind it.
+  expect((await guest.get(cup)).fixtures[0].lineups).toBeNull();
+  expect((await manager.get(cup)).fixtures[0].lineups.home).toEqual([P, Q]);
+
+  // An account linked by hand to P, and one that was taken off again: S.
+  await pool.query("UPDATE tournament_entries SET user_id=$1 WHERE id=$2", [
+    desk.id,
+    S,
+  ]);
+  await pool.query(
+    "INSERT INTO match_players(match_id,side,slot,user_id) VALUES($1,0,0,$2)",
+    [id, f.y.id],
+  );
+  // P moves to the other side, and a new player takes the place.
+  await put(P, Y);
+  await put(late, X);
+  const change = (
+    home: string[],
+    away: string[],
+    names: { home: string[]; away: string[] },
+    who = manager,
+  ) => who.post(url, { lineups: { home, away }, reviewedNames: names });
+  const names = { home: ["Q", "Late"], away: ["S", "Peter", "R"] };
+  await change([Q, late], [S, P, R], names, guest).expect(401);
+  await change([Q, late], [S, P, R], names, x).expect(403);
+  await change([P, Q], [R, S], names).expect(400);
+  await change([Q, late], [S, P, R], {
+    ...names,
+    home: ["Q", "Early"],
+  }).expect(409);
+  await manager.post(url, {}).expect(400);
+  await change([Q, late], [S, P, R], names).expect(200);
+  await change([Q, late], [S, P, R], names).expect(200);
+  const { setup } = await manager.get(match);
+  expect(setup.teams).toEqual([
+    { name: "X", players: names.home },
+    { name: "Y", players: names.away },
+  ]);
+  expect(setup.toss).toEqual({ winner: 1, chose: "bat" });
+  expect((await manager.get(cup)).fixtures[0].lineups).toEqual({
+    home: [Q, late],
+    away: [S, P, R],
+  });
+  // The statistics follow the player to the new place.
+  expect(await linked()).toEqual([{ side: 0, slot: 0 }]);
+  const links = await pool.query(
+    "SELECT user_id,side,slot FROM match_players WHERE match_id=$1 AND user_id=ANY($2)",
+    [id, [f.y.id, desk.id]],
+  );
+  expect(links.rows).toEqual([{ user_id: f.y.id, side: 1, slot: 1 }]);
+  await manager
+    .post(match + "/players", { side: 0, slot: 0, code: null, name: "Peter" })
+    .expect(409);
+  // A ball recorded while the old lineup was on the screen.
+  await manager
+    .post(match + "/changes", {
+      revision: 0,
+      first: 1,
+      players: [
+        ["Peter", "Q"],
+        ["R", "S"],
+      ],
+      change: {
+        id: randomUUID(),
+        index: 0,
+        ball: { runs: 1, extra: "none", wicket: "none", bowler: 0 },
+      },
+    })
+    .expect(409);
+  await manager
+    .post(match + "/changes", {
+      revision: 0,
+      first: 1,
+      players: [names.home, names.away],
+      change: {
+        id: randomUUID(),
+        index: 0,
+        ball: { runs: 1, extra: "none", wicket: "none", bowler: 0 },
+      },
+    })
+    .expect(200);
+  // The repeat of a saved change is no error after the first ball.
+  await change([Q, late], [S, P, R], names).expect(200);
+  await change([late, Q], [S, P, R], {
+    ...names,
+    home: ["Late", "Q"],
+  }).expect(409);
+  expect((await manager.get(match)).setup).toEqual(setup);
+});
+
 test("A6 an interrupted debit rolls back the lot, sale and receipt before retry on a fresh app", async () => {
   const { url, read, open, close } = await fixture();
   const beforeVersion = await open(),

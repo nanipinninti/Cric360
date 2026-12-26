@@ -1057,11 +1057,177 @@ test("one tap records a team's bid, mistakes are put right, and the organizer co
   await expect(
     page.getByText("Auction complete", { exact: true }),
   ).toBeVisible();
-  // Still possible afterwards.
-  await place(/^Late Lee/, /^No team/, "");
-  await button(page, "Confirm change").press("Enter");
-  await expect(page.getByLabel("Player to place")).toHaveValue("");
-  await expect(page.getByLabel("Player to place")).not.toContainText(
-    "Late Lee · Hill",
+  // From here on, the players and teams page is the place.
+  await page.getByRole("link", { name: "Edit squads and players" }).click();
+  await expect(page.getByText(/The auction has ended/)).toBeVisible();
+  await expect(page.getByRole("region", { name: "Hill" })).toContainText(
+    "Late Lee",
   );
+});
+
+test("squads are locked while the auction runs and fully editable when it has ended", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const send = await client(page, "admin");
+  const { id } = await send("/tournaments", {
+    name: "Squad Cup",
+    format: "league",
+    overs: 1,
+  });
+  const ids: Record<string, string> = {};
+  for (const [name, kind] of [
+    ["Sky", "team"],
+    ["Hill", "team"],
+    ["Asha", "player"],
+    ["Bela", "player"],
+    ["Chen", "player"],
+    ["Dev", "player"],
+  ])
+    ids[name] = (
+      await send(`/tournaments/${id}/entries`, { kind, name, players: [] })
+    ).id;
+  let version = 0;
+  const act = async (data: object) =>
+    ({ version } = await send("/auctions/" + id, {
+      ...(version ? { version } : {}),
+      ...data,
+    }));
+  await act({
+    action: "setup",
+    mode: "physical",
+    budget: 1000,
+    base: 100,
+    bands: [{ from: 0, step: 100 }],
+    categories: [],
+    retention: false,
+  });
+  const buy = async (player: string, team: string) => {
+    const playerId = ids[player];
+    await act({ action: "present", playerId });
+    await act({
+      action: "bid",
+      playerId,
+      teamId: ids[team],
+      amount: 100,
+      floor: true,
+    });
+    await act({ action: "close", playerId });
+  };
+  await buy("Asha", "Sky");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/people/" + id);
+  // Locked, with the way to the auction room.
+  await expect(page.getByText(/The auction is running/)).toBeVisible();
+  await expect(page.getByText("Sky · 100 pts")).toBeVisible();
+  await expect(page.getByLabel("Find or add a player")).toHaveCount(0);
+  for (const name of [/^Rename/, /^Remove/, /^Change team/, /^Put in a team/])
+    await expect(page.getByRole("button", { name })).toHaveCount(0);
+  await page.getByRole("button", { name: /^Teams/ }).click();
+  const team = (name: string) =>
+    page.getByRole("region", { name, exact: true });
+  await expect(team("Sky")).toContainText("Asha");
+  await expect(page.getByRole("button", { name: /^Add/ })).toHaveCount(0);
+
+  await buy("Bela", "Sky");
+  await buy("Chen", "Hill");
+  await buy("Dev", "Hill");
+  await act({ action: "finish" });
+  const lineups = {
+    home: [ids.Asha, ids.Bela],
+    away: [ids.Chen, ids.Dev],
+  };
+  await send(`/tournaments/${id}/fixtures`, {
+    home: ids.Sky,
+    away: ids.Hill,
+    startsAt: "2035-01-01T09:00:00.000Z",
+    stage: "League",
+    knockout: false,
+    lineups,
+    reviewedNames: { home: ["Asha", "Bela"], away: ["Chen", "Dev"] },
+  });
+  await page.reload();
+  await page.getByRole("button", { name: /^Teams/ }).click();
+  await expect(team("Sky")).toContainText("2 players · 800 pts left");
+  const dialog = page.getByRole("dialog");
+  // Move, with a new price that the purse has to cover.
+  await team("Sky").getByRole("button", { name: "Change Asha" }).click();
+  await dialog
+    .getByLabel("Team")
+    .selectOption({ label: "Hill · 800 pts left" });
+  await dialog.getByLabel("Price · pts").fill("900");
+  await expect(dialog.getByText("Hill has only 800 pts.")).toBeVisible();
+  await expect(button(page, "Save")).toBeDisabled();
+  await dialog.getByLabel("Price · pts").fill("300");
+  await button(page, "Save").click();
+  await expect(team("Hill")).toContainText("3 players · 500 pts left");
+  await expect(team("Sky")).toContainText("1 player · 900 pts left");
+  await team("Hill").getByRole("button", { name: "Rename Hill" }).click();
+  await dialog.getByLabel("Name").fill("Hills");
+  await button(page, "Save name").click();
+  await expect(team("Hills")).toBeVisible();
+  await team("Hills").getByRole("button", { name: "Rename Hills" }).click();
+  await dialog.getByLabel("Name").fill("Hill");
+  await button(page, "Save name").click();
+  // Take someone out.
+  await team("Hill").getByRole("button", { name: "Remove Dev" }).click();
+  await expect(dialog).toContainText("gets 100 pts back");
+  await button(page, "Remove from team").click();
+  await expect(team("Hill")).toContainText("2 players · 600 pts left");
+  // Add several at once: someone without a team, and a new player.
+  await team("Sky").getByRole("button", { name: /^Add/ }).click();
+  await dialog.getByRole("button", { name: "Add Dev" }).click();
+  await expect(dialog.getByText("Dev is in Sky.")).toBeVisible();
+  await dialog.getByLabel("Find or create a player").fill("Asha");
+  await expect(dialog.getByText(/Asha is in Hill/)).toBeVisible();
+  await expect(dialog.getByRole("button", { name: /^Create/ })).toHaveCount(0);
+  await dialog.getByLabel("Price · pts").fill("50");
+  await dialog.getByLabel("Find or create a player").fill("Esha");
+  await dialog.getByRole("button", { name: /Create and add/ }).click();
+  await expect(dialog.getByText("Esha is in Sky.")).toBeVisible();
+  await button(page, "Done").click();
+  await expect(team("Sky")).toContainText("3 players · 850 pts left");
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          document.documentElement.scrollWidth -
+          document.documentElement.clientWidth,
+      ),
+    )
+    .toBeLessThanOrEqual(0);
+
+  // The list of all players says where everyone is.
+  await page.getByRole("button", { name: /^Players/ }).click();
+  await expect(page.getByText("Hill · 300 pts")).toBeVisible();
+  await expect(button(page, "In a team · 5")).toBeVisible();
+  await button(page, "No team · 0").click();
+  await expect(page.getByText("Nobody here.")).toBeVisible();
+  await button(page, "In a team · 5").click();
+  await page.getByRole("button", { name: /^Rename.*Esha/ }).click();
+  await dialog.getByLabel("Name").fill("Esha Rao");
+  await button(page, "Save name").click();
+  await expect(button(page, "Rename Esha Rao")).toBeVisible();
+
+  // The scheduled match still names Asha for Sky, so it asks for a change.
+  await expect(page.getByText(/1 scheduled match still has/)).toBeVisible();
+  await page.getByRole("link", { name: "Change lineups" }).click();
+  await expect(
+    page.getByText(/A player in this lineup left the team/),
+  ).toBeVisible();
+  await button(page, "Change lineups").click();
+  await dialog.getByRole("button", { name: "Play Esha Rao" }).click();
+  await expect(button(page, "Save lineups")).toBeDisabled();
+  await dialog.getByRole("button", { name: "Play Asha" }).click();
+  await button(page, "Save lineups").click();
+  await expect(
+    page.getByText(/A player in this lineup left the team/),
+  ).toHaveCount(0);
+  await page.getByRole("link", { name: "Score match" }).click();
+  await expect(
+    page.getByRole("list", { name: "Sky players" }).getByRole("listitem"),
+  ).toHaveText(["Bela", "Esha Rao"]);
+  await expect(
+    page.getByRole("list", { name: "Hill players" }).getByRole("listitem"),
+  ).toHaveText(["Chen", "Asha"]);
 });

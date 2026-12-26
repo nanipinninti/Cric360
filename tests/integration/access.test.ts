@@ -226,6 +226,11 @@ const rules = (
       `${e}/fixtures/${match}/overs`,
       { overs: 3 },
     ],
+    "post /tournaments/:id/fixtures/:matchId/lineups": [
+      "owner",
+      `${e}/fixtures/${match}/lineups`,
+      {},
+    ],
     "get /quick/:id/award": ["open", q + "/award"],
     "post /quick/:id/award": ["owner", q + "/award", { player: null }],
     "get /quick/:id/players": ["open", q + "/players"],
