@@ -1,3 +1,13 @@
+# Named pages and whole words in large text
+
+CRIC-97 • Candidate 1082adc on CRIC-93. The browser tab, the history and screen readers now get the name of each page, for example "Comets v Ravens · Cric360". Before, every page was called "Cric360". With text at twice its size on a phone, words are no longer cut in two. "Matches" stands once above the list, also in the app. An ended auction says "Auction ended" instead of "Lot 8 · Watch only". After a refused change the keyboard stays on the button beside the message.
+
+Checks • 21 pages were measured at four sizes before and after. A new journey checks titles, whole words and sideways scrolling on 15 pages. The home journeys and the changed app journeys pass. The complete runs are on the pull request.
+
+Gaps • Measured with larger page text in Chrome, not with the text setting of a real phone. No new colors or layouts, the look stays as it is.
+
+Next • The auction set manager and visible failures.
+
 # The organizer marks the final
 
 CRIC-93 • Candidate 61e83a0 on CRIC-92. "This is the final" in the match form names the match whose winner is the champion, whatever its stage is called and in every tournament format. A tournament has at most one. Without a mark, the earlier rule still applies: one decided match named Final. The website and the app do the same.

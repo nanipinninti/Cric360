@@ -184,3 +184,4 @@
 | CRIC-92 | CTO-01 • Wrong bowler, mistaken delivery and abandoned match | Complete, pull request awaits founder |
 | CRIC-92 | QA-5d0b7a62-31fc-4e0b-9c55-8f2a6e1d47c3 • Independent review of score corrections | Complete, nine defects fixed |
 | CRIC-93 | CTO-01 • The organizer marks the final | Complete, pull request awaits founder |
+| CRIC-97 | CTO-01 • Named pages, whole words in large text and small wording fixes | Complete, pull request awaits founder |
