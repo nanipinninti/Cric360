@@ -184,6 +184,96 @@ test("organizers add people without an email or approval, and accounts register 
   expect(body.setup.teams[0].players).toEqual(["Asha", "Bela"]);
 });
 
+test("an organizer removes a wrong entry with everything it owned, but never one in a match or an auction", async () => {
+  const { manager, guest, url, entries, submit } = await competition();
+  const add = async (kind: string, name: string) =>
+    (
+      await manager
+        .create(entries, {
+          kind,
+          name,
+          players: kind === "team" ? ["Asha", "Bela"] : [],
+        })
+        .expect(200)
+    ).body.id as string;
+  const remove = (id: string, who = manager, from = entries) =>
+    who.client.delete(from + "/" + id).set(who.headers);
+  const event = url.split("/").pop();
+  const count = async (sql: string, value: string) =>
+    Number((await pool.query(sql, [value])).rows[0].count);
+  const [sky, hill, lake, typo] = [
+    await add("team", "Sky"),
+    await add("team", "Hill"),
+    await add("team", "Lake"),
+    await add("player", "Typo"),
+  ];
+  const waiting = await submit(player());
+  await pool.query(
+    "INSERT INTO logos(event_id,team_id,image) VALUES($1,$2,'x')",
+    [event, lake],
+  );
+  await pool.query(
+    "INSERT INTO follows(user_id,kind,target_id) SELECT id,'team',$1 FROM users LIMIT 1",
+    [lake],
+  );
+  await pool.query(
+    "UPDATE guests SET photo_id=gen_random_uuid() WHERE event_id=$1",
+    [event],
+  );
+  await remove(typo, guest).expect(401);
+  const other = await competition("admin");
+  await remove(typo, manager, other.entries).expect(403);
+  // Naming another tournament's entry removes nothing.
+  await remove(typo, other.manager, other.entries).expect(200);
+  expect((await manager.read(url)).entries).toHaveLength(5);
+
+  // Two taps at once, then once more after a lost answer.
+  await Promise.all([remove(typo).expect(200), remove(typo).expect(200)]);
+  await remove(typo).expect(200);
+  await remove(lake).expect(200);
+  await remove(waiting).expect(200);
+  const left = await manager.read(url);
+  expect(left.entries.map((e) => e.name)).toEqual(["Hill", "Sky"]);
+  expect(left.players).toEqual([]);
+  const own = "SELECT count(*) FROM ";
+  expect(await count(own + "guests WHERE event_id=$1", event!)).toBe(0);
+  expect(await count(own + "logos WHERE event_id=$1", event!)).toBe(0);
+  expect(await count(own + "follows WHERE target_id=$1", lake)).toBe(0);
+  // The name is free again.
+  const again = await add("team", "Lake");
+
+  await manager
+    .create(url + "/fixtures", {
+      home: sky,
+      away: hill,
+      startsAt: "2035-01-01T09:00:00Z",
+      stage: "League",
+      knockout: false,
+    })
+    .expect(200);
+  expect((await remove(sky).expect(409)).body.error).toContain(
+    "Sky is in a scheduled match",
+  );
+  const bid = await add("player", "Bidder");
+  await manager
+    .create("/v1/auctions/" + event, {
+      action: "setup",
+      mode: "hybrid",
+      budget: 100,
+      base: 10,
+      bands: [{ from: 0, step: 5 }],
+      categories: [],
+      retention: false,
+    })
+    .expect(200);
+  for (const id of [bid, again])
+    expect((await remove(id).expect(409)).body.error).toContain(
+      "is in the auction",
+    );
+  // Someone added later is not part of it.
+  await remove(await add("player", "Late")).expect(200);
+});
+
 test("lost entry responses survive closure, with contact uniqueness scoped to event and kind", async () => {
   const { manager, guest, url, entries } = await competition();
   const input = player(),

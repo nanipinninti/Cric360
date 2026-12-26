@@ -169,6 +169,10 @@ const rules = (
       `${e}/entries/${entry}/review`,
       { status: "approved" },
     ],
+    "delete /tournaments/:id/entries/:entryId": [
+      "owner",
+      `${e}/entries/${entry}`,
+    ],
     "post /tournaments/:id/entries/:entryId/players": [
       "owner",
       `${e}/entries/${entry}/players`,

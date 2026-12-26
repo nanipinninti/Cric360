@@ -425,4 +425,5 @@
 }
 .cup-entry .btn.quiet {
   padding-inline: 0;
+  margin-inline-end: 18px;
 }

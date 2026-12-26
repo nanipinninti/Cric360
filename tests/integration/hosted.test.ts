@@ -18,6 +18,8 @@ const address = new URL(process.env.DATABASE_URL);
 const own = address.pathname.slice(1) + "_hosted";
 address.pathname = "/" + own;
 const pool = new Pool({ connectionString: address.href });
+// The forced drop at the end can cut a connection that is just closing.
+pool.on("error", () => {});
 const objects = new Set<string>();
 const bucket = createServer((req, res) => {
   req.resume().on("end", () => {

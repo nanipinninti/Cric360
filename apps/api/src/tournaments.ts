@@ -349,6 +349,41 @@ export function registerTournaments(api: Router, services: Services) {
     }),
   )
 
+  // For a mistake. Whoever is in a match or an auction is part of its record.
+  api.delete(
+    path + '/entries/:entryId',
+    auth(async (ctx) => {
+      const { db, req, user } = ctx
+      const event = await lock(ctx, true)
+      const id = uuid.parse(req.params.entryId)
+      const entry = (
+        await db.query(
+          'SELECT name,status,guest_id FROM tournament_entries WHERE id=$1 AND event_id=$2 FOR UPDATE',
+          [id, event.id],
+        )
+      ).rows[0]
+      // Already gone, so a repeated request has nothing to add.
+      if (!entry) return { id }
+      const used = (
+        await db.query(
+          `SELECT EXISTS(SELECT 1 FROM tournament_fixtures WHERE event_id=$1 AND $2 IN (home,away)) AS match,
+           EXISTS(SELECT 1 FROM auction_teams WHERE event_id=$1 AND team_id=$2)
+             OR EXISTS(SELECT 1 FROM auction_players WHERE event_id=$1 AND player_id=$2) AS auction`,
+          [event.id, id],
+        )
+      ).rows[0]
+      check(!used.match, 409, entry.name + ' is in a scheduled match and cannot be removed.')
+      check(!used.auction, 409, entry.name + ' is in the auction and cannot be removed.')
+      await db.query('DELETE FROM logos WHERE event_id=$1 AND team_id=$2', [event.id, id])
+      await db.query("DELETE FROM follows WHERE kind='team' AND target_id=$1", [id])
+      await db.query('DELETE FROM tournament_entries WHERE id=$1', [id])
+      if (entry.guest_id) await db.query('DELETE FROM guests WHERE id=$1 AND event_id=$2', [entry.guest_id, event.id])
+      await audit(db, user, 'Tournament entry removed', id, { eventId: event.id })
+      if (entry.status === 'pending') await entriesReviewed(db, event.id)
+      return { id }
+    }),
+  )
+
   // Matches already scheduled keep the names they were created with.
   api.post(
     path + '/entries/:entryId/players',
