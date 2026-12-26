@@ -346,6 +346,19 @@ test("the activity log says what changed, from what to what", async () => {
     "Toss: from Blues chose to bowl to none",
     "Second lineup: from Finn, Gio to Hal, Ivy",
   ]);
+  await post(`${base}/fixtures/${match}`, { final: true });
+  expect((await last(match))[1].changes).toEqual([
+    "Knockout match: from no to yes",
+    "The final: from no to yes",
+  ]);
+  await post(`/quick/${match}/no-result`, { changes: 0, reason: "Rain" });
+  expect(await last(match)).toEqual([
+    "Match ended without a result",
+    {
+      about: "Royals v Greens",
+      changes: ["Ended without a result: from none to Rain"],
+    },
+  ]);
 
   const guest = await made(`/events/${cup}/guests`, { name: "Kit" });
   await admin
