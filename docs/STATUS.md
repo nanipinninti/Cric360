@@ -1,3 +1,13 @@
+# Correct a wrong bowler, a mistaken delivery or an abandoned match
+
+CRIC-92 • Candidate 720bf9d on CRIC-88. The scorer can give a whole over to the bowler who really bowled it, remove a delivery recorded by mistake and put it back. The organizer can end a match without a result, for example because of rain, and resume it later. Each side then gets one point and the net run rate does not change. The website and the app do the same.
+
+Checks • All server tests pass, the Redis one included. The changed website and app journeys pass. The complete website and app runs are on the pull request. An independent reviewer compared about 3,500 states of random matches with a match built only from the deliveries that count, and 10,130 changes of older matches with the earlier rules, without a difference. The review found nine defects, none of them a wrong score or a lost delivery. All nine are fixed.
+
+Gaps • App 0.5.0 cannot open a match with a removed delivery, a moved over or no result. Not tried on a real phone.
+
+Next • One match marked as the final.
+
 # Auction sets that work in order
 
 CRIC-88 • Candidate c2086a6 on CRIC-89. The chosen set stays chosen after every sale and after a reload. "Draw random" takes only players of that set who have not been offered yet. Unsold players wait until the auctioneer presses "Re-auction unsold". The auctioneer sees how many players of each set are waiting, sold and unsold, and which set comes next. The projector and the owners see the current set. The website and the app do the same.

@@ -181,3 +181,5 @@
 | CRIC-91 | QA-c0a7bf8b-e319-402a-b38a-5bb4dbd1d0cb • Independent review of simultaneous edits | Complete, defects fixed, two small points noted |
 | CRIC-89 | CTO-75f11fae-8005-4a5c-b3cc-5d29a3173567 • Automatic checks for every pull request | Complete, pull request awaits founder |
 | CRIC-88 | CTO-6272882d-f422-4c2b-b2e6-691ef69629fa • Ordered sets of players for the auction | Complete, pull request awaits founder |
+| CRIC-92 | CTO-01 • Wrong bowler, mistaken delivery and abandoned match | Complete, pull request awaits founder |
+| CRIC-92 | QA-5d0b7a62-31fc-4e0b-9c55-8f2a6e1d47c3 • Independent review of score corrections | Complete, nine defects fixed |
