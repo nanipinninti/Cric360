@@ -485,8 +485,9 @@ test("a session that ended signs out, and a new account starts empty", async ({
     await expect(open(page, "button", /^Open account for/)).toBeVisible();
   };
   await enter("Player");
+  // The page being left may still be asking. That answer never arrives.
+  await page.goto("/tournaments/" + id, { waitUntil: "commit" });
   const account = accountLoaded(page);
-  await page.goto("/tournaments/" + id);
   await account;
   await open(page, "button", "Follow " + name).click();
   await expect(open(page, "button", "Following " + name)).toBeVisible();

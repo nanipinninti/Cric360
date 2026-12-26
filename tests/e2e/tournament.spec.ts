@@ -83,6 +83,8 @@ test("the tournament directory searches, filters and opens an event", async ({
   await search.fill(name);
   await card.click();
   await expect(page).toHaveURL(url);
+  // The address changes a moment before the page does.
+  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
   await page.goBack();
   await expect(search).toHaveValue(name);
   await expect(
