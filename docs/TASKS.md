@@ -168,6 +168,6 @@
 | CRIC-78 | CTO-01 • Google sign-in, profile, following and updates in the Android app | Pull request, founder review pending |
 | CRIC-79 | CTO-01 • Registration and player photo in the Android app | Pull request, founder review pending |
 | CRIC-80 | CTO-01 • Scoring in the Android app | Pull request, founder review pending |
-| CRIC-81 | MOBILE-8519cabd-c544-47ba-8515-d52aefd6eaf7 • Auction in the Android app | In progress |
 | CRIC-82 | MOBILE-c21a1485-5eb1-4b20-8102-6c61d7345659 • Organizer pages in the Android app | In progress |
 | CRIC-83 | MOBILE-5059102f-f19f-42f6-87ad-d0c5dea77406 • Statistics, analysis and sharing in the Android app | In progress |
+| CRIC-81 | MOBILE-8519cabd-c544-47ba-8515-d52aefd6eaf7 • Auction in the Android app | Pull request, founder review pending |

@@ -78,3 +78,4 @@
 - CRIC-79 • Entries carry email addresses that only organizers may see. The app never keeps them on the phone, so an organizer needs a connection to read them.
 - CRIC-80 • The rules for sending balls, spotting a conflict and stopping safely are one shared file for the website and the app. The app saves a ball on the phone before sending it. When the phone cannot save, it removes copies of other pages and tries again, and still sends the ball, because the server accepts each ball only once. This replaces the first version, which stopped sending.
 - CRIC-80 • Signing out removes saved matches, except balls that never reached the server. Only the same account can open those again.
+- CRIC-81 • The checks and wording for bids, corrections, setup and squad places are one shared file for the website and the app. Every bid in the app is reviewed before it is sent, and "leading" appears only after the server says so.

@@ -1,3 +1,13 @@
+# Auction in the Android app
+
+CRIC-81 • Candidate 977344e on CRIC-80. Franchise owners join with a code and bid, the auctioneer runs the auction, and organizers set it up, all in the app. No change to the API or the database.
+
+Checks • Ten app journeys in a phone-sized browser: a whole auction, two bids at the same moment, a rival bid during a review, a lost answer, the purse limit, a lost connection, a live line that never returns, being outbid after a custom amount, outsiders and a revoked owner, and a floor-only room. The website's auction journeys pass. An independent reviewer found two problems, both fixed and tested. On an Android 14 virtual phone: claimed a team with a typed code, reviewed and sent bids, was outbid during a review, bid a custom amount, left the app and came back, and saw the sale and the right purse.
+
+Gaps • Tried on a virtual phone only, not a real one or with several phones at once. TalkBack is untested. The projector page opens the website.
+
+Next • Statistics, analysis and sharing, then the organizer pages.
+
 # Score a match in the Android app
 
 CRIC-80 • Candidate b01b8d9 on CRIC-79. People create a quick match, record the toss, name every bowler and score ball by ball in the app. They correct any ball, share scoring with a code, and keep scoring without a connection. Tournament organizers reach it from the match on the tournament page. The rules for offline balls moved to `packages/contracts`, so the website and the app act the same. No change to the API or the database.
