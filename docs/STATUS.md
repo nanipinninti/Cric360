@@ -1,3 +1,13 @@
+# The organizer marks the final
+
+CRIC-93 • Candidate 61e83a0 on CRIC-92. "This is the final" in the match form names the match whose winner is the champion, whatever its stage is called and in every tournament format. A tournament has at most one. Without a mark, the earlier rule still applies: one decided match named Final. The website and the app do the same.
+
+Checks • All server tests pass, the Redis one included, with two organizers marking different matches at the same moment. The changed website and app journeys pass. The complete website and app runs are on the pull request.
+
+Gaps • The database gets version 17, one new column that older versions of the website ignore. No separate review, the change is small. Not tried on a real phone.
+
+Next • The auction set manager, visible failures and the visual pass.
+
 # Correct a wrong bowler, a mistaken delivery or an abandoned match
 
 CRIC-92 • Candidate 720bf9d on CRIC-88. The scorer can give a whole over to the bowler who really bowled it, remove a delivery recorded by mistake and put it back. The organizer can end a match without a result, for example because of rain, and resume it later. Each side then gets one point and the net run rate does not change. The website and the app do the same.
