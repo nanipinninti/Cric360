@@ -532,6 +532,10 @@ test("a match from a newer version says so instead of failing", async ({
     await route.fulfill({ response, json: newer(await response.json()) });
   });
   await page.goto("/quick");
+  // Closed when there are many matches.
+  const mine = key(page, "My matches");
+  if ((await mine.getAttribute("aria-expanded")) === "false")
+    await mine.click();
   await expect(text(page, /scored with a newer version/)).toBeVisible();
   await expect(key(page, "Create match")).toBeVisible();
   for (const path of ["/quick/", "/card/"]) {
