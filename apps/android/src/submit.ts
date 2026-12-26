@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { send, useAccount } from "./account";
 import { ApiError } from "./api";
 
-const uuid = () =>
+export const uuid = () =>
   "xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx".replace(/[x]/g, () =>
     Math.floor(Math.random() * 16).toString(16),
   );

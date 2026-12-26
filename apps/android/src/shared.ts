@@ -1,14 +1,20 @@
 // The website's own rules, wording and types. Both read the same files.
 export * from "../../../packages/contracts/src/quick.ts";
 export * from "../../../packages/contracts/src/chase.ts";
+export * from "../../../packages/contracts/src/journal.ts";
 export {
   boardKicker,
   boardText,
   describe,
+  dial,
+  extras,
   inningsDetail,
+  legal,
   overs,
   rate,
+  shotNames,
   token,
+  wickets,
 } from "../../../packages/contracts/src/scorecard.ts";
 export {
   display,

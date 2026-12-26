@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { Ball, Match, Toss } from "../../../packages/contracts/src/quick";
 import {
-  battingFirst,
-  lineupsOf,
-  samePlaces,
-  score,
-  readScore,
-  type Match,
-  type Ball,
-  type Toss,
-} from "../../../packages/contracts/src/quick";
+  checkMatch,
+  nextStep,
+  openJournal,
+  taken,
+  waiting as pending,
+  withBall,
+  type Journal,
+} from "../../../packages/contracts/src/journal";
 import { api, ApiError, type Session } from "./model";
 
 const actorKey = "cric-quick-active";
@@ -36,31 +36,12 @@ export function forgetMatch(actor: string | null, id: string) {
     /* Private storage may be blocked. */
   }
 }
-type Journal = { match: Match; ack: number; seen: number };
-function checkMatch(m: Match) {
-  readScore(m.setup, m.changes);
-  return m;
-}
 function read(key: string): Journal | undefined {
   try {
-    const raw = localStorage.getItem(key);
-    if (raw) {
-      const journal: Journal = JSON.parse(raw);
-      checkMatch(journal.match);
-      if (
-        journal.match.id === key.split(":").at(-1) &&
-        Number.isInteger(journal.ack) &&
-        journal.ack >= 0 &&
-        journal.ack <= journal.match.changes.length
-      )
-        return journal;
-    }
+    return openJournal(localStorage.getItem(key), key.split(":").at(-1)!);
   } catch {
     /* A failed cache read cannot authorize a write. */
   }
-}
-function pending(j?: Journal) {
-  return j ? j.match.changes.length - j.ack : 0;
 }
 export function useQuickSync(
   id: string,
@@ -139,91 +120,34 @@ export function useQuickSync(
         );
         while (active) {
           const local = current.current;
-          // A lost acknowledgement may be followed by a newer write from another scorer.
-          const acknowledged =
-            local &&
-            remote.changes.length >= local.match.changes.length &&
-            local.match.changes
-              .slice(local.ack)
-              .every(
-                (c, index) => remote.changes[local.ack + index].id === c.id,
-              );
-          if (!local || !pending(local) || acknowledged) {
-            if (local && remote.changes.length < local.ack) break;
-            if (
-              store({
-                match: remote,
-                ack: remote.changes.length,
-                seen: Date.now(),
-              })
-            ) {
+          const step = nextStep(
+            local,
+            remote,
+            !!actor && session?.user?.id === actor && remote.canScore,
+          );
+          if (step.do === "wait") break;
+          if (step.do === "take") {
+            if (store(taken(remote))) {
               setStale(false);
               report("");
               block(undefined);
             }
             break;
           }
-          if (
-            !actor ||
-            !session?.user ||
-            session.user.id !== actor ||
-            !remote.canScore
-          ) {
-            report(
-              "Scoring access unavailable. Your pending changes are still on this device.",
-            );
+          if (step.do === "block") {
             block(remote);
+            report(step.why);
             break;
           }
-          const n = remote.changes.length;
-          if (
-            n < local.ack ||
-            remote.changes.some((c, i) => c.id !== local.match.changes[i]?.id)
-          ) {
-            block(remote);
-            report(
-              "Score changed elsewhere. Review both versions before discarding local changes.",
-            );
+          const n = step.ack;
+          if (n > local!.ack && !store({ ...local!, ack: n, seen: Date.now() }))
             break;
-          }
-          // Nobody's ball may move to the other team.
-          if (!samePlaces(remote.setup, local.match.setup)) {
-            block(remote);
-            report(
-              (battingFirst(remote.setup) !== battingFirst(local.match.setup)
-                ? "The toss was recorded on another device and changed who bats first."
-                : "The lineups were changed on another device.") +
-                " Choose Use server score, then record these deliveries again.",
-            );
-            break;
-          }
-          if (n > local.ack && !store({ ...local, ack: n, seen: Date.now() }))
-            break;
-          // An older offline scorer could queue a now-invalid winner. Validate
-          // each prefix before sending, even if a later edit repairs the draft.
-          try {
-            score(remote.setup, [...remote.changes, local.match.changes[n]]);
-          } catch {
-            block(remote);
-            report(
-              "Delivery " +
-                (local.match.changes[n].index + 1) +
-                " conflicts with the scoring rules. Review the draft, choose Use server score, then re-enter valid pending deliveries. If a penalty wins, record it alone.",
-            );
-            break;
-          }
           remote = checkMatch(
             await api<Match>(
               path + "/changes",
               "POST",
-              {
-                revision: n,
-                // Left out when it is the usual side, which an older server accepts.
-                ...(battingFirst(local.match.setup) ? { first: 1 } : {}),
-                ...(n ? {} : { players: lineupsOf(local.match.setup) }),
-                change: local.match.changes[n],
-              },
-              session.csrf,
+              step.body,
+              session!.csrf,
               undefined,
               AbortSignal.timeout(10000),
             ),
@@ -288,32 +212,20 @@ export function useQuickSync(
       report("Account changed. Reopen this match to continue.");
       return;
     }
-    const match = {
-      ...base.match,
-      changes: [
-        ...base.match.changes,
-        { index, ball, id: crypto.randomUUID() },
-      ],
-    };
+    let next: Journal;
     try {
-      score(match.setup, match.changes);
+      next = withBall(base, index, ball, crypto.randomUUID());
     } catch (err) {
       report((err as Error).message);
       return;
     }
-    if (store({ ...base, match }, true)) {
+    if (store(next, true)) {
       report("");
       sync.current();
     }
   }
   function discard() {
-    if (
-      conflict &&
-      store(
-        { match: conflict, seen: Date.now(), ack: conflict.changes.length },
-        true,
-      )
-    ) {
+    if (conflict && store(taken(conflict), true)) {
       block(undefined);
       report("");
       sync.current();
@@ -331,8 +243,7 @@ export function useQuickSync(
       ),
     );
     // A ball recorded meanwhile stays, and the next sync compares both.
-    if (!pending(current.current))
-      store({ match, ack: match.changes.length, seen: Date.now() });
+    if (!pending(current.current)) store(taken(match));
     // An answer already on its way may still be from before the toss.
     sync.current();
   }
