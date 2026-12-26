@@ -446,13 +446,15 @@ export function PublicPlayer({
                 : "This profile is private or unavailable."
           }
         />
-        {create ? (
-          <Action to="profile">Create profile</Action>
-        ) : failed === "offline" ? (
-          <Button onClick={() => retry(attempt + 1)}>Retry</Button>
-        ) : (
-          <Action to="search">Search</Action>
-        )}
+        <Actions>
+          {create ? (
+            <Action to="profile">Create profile</Action>
+          ) : failed === "offline" ? (
+            <Button onClick={() => retry(attempt + 1)}>Retry</Button>
+          ) : (
+            <Action to="search">Search</Action>
+          )}
+        </Actions>
       </>
     );
   }

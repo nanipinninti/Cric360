@@ -184,7 +184,7 @@ test("a Google script that hangs or breaks still ends with a way to retry", asyn
   // The hanging script also holds back the load event in some browsers.
   await page.goto("/signin", { waitUntil: "domcontentloaded" });
   await expect(
-    page.getByRole("heading", { name: "Sign in or create an account" }),
+    page.getByRole("heading", { name: "Sign in to Cric360" }),
   ).toBeVisible();
   const failed = page.getByText("Google could not load.");
   await expect(failed).toHaveCount(0);
@@ -304,7 +304,7 @@ test("unknown pages, old links, refused events and the skip link lead somewhere 
   ]) {
     await page.goto("/" + path);
     await expect(
-      page.getByRole("heading", { name: "Sign in or create an account" }),
+      page.getByRole("heading", { name: "Sign in to Cric360" }),
       path,
     ).toBeVisible();
   }
@@ -451,7 +451,8 @@ test("a player controls who sees their page and photo", async ({
   await signIn(page, "Player");
   await send(page, "/profile", profile("Privacy Test"), "put");
   const { user } = await session(page);
-  const guest = await browser.newPage({ baseURL });
+  const context = await browser.newContext({ baseURL });
+  const guest = await context.newPage();
   await guest.goto("/player/" + user.id);
   await expect(guest.getByText(/private or unavailable/)).toBeVisible();
   await expect(
@@ -480,7 +481,7 @@ test("a player controls who sees their page and photo", async ({
   ).toBeVisible();
   await guest.reload();
   await expect(guest.getByText(/private or unavailable/)).toBeVisible();
-  await guest.close();
+  await context.close();
 });
 
 test("unusable photos are refused before upload and Escape clears a choice", async ({

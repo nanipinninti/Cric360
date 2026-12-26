@@ -384,7 +384,9 @@ function App() {
       return (
         <>
           <Title label="Cric360" title="This page does not exist" />
-          <Action to="home">Back home</Action>
+          <Actions>
+            <Action to="home">Back home</Action>
+          </Actions>
         </>
       );
     if (!user || !me) return <Login session={session} save={save} />;
