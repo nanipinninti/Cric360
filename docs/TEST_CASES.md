@@ -270,3 +270,14 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 - Android app in a browser: Balls scored without a connection wait on the phone and are saved once
 - Android app in a browser: Two scorers, codes, a changed toss and an unsent ball after signing out
 - Android app in a browser: A finished match shows its result and can only be corrected
+- Android app in a browser: A phone that cannot read or save, two open screens and an ended session lose no ball
+- Android app in a browser: A whole auction in the app, from setup to finish
+- Android app in a browser: Two owners bid at the same moment: one leads, the other is told why not
+- Android app in a browser: A review closes when a rival bid arrives first
+- Android app in a browser: A lost answer never becomes a second bid
+- Android app in a browser: The purse is the limit, in the app and on the server
+- Android app in a browser: A lost connection during a lot locks bidding until the room is known again
+- Android app in a browser: News keeps coming often after the live line is lost for good
+- Android app in a browser: An owner who is outbid after a custom bid can bid at once
+- Android app in a browser: Outsiders and a revoked owner cannot bid
+- Android app in a browser: A floor-only room, and starting the setup again
