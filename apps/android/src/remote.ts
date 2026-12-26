@@ -134,7 +134,11 @@ export function useRemote<T>(
         unwatch = undefined;
         if (!on) return;
         tick();
-        unwatch = settings.current.watch?.(load);
+        // The time to the next read follows from what the watcher knows now.
+        unwatch = settings.current.watch?.(async () => {
+          await load();
+          if (open && active) wait();
+        });
       };
       void AsyncStorage.getItem(prefix + key)
         .then((saved) => {

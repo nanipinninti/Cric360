@@ -588,6 +588,65 @@ test("a lost connection during a lot locks bidding until the room is known again
   ]);
 });
 
+test("news keeps coming often after the live line is lost for good", async ({
+  browser,
+  baseURL,
+}) => {
+  const { id, ids, sky, act } = await room(browser, baseURL);
+  await act({ action: "present", playerId: ids.Ravi });
+  let lose = () => {},
+    lines = 0;
+  await sky.routeWebSocket(/\/live$/, (socket) => {
+    if (lines++) return void socket.close({ code: 1013 });
+    socket.send("ready");
+    lose = () => void socket.close({ code: 1013 });
+  });
+  await sky.goto("/auction/" + id);
+  await expect(button(sky, "Bid 500 pts")).toBeEnabled();
+  await sky.waitForTimeout(1000);
+  lose();
+  // The question asked at once must not be the last one for half a minute.
+  await sky.waitForTimeout(1500);
+  await act({
+    action: "bid",
+    playerId: ids.Ravi,
+    teamId: ids.Hill,
+    amount: 500,
+    floor: true,
+  });
+  await expect(button(sky, "Bid 600 pts")).toBeEnabled({ timeout: 6000 });
+});
+
+test("an owner who is outbid after a custom bid can bid at once", async ({
+  browser,
+  baseURL,
+}) => {
+  const { id, ids, sky, act } = await room(browser, baseURL);
+  await act({ action: "present", playerId: ids.Ravi });
+  await sky.goto("/auction/" + id);
+  await press(sky, "Custom bid");
+  // A phone does not say that a field lost the focus when it is taken away.
+  await sky.evaluate(() =>
+    window.addEventListener(
+      "focusout",
+      (e) => e.stopImmediatePropagation(),
+      true,
+    ),
+  );
+  await sky.getByLabel("Bid amount").fill("800");
+  await press(sky, "Bid 800 pts");
+  await confirm(sky, "Confirm bid");
+  await expect(sky.getByText(/^Your team is leading/)).toBeVisible();
+  await act({
+    action: "bid",
+    playerId: ids.Ravi,
+    teamId: ids.Hill,
+    amount: 900,
+    floor: true,
+  });
+  await expect(button(sky, "Bid 1,000 pts")).toBeEnabled();
+});
+
 test("outsiders and a revoked owner cannot bid", async ({
   browser,
   baseURL,

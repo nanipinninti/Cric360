@@ -292,12 +292,21 @@ function Bid({
       value !== undefined && Number(value) < live.next ? undefined : value,
     );
   }, [live.next]);
+  // Leading takes the field away while it may still have the focus, and then
+  // nothing says that typing has ended.
+  const leading = live.teamId === owner.id;
+  useEffect(() => {
+    if (!leading) return;
+    typing.current = false;
+    edit(false);
+    type(undefined);
+  }, [leading]);
   const error = ownerError(room, owner, amount);
   if (room.settings!.mode === "physical")
     return (
       <Notice>Only the auctioneer can enter floor bids in this room.</Notice>
     );
-  if (live.teamId === owner.id)
+  if (leading)
     return (
       <Notice>
         Your team is leading. After sale · {pts(owner.remaining - live.amount)}
