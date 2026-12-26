@@ -199,7 +199,8 @@ export function Schedule({ t, refresh }: DeskProps) {
                 <Txt kind="helper" tone="dim">
                   Choose 2–15 from each auction squad. The first 15 are selected
                   in acquisition order. Use the checkmarks to bench players and
-                  arrows to set batting order.
+                  arrows to order the list. The scorer chooses who bats during
+                  the match.
                 </Txt>
               </View>
               {sides.map(

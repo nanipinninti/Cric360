@@ -3,6 +3,7 @@ export * from "../../../packages/contracts/src/quick.ts";
 export * from "../../../packages/contracts/src/chase.ts";
 export * from "../../../packages/contracts/src/journal.ts";
 export {
+  arrivals,
   boardKicker,
   boardText,
   describe,

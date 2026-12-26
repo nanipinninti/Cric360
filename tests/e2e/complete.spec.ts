@@ -1179,7 +1179,7 @@ test("match setup keeps every entry through missing names, bad rules and lost co
       });
       if (!(await box.count()))
         await page
-          .getByRole("group", { name: `Team ${side} batting order` })
+          .getByRole("group", { name: `Team ${side} players` })
           .getByRole("button", { name: "Add player" })
           .click();
       await box.fill(name);

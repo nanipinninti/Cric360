@@ -86,11 +86,11 @@ export function EntryRow({
       </View>
       {players.length > 0 && (
         <Fold
-          label={`Batting order of ${name}, ${count}`}
+          label={`Squad of ${name}, ${count}`}
           open={status === "pending"}
           head={
             <Txt kind="helper" tone="dim">
-              Batting order · {count}
+              Squad · {count}
             </Txt>
           }
         >

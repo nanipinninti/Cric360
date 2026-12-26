@@ -430,7 +430,7 @@ test("an organizer adds people by name, and someone who signs in registers witho
   await roster(page).enter(["Chen", "Dev"]);
   await button(page, "Save players").click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.getByText("Batting order · 2 players")).toBeVisible();
+  await expect(page.getByText("Squad · 2 players")).toBeVisible();
   await expect(button(page, "Edit players of Sky")).toHaveCount(2);
   await button(page, "Remove Chen").click();
   await button(page, "Cancel").click();
@@ -560,7 +560,7 @@ test("an organizer finds existing players, creates guests, fills a team and rena
     await expect(field(page, "Player 2")).toHaveValue("Newcomer");
     await button(page, "Save players").click();
     await expect(dialog).toHaveCount(0);
-    await expect(page.getByText("Batting order · 2 players")).toBeVisible();
+    await expect(page.getByText("Squad · 2 players")).toBeVisible();
 
     // The picked player hears about it, and leaves.
     await player.goto(url);

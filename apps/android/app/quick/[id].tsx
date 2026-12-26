@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Share, View } from "react-native";
 import { send, useAccount } from "../../src/account";
 import { message, site } from "../../src/api";
@@ -13,9 +13,11 @@ import {
   correction,
   Editor,
   editOf,
+  entrants,
   Pad,
   TossForm,
   type Edit,
+  type Entering,
 } from "../../src/Scorer";
 import { forgetMatch, useScoring } from "../../src/scoring";
 import { readScore, tossText, waiting, type Match } from "../../src/shared";
@@ -63,10 +65,29 @@ function Scoring({ actor, id }: { actor: string; id: string }) {
   const { colors } = useTheme();
   const { session } = useAccount();
   const [editing, open] = useState<Edit>();
+  const [entering, enter] = useState<Entering>();
+  // After a correction that needs another batter, ask for that one.
+  const [follow, check] = useState<{ index: number; revision: number }>();
   const [asking, ask] = useState<"" | "discard" | "access">("");
   const [skipped, skip] = useState(false);
   const [again, redo] = useState(false);
   const { journal, conflict, gone, pending, link, problem } = s;
+  const latest = journal?.match;
+  useEffect(() => {
+    if (!follow || !latest || latest.changes.length < follow.revision) return;
+    check(undefined);
+    if (latest.changes.length === follow.revision)
+      open(
+        editOf(
+          latest,
+          readScore(latest.setup, latest.changes),
+          follow.index,
+          correction,
+          undefined,
+          true,
+        ),
+      );
+  }, [follow, latest]);
   if (!journal)
     return (
       <Screen>
@@ -211,7 +232,11 @@ function Scoring({ actor, id }: { actor: string; id: string }) {
         </View>
       )}
       {!score.result && !tossing && !waitingForToss && (
-        <Batters match={match} score={score} />
+        <Batters
+          match={match}
+          score={score}
+          picks={entrants(match, score, entering).picks}
+        />
       )}
       {tossing && (
         <TossForm
@@ -229,7 +254,14 @@ function Scoring({ actor, id }: { actor: string; id: string }) {
         />
       )}
       {ready && !tossing && (
-        <Pad match={match} score={score} record={s.record} open={open} />
+        <Pad
+          match={match}
+          score={score}
+          record={s.record}
+          open={open}
+          entering={entering}
+          enter={enter}
+        />
       )}
       {!match.canScore && !gone && (
         <View style={{ marginTop: 18 }}>
@@ -280,10 +312,15 @@ function Scoring({ actor, id }: { actor: string; id: string }) {
       )}
       {editing && (
         <Editor
+          key={editing.revision + ":" + editing.index}
           edit={editing}
           match={match}
           record={s.record}
-          close={() => open(undefined)}
+          close={(index) => {
+            open(undefined);
+            if (index !== undefined)
+              check({ index, revision: match.changes.length + 1 });
+          }}
         />
       )}
       {asking === "discard" && (

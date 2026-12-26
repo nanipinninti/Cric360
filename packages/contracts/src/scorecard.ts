@@ -52,6 +52,9 @@ export const short = {
   bye: "B",
   legBye: "Lb",
 };
+// What to call one or two batters who come in.
+export const arrivals = (count: number) =>
+  count === 2 ? ["On strike", "Other batter"] : ["New batter"];
 export const legal = (ball: Ball) =>
   ball.extra !== "noBall" && ball.extra !== "wide";
 export const total = (b: Ball, s: Setup) =>
@@ -71,6 +74,7 @@ export const describe = (
   setup: Setup,
   effective = false,
   fielders?: string[],
+  batters?: string[],
 ) =>
   [
     b.kind === "completed"
@@ -85,6 +89,9 @@ export const describe = (
     b.wicket !== "none" && wickets[b.wicket],
     b.shot && shotNames[b.shot],
     b.fielder !== undefined && fielders?.[b.fielder],
+    batters &&
+      b.batters &&
+      b.batters.map((n) => batters[n]).join(" and ") + " in to bat",
   ]
     .filter(Boolean)
     .join(" · ");

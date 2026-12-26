@@ -3322,6 +3322,7 @@ export interface components {
             bowler: number;
             /** @enum {string} */
             kind?: "completed" | "overthrow";
+            batters?: number[];
             fielder?: number;
             /** @enum {string} */
             shot?: "fineLeg" | "squareLeg" | "midwicket" | "longOn" | "longOff" | "cover" | "point" | "third";

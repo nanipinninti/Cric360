@@ -33,7 +33,7 @@ export function FixtureLineup({
         .map((p) => p.name.normalize().toLowerCase()),
     ).size < order.length;
   return (
-    <section className="fixture-order" aria-label={name + " batting order"}>
+    <section className="fixture-order" aria-label={name + " lineup"}>
       <div className="fixture-count">
         <strong>{name}</strong>
         <small>

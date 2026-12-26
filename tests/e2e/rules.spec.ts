@@ -295,7 +295,8 @@ test("the toss puts the other team in first, on every screen", async ({
   await accessible(page);
   await noOverflow(page);
   await press("Save · Comets bat first");
-  await expect(page.getByLabel("Bowler")).toBeFocused();
+  await expect(page.getByLabel("On strike")).toBeFocused();
+  await page.getByLabel("On strike").selectOption({ index: 1 });
   await page.getByLabel("Bowler").selectOption({ label: "Gio" });
   // It was heard wrong, so it is put right before the first ball.
   await press("Change toss");
@@ -304,6 +305,9 @@ test("the toss puts the other team in first, on every screen", async ({
   const line = "Comets won the toss and chose to bowl.";
   await expect(page.getByText(line)).toBeVisible();
   await expect(board.locator(".qc-score")).toContainText("Ravens");
+  // So are the batters.
+  await expect(page.getByLabel("On strike")).toHaveValue("");
+  await page.getByLabel("On strike").selectOption({ label: "Finn" });
   await expect(page.locator(".qc-bats")).toContainText("Finn *");
   await expect(page.getByLabel("Bowler").locator("option")).toHaveText([
     "Choose the bowler",
@@ -396,6 +400,8 @@ test("the scorer names every bowler and nobody bowls two overs in a row", async 
     await expect(key(name)).toBeDisabled();
   await accessible(page);
   await noOverflow(page);
+  await page.getByLabel("On strike").selectOption({ label: "Ari" });
+  await page.getByLabel("Other batter").selectOption({ label: "Bex" });
   await bowler.selectOption({ label: "Gio" });
   // An over that opens with a wide stays with its bowler.
   await key("Wide").click();
@@ -445,4 +451,90 @@ test("the scorer names every bowler and nobody bowls two overs in a row", async 
   await bowler.selectOption({ label: "Gio" });
   await key("4").click();
   await expect(page.locator(".qc-score")).toContainText("5/0");
+});
+
+test("the scorer chooses the openers and who comes in after a wicket", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, "Player");
+  const { id } = await send(page, "/quick", setup(3));
+  await page.goto("/quick/" + id);
+  await skipToss(page);
+  const list = (name: string) => page.getByRole("combobox", { name });
+  const key = (name: string) => page.getByRole("button", { name, exact: true });
+  const bats = page.locator(".qc-bats");
+  const saved = async () =>
+    (await (await page.request.get("/v1/quick/" + id)).json()).changes.map(
+      (c: { ball: { batters?: number[] } }) => c.ball.batters,
+    );
+  await expect(
+    page.getByText("Choose the two batters who start."),
+  ).toBeVisible();
+  await list("Bowler").selectOption({ label: "Finn" });
+  await expect(key("1")).toBeDisabled();
+  // Dev and Cole open, although Ari and Bex are first in the lineup.
+  await list("On strike").selectOption({ label: "Dev" });
+  await expect(
+    list("Other batter").locator("option", { hasText: "Dev" }),
+  ).toBeDisabled();
+  await expect(key("1")).toBeDisabled();
+  await list("Other batter").selectOption({ label: "Cole" });
+  await expect(bats).toContainText("Dev *");
+  await accessible(page);
+  await noOverflow(page);
+  await key("1").click();
+  await expect(bats).toContainText("Cole *");
+  await expect(list("On strike")).toHaveCount(0);
+
+  await key("Wicket").click();
+  await key("Record ball").click();
+  await expect(page.getByText("Choose who comes in to bat.")).toBeVisible();
+  await expect(list("New batter")).toBeFocused();
+  await expect(bats).toHaveText(/^Dev/);
+  await expect(list("New batter").locator("option")).toHaveText([
+    "Choose the batter",
+    "Ari",
+    "Bex",
+  ]);
+  await expect(key("0")).toBeDisabled();
+  await list("New batter").selectOption({ label: "Bex" });
+  await expect(bats).toContainText("Bex *");
+  await accessible(page);
+  await key("4").click();
+  await expect(page.getByText("Synced", { exact: true })).toBeVisible();
+  expect(await saved()).toEqual([[3, 2], undefined, [1]]);
+  // The batting table lists them as they came in, also for a spectator.
+  const reader = await (await browser.newContext({ baseURL })).newPage();
+  await reader.goto("/card/" + id);
+  const rows = reader
+    .getByRole("table", { name: "Comets batting" })
+    .locator("tbody tr");
+  await expect(rows).toHaveText([/^Dev/, /^Cole/, /^Bex/, /^Ari.*Did not bat/]);
+  await reader.context().close();
+
+  // It was Ari, so the delivery is corrected.
+  await page.getByRole("button", { name: "Edit delivery 3" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(key("Save correction")).toBeDisabled();
+  await dialog.getByLabel("New batter").selectOption({ label: "Ari" });
+  await accessible(page);
+  await key("Save correction").click();
+  await expect(bats).toContainText("Ari *");
+  await expect(page.getByText(/Ari in to bat/)).toBeVisible();
+
+  // The wicket fell on the first ball. Now the second one needs a batter.
+  await page.getByRole("button", { name: "Edit delivery 1" }).click();
+  await dialog.getByLabel("Runs").selectOption("0");
+  await dialog.getByLabel("Dismissal").selectOption("bowled");
+  await key("Save correction").click();
+  await expect(dialog).toContainText("Check the new batter");
+  await expect(dialog).toContainText("Delivery 2");
+  await dialog.getByLabel("New batter").selectOption({ label: "Bex" });
+  await key("Save correction").click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText("Synced", { exact: true })).toBeVisible();
+  expect((await saved()).at(-1)).toEqual([1]);
 });

@@ -4,6 +4,9 @@ import { Compass, Pencil } from "./icons";
 import { Choice, Sheet } from "./forms";
 import { message } from "./api";
 import {
+  arrival,
+  arrivals,
+  assumed,
   battingFirst,
   canField,
   canShoot,
@@ -11,6 +14,8 @@ import {
   dial,
   extras,
   legal,
+  missing,
+  nextBatters,
   nextBowlers,
   samePlaces,
   score as replay,
@@ -110,6 +115,11 @@ export type Edit = {
   setup: Setup;
   title: string;
   fielders: string[];
+  batters: string[];
+  // Who could come in for this delivery, when somebody did.
+  free?: boolean[];
+  // An earlier correction needs an answer here, even if nothing changes.
+  ask: boolean;
 };
 export const correction = "Edit delivery";
 export function editOf(
@@ -118,15 +128,23 @@ export function editOf(
   index: number,
   title: string,
   ball?: Ball,
+  ask = false,
 ): Edit {
   const inn =
     score.innings.filter((i) => i.start <= index).at(-1) ??
     score.innings[score.innings.length - 1];
+  const came = ball ? undefined : arrival(match.setup, match.changes, index);
   return {
     index,
     title,
+    ask,
     // As it was entered, not as it counted.
-    ball: ball ?? match.changes.filter((c) => c.index === index).at(-1)!.ball,
+    ball: {
+      ...(ball ?? match.changes.filter((c) => c.index === index).at(-1)!.ball),
+      ...(came ? { batters: came.joined } : {}),
+    },
+    batters: match.setup.teams[inn.side].players,
+    free: came?.free,
     revision: match.changes.length,
     setup: match.setup,
     fielders: match.setup.teams[1 - inn.side].players,
@@ -143,7 +161,8 @@ export function Editor({
 }: {
   edit: Edit;
   match: Match;
-  close: () => void;
+  // With the delivery that now needs a batter, if there is one.
+  close: (next?: number) => void;
   record: Record;
 }) {
   const [ball, change] = useState(tidy(edit.ball));
@@ -159,6 +178,8 @@ export function Editor({
     !samePlaces(edit.setup, match.setup);
   const same =
     correcting &&
+    !edit.ask &&
+    ball.batters?.join() === edit.ball.batters?.join() &&
     (["runs", "kind", "extra", "shot", "fielder", "wicket"] as const).every(
       (k) => ball[k] === edit.ball[k],
     );
@@ -166,7 +187,7 @@ export function Editor({
     <Sheet
       title={edit.title}
       detail={"Delivery " + (index + 1)}
-      close={close}
+      close={() => close()}
       foot={
         <>
           <Txt weight="bold" accessibilityLiveRegion="polite">
@@ -178,7 +199,7 @@ export function Editor({
             </Notice>
           )}
           <View style={{ flexDirection: "row", gap: 10 }}>
-            <Button style={{ flex: 1 }} onPress={close}>
+            <Button style={{ flex: 1 }} onPress={() => close()}>
               Cancel
             </Button>
             <Button
@@ -186,17 +207,17 @@ export function Editor({
               style={{ flex: 2 }}
               busy={stale || same}
               onPress={() => {
+                const next = { ball, index, id: uuid() };
+                let ask: number | undefined;
                 try {
-                  replay(match.setup, [
-                    ...match.changes,
-                    { ball, index, id: uuid() },
-                  ]);
+                  replay(match.setup, [...match.changes, next]);
+                  ask = assumed(match.setup, match.changes, next);
                 } catch (e) {
                   return fail((e as Error).message);
                 }
                 const refused = record(index, ball, edit.revision);
                 if (refused) fail(refused);
-                else close();
+                else close(ask);
               }}
             >
               {correcting ? "Save correction" : "Record ball"}
@@ -207,9 +228,31 @@ export function Editor({
     >
       {correcting && (
         <Txt kind="helper" tone="dim">
-          Current · {describe(edit.ball, match.setup, false, edit.fielders)}
+          Current ·{" "}
+          {describe(edit.ball, match.setup, false, edit.fielders, edit.batters)}
         </Txt>
       )}
+      {edit.ask && (
+        <Notice>
+          Your correction changed who came in. Check the new batter.
+        </Notice>
+      )}
+      {edit.free &&
+        ball.batters?.map((slot, n, both) => (
+          <Choice
+            key={n}
+            label={arrivals(both.length)[n]}
+            value={slot}
+            change={(i) =>
+              set({ ...ball, batters: both.map((b, k) => (k === n ? i : b)) })
+            }
+            options={edit.batters.flatMap((name, i) =>
+              edit.free![i] && (i === slot || !both.includes(i))
+                ? [[i, name] as const]
+                : [],
+            )}
+          />
+        ))}
       {!ball.kind && (
         <Choice
           label="Dismissal"
@@ -289,13 +332,38 @@ export function Editor({
   );
 }
 
+// Who comes in for the next ball. Nobody is sent in without the scorer.
+export type Entering = {
+  start: number;
+  setup: Setup;
+  picks: (number | undefined)[];
+};
+export function entrants(match: Match, score: Score, entering?: Entering) {
+  const { setup } = match;
+  const current = score.innings[score.innings.length - 1];
+  const free = nextBatters(current);
+  const picks = Array.from({ length: missing(current) }, (_, n) => {
+    const slot =
+      entering?.start === score.balls.length &&
+      samePlaces(entering.setup, setup)
+        ? entering.picks[n]
+        : undefined;
+    return slot !== undefined && free[slot] ? slot : undefined;
+  });
+  return { free, picks };
+}
+
 // The buttons a scorer uses for every ball.
 export function Pad({
   match,
   score,
   record,
   open,
+  entering,
+  enter,
 }: {
+  entering?: Entering;
+  enter: (next?: Entering) => void;
   match: Match;
   score: Score;
   record: Record;
@@ -326,12 +394,17 @@ export function Pad({
         allowed[choice.index]
       ? choice.index
       : -1;
+  const team = setup.teams[current.side];
+  const { free, picks } = entrants(match, score, entering);
+  const batters = picks.filter((slot) => slot !== undefined);
+  const arriving = picks.length ? { batters } : {};
+  const absent = batters.length < picks.length;
   const unnamed = bowler < 0;
   const submit = (runs: number, extra: Ball["extra"] = "none") =>
     fail(
       record(
         count,
-        tidy({ runs, extra, bowler, wicket: "none", shot }),
+        tidy({ runs, extra, bowler, wicket: "none", shot, ...arriving }),
         match.changes.length,
       ),
     );
@@ -342,6 +415,7 @@ export function Pad({
         extra: "none",
         bowler,
         wicket,
+        ...arriving,
         ...(shot ? { shot } : {}),
       }),
     );
@@ -355,7 +429,6 @@ export function Pad({
     <Button
       key={text}
       label={label}
-      busy={unnamed}
       onPress={press}
       style={{
         flexGrow: 1,
@@ -368,29 +441,53 @@ export function Pad({
       {text}
     </Button>
   );
-  if (unnamed)
+  if (unnamed || absent)
     return (
       <View style={{ gap: 14, marginTop: 18 }}>
-        <Choice
-          label="Bowler"
-          value={undefined as number | undefined}
-          change={(index) => choose({ start: count, setup, index })}
-          options={field.players.map(
-            (name, i) =>
-              [
-                i,
-                name,
-                allowed[i]
-                  ? undefined
-                  : i === current.bowler
-                    ? "bowled the last over"
-                    : "no overs left",
-              ] as const,
-          )}
-        />
+        {picks.map((slot, n) => (
+          <Choice
+            key={picks.length + ":" + n}
+            label={arrivals(picks.length)[n]}
+            value={slot}
+            change={(i) =>
+              enter({
+                start: count,
+                setup,
+                picks: picks.map((p, k) => (k === n ? i : p)),
+              })
+            }
+            options={team.players.flatMap((name, i) =>
+              free[i] && (i === slot || !picks.includes(i))
+                ? [[i, name] as const]
+                : [],
+            )}
+          />
+        ))}
+        {atStart && (
+          <Choice
+            label="Bowler"
+            value={unnamed ? undefined : bowler}
+            change={(index) => choose({ start: count, setup, index })}
+            options={field.players.map(
+              (name, i) =>
+                [
+                  i,
+                  name,
+                  allowed[i]
+                    ? undefined
+                    : i === current.bowler
+                      ? "bowled the last over"
+                      : "no overs left",
+                ] as const,
+            )}
+          />
+        )}
         <Txt kind="note" tone="accent" accessibilityLiveRegion="polite">
-          Choose who bowls over {Math.floor(current.legal / 6) + 1} to start
-          scoring.
+          {absent
+            ? picks.length === 2
+              ? "Choose the two batters who start."
+              : "Choose who comes in to bat."
+            : `Choose who bowls over ${Math.floor(current.legal / 6) + 1} to start scoring.`}
         </Txt>
         {count > 0 && last()}
       </View>
@@ -407,6 +504,21 @@ export function Pad({
   }
   return (
     <View style={{ gap: 10, marginTop: 10 }}>
+      {picks.length > 0 && (
+        <View
+          style={{ flexDirection: "row", alignItems: "center", minHeight: 48 }}
+        >
+          <Txt kind="nav" tone="dim" style={{ flex: 1 }}>
+            {picks.length === 2 ? "Opening" : "New batter"}{" "}
+            <Txt kind="nav">
+              {batters.map((i) => team.players[i]).join(" and ")}
+            </Txt>
+          </Txt>
+          <TextLink label="Change batters" onPress={() => enter()}>
+            Change
+          </TextLink>
+        </View>
+      )}
       <View
         style={{
           flexDirection: "row",

@@ -16,7 +16,10 @@ const text = (p: Page, what: string | RegExp) =>
   p.getByText(what).and(here(p)).last();
 const score = async (p: Page, id: string) =>
   (await (await p.request.get("/v1/quick/" + id)).json()) as {
-    changes: { index: number; ball: { runs: number; bowler: number } }[];
+    changes: {
+      index: number;
+      ball: { runs: number; bowler: number; batters?: number[] };
+    }[];
     setup: { toss?: object; teams: { captain?: number; players: string[] }[] };
   };
 const shot = (page: Page, name: string) =>
@@ -35,6 +38,17 @@ async function accessible(page: Page) {
     .analyze();
   expect(violations.map((v) => [v.id, v.nodes[0].html])).toEqual([]);
 }
+// Nobody bats until the scorer names them.
+const sendIn = async (p: Page, label: string, name: string) =>
+  p
+    .getByRole("radiogroup", { name: label })
+    .and(here(p))
+    .getByRole("radio", { name, exact: true })
+    .click();
+const open = async (p: Page, striker: string, other: string) => {
+  await sendIn(p, "On strike", striker);
+  await sendIn(p, "Other batter", other);
+};
 const skipToss = (p: Page) => key(p, /^Skip toss/).click();
 
 test("a quick match from its teams to a corrected score", async ({ page }) => {
@@ -52,13 +66,13 @@ test("a quick match from its teams to a corrected score", async ({ page }) => {
     ["B", "Early Birds", ["Finn", "Gio", "Hal"]],
   ] as const) {
     await field(page, "Team " + side).fill(name);
-    const list = page.getByLabel(`Team ${side} batting order`);
+    const list = page.getByLabel(`Team ${side} players`);
     for (const [i, player] of players.entries()) {
       if (i === 2) await list.getByText("Add player").click();
       await list.getByPlaceholder("Name").nth(i).fill(player);
     }
   }
-  const owls = page.getByLabel("Team A batting order");
+  const owls = page.getByLabel("Team A players");
   await owls.getByRole("button", { name: "Actions for Player 2" }).click();
   await owls.getByText("Make captain").click();
   await expect(owls.getByText("Captain", { exact: true })).toBeVisible();
@@ -91,9 +105,11 @@ test("a quick match from its teams to a corrected score", async ({ page }) => {
   ).toBeVisible();
 
   // Nobody is named until the scorer does it.
-  await expect(text(page, /^Choose who bowls over 1/)).toBeVisible();
+  await expect(text(page, "Choose the two batters who start.")).toBeVisible();
   await expect(key(page, "0")).toHaveCount(0);
   await shot(page, "quick-bowler");
+  await open(page, "Finn", "Gio");
+  await expect(text(page, /^Choose who bowls over 1/)).toBeVisible();
   await pick(page, "Uma").click();
   await accessible(page);
   await noOverflow(page);
@@ -162,6 +178,7 @@ test("balls scored without a connection wait on the phone and are saved once", a
   const { id } = await send(page, "/quick", setup(3));
   await page.goto("/quick/" + id);
   await skipToss(page);
+  await open(page, "Ari", "Bex");
   await pick(page, "Gio").click();
   await key(page, "1").click();
   await expect(text(page, "Synced")).toBeVisible();
@@ -235,6 +252,7 @@ test("two scorers, codes, a changed toss and an unsent ball after signing out", 
   await field(helper, "Scoring code").fill(code.toLowerCase());
   await key(helper, "Join match").click();
   await skipToss(helper);
+  await open(helper, "Ari", "Bex");
   await pick(helper, "Gio").click();
 
   // The helper scores without a connection. Meanwhile the owner records a toss.
@@ -259,6 +277,7 @@ test("two scorers, codes, a changed toss and an unsent ball after signing out", 
   await expect(text(helper, "Synced")).toBeVisible();
 
   // An unsent ball outlives signing out, and nobody else sees it.
+  await open(page, "Finn", "Gio");
   await pick(page, "Ari").click();
   await expect(text(page, "Synced")).toBeVisible();
   await page.route("**/v1/quick/**", (r) => r.abort());
@@ -317,6 +336,7 @@ test("a phone that cannot read or save, two open screens and an ended session lo
   await page.goto("/card/" + id);
   await key(page, "Score match").click();
   await skipToss(page);
+  await open(page, "Ari", "Bex");
   await pick(page, "Gio").click();
   await key(page, "1").click();
   await expect(text(page, "Synced")).toBeVisible();
@@ -387,4 +407,54 @@ test("a phone that cannot read or save, two open screens and an ended session lo
   expect((await score(page, id)).changes.map((c) => c.ball.runs)).toEqual([
     1, 2, 3, 4, 6,
   ]);
+});
+
+test("the scorer chooses who bats, and corrects it", async ({ page }) => {
+  await signIn(page, "player");
+  const { id } = await send(page, "/quick", setup(3));
+  await page.goto("/quick/" + id);
+  await skipToss(page);
+  await pick(page, "Finn").click();
+  await expect(key(page, "1")).toHaveCount(0);
+  await open(page, "Dev", "Cole");
+  await expect(page.getByLabel("Dev, on strike, 0 from 0")).toBeVisible();
+  // A slip is put right before the ball.
+  await key(page, "Change batters").click();
+  await open(page, "Dev", "Bex");
+  await accessible(page);
+  await noOverflow(page);
+  await shot(page, "quick-openers");
+  await key(page, "1").click();
+  await key(page, "Wicket").click();
+  await key(page, "Record ball").click();
+  await expect(text(page, "Choose who comes in to bat.")).toBeVisible();
+  await expect(key(page, "0")).toHaveCount(0);
+  await accessible(page);
+  await shot(page, "quick-new-batter");
+  await sendIn(page, "New batter", "Cole");
+  await expect(page.getByLabel("Cole, on strike, 0 from 0")).toBeVisible();
+  await key(page, "4").click();
+  await expect(text(page, "Synced")).toBeVisible();
+  const chosen = async () =>
+    (await score(page, id)).changes.map((c) => c.ball.batters);
+  expect(await chosen()).toEqual([[3, 1], undefined, [2]]);
+
+  await key(page, /^Edit delivery 3\./).click();
+  await expect(key(page, "Save correction")).toBeDisabled();
+  await sendIn(page, "New batter", "Ari");
+  await key(page, "Save correction").click();
+  await expect(page.getByLabel("Ari, on strike, 4 from 1")).toBeVisible();
+  // An earlier wicket leaves the next ball without its batter.
+  await key(page, /^Edit delivery 1\./).click();
+  await pick(page, "Bowled").click();
+  await pick(page, "0").click();
+  await key(page, "Save correction").click();
+  await expect(text(page, /Check the new batter/)).toBeVisible();
+  await accessible(page);
+  await shot(page, "quick-ask-batter");
+  await sendIn(page, "New batter", "Cole");
+  await key(page, "Save correction").click();
+  await expect(text(page, "Synced")).toBeVisible();
+  expect((await chosen()).at(-1)).toEqual([2]);
+  await noOverflow(page);
 });
