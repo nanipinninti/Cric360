@@ -411,6 +411,9 @@ function Fixtures({ t, desk, refresh }: Managed) {
 
 function Standings({ t }: { t: Tournament }) {
   const stages = [...new Set(t.standings.map((s) => s.stage))];
+  // Its own column only where a match was abandoned.
+  const off = (stage: string) =>
+    t.standings.some((s) => s.stage === stage && s.noResult);
   return (
     <Section title="Standings">
       {!stages.length && (
@@ -436,10 +439,11 @@ function Standings({ t }: { t: Tournament }) {
               ["W", 21],
               ["L", 19],
               ["T", 19],
+              ...(off(stage) ? [["NR", 24] as [string, number]] : []),
               ["NRR", 56],
               ["Pts", 34],
             ]}
-            strong={5}
+            strong={off(stage) ? 6 : 5}
             rows={t.standings
               .filter((s) => s.stage === stage)
               .map((s) => {
@@ -457,6 +461,7 @@ function Standings({ t }: { t: Tournament }) {
                     s.won,
                     s.lost,
                     s.tied,
+                    ...(off(stage) ? [s.noResult ?? 0] : []),
                     s.nrr === null ? "—" : s.nrr.toFixed(3),
                     s.points,
                   ].map(String),
@@ -476,7 +481,8 @@ function Standings({ t }: { t: Tournament }) {
           }
         >
           <Txt kind="note" tone="dim">
-            Win 2 points, tie 1, loss 0. Equal points are sorted by net run
+            Win 2 points, tie or no result 1, loss 0. A match without a result
+            does not change the net run rate. Equal points are sorted by net run
             rate, then wins. Knockout fixtures do not award points.
           </Txt>
         </Fold>

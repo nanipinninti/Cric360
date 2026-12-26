@@ -54,6 +54,8 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 - Browser: Both roster forms keep labelled actions reachable by keyboard and touch
 - Browser: Late saved squads leave the active player in place at 125% text
 - Browser: Pointer feedback keeps hover, open and destructive press distinct
+- Browser: A mistaken ball is removed and put back, and a whole over gets its real bowler (website and app)
+- Browser: Rain ends a match without a result, and a ball scored offline waits for it to resume (website and app)
 - Browser: A run-out keeps its runs, and the scorer says who is out and whether they crossed (website and app)
 - Browser: A match from a newer version says so and does not hide the others (website and app)
 - Server: Match creation and scoring serialize simultaneous requests without losing correction history
@@ -75,6 +77,8 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 - Server: Replay recalculates strike across overs and rejects illegal bowler or innings shifts
 - Server: A regulation tie starts a separate B then A super over with a two wicket ceiling
 - Server: A tied super over ends the match and cannot admit another delivery
+- Server: Removed balls, moved overs and matches without a result, also at the same moment as a new ball
+- Server: Standings give one point each for an abandoned match and leave it out of the net run rate
 - Server: A run-out keeps completed runs and dismisses either batter
 - Server: Who faces after a run-out follows the ends the batters reached
 - Server: Run-outs on extras, and runs that are not boundaries

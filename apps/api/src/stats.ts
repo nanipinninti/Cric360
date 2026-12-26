@@ -73,9 +73,9 @@ export function registerStats(api: Router, services: Services) {
     row: { setup: Setup; changes: Change[]; version: number; side: 0 | 1 | null; slot: number | null },
     version: AwardVersion,
   ): Omit<MatchAward, 'manager'> {
-    const { lines, result } = matchLines(row.setup, row.changes)
+    const { lines, decided } = matchLines(row.setup, row.changes)
     const winner = winningSide(row.setup, row.changes)
-    const best = result
+    const best = decided
       ? rank(
           lines.flatMap((side, n) =>
             side.map((line, slot) => ({
@@ -94,7 +94,7 @@ export function registerStats(api: Router, services: Services) {
     return {
       rules: version,
       version: row.version,
-      finished: !!result,
+      finished: decided,
       recommended: best ? { side: best.side, slot: best.slot, points: best.score } : null,
       chosen: row.side === null || row.slot === null ? null : { side: row.side, slot: row.slot },
     }

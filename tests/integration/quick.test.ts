@@ -382,3 +382,62 @@ test("a toss and a first ball at the same moment never disagree", async () => {
     expect([toss.status, first.status].sort()).toEqual([200, 409]);
   }
 });
+
+test("an organizer ends a match without a result, and lets it go on", async () => {
+  const owner = await actor("other"),
+    scorer = await actor("admin").then(() => actor());
+  const { id } = (await owner.create().expect(200)).body as Match;
+  const path = base + "/" + id;
+  const end = (changes: number, reason: string | null, who = owner) =>
+    who.post(path + "/no-result", { changes, reason });
+  expect((await end(0, "Rain", scorer)).status).toBe(401);
+  await owner.post(path + "/changes", delivery(0, ball(0, 4))).expect(200);
+  // The organizer had not seen that ball.
+  await end(0, "Rain").expect(409);
+  await end(1, "x".repeat(81)).expect(400);
+  const over = (await end(1, " Rain ").expect(200)).body as Match;
+  expect(over.setup.noResult).toBe("Rain");
+  expect(readScore(over.setup, over.changes)).toMatchObject({
+    result: "No result · Rain",
+    abandoned: true,
+  });
+  // A lost reply is repeated, whatever count it names.
+  await end(0, "Rain").expect(200);
+  // No new ball, but a wrong one can still be put right.
+  await owner.post(path + "/changes", delivery(1, ball(1, 1))).expect(409);
+  await owner.post(path + "/changes", delivery(1, ball(0, 6))).expect(200);
+  const award = (await owner.client.get(path + "/award").expect(200)).body;
+  expect(award).toMatchObject({ finished: false, recommended: null });
+  await end(2, null).expect(200);
+  await end(2, null).expect(200);
+  await owner.post(path + "/changes", delivery(2, ball(1, 1))).expect(200);
+  const match = (await request(app).get(path).expect(200)).body as Match;
+  expect(match.setup).not.toHaveProperty("noResult");
+  expect(score(match.setup, match.changes)).toMatchObject({ result: "" });
+  // It never replaces a real result, and a new match has not ended.
+  for (let i = 2; i < 6; i++)
+    await owner
+      .post(path + "/changes", delivery(i + 1, ball(i, 0)))
+      .expect(200);
+  await owner
+    .post(path + "/changes", delivery(7, ball(6, 6, { bowler: 1 })))
+    .expect(200);
+  await owner
+    .post(path + "/changes", delivery(8, ball(7, 6, { bowler: 1 })))
+    .expect(200);
+  await end(9, "Rain").expect(409);
+  await owner.create(randomUUID(), { ...setup, noResult: "Rain" }).expect(400);
+});
+
+test("a last ball and an early end at the same moment never disagree", async () => {
+  const owner = await actor("other");
+  for (let n = 0; n < 4; n++) {
+    const { id } = (await owner.create().expect(200)).body as Match;
+    const path = base + "/" + id;
+    const both = await Promise.all([
+      owner.post(path + "/no-result", { changes: 0, reason: "" }),
+      owner.post(path + "/changes", delivery(0, ball(0, 4))),
+    ]);
+    expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
+  }
+});

@@ -72,6 +72,8 @@ export type Standing = {
   won: number;
   lost: number;
   tied: number;
+  // Abandoned matches. One point for each side.
+  noResult: number;
   points: number;
   nrr: number | null;
 };
@@ -221,6 +223,7 @@ export function summarize(games: Game[]): {
           won: 0,
           lost: 0,
           tied: 0,
+          noResult: 0,
           points: 0,
           nrr: null,
         },
@@ -234,13 +237,20 @@ export function summarize(games: Game[]): {
     return totals;
   }
   const fixtures = games.map(({ setup, changes, ...fixture }) => {
-    const { result, innings } = readScore(setup, changes);
+    const { result, innings, abandoned } = readScore(setup, changes);
     if (!fixture.knockout) {
       const teams = [fixture.home, fixture.away];
       const deciding = innings.slice(-2);
       teams.forEach((id, side) => {
         const t = get(fixture.stage, id);
         if (!result) return;
+        // It has no part in the net run rate.
+        if (abandoned) {
+          t.row.played++;
+          t.row.noResult++;
+          t.row.points++;
+          return;
+        }
         // The toss decides who batted first, not the order in the fixture.
         const own = innings.slice(0, 2).find((i) => i.side === side)!,
           opponent = innings.slice(0, 2).find((i) => i.side !== side)!;
@@ -263,7 +273,7 @@ export function summarize(games: Game[]): {
     }
     const [first, second] = innings.slice(-2);
     const winner =
-      result && first.runs !== second.runs
+      result && !abandoned && first.runs !== second.runs
         ? (first.runs > second.runs ? first : second).side
         : null;
     return {

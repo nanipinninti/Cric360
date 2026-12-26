@@ -68,7 +68,7 @@ export const emptyLine = (): Line => ({
 
 // One line per lineup slot. A match without a delivery adds no appearance.
 export function matchLines(setup: Setup, changes: Change[]) {
-  const { innings, facings, result } = trace(setup, changes);
+  const { innings, facings, result, abandoned } = trace(setup, changes);
   const lines = setup.teams.map((team) => team.players.map(emptyLine));
   const regular = facings.filter((f) => f.innings < 2);
   if (regular.length)
@@ -126,7 +126,14 @@ export function matchLines(setup: Setup, changes: Change[]) {
       else line.catches++;
     }
   });
-  return { lines, uncredited, result, started: regular.length > 0 };
+  return {
+    lines,
+    uncredited,
+    result,
+    // Nobody is best in a match without a result.
+    decided: !!result && !abandoned,
+    started: regular.length > 0,
+  };
 }
 
 type Playing = {
@@ -293,8 +300,8 @@ export function rank<T extends Candidate>(
 }
 // The side that won, including a Super Over. Null for a tie or a live match.
 export function winningSide(setup: Setup, changes: Change[]): 0 | 1 | null {
-  const { innings, result } = trace(setup, changes);
-  if (!result) return null;
+  const { innings, result, abandoned } = trace(setup, changes);
+  if (!result || abandoned) return null;
   const [first, second] = innings.slice(-2);
   if (first.runs === second.runs) return null;
   return (first.runs > second.runs ? first : second).side as 0 | 1;

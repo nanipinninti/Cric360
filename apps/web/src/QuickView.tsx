@@ -8,6 +8,8 @@ import {
   Compass,
   Pencil,
   SlidersHorizontal,
+  Trash2,
+  Undo2,
 } from "lucide-react";
 import {
   Actions,
@@ -36,6 +38,8 @@ import {
   canShoot,
   score as replay,
   tidy,
+  entered,
+  restored,
   shots,
   tossText,
   type Ball,
@@ -55,7 +59,6 @@ import {
   dial,
   extras,
   inningsDetail,
-  legal,
   overs,
   rate,
   shotNames,
@@ -272,6 +275,8 @@ type Edit = {
   // An earlier correction needs an answer here, even if nothing changes.
   ask: boolean;
 };
+const correcting = "Edit delivery",
+  returning = "Put back delivery";
 function Editor({
   edit,
   match,
@@ -286,15 +291,17 @@ function Editor({
 }) {
   const [ball, change] = useState(tidy(edit.ball)),
     [error, fail] = useState("");
+  const [removing, remove] = useState(false);
   const set = (next: Ball) => change(tidy(next));
   const { index } = edit;
-  const correction = edit.title === "Edit delivery";
+  const correction = edit.title === correcting;
+  const back = edit.title === returning;
   const stale =
     edit.revision !== match.changes.length ||
     !samePlaces(edit.setup, match.setup);
   return (
     <Dialog
-      title={edit.title}
+      title={removing ? "Remove delivery?" : edit.title}
       eyebrow={"Delivery " + (index + 1)}
       onClose={() => close()}
     >
@@ -304,10 +311,15 @@ function Editor({
         onSubmit={(e) => {
           e.preventDefault();
           if (stale) return;
-          const sent =
+          const kept =
             edit.recorded && !edit.ask
               ? untouched(ball, edit.ball, edit.recorded)
               : ball;
+          const sent: Ball = removing
+            ? { ...edit.recorded!, removed: true }
+            : correction && ball.bowler !== edit.ball.bowler
+              ? { ...kept, whole: true }
+              : kept;
           const next = { ball: sent, index, id: crypto.randomUUID() };
           let ask: number | undefined;
           try {
@@ -333,181 +345,224 @@ function Editor({
             )}
           </span>
         )}
-        {edit.ask && (
-          <Notice>
-            {edit.ball.wicket === "runOut"
-              ? "Your correction changed who was at which end. Check who was out."
-              : "Your correction changed who came in. Check the new batter."}
-          </Notice>
+        {removing && (
+          <p>
+            The score is worked out again without this delivery. It stays in the
+            correction history, where you can put it back.
+          </p>
         )}
-        {edit.free &&
-          ball.batters?.map((slot, n, both) => (
-            <Field key={n} label={arrivals(both.length)[n]}>
+        {back && (
+          <span className="qc-meta">
+            The score is worked out again with this delivery in its old place.
+          </span>
+        )}
+        <fieldset className="qc-fields" hidden={removing}>
+          {edit.ask && (
+            <Notice>
+              {edit.ball.wicket === "runOut"
+                ? "Your correction changed who was at which end. Check who was out."
+                : "Your correction changed who came in. Check the new batter."}
+            </Notice>
+          )}
+          {edit.free &&
+            ball.batters?.map((slot, n, both) => (
+              <Field key={n} label={arrivals(both.length)[n]}>
+                <select
+                  value={slot}
+                  onChange={(e) =>
+                    set({
+                      ...ball,
+                      batters: both.map((b, k) =>
+                        k === n ? +e.target.value : b,
+                      ),
+                    })
+                  }
+                >
+                  {edit.batters.map((name, i) => (
+                    <option
+                      key={i}
+                      value={i}
+                      disabled={
+                        !edit.free![i] || (i !== slot && both.includes(i))
+                      }
+                    >
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            ))}
+          <div className="qc-grid">
+            <Field label="Extra">
               <select
-                value={slot}
+                value={ball.extra}
                 onChange={(e) =>
-                  set({
-                    ...ball,
-                    batters: both.map((b, k) =>
-                      k === n ? +e.target.value : b,
-                    ),
-                  })
+                  set({ ...ball, extra: e.target.value as Ball["extra"] })
                 }
               >
-                {edit.batters.map((name, i) => (
+                {Object.entries(extras).map(([key, v]) => (
+                  <option key={key} value={key}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Runs">
+              <select
+                value={ball.runs}
+                onChange={(e) => set({ ...ball, runs: +e.target.value })}
+              >
+                {[0, 1, 2, 3, 4, 5, 6].map((v) => (
+                  <option key={v}>{v}</option>
+                ))}
+              </select>
+            </Field>
+          </div>
+          {ball.wicket === "none" && (
+            <Field label="Run type">
+              <select
+                value={ball.kind ?? ""}
+                onChange={(e) => {
+                  const { kind, ...other } = ball;
+                  set(
+                    e.target.value
+                      ? { ...other, kind: e.target.value as Ball["kind"] }
+                      : other,
+                  );
+                }}
+              >
+                <option value="">4 &amp; 6 as boundaries</option>
+                <option value="completed">Completed runs only</option>
+                <option value="overthrow">Overthrow boundary (+4)</option>
+              </select>
+            </Field>
+          )}
+          {ball.kind === "overthrow" && (
+            <span className="qc-meta">
+              Enter runs completed at the throw. The boundary adds four only if
+              play is still live.
+            </span>
+          )}
+          {!ball.kind && (
+            <Field label="Dismissal">
+              <select
+                value={ball.wicket}
+                onChange={(e) =>
+                  set({ ...ball, wicket: e.target.value as Ball["wicket"] })
+                }
+              >
+                {Object.entries(wickets)
+                  .filter(([key]) => key !== "oneTip" || match.setup.oneTip)
+                  .map(([key, v]) => (
+                    <option key={key} value={key}>
+                      {v}
+                    </option>
+                  ))}
+              </select>
+            </Field>
+          )}
+          {ball.wicket === "runOut" && (
+            <RunOut {...{ ball, set, edit, match }} />
+          )}
+          {canField(ball) && (
+            <Field label="Fielder (optional)">
+              <select
+                value={ball.fielder ?? ""}
+                onChange={(e) => {
+                  const { fielder: _, ...other } = ball;
+                  set(
+                    e.target.value
+                      ? { ...other, fielder: +e.target.value }
+                      : other,
+                  );
+                }}
+              >
+                <option value="">Not recorded</option>
+                {edit.fielders.map((name, i) => (
                   <option
                     key={i}
                     value={i}
-                    disabled={
-                      !edit.free![i] || (i !== slot && both.includes(i))
-                    }
+                    disabled={ball.wicket === "stumped" && i === ball.bowler}
                   >
                     {name}
                   </option>
                 ))}
               </select>
             </Field>
-          ))}
-        <div className="qc-grid">
-          <Field label="Extra">
-            <select
-              value={ball.extra}
-              onChange={(e) =>
-                set({ ...ball, extra: e.target.value as Ball["extra"] })
-              }
-            >
-              {Object.entries(extras).map(([key, v]) => (
-                <option key={key} value={key}>
-                  {v}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Runs">
-            <select
-              value={ball.runs}
-              onChange={(e) => set({ ...ball, runs: +e.target.value })}
-            >
-              {[0, 1, 2, 3, 4, 5, 6].map((v) => (
-                <option key={v}>{v}</option>
-              ))}
-            </select>
-          </Field>
-        </div>
-        {ball.wicket === "none" && (
-          <Field label="Run type">
-            <select
-              value={ball.kind ?? ""}
-              onChange={(e) => {
-                const { kind, ...other } = ball;
-                set(
-                  e.target.value
-                    ? { ...other, kind: e.target.value as Ball["kind"] }
-                    : other,
-                );
-              }}
-            >
-              <option value="">4 &amp; 6 as boundaries</option>
-              <option value="completed">Completed runs only</option>
-              <option value="overthrow">Overthrow boundary (+4)</option>
-            </select>
-          </Field>
-        )}
-        {ball.kind === "overthrow" && (
-          <span className="qc-meta">
-            Enter runs completed at the throw. The boundary adds four only if
-            play is still live.
-          </span>
-        )}
-        {!ball.kind && (
-          <Field label="Dismissal">
-            <select
-              value={ball.wicket}
-              onChange={(e) =>
-                set({ ...ball, wicket: e.target.value as Ball["wicket"] })
-              }
-            >
-              {Object.entries(wickets)
-                .filter(([key]) => key !== "oneTip" || match.setup.oneTip)
-                .map(([key, v]) => (
-                  <option key={key} value={key}>
-                    {v}
+          )}
+          {canShoot(ball) && (
+            <Field label="Shot direction (optional)">
+              <select
+                value={ball.shot ?? ""}
+                onChange={(e) => {
+                  const { shot: _, ...other } = ball;
+                  set(
+                    e.target.value
+                      ? { ...other, shot: e.target.value as Shot }
+                      : other,
+                  );
+                }}
+              >
+                <option value="">Not recorded</option>
+                {shots.map((s) => (
+                  <option key={s} value={s}>
+                    {shotNames[s]}
                   </option>
                 ))}
-            </select>
-          </Field>
-        )}
-        {ball.wicket === "runOut" && <RunOut {...{ ball, set, edit, match }} />}
-        {canField(ball) && (
-          <Field label="Fielder (optional)">
-            <select
-              value={ball.fielder ?? ""}
-              onChange={(e) => {
-                const { fielder: _, ...other } = ball;
-                set(
-                  e.target.value
-                    ? { ...other, fielder: +e.target.value }
-                    : other,
-                );
-              }}
-            >
-              <option value="">Not recorded</option>
-              {edit.fielders.map((name, i) => (
-                <option
-                  key={i}
-                  value={i}
-                  disabled={ball.wicket === "stumped" && i === ball.bowler}
+              </select>
+            </Field>
+          )}
+          {ball.kind !== "overthrow" && (
+            <span className="qc-meta">
+              {ball.wicket === "runOut"
+                ? "Runs are those completed before the run-out. Exclude automatic penalties."
+                : "Exclude automatic penalties. Except for a run-out, the striker is out."}
+            </span>
+          )}
+          {correction && !edit.ask && (
+            <>
+              <Field label="Bowler of the whole over">
+                <select
+                  value={ball.bowler}
+                  onChange={(e) => set({ ...ball, bowler: +e.target.value })}
                 >
-                  {name}
-                </option>
-              ))}
-            </select>
-          </Field>
-        )}
-        {canShoot(ball) && (
-          <Field label="Shot direction (optional)">
-            <select
-              value={ball.shot ?? ""}
-              onChange={(e) => {
-                const { shot: _, ...other } = ball;
-                set(
-                  e.target.value
-                    ? { ...other, shot: e.target.value as Shot }
-                    : other,
-                );
-              }}
-            >
-              <option value="">Not recorded</option>
-              {shots.map((s) => (
-                <option key={s} value={s}>
-                  {shotNames[s]}
-                </option>
-              ))}
-            </select>
-          </Field>
-        )}
-        {ball.kind !== "overthrow" && (
-          <span className="qc-meta">
-            {ball.wicket === "runOut"
-              ? "Runs are those completed before the run-out. Exclude automatic penalties."
-              : "Exclude automatic penalties. Except for a run-out, the striker is out."}
-          </span>
-        )}
-        <strong>{describe(ball, match.setup, false, edit.fielders)}</strong>
+                  {edit.fielders.map((name, i) => (
+                    <option key={i} value={i}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Button type="button" tone="quiet" onClick={() => remove(true)}>
+                <Trash2 size={15} aria-hidden /> Remove this delivery
+              </Button>
+            </>
+          )}
+          <strong>{describe(ball, match.setup, false, edit.fielders)}</strong>
+        </fieldset>
         {(stale || error) && (
           <Notice tone="error">
             {stale ? "Score changed. Close and reopen the delivery." : error}
           </Notice>
         )}
         <Actions>
-          <Button type="button" onClick={() => close()}>
-            Cancel
+          <Button
+            type="button"
+            onClick={() => {
+              fail("");
+              if (removing) remove(false);
+              else close();
+            }}
+          >
+            {removing ? "Keep it" : "Cancel"}
           </Button>
           <Button
             disabled={
               stale ||
               (correction &&
+                !removing &&
                 !edit.ask &&
+                ball.bowler === edit.ball.bowler &&
                 ball.batters?.join() === edit.ball.batters?.join() &&
                 ball.runs === edit.ball.runs &&
                 ball.kind === edit.ball.kind &&
@@ -518,9 +573,15 @@ function Editor({
                 ball.crossed === edit.ball.crossed &&
                 ball.wicket === edit.ball.wicket)
             }
-            tone="primary"
+            tone={removing ? "danger" : "primary"}
           >
-            {correction ? "Save correction" : "Record ball"}
+            {removing
+              ? "Remove delivery"
+              : back
+                ? "Put back"
+                : correction
+                  ? "Save correction"
+                  : "Record ball"}
           </Button>
         </Actions>
       </form>
@@ -621,9 +682,7 @@ export function MatchView({
 
   const [choice, choose] = useState({ start: -1, setup, index: 0 });
   const end = score.result !== "";
-  const atStart =
-    score.balls.length === current.start ||
-    (current.legal % 6 === 0 && legal(score.balls[score.balls.length - 1]));
+  const atStart = score.opening;
   const limit = tieBreak ? 0 : setup.maxOvers;
   const allowed = nextBowlers(limit, current);
   // The scorer names every bowler. A guess would count for the wrong player.
@@ -664,14 +723,12 @@ export function MatchView({
   const change = (index: number, ball: Ball, title: string, ask = false) => {
     const { side } =
       score.innings.filter((i) => i.start <= index).at(-1) ?? current;
-    const recorded = match.changes
-      .filter((c) => c.index === index)
-      .at(-1)?.ball;
+    const recorded = entered(setup, match.changes).at(index);
     const came = recorded && arrival(setup, match.changes, index);
     open({
       index,
       ball: {
-        ...(recorded ?? ball),
+        ...(title === returning ? ball : (recorded ?? ball)),
         ...(came ? { batters: came.joined } : {}),
       },
       title,
@@ -690,7 +747,7 @@ export function MatchView({
     if (!follow || match.changes.length < follow.revision) return;
     ask(undefined);
     if (match.changes.length === follow.revision)
-      change(follow.index, score.balls[follow.index], "Edit delivery", true);
+      change(follow.index, score.balls[follow.index], correcting, true);
   });
   const submit = (runs: number, extra: Ball["extra"] = "none") => {
     record?.(
@@ -734,7 +791,7 @@ export function MatchView({
       )
       ?.focus();
   }, [tossing]);
-  const last = score.balls.length - 1;
+  const { last } = score;
   // The buttons are disabled after a wicket or an over, so a keyboard moves on
   // to the next batter or bowler.
   const counted = useRef(score.balls.length);
@@ -778,7 +835,7 @@ export function MatchView({
                 <strong className="qc-free">Free hit</strong>
               )}
             </div>
-            {end && (
+            {end && first !== current && (
               <div className="qc-opener">
                 <strong>
                   <Mark
@@ -1009,7 +1066,7 @@ export function MatchView({
               <Button
                 tone="quiet"
                 disabled={last < 0}
-                onClick={() => change(last, score.balls[last], "Edit delivery")}
+                onClick={() => change(last, score.balls[last], correcting)}
               >
                 <Pencil size={15} aria-hidden /> Edit last
                 {last >= 0 ? " · " + token(score.balls[last]) : ""}
@@ -1030,7 +1087,7 @@ export function MatchView({
         )}
       </div>
       {award}
-      {score.balls.length > 0 && (
+      {last >= 0 && (
         <div className="qc-views">
           <Views
             label="Match details"
@@ -1043,7 +1100,7 @@ export function MatchView({
           />
         </div>
       )}
-      {view === "analysis" && score.balls.length > 0 ? (
+      {view === "analysis" && last >= 0 ? (
         <Analysis match={match} />
       ) : waiting ? (
         <section className="qc-innings">
@@ -1075,7 +1132,13 @@ export function MatchView({
               edit={
                 record
                   ? (index) =>
-                      change(index, score.balls[index], "Edit delivery")
+                      score.balls[index].removed
+                        ? change(
+                            index,
+                            restored(setup, match.changes, index),
+                            returning,
+                          )
+                        : change(index, score.balls[index], correcting)
                   : undefined
               }
             />
@@ -1293,19 +1356,26 @@ function InningsCard({
                           ? "Corrected"
                           : "Edit " + j}{" "}
                       ·{" "}
-                      {describe(
-                        b,
-                        setup,
-                        false,
-                        field.players,
-                        balls.some(
-                          (o) => o.batters?.join() !== b.batters?.join(),
-                        )
-                          ? team.players
-                          : undefined,
-                      )}
+                      {b.removed
+                        ? "Removed"
+                        : describe(
+                            b,
+                            setup,
+                            false,
+                            field.players,
+                            balls.some(
+                              (o) => o.batters?.join() !== b.batters?.join(),
+                            )
+                              ? team.players
+                              : undefined,
+                          )}
                     </div>
                   ))}
+                  {edit && score.balls[i].removed && (
+                    <Button tone="quiet" onClick={() => edit(i)}>
+                      <Undo2 size={15} aria-hidden /> Put back delivery {i + 1}
+                    </Button>
+                  )}
                 </div>
               ))}
             </div>

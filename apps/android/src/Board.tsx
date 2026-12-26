@@ -51,7 +51,7 @@ export function ScoreBoard({ match, score }: { match: Match; score: Score }) {
         accessibilityLabel={[
           kicker,
           free ? "Free hit" : "",
-          ended ? said(first) : "",
+          ended && first !== now ? said(first) : "",
           said(now),
           text,
         ]
@@ -73,8 +73,12 @@ export function ScoreBoard({ match, score }: { match: Match; score: Score }) {
         </Txt>
         {ended ? (
           <>
-            {row(first)}
-            <View style={{ height: 1, backgroundColor: board.line }} />
+            {first !== now && (
+              <>
+                {row(first)}
+                <View style={{ height: 1, backgroundColor: board.line }} />
+              </>
+            )}
             {row(now)}
           </>
         ) : (

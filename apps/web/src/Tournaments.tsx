@@ -1277,15 +1277,25 @@ function Competition(props: DeskProps) {
               </p>
             ) : (
               <>
-                {stages.map((stage) => (
-                  <div key={stage} className="cup-stage">
-                    <h3>{stage}</h3>
-                    <DataTable
-                      caption={stage + " standings"}
-                      columns={["Team", "P", "W", "L", "T", "NRR", "Pts"]}
-                      rows={t.standings
-                        .filter((s) => s.stage === stage)
-                        .map((s) => [
+                {stages.map((stage) => {
+                  const rows = t.standings.filter((s) => s.stage === stage);
+                  const off = rows.some((s) => s.noResult);
+                  return (
+                    <div key={stage} className="cup-stage">
+                      <h3>{stage}</h3>
+                      <DataTable
+                        caption={stage + " standings"}
+                        columns={[
+                          "Team",
+                          "P",
+                          "W",
+                          "L",
+                          "T",
+                          ...(off ? ["NR"] : []),
+                          "NRR",
+                          "Pts",
+                        ]}
+                        rows={rows.map((s) => [
                           <span className="cup-side-name">
                             {mark(s.teamId)}
                             {names.get(s.teamId)}
@@ -1294,24 +1304,28 @@ function Competition(props: DeskProps) {
                           s.won,
                           s.lost,
                           s.tied,
+                          ...(off ? [s.noResult] : []),
                           s.nrr === null ? "—" : s.nrr.toFixed(3),
                           <strong>{s.points}</strong>,
                         ])}
-                    />
-                    <ShareButton
-                      about={stage + " standings"}
-                      card={() => standingsCard(t, stage)}
-                    />
-                  </div>
-                ))}
+                      />
+                      <ShareButton
+                        about={stage + " standings"}
+                        card={() => standingsCard(t, stage)}
+                      />
+                    </div>
+                  );
+                })}
                 <details className="cup-fold">
                   <summary>
                     How standings work
                     <ChevronDown size={16} />
                   </summary>
                   <p>
-                    Win 2 points, tie 1, loss 0. Equal points are sorted by net
-                    run rate, then wins. Knockout fixtures do not award points.
+                    Win 2 points, tie or no result 1, loss 0. A match without a
+                    result does not change the net run rate. Equal points are
+                    sorted by net run rate, then wins. Knockout fixtures do not
+                    award points.
                   </p>
                 </details>
               </>

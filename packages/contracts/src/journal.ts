@@ -2,6 +2,7 @@ import {
   battingFirst,
   lineupsOf,
   readScore,
+  entered,
   samePlaces,
   score,
   type Ball,
@@ -108,6 +109,15 @@ export function nextStep(
         " Choose Use server score, then record these deliveries again.",
     };
   const change = local.match.changes[n];
+  if (
+    remote.setup.noResult !== undefined &&
+    change.index >= entered(remote.setup, remote.changes).length
+  )
+    return {
+      do: "block",
+      ack: n,
+      why: "The organizer ended this match without a result. Your deliveries stay on this device and are sent when the match resumes.",
+    };
   // An older offline scorer could queue a now-invalid winner. Validate each
   // prefix before sending, even if a later edit repairs the draft.
   try {

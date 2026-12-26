@@ -98,6 +98,7 @@ export const describe = (
     b.out && "Non-striker out",
     b.crossed && "Batters crossed",
     b.shot && shotNames[b.shot],
+    b.whole && "Over bowled by " + (fielders?.[b.bowler] ?? "someone else"),
     b.fielder !== undefined && fielders?.[b.fielder],
     batters &&
       b.batters &&
@@ -120,6 +121,7 @@ export function inningsDetail(
   for (let n = inn.start; n < end; n++) {
     const b = score.balls[n],
       over = Math.floor(counted / 6);
+    if (b.removed) continue;
     const group = (groups[over] ??= { indexes: [], runs: 0, bowler: b.bowler });
     group.indexes.push(n);
     group.runs += total(b, setup);
@@ -186,7 +188,9 @@ export function boardKicker(setup: Setup, score: Score) {
         ? "2nd"
         : "1st"
       : score.result
-        ? "Final"
+        ? score.abandoned
+          ? "Abandoned"
+          : "Final"
         : chasing
           ? "Second innings"
           : "First innings";

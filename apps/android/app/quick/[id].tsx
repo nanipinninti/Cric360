@@ -5,7 +5,7 @@ import { send, useAccount } from "../../src/account";
 import { message, site } from "../../src/api";
 import { ScoreBoard } from "../../src/Board";
 import { Ask, Field, Sheet } from "../../src/forms";
-import { KeyRound, Link2 } from "../../src/icons";
+import { CloudRain, KeyRound, Link2, Play } from "../../src/icons";
 import { Batters, Innings, Notes } from "../../src/Innings";
 import { Insights } from "../../src/Insights";
 import { LinkPlayers } from "../../src/Stats";
@@ -27,6 +27,7 @@ import {
   waiting,
   type Match,
 } from "../../src/shared";
+import { useSubmit } from "../../src/submit";
 import { useTheme } from "../../src/theme";
 import {
   Button,
@@ -69,10 +70,11 @@ function Scoring({ actor, id }: { actor: string; id: string }) {
   const [entering, enter] = useState<Entering>();
   // After a correction that needs another batter, ask for that one.
   const [follow, check] = useState<{ index: number; revision: number }>();
-  const [asking, ask] = useState<"" | "discard" | "access">("");
+  const [asking, ask] = useState<"" | "discard" | "access" | "end">("");
   const [skipped, skip] = useState(false);
   const [again, redo] = useState(false);
   const { journal, conflict, gone, pending, link, problem } = s;
+  const resume = useSubmit();
   const latest = journal?.match;
   useEffect(() => {
     if (!follow || !latest || latest.changes.length < follow.revision) return;
@@ -291,7 +293,28 @@ function Scoring({ actor, id }: { actor: string; id: string }) {
           </TextLink>
         )}
         {!gone && <LinkPlayers match={match} live={synced} />}
+        {synced && manager && !score.result && (
+          <TextLink icon={CloudRain} onPress={() => ask("end")}>
+            End without a result
+          </TextLink>
+        )}
+        {synced && manager && score.abandoned && (
+          <TextLink
+            icon={Play}
+            onPress={() =>
+              void resume.submit(
+                "/quick/" + id + "/no-result",
+                { changes: match.changes.length, reason: null },
+                s.retry,
+                s.retry,
+              )
+            }
+          >
+            Resume match
+          </TextLink>
+        )}
       </View>
+      {!!resume.error && <Notice>{resume.error}</Notice>}
       {!waitingForToss && (
         <Insights match={match} score={score} live={synced}>
           {score.innings
@@ -337,6 +360,14 @@ function Scoring({ actor, id }: { actor: string; id: string }) {
           }}
         />
       )}
+      {asking === "end" && (
+        <EndMatch
+          id={id}
+          changes={match.changes.length}
+          refresh={s.retry}
+          close={() => ask("")}
+        />
+      )}
       {asking === "access" && (
         <Access
           id={id}
@@ -346,6 +377,65 @@ function Scoring({ actor, id }: { actor: string; id: string }) {
         />
       )}
     </Screen>
+  );
+}
+
+// Rain or bad light. The score so far stays, and the match can go on later.
+function EndMatch({
+  id,
+  changes,
+  refresh,
+  close,
+}: {
+  id: string;
+  changes: number;
+  refresh: () => void;
+  close: () => void;
+}) {
+  const [reason, type] = useState("");
+  const { submit, busy, error } = useSubmit();
+  return (
+    <Sheet
+      title="End without a result?"
+      close={() => {
+        if (!busy) close();
+      }}
+      foot={
+        <>
+          {!!error && <Notice>{error}</Notice>}
+          <Button
+            tone="primary"
+            busy={busy}
+            onPress={() =>
+              void submit(
+                "/quick/" + id + "/no-result",
+                { changes, reason: reason.trim() },
+                () => {
+                  close();
+                  refresh();
+                },
+                refresh,
+              )
+            }
+          >
+            {busy ? "Ending…" : "End match"}
+          </Button>
+        </>
+      }
+    >
+      <Txt tone="dim">
+        The score so far stays and nobody wins. In a points table each side gets
+        one point, and the net run rate does not change. You can resume the
+        match later.
+      </Txt>
+      <Field
+        label="Reason (optional)"
+        value={reason}
+        onChangeText={type}
+        maxLength={80}
+        placeholder="Rain"
+      />
+    </Sheet>
   );
 }
 

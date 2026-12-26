@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import type { RequestHandler, Router } from 'express'
 import { z } from 'zod'
-import { battingFirst, lineupsOf, validateTeam, readScore, score, type Change, type Match, type Setup } from '../../../packages/contracts/src/quick.ts'
+import { battingFirst, lineupsOf, entered, validateTeam, readScore, score, type Change, type Match, type Setup } from '../../../packages/contracts/src/quick.ts'
 import type { Handler, PrivateHandler, audit, check } from './app.js'
 import { logoUrl } from './logos.js'
 import { matchMoved } from './notify.js'
@@ -136,6 +136,7 @@ export function registerQuick(api: Router, services: Services) {
       const key = uuid.parse(req.get('Idempotency-Key'))
       const setup: Setup = req.body
       validate(setup, [])
+      check(setup.noResult === undefined, 400, 'A new match cannot have ended already.')
       const created = await db.query(
         'INSERT INTO quick_matches(creator_id,request_key,setup) VALUES($1,$2,$3) ON CONFLICT (creator_id,request_key) DO NOTHING RETURNING id',
         [user.id, key, setup],
@@ -149,8 +150,8 @@ export function registerQuick(api: Router, services: Services) {
         'SELECT id,setup FROM quick_matches WHERE creator_id=$1 AND request_key=$2',
         [user.id, key],
       )
-      // The toss may have followed since the first attempt.
-      const { toss: _, ...original } = prior.rows[0].setup as Setup
+      // The toss or the end of the match may have followed since the first attempt.
+      const { toss: _, noResult: ___, ...original } = prior.rows[0].setup as Setup
       const { toss: __, ...repeated } = setup
       check(isDeepStrictEqual(original, repeated), 409, 'Request key already used')
       return read(ctx, prior.rows[0].id)
@@ -200,6 +201,11 @@ export function registerQuick(api: Router, services: Services) {
         'The lineups changed. Review the match before scoring.',
       )
       const before = readScore(match.setup, match.changes)
+      check(
+        match.setup.noResult === undefined || change.index < entered(match.setup, match.changes).length,
+        409,
+        'This match ended without a result. The organizer can resume it.',
+      )
       match.changes.push(change)
       validate(match.setup, match.changes)
       await db.query(
@@ -258,6 +264,42 @@ export function registerQuick(api: Router, services: Services) {
       validate(match.setup, [])
       await ctx.db.query('UPDATE quick_matches SET setup=$1 WHERE id=$2', [match.setup, id])
       await audit(ctx.db, ctx.user, `Toss: side ${toss.winner + 1} chose to ${toss.chose}`, id)
+      return match
+    }),
+  )
+
+  // Bad light or rain. The score so far stays, and it can go on later.
+  api.post(
+    matchPath + '/no-result',
+    auth(async (ctx) => {
+      const id = await locked(ctx, true)
+      const match = await read(ctx, id)
+      const { changes, reason } = z
+        .strictObject({ changes: z.number().int().nonnegative(), reason: z.string().trim().max(80).nullable() })
+        .parse(ctx.req.body)
+      const { noResult, ...setup } = match.setup
+      if (reason === (noResult ?? null)) return match
+      const before = readScore(match.setup, match.changes)
+      check(changes === match.changes.length, 409, 'The score changed. Check the match again before ending it.')
+      check(
+        reason === null || !before.result || before.abandoned,
+        409,
+        'This match already has a result. Correct the score instead.',
+      )
+      match.setup = reason === null ? setup : { ...setup, noResult: reason }
+      validate(match.setup, match.changes)
+      await ctx.db.query('UPDATE quick_matches SET setup=$1 WHERE id=$2', [match.setup, id])
+      await matchMoved(
+        ctx.db,
+        ctx.user.id,
+        id,
+        match.setup.teams.map((t) => t.name),
+        before,
+        readScore(match.setup, match.changes),
+      )
+      await audit(ctx.db, ctx.user, reason === null ? 'Match resumed' : 'Match ended without a result', id, {
+        ...(reason && { reason }),
+      })
       return match
     }),
   )

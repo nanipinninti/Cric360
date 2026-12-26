@@ -1160,7 +1160,10 @@ export function registerTournaments(api: Router, services: Services) {
           ]
     }
     // Sides are positions, so another pairing needs its own toss.
-    if (teams) delete setup.toss
+    if (teams) {
+      delete setup.toss
+      delete setup.noResult
+    }
     if (fixed) playable(setup)
     // Nobody has to come at another time for a match that has begun.
     const tell = !started && (teams || 'startsAt' in changed)

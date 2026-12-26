@@ -1376,6 +1376,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/quick/{id}/no-result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        changes: number;
+                        reason: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QuickMatch"];
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            changed?: unknown;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/quick/{id}/code": {
         parameters: {
             query?: never;
@@ -3474,6 +3532,7 @@ export interface components {
             retireAt?: number;
             superOver?: boolean;
             toss?: components["schemas"]["QuickToss"];
+            noResult?: string;
         };
         QuickToss: {
             winner: number;
@@ -3494,6 +3553,10 @@ export interface components {
             out?: "partner";
             /** @constant */
             crossed?: true;
+            /** @constant */
+            removed?: true;
+            /** @constant */
+            whole?: true;
             fielder?: number;
             /** @enum {string} */
             shot?: "fineLeg" | "squareLeg" | "midwicket" | "longOn" | "longOff" | "cover" | "point" | "third";
@@ -3664,6 +3727,7 @@ export interface components {
             won: number;
             lost: number;
             tied: number;
+            noResult: number;
             points: number;
             nrr: number | null;
         };

@@ -6,7 +6,9 @@ import {
   untouched,
   batted,
   score,
+  preview,
   readScore,
+  entered,
   trace,
   type Setup,
   type Change,
@@ -16,7 +18,11 @@ import {
   inShort,
   inningsDetail,
 } from "../../packages/contracts/src/scorecard.js";
-import { analyse, matchLines } from "../../packages/contracts/src/stats.js";
+import {
+  analyse,
+  matchLines,
+  winningSide,
+} from "../../packages/contracts/src/stats.js";
 import { openJournal } from "../../packages/contracts/src/journal.js";
 
 const setup: Setup = {
@@ -700,4 +706,154 @@ test("a correction that makes a later run-out somebody else's asks about it", ()
   expect(
     assumed(five, changes, ball(0, 3, { batters: [0, 1] })),
   ).toBeUndefined();
+});
+
+const fix = (index: number, now: Ball, more: Partial<Ball>): Change => ({
+  index,
+  id: randomUUID(),
+  ball: { ...now, ...more },
+});
+test("a ball recorded by mistake is taken out, and can be put back", () => {
+  const start = [
+    ball(0, 1, { batters: [0, 1] }),
+    ball(1, 4),
+    ball(2, 0, { wicket: "bowled" }),
+    ball(3, 2, { batters: [2] }),
+  ];
+  const plain = score(five, start).innings[0];
+  // Taking out the last one gives the match before it.
+  const without = [...start, fix(3, start[3].ball, { removed: true })];
+  const now = score(five, without);
+  expect(now.innings).toEqual(score(five, start.slice(0, 3)).innings);
+  expect(now).toMatchObject({ last: 2, opening: false });
+  // The next one is added behind it, and the lost place is not used again.
+  const next = [...without, ball(4, 6, { batters: [3] })];
+  expect(score(five, next).innings[0].batters[3].runs).toBe(6);
+  expect(score(five, next).innings[0].batters[2].runs).toBe(0);
+  // Back again, everything is as it was.
+  const back = [...without, fix(3, start[3].ball, {})];
+  expect(score(five, back).innings[0]).toEqual(plain);
+  // Without the wicket, nobody has to come in.
+  const lucky = score(five, [
+    ...start.slice(0, 3),
+    fix(2, start[2].ball, { removed: true }),
+  ]);
+  expect(lucky.innings[0]).toMatchObject({ wickets: 0, runs: 5, striker: 1 });
+  // Without the single, the other batter faced the rest.
+  const swapped = score(five, [
+    ...start.slice(0, 2),
+    fix(0, start[0].ball, { removed: true }),
+  ]);
+  expect(swapped.innings[0]).toMatchObject({ runs: 4, legal: 1 });
+  expect(
+    assumed(five, start.slice(0, 2), fix(0, start[0].ball, { removed: true })),
+  ).toBe(1);
+  // Never a ball that does not exist, or something in place of true.
+  expect(() =>
+    score(five, [ball(0, 0, { batters: [0, 1], removed: true })]),
+  ).toThrow();
+  expect(() =>
+    score(five, [
+      ...start,
+      fix(1, start[1].ball, { removed: 1 as unknown as true }),
+    ]),
+  ).toThrow();
+});
+
+test("taking out a ball never mixes overs or innings", () => {
+  const over = (from: number, bowler: number, count = 6) =>
+    Array.from({ length: count }, (_, i) =>
+      ball(from + i, 0, { bowler, ...(from + i ? {} : { batters: [0, 1] }) }),
+    );
+  // Seven were recorded in the first over because one was tapped twice.
+  const extra = [...over(0, 0), ...over(6, 1, 1)];
+  expect(() =>
+    score(five, [...extra, fix(2, extra[2].ball, { removed: true })]),
+  ).toThrow("Another bowler has started");
+  // The last ball of an over reopens it for the same bowler.
+  const open = score(five, [
+    ...over(0, 0),
+    fix(5, over(0, 0)[5].ball, { removed: true }),
+  ]);
+  expect(open).toMatchObject({ opening: false, last: 4 });
+  expect(open.innings[0]).toMatchObject({ legal: 5, bowler: 0 });
+  // The second innings is not joined to the first.
+  const small = { ...setup, overs: 1 };
+  const both = [...over(0, 0), ball(6, 0, { batters: [0, 1] })];
+  expect(() =>
+    score(small, [...both, fix(5, both[5].ball, { removed: true })]),
+  ).toThrow("between innings");
+  // Without the ball after it, the first innings goes on.
+  const again = [
+    ...both,
+    fix(6, both[6].ball, { removed: true }),
+    fix(5, both[5].ball, { removed: true }),
+  ];
+  expect(score(small, again).innings).toHaveLength(1);
+  // Every ball taken out is a match that has not begun.
+  const none = score(small, [both[0], fix(0, both[0].ball, { removed: true })]);
+  expect(none).toMatchObject({ last: -1, opening: true });
+  expect(none.innings[0]).toMatchObject({ runs: 0, legal: 0, striker: -2 });
+});
+
+test("a whole over moves to another bowler", () => {
+  const setupOf: Setup = { ...five, overs: 5 };
+  const wide = { extra: "wide" as const };
+  const log = [
+    ball(0, 1, { batters: [0, 1] }),
+    ball(1, 0, wide),
+    ...dots(5, 2),
+    ball(7, 4, { bowler: 1 }),
+    ball(8, 0, { bowler: 1, wicket: "caught", fielder: 0 }),
+    ball(9, 0, { bowler: 1, batters: [2] }),
+    ball(10, 0, { bowler: 1 }),
+    ball(11, 0, { bowler: 1 }),
+    ball(12, 0, { bowler: 1 }),
+    ball(13, 2, { bowler: 2 }),
+  ];
+  const given = [...log, fix(9, log[9].ball, { bowler: 3, whole: true })];
+  const now = score(setupOf, given);
+  expect(now.balls.map((b) => b.bowler)).toEqual([
+    ...Array(7).fill(0),
+    ...Array(6).fill(3),
+    2,
+  ]);
+  expect(now.balls[9]).not.toHaveProperty("whole");
+  const { bowlers, runs, wickets } = now.innings[0];
+  expect(bowlers[1]).toEqual({ runs: 0, balls: 0, wickets: 0 });
+  expect(bowlers[3]).toEqual({ runs: 4, balls: 6, wickets: 1 });
+  expect({ runs, wickets }).toEqual({ runs: 8, wickets: 1 });
+  // Not to whoever bowled the over before or after it.
+  for (const bowler of [0, 2])
+    expect(() =>
+      score(setupOf, [...log, fix(9, log[9].ball, { bowler, whole: true })]),
+    ).toThrow("two overs in a row");
+  // A later correction of another ball in it keeps the new bowler.
+  const later = [...given, fix(7, entered(setupOf, given)[7], { runs: 6 })];
+  expect(score(setupOf, later).innings[0].bowlers[3].runs).toBe(6);
+  // One ball alone cannot change hands.
+  expect(() =>
+    score(setupOf, [...log, fix(9, log[9].ball, { bowler: 3 })]),
+  ).toThrow("Keep the same bowler");
+  // Over limits hold.
+  const limited = { ...setupOf, maxOvers: 2 };
+  expect(() =>
+    score({ ...limited, maxOvers: 0 }, [
+      ...log,
+      fix(0, log[0].ball, { bowler: 2, whole: true }),
+    ]),
+  ).not.toThrow();
+  expect(preview(setupOf, given, 9, entered(setupOf, given)[9])).toMatchObject({
+    partner: 1,
+  });
+});
+
+test("a match without a result has no winner and keeps its score", () => {
+  const some = [ball(0, 4, { batters: [0, 1] })];
+  const off = { ...setup, noResult: "Rain" };
+  expect(readScore(off, some)).toMatchObject({ result: "No result · Rain" });
+  expect(readScore({ ...setup, noResult: "" }, []).result).toBe("No result");
+  expect(winningSide(off, some)).toBeNull();
+  expect(readScore(off, some).innings[0].runs).toBe(4);
+  expect(() => score({ ...setup, noResult: "x".repeat(81) }, [])).toThrow("80");
 });

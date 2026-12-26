@@ -851,6 +851,46 @@ test("fixtures isolate approved teams, serialize kickoff slots and replay points
     { teamId: away, points: 0, nrr: -2, lost: 1 },
   ]);
   expect(corrected.fixtures[0].result).toContain("Dunes");
+
+  // Rain stops another match. Each side gets a point, and its runs do not count.
+  const rained = (
+    await schedule({ startsAt: "2035-07-09T08:00:00.000Z" }).expect(200)
+  ).body.id;
+  const wet = "/v1/quick/" + rained;
+  await manager
+    .post(wet + "/changes", {
+      revision: 0,
+      change: {
+        id: randomUUID(),
+        index: 0,
+        ball: { bowler: 0, runs: 6, wicket: "none", extra: "none" },
+      },
+    })
+    .expect(200);
+  const news = async () =>
+    (await guest.read("/v1/feed")) as unknown as {
+      live: { id: string }[];
+      recent: { id: string; result: string }[];
+    };
+  expect((await news()).live.some((m) => m.id === rained)).toBe(true);
+  const off = (reason: string | null) =>
+    manager.post(wet + "/no-result", { changes: 1, reason }).expect(200);
+  await off("Rain");
+  const table = await card();
+  expect(table.standings).toMatchObject([
+    { teamId: home, played: 2, points: 3, nrr: 2, won: 1, noResult: 1 },
+    { teamId: away, played: 2, points: 1, nrr: -2, lost: 1, noResult: 1 },
+  ]);
+  expect(table.fixtures.find((f) => f.quickId === rained)).toMatchObject({
+    result: "No result · Rain",
+    winner: null,
+  });
+  const after = await news();
+  expect(after.live.some((m) => m.id === rained)).toBe(false);
+  expect(after.recent.find((m) => m.id === rained)!.result).toContain("Rain");
+  await off(null);
+  expect((await card()).standings).toMatchObject(corrected.standings);
+  expect((await news()).live.some((m) => m.id === rained)).toBe(true);
 });
 
 test("one match can have its own overs until its first ball", async () => {

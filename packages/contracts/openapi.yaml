@@ -1110,6 +1110,58 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/QuickToss"
+  /quick/{id}/no-result:
+    post:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuickMatch"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  changed: {}
+                required:
+                  - error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                changes:
+                  type: integer
+                  minimum: 0
+                reason:
+                  anyOf:
+                    - type: string
+                      maxLength: 80
+                    - type: "null"
+              required:
+                - changes
+                - reason
+              additionalProperties: false
   /quick/{id}/code:
     post:
       parameters:
@@ -3380,6 +3432,9 @@ components:
           type: boolean
         toss:
           $ref: "#/components/schemas/QuickToss"
+        noResult:
+          type: string
+          maxLength: 80
       required:
         - teams
         - overs
@@ -3452,6 +3507,12 @@ components:
           enum:
             - partner
         crossed:
+          type: boolean
+          const: true
+        removed:
+          type: boolean
+          const: true
+        whole:
           type: boolean
           const: true
         fielder:
@@ -3983,6 +4044,9 @@ components:
         tied:
           type: integer
           minimum: 0
+        noResult:
+          type: integer
+          minimum: 0
         points:
           type: integer
           minimum: 0
@@ -3997,6 +4061,7 @@ components:
         - won
         - lost
         - tied
+        - noResult
         - points
         - nrr
     TournamentDetail:

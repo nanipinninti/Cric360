@@ -646,3 +646,121 @@ test("a match from a newer version says so and does not hide the others", async 
     page.getByText(/scored with a newer version/).first(),
   ).toBeVisible();
 });
+
+test("a mistaken ball is removed and put back, and a whole over gets its real bowler", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, "Player");
+  const { id } = await send(page, "/quick", setup(3));
+  await record(page, id, [
+    ...[4, 1, 0, 0, 2, 0].map((runs) => ({ runs })),
+    { runs: 6, bowler: 1 },
+    { runs: 4, bowler: 1 },
+  ]);
+  await page.goto("/quick/" + id);
+  const board = page.locator(".qc-board"),
+    dialog = page.getByRole("dialog");
+  await expect(board).toContainText("17/0");
+  const edit = (n: number) =>
+    page.getByRole("button", { name: "Edit delivery " + n, exact: true });
+  // The last one was tapped twice.
+  await page.getByRole("button", { name: /^Edit last/ }).click();
+  await button(page, "Remove this delivery").click();
+  await expect(dialog).toContainText("where you can put it back");
+  await accessible(page);
+  await noOverflow(page);
+  if (process.env.SHOTS)
+    await page.screenshot({ path: process.env.SHOTS + "/web-remove.png" });
+  await button(page, "Keep it").click();
+  await button(page, "Remove this delivery").click();
+  await button(page, "Remove delivery").click();
+  await expect(board).toContainText("13/0");
+  await expect(edit(8)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Edit last/ })).toContainText(
+    "6",
+  );
+  // The first over is closed, so it cannot lose a ball to the next one.
+  await edit(3).click();
+  await button(page, "Remove this delivery").click();
+  await button(page, "Remove delivery").click();
+  await expect(dialog).toContainText("Another bowler has started");
+  await button(page, "Keep it").click();
+  await button(page, "Cancel").click();
+  // Hal bowled the second over, not Gio. Finn bowled the one before.
+  const bowler = dialog.getByRole("combobox", {
+    name: "Bowler of the whole over",
+  });
+  await edit(7).click();
+  await expect(button(page, "Save correction")).toBeDisabled();
+  await bowler.selectOption("Finn");
+  await button(page, "Save correction").click();
+  await expect(dialog).toContainText("two overs in a row");
+  await bowler.selectOption("Hal");
+  if (process.env.SHOTS)
+    await page.screenshot({ path: process.env.SHOTS + "/web-over.png" });
+  await button(page, "Save correction").click();
+  await expect(page.getByText("Over 2 · Hal")).toBeVisible();
+  // Put back, the ball belongs to the bowler the over has now.
+  await button(page, "Put back delivery 8").click();
+  await button(page, "Put back").click();
+  await expect(board).toContainText("17/0");
+  await expect(page.getByText("Synced", { exact: true })).toBeVisible();
+  await page.goto("/card/" + id);
+  await expect(board).toContainText("17/0");
+  await expect(page.getByText("Over 2 · Hal")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Put back/ })).toHaveCount(0);
+  await accessible(page);
+  if (process.env.SHOTS)
+    await page.screenshot({
+      path: process.env.SHOTS + "/web-history.png",
+      fullPage: true,
+    });
+});
+
+test("rain ends a match without a result, and a ball scored offline waits for it to resume", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, "Player");
+  const { id } = await send(page, "/quick", setup(2));
+  await record(page, id, [{ runs: 4 }]);
+  await page.goto("/quick/" + id);
+  await button(page, "End without a result").click();
+  await page.getByLabel("Reason (optional)").fill("Rain");
+  await accessible(page);
+  await noOverflow(page);
+  if (process.env.SHOTS)
+    await page.screenshot({ path: process.env.SHOTS + "/web-end.png" });
+  await button(page, "End match").click();
+  const board = page.locator(".qc-board");
+  await expect(board).toContainText("No result · Rain");
+  // The side that has not batted yet has no score, and nobody is there twice.
+  await expect(board.getByText("4/0")).toHaveCount(1);
+  await expect(page.locator(".qc-pad")).toHaveCount(0);
+  if (process.env.SHOTS)
+    await page.screenshot({ path: process.env.SHOTS + "/web-ended.png" });
+  await button(page, "Resume match").click();
+  await expect(page.locator(".qc-pad")).toBeVisible();
+  await expect(board).not.toContainText("No result");
+
+  // The organizer ends it again while this scorer has no connection.
+  await expect(page.getByText("Synced", { exact: true })).toBeVisible();
+  await page.route("**/v1/quick/**", (route) => route.abort());
+  await tap(page, "6");
+  await expect(page.getByText(/1 pending/).first()).toBeVisible();
+  const end = (reason: string | null) =>
+    send(page, "/quick/" + id + "/no-result", { changes: 1, reason });
+  await end("Bad light");
+  await page.unroute("**/v1/quick/**");
+  await expect(
+    page.getByText(/ended this match without a result/).first(),
+  ).toBeVisible({ timeout: 15000 });
+  await end(null);
+  await expect(page.getByText("Synced", { exact: true })).toBeVisible({
+    timeout: 15000,
+  });
+  await expect(board).toContainText("10/0");
+  const saved = await (await page.request.get("/v1/quick/" + id)).json();
+  expect(saved.changes).toHaveLength(2);
+});

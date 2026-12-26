@@ -74,6 +74,7 @@ const schemas = {
       retireAt: bounded(0, 999),
       superOver: bool,
       toss: ref("QuickToss"),
+      noResult: { type: "string", maxLength: 80 },
     },
   ),
   QuickToss: exact({ winner: bounded(0, 1), chose: choice("bat", "bowl") }),
@@ -97,6 +98,8 @@ const schemas = {
       batters: { ...list(bounded(0, 14)), minItems: 1, maxItems: 2 },
       out: choice("partner"),
       crossed: { type: "boolean", const: true },
+      removed: { type: "boolean", const: true },
+      whole: { type: "boolean", const: true },
       fielder: bounded(0, 14),
       shot: choice(
         "fineLeg",
@@ -287,6 +290,15 @@ route(
 );
 route("delete", quick, obj({ id }), exact({ changes: nonnegative }));
 route("post", quick + "/toss", match, ref("QuickToss"));
+route(
+  "post",
+  quick + "/no-result",
+  match,
+  exact({
+    changes: nonnegative,
+    reason: nullable({ type: "string", maxLength: 80 }),
+  }),
+);
 route("post", quick + "/code", obj({ code: str }));
 route("delete", quick + "/code", match);
 route("post", quick + "/join", match, obj({ code: str }));
@@ -340,6 +352,7 @@ schemas.Standing = obj({
   won: nonnegative,
   lost: nonnegative,
   tied: nonnegative,
+  noResult: nonnegative,
   points: nonnegative,
   nrr: nullable({ type: "number" }),
 });

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { View } from "react-native";
-import { Compass, Pencil } from "./icons";
+import { Compass, Pencil, Trash2 } from "./icons";
 import { Choice, Sheet } from "./forms";
 import { message } from "./api";
 import {
@@ -11,13 +11,14 @@ import {
   onStrike,
   preview,
   untouched,
+  entered,
+  restored,
   battingFirst,
   canField,
   canShoot,
   describe,
   dial,
   extras,
-  legal,
   missing,
   nextBatters,
   nextBowlers,
@@ -128,6 +129,7 @@ export type Edit = {
   ask: boolean;
 };
 export const correction = "Edit delivery";
+export const returning = "Put back delivery";
 export function editOf(
   match: Match,
   score: Score,
@@ -139,9 +141,14 @@ export function editOf(
   const inn =
     score.innings.filter((i) => i.start <= index).at(-1) ??
     score.innings[score.innings.length - 1];
+  const back = !ball && !!score.balls[index].removed;
+  if (back) {
+    title = returning;
+    ball = restored(match.setup, match.changes, index);
+  }
   const recorded = ball
     ? undefined
-    : match.changes.filter((c) => c.index === index).at(-1)!.ball;
+    : entered(match.setup, match.changes)[index];
   const came = ball ? undefined : arrival(match.setup, match.changes, index);
   return {
     index,
@@ -234,6 +241,7 @@ export function Editor({
 }) {
   const [ball, change] = useState(tidy(edit.ball));
   const [error, fail] = useState("");
+  const [removing, remove] = useState(false);
   const set = (next: Ball) => {
     fail("");
     change(tidy(next));
@@ -245,6 +253,7 @@ export function Editor({
     !samePlaces(edit.setup, match.setup);
   const same =
     correcting &&
+    !removing &&
     !edit.ask &&
     ball.batters?.join() === edit.ball.batters?.join() &&
     (
@@ -257,36 +266,51 @@ export function Editor({
         "wicket",
         "out",
         "crossed",
+        "bowler",
       ] as const
     ).every((k) => ball[k] === edit.ball[k]);
   return (
     <Sheet
-      title={edit.title}
+      title={removing ? "Remove delivery?" : edit.title}
       detail={"Delivery " + (index + 1)}
       close={() => close()}
       foot={
         <>
-          <Txt weight="bold" accessibilityLiveRegion="polite">
-            {describe(ball, match.setup, false, edit.fielders)}
-          </Txt>
+          {!removing && (
+            <Txt weight="bold" accessibilityLiveRegion="polite">
+              {describe(ball, match.setup, false, edit.fielders)}
+            </Txt>
+          )}
           {(stale || !!error) && (
             <Notice>
               {stale ? "Score changed. Close and reopen the delivery." : error}
             </Notice>
           )}
           <View style={{ flexDirection: "row", gap: 10 }}>
-            <Button style={{ flex: 1 }} onPress={() => close()}>
-              Cancel
+            <Button
+              style={{ flex: 1 }}
+              onPress={() => {
+                fail("");
+                if (removing) remove(false);
+                else close();
+              }}
+            >
+              {removing ? "Keep it" : "Cancel"}
             </Button>
             <Button
-              tone="primary"
+              tone={removing ? "danger" : "primary"}
               style={{ flex: 2 }}
               busy={stale || same}
               onPress={() => {
-                const sent =
+                const kept =
                   edit.recorded && !edit.ask
                     ? untouched(ball, edit.ball, edit.recorded)
                     : ball;
+                const sent: Ball = removing
+                  ? { ...edit.recorded!, removed: true }
+                  : correcting && ball.bowler !== edit.ball.bowler
+                    ? { ...kept, whole: true }
+                    : kept;
                 const next = { ball: sent, index, id: uuid() };
                 let ask: number | undefined;
                 try {
@@ -300,7 +324,13 @@ export function Editor({
                 else close(ask);
               }}
             >
-              {correcting ? "Save correction" : "Record ball"}
+              {removing
+                ? "Remove delivery"
+                : edit.title === returning
+                  ? "Put back"
+                  : correcting
+                    ? "Save correction"
+                    : "Record ball"}
             </Button>
           </View>
         </>
@@ -312,107 +342,145 @@ export function Editor({
           {describe(edit.ball, match.setup, false, edit.fielders, edit.batters)}
         </Txt>
       )}
-      {edit.ask && (
-        <Notice>
-          {edit.ball.wicket === "runOut"
-            ? "Your correction changed who was at which end. Check who was out."
-            : "Your correction changed who came in. Check the new batter."}
-        </Notice>
-      )}
-      {edit.free &&
-        ball.batters?.map((slot, n, both) => (
+      {removing ? (
+        <Txt>
+          The score is worked out again without this delivery. It stays in the
+          correction history, where you can put it back.
+        </Txt>
+      ) : (
+        <>
+          {edit.title === returning && (
+            <Txt kind="helper" tone="dim">
+              The score is worked out again with this delivery in its old place.
+            </Txt>
+          )}
+          {edit.ask && (
+            <Notice>
+              {edit.ball.wicket === "runOut"
+                ? "Your correction changed who was at which end. Check who was out."
+                : "Your correction changed who came in. Check the new batter."}
+            </Notice>
+          )}
+          {edit.free &&
+            ball.batters?.map((slot, n, both) => (
+              <Choice
+                key={n}
+                label={arrivals(both.length)[n]}
+                value={slot}
+                change={(i) =>
+                  set({
+                    ...ball,
+                    batters: both.map((b, k) => (k === n ? i : b)),
+                  })
+                }
+                options={edit.batters.flatMap((name, i) =>
+                  edit.free![i] && (i === slot || !both.includes(i))
+                    ? [[i, name] as const]
+                    : [],
+                )}
+              />
+            ))}
+          {!ball.kind && (
+            <Choice
+              label="Dismissal"
+              value={ball.wicket}
+              change={(wicket) => set({ ...ball, wicket })}
+              options={entries<Ball["wicket"]>(wickets).filter(
+                ([key]) => key !== "oneTip" || match.setup.oneTip,
+              )}
+            />
+          )}
           <Choice
-            key={n}
-            label={arrivals(both.length)[n]}
-            value={slot}
-            change={(i) =>
-              set({ ...ball, batters: both.map((b, k) => (k === n ? i : b)) })
-            }
-            options={edit.batters.flatMap((name, i) =>
-              edit.free![i] && (i === slot || !both.includes(i))
-                ? [[i, name] as const]
-                : [],
-            )}
+            label="Extra"
+            value={ball.extra}
+            change={(extra) => set({ ...ball, extra })}
+            options={entries<Ball["extra"]>(extras)}
           />
-        ))}
-      {!ball.kind && (
-        <Choice
-          label="Dismissal"
-          value={ball.wicket}
-          change={(wicket) => set({ ...ball, wicket })}
-          options={entries<Ball["wicket"]>(wickets).filter(
-            ([key]) => key !== "oneTip" || match.setup.oneTip,
+          <Choice
+            label="Runs"
+            value={ball.runs}
+            change={(runs) => set({ ...ball, runs })}
+            options={[0, 1, 2, 3, 4, 5, 6].map((n) => [n, String(n)] as const)}
+          />
+          {ball.wicket === "none" && (
+            <Choice
+              label="Run type"
+              value={ball.kind ?? ""}
+              change={(next) => {
+                const { kind: _, ...other } = ball;
+                set(next ? { ...other, kind: next } : other);
+              }}
+              options={[
+                ["", "4 & 6 as boundaries"],
+                ["completed", "Completed runs only"],
+                ["overthrow", "Overthrow boundary (+4)"],
+              ]}
+            />
           )}
-        />
-      )}
-      <Choice
-        label="Extra"
-        value={ball.extra}
-        change={(extra) => set({ ...ball, extra })}
-        options={entries<Ball["extra"]>(extras)}
-      />
-      <Choice
-        label="Runs"
-        value={ball.runs}
-        change={(runs) => set({ ...ball, runs })}
-        options={[0, 1, 2, 3, 4, 5, 6].map((n) => [n, String(n)] as const)}
-      />
-      {ball.wicket === "none" && (
-        <Choice
-          label="Run type"
-          value={ball.kind ?? ""}
-          change={(next) => {
-            const { kind: _, ...other } = ball;
-            set(next ? { ...other, kind: next } : other);
-          }}
-          options={[
-            ["", "4 & 6 as boundaries"],
-            ["completed", "Completed runs only"],
-            ["overthrow", "Overthrow boundary (+4)"],
-          ]}
-        />
-      )}
-      {ball.wicket === "runOut" && <RunOut {...{ ball, set, edit, match }} />}
-      {canField(ball) && (
-        <Choice
-          label="Fielder (optional)"
-          value={ball.fielder}
-          change={(fielder) => set({ ...ball, fielder })}
-          clear={() => {
-            const { fielder: _, ...other } = ball;
-            set(other);
-          }}
-          options={edit.fielders.map(
-            (name, i) =>
-              [
-                i,
-                name,
-                ball.wicket === "stumped" && i === ball.bowler
-                  ? "bowling"
-                  : undefined,
-              ] as const,
+          {ball.wicket === "runOut" && (
+            <RunOut {...{ ball, set, edit, match }} />
           )}
-        />
+          {canField(ball) && (
+            <Choice
+              label="Fielder (optional)"
+              value={ball.fielder}
+              change={(fielder) => set({ ...ball, fielder })}
+              clear={() => {
+                const { fielder: _, ...other } = ball;
+                set(other);
+              }}
+              options={edit.fielders.map(
+                (name, i) =>
+                  [
+                    i,
+                    name,
+                    ball.wicket === "stumped" && i === ball.bowler
+                      ? "bowling"
+                      : undefined,
+                  ] as const,
+              )}
+            />
+          )}
+          {canShoot(ball) && (
+            <Choice
+              label="Shot direction (optional)"
+              value={ball.shot}
+              change={(shot) => set({ ...ball, shot })}
+              clear={() => {
+                const { shot: _, ...other } = ball;
+                set(other);
+              }}
+              options={dial.map((s) => [s, shotNames[s]] as const)}
+            />
+          )}
+          <Txt kind="helper" tone="dim">
+            {ball.kind === "overthrow"
+              ? "Enter runs completed at the throw. The boundary adds four only if play is still live."
+              : ball.wicket === "runOut"
+                ? "Runs are those completed before the run-out. Exclude automatic penalties."
+                : "Exclude automatic penalties. Except for a run-out, the striker is out."}
+          </Txt>
+          {correcting && !edit.ask && (
+            <>
+              <Choice
+                label="Bowler of the whole over"
+                value={ball.bowler}
+                change={(bowler) => set({ ...ball, bowler })}
+                options={edit.fielders.map((name, i) => [i, name] as const)}
+              />
+              <TextLink
+                icon={Trash2}
+                onPress={() => {
+                  fail("");
+                  remove(true);
+                }}
+              >
+                Remove this delivery
+              </TextLink>
+            </>
+          )}
+        </>
       )}
-      {canShoot(ball) && (
-        <Choice
-          label="Shot direction (optional)"
-          value={ball.shot}
-          change={(shot) => set({ ...ball, shot })}
-          clear={() => {
-            const { shot: _, ...other } = ball;
-            set(other);
-          }}
-          options={dial.map((s) => [s, shotNames[s]] as const)}
-        />
-      )}
-      <Txt kind="helper" tone="dim">
-        {ball.kind === "overthrow"
-          ? "Enter runs completed at the throw. The boundary adds four only if play is still live."
-          : ball.wicket === "runOut"
-            ? "Runs are those completed before the run-out. Exclude automatic penalties."
-            : "Exclude automatic penalties. Except for a run-out, the striker is out."}
-      </Txt>
     </Sheet>
   );
 }
@@ -466,9 +534,7 @@ export function Pad({
   const [error, fail] = useState("");
   // A direction belongs to the next ball only.
   useEffect(() => direct(undefined), [count, current.side]);
-  const atStart =
-    count === current.start ||
-    (current.legal % 6 === 0 && legal(score.balls[count - 1]));
+  const atStart = score.opening;
   const limit = inn >= 2 ? 0 : setup.maxOvers;
   const allowed = nextBowlers(limit, current);
   // The scorer names every bowler. A guess would count for the wrong player.
@@ -574,16 +640,16 @@ export function Pad({
               : "Choose who comes in to bat."
             : `Choose who bowls over ${Math.floor(current.legal / 6) + 1} to start scoring.`}
         </Txt>
-        {count > 0 && last()}
+        {score.last >= 0 && last()}
       </View>
     );
   function last() {
     return (
       <TextLink
         icon={Pencil}
-        onPress={() => open(editOf(match, score, count - 1, correction))}
+        onPress={() => open(editOf(match, score, score.last, correction))}
       >
-        {"Edit last · " + token(score.balls[count - 1])}
+        {"Edit last · " + token(score.balls[score.last])}
       </TextLink>
     );
   }
@@ -669,7 +735,7 @@ export function Pad({
           columnGap: 16,
         }}
       >
-        {count > 0 && last()}
+        {score.last >= 0 && last()}
         <TextLink
           icon={Compass}
           onPress={() => {

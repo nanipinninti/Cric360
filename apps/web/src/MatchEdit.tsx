@@ -256,6 +256,68 @@ export function UnevenNote({ usual }: { usual: number }) {
   return <Notice>{unevenNote(usual)}</Notice>;
 }
 
+// Rain or bad light. The score so far stays, and the match can go on later.
+export function EndMatch({
+  id,
+  teams,
+  changes,
+  csrf,
+  done,
+  refresh,
+  close,
+}: {
+  id: string;
+  teams: string;
+  // Recorded deliveries and corrections, as the person sees them now.
+  changes: number;
+  csrf: string;
+  done: () => void;
+  refresh: () => void;
+  close: () => void;
+}) {
+  const { submit, error, busy } = useSubmit(csrf);
+  return (
+    <Dialog
+      title="End without a result?"
+      eyebrow={teams}
+      onClose={() => {
+        if (!busy) close();
+      }}
+    >
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          const reason = String(new FormData(e.currentTarget).get("reason"));
+          void submit(
+            "/quick/" + id + "/no-result",
+            { changes, reason },
+            done,
+            refresh,
+          );
+        }}
+      >
+        <p>
+          The score so far stays and nobody wins. In a points table each side
+          gets one point, and the net run rate does not change. You can resume
+          the match later.
+        </p>
+        <Field label="Reason (optional)">
+          <input name="reason" maxLength={80} placeholder="Rain" />
+        </Field>
+        {error && <Notice tone="error">{error}</Notice>}
+        <Actions>
+          <Button type="button" disabled={busy} onClick={close}>
+            Cancel
+          </Button>
+          <Button tone="primary" disabled={busy}>
+            {busy ? "Ending…" : "End match"}
+          </Button>
+        </Actions>
+      </form>
+    </Dialog>
+  );
+}
+
 export function DeleteMatch({
   path,
   teams,

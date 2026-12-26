@@ -547,3 +547,86 @@ test("a match from a newer version says so instead of failing", async ({
     await expect(text(page, /scored with a newer version/)).toBeVisible();
   }
 });
+
+test("a mistaken ball is removed and put back, and a whole over gets its real bowler", async ({
+  page,
+}) => {
+  await signIn(page, "player");
+  const { id } = await send(page, "/quick", setup(3));
+  await record(page, id, [
+    ...[4, 1, 0, 0, 2, 0].map((runs) => ({ runs })),
+    { runs: 6, bowler: 1 },
+    { runs: 4, bowler: 1 },
+  ]);
+  await page.goto("/quick/" + id);
+  await expect(page.getByLabel(/Comets 17 for 0/)).toBeVisible();
+  await key(page, /^Edit last/).click();
+  await key(page, "Remove this delivery").click();
+  await expect(text(page, /where you can put it back/)).toBeVisible();
+  await accessible(page);
+  await shot(page, "app-remove");
+  await key(page, "Remove delivery").click();
+  await expect(page.getByLabel(/Comets 13 for 0/)).toBeVisible();
+  await key(page, /^Edit delivery 3\./).click();
+  await key(page, "Remove this delivery").click();
+  await key(page, "Remove delivery").click();
+  await expect(text(page, /Another bowler has started/)).toBeVisible();
+  await key(page, "Keep it").click();
+  await key(page, "Cancel").click();
+  await key(page, /^Edit delivery 7\./).click();
+  const bowlers = page.getByRole("radiogroup", {
+    name: "Bowler of the whole over",
+  });
+  await expect(key(page, "Save correction")).toBeDisabled();
+  await bowlers.getByRole("radio", { name: "Finn" }).click();
+  await key(page, "Save correction").click();
+  await expect(text(page, /two overs in a row/)).toBeVisible();
+  await bowlers.getByRole("radio", { name: "Hal" }).click();
+  await shot(page, "app-over");
+  await key(page, "Save correction").click();
+  await expect(text(page, /^Over 2 · Hal/)).toBeVisible();
+  await key(page, "Put back delivery 8").click();
+  await key(page, "Put back").click();
+  await expect(page.getByLabel(/Comets 17 for 0/)).toBeVisible();
+  await expect(text(page, "Synced")).toBeVisible();
+  await shot(page, "app-history");
+  const { changes } = await score(page, id);
+  expect(changes.at(-1)).toMatchObject({ index: 7, ball: { bowler: 2 } });
+});
+
+test("rain ends a match without a result, and a ball scored offline waits for it to resume", async ({
+  page,
+}) => {
+  test.slow();
+  await signIn(page, "player");
+  const { id } = await send(page, "/quick", setup(2));
+  await record(page, id, [{ runs: 4 }]);
+  await page.goto("/quick/" + id);
+  await key(page, "End without a result").click();
+  await field(page, "Reason (optional)").fill("Rain");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await accessible(page);
+  await shot(page, "app-end");
+  await key(page, "End match").click();
+  await expect(page.getByLabel(/No result · Rain/)).toBeVisible();
+  await expect(key(page, "Wicket")).toHaveCount(0);
+  await shot(page, "app-ended");
+  await key(page, "Resume match").click();
+  await expect(key(page, "Wicket")).toBeVisible();
+  await expect(text(page, "Synced")).toBeVisible();
+
+  await page.route("**/v1/quick/**", (r) => r.abort());
+  await key(page, "6").click();
+  await expect(text(page, "Offline · 1 pending")).toBeVisible();
+  const end = (reason: string | null) =>
+    send(page, "/quick/" + id + "/no-result", { changes: 1, reason });
+  await end("Bad light");
+  await page.unroute("**/v1/quick/**");
+  await expect(text(page, /ended this match without a result/)).toBeVisible({
+    timeout: 20_000,
+  });
+  await end(null);
+  await expect(text(page, "Synced")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByLabel(/Comets 10 for 0/)).toBeVisible();
+  expect((await score(page, id)).changes).toHaveLength(2);
+});

@@ -4,9 +4,11 @@ import {
   ArrowLeft,
   ChevronDown,
   Check,
+  CloudRain,
   CloudOff,
   Link2,
   KeyRound,
+  Play,
   RefreshCw,
   Trash2,
   UserRoundCheck,
@@ -35,7 +37,8 @@ import { ShareButton } from "./Share";
 import { resultCard } from "../../../packages/contracts/src/picture";
 import { winningSide } from "../../../packages/contracts/src/stats";
 import { forgetMatch, useQuickSync } from "./quickSync";
-import { DeleteMatch } from "./MatchEdit";
+import { DeleteMatch, EndMatch } from "./MatchEdit";
+import { useSubmit } from "./submit";
 import "./quickPage.css";
 
 function message(err: unknown) {
@@ -261,6 +264,7 @@ export function QuickMatch({
   const [dialog, open] = useState(""),
     [copy, copied] = useState(false);
   const [pressed, press] = useState(false);
+  const resume = useSubmit(session?.csrf ?? "");
   const link = location.origin + "/card/" + id;
   const [players, setPlayers] = useMatchPlayers(
     id,
@@ -372,6 +376,36 @@ export function QuickMatch({
                 Link players
               </button>
             )}
+          {!card &&
+            !offline &&
+            !pending &&
+            !conflict &&
+            session?.user &&
+            (match.owner || session.user.admin) &&
+            (computed.abandoned ? (
+              <button
+                type="button"
+                disabled={resume.busy}
+                onClick={() =>
+                  void resume.submit(
+                    "/quick/" + id + "/no-result",
+                    { changes: match.changes.length, reason: null },
+                    retry,
+                    retry,
+                  )
+                }
+              >
+                <Play size={16} />
+                Resume match
+              </button>
+            ) : (
+              !computed.result && (
+                <button type="button" onClick={() => open("end")}>
+                  <CloudRain size={16} />
+                  End without a result
+                </button>
+              )
+            ))}
           {/* A tournament match is deleted on its tournament page. */}
           {!card &&
             !offline &&
@@ -405,6 +439,7 @@ export function QuickMatch({
       <span role="status" className="sr">
         {copy && "Link copied"}
       </span>
+      {resume.error && <Notice tone="error">{resume.error}</Notice>}
       {!conflict && computed.adjusted !== undefined && (
         <Notice>
           Delivery {computed.adjusted + 1} ended the match on a penalty.
@@ -493,7 +528,7 @@ export function QuickMatch({
             <>
               <MatchAwardCard
                 match={match}
-                finished={!!computed.result}
+                finished={!!computed.result && !computed.abandoned}
                 csrf={session?.csrf ?? ""}
               />
               {computed.result && (
@@ -516,6 +551,20 @@ export function QuickMatch({
           update={setPlayers}
           csrf={session.csrf}
           close={() => open("")}
+        />
+      )}
+      {dialog === "end" && session && (
+        <EndMatch
+          id={id}
+          teams={match.setup.teams.map((t) => t.name).join(" v ")}
+          changes={match.changes.length}
+          csrf={session.csrf}
+          refresh={retry}
+          close={() => open("")}
+          done={() => {
+            open("");
+            retry();
+          }}
         />
       )}
       {dialog === "delete" && session && (
