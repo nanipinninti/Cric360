@@ -7,7 +7,7 @@ DROP TABLE IF EXISTS tournament_awards,match_awards,match_players;
 DROP TABLE IF EXISTS auction_receipts,auction_sales,auction_bids,auction_lots,
   auction_grants,auction_players,auction_teams,auctions;
 DROP FUNCTION IF EXISTS debit_auction_sale(),check_auction_close(),valid_auction_bands(jsonb);
-DROP TABLE IF EXISTS tournament_fixtures,tournament_entries,tournaments;
+DROP TABLE IF EXISTS tournament_fixtures,tournament_entries,tournament_categories,tournaments;
 DROP TABLE IF EXISTS quick_squads, quick_codes, quick_scorers, quick_changes, quick_matches;
 DROP TABLE requests, audit, applications, guests, roles, events, profiles, sessions, users;
 DROP FUNCTION enforce_guest_scope();

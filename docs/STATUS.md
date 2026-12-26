@@ -1,3 +1,13 @@
+# Player categories • Made once, then assigned
+
+CRIC-66 • Candidate 4414170 on main after CRIC-65. Player categories are saved in the tournament. An organizer creates, renames and deletes them on the players and teams page, and ticks the players for each one. Auction setup shows them and copies them, and they are fixed from then on. The database moves to version 14, which adds one table and one column.
+
+Checks • Lint, build and 114 server cases passed and the Redis one was skipped. All 14 Chrome files passed, 113 cases. In Firefox the tournament, journey and auction files passed, 24 cases. The upgrade from the version on main ran twice on a throwaway database and kept its entry. The pages were checked by eye on a phone-sized screen. An independent review by reading found the server side sound and seven points, the main one that saving an outdated list could undo another change. All seven are fixed.
+
+Correction • One earlier server run had stopped during its database setup, because the reset script did not know the new table. The script is fixed and the results above are from complete runs.
+
+Next • Founder creates categories for the January tournament, then tries an auction with a bid on two phones.
+
 # Players and teams • One page
 
 CRIC-65 • Candidate 5ed4e4c on main after CRIC-64. An organizer manages players and teams on one page. A finder lists names from their own tournaments, and public profiles once two letters are typed. A new name becomes a guest player. Someone picked by profile joins at once with their public photo, is told, and can leave until they are in an auction. Players and teams can be renamed, and a team is filled from the same finder. There is no database change.

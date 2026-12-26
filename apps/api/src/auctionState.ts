@@ -115,8 +115,9 @@ export async function snapshot(db: PoolClient, { auction, ...access }: Session):
       ).rows
       room.players = (
         await db.query(
-          `SELECT ${playerFields},'Open' AS category,'available' AS status,
+          `SELECT ${playerFields},COALESCE(k.name,'Open') AS category,'available' AS status,
     NULL AS "teamId",NULL AS price FROM tournament_entries e ${playerJoin}
+    LEFT JOIN tournament_categories k ON k.id=e.category_id
     WHERE e.event_id=$1 AND e.kind='player' AND e.status='approved' ORDER BY g.name,e.id`,
           [id],
         )

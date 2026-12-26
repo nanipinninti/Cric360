@@ -297,6 +297,7 @@ schemas.TournamentEntry = obj({
   id,
   status: choice("pending", "approved", "rejected"),
   guestId: nullable(id),
+  categoryId: nullable(id),
   photoUrl: nullable(str),
 });
 schemas.Fixture = obj({ ...schedule, quickId: id, result: str });
@@ -315,6 +316,7 @@ schemas.TournamentDetail = obj({
   auctionFinished: bool,
   auctionSquads: list(obj({ id, teamId: id, name: str, retained: bool })),
   entries: list(ref("TournamentEntry")),
+  categories: list(obj({ id, name: displayName })),
   mine: list(
     obj({
       id,
@@ -344,6 +346,19 @@ route(
   exact({ status: decision }),
 );
 route("delete", cup + "/entries/{entryId}", obj({ id }));
+const category = cup + "/categories/{categoryId}";
+route("post", cup + "/categories", obj({ id }), exact({ name: displayName }));
+route("post", category + "/name", obj({ id }), exact({ name: displayName }));
+route(
+  "post",
+  category + "/players",
+  obj({ id }),
+  exact({
+    add: { ...list(id), maxItems: 400 },
+    remove: { ...list(id), maxItems: 400 },
+  }),
+);
+route("delete", category, obj({ id }));
 route("post", cup + "/entries/{entryId}/leave", obj({ id }));
 route(
   "post",

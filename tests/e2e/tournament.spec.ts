@@ -574,3 +574,77 @@ test("an organizer finds existing players, creates guests, fills a team and rena
     await context.close();
   }
 });
+
+test("an organizer makes categories once, puts players in them, and the auction uses them", async ({
+  page,
+}) => {
+  await create(page);
+  await page.getByRole("link", { name: "Players and teams" }).click();
+  const finder = field(page, "Find or add a player");
+  for (const name of ["Asha", "Bela", "Chen"]) {
+    await finder.fill(name);
+    await page.keyboard.press("Enter");
+    await expect(page.getByText(name + " is added.")).toBeVisible();
+  }
+  await page.getByRole("button", { name: /^Teams/ }).click();
+  for (const name of ["Sky", "Hill"]) {
+    await field(page, "New team name").fill(name);
+    await button(page, "Add team").click();
+    await expect(page.getByText(name + " is added.")).toBeVisible();
+  }
+  await page.getByRole("button", { name: /^Categories/ }).click();
+  await button(page, "Batter").click();
+  await expect(button(page, "Choose players for Batter")).toBeVisible();
+  await field(page, "New category").fill("batter");
+  await button(page, "Add category").click();
+  await expect(page.getByRole("alert")).toContainText("already exists");
+  await field(page, "New category").fill("Pace");
+  await button(page, "Add category").click();
+
+  const dialog = page.getByRole("dialog");
+  await button(page, "Choose players for Batter").click();
+  await button(page, "Choose all").click();
+  await dialog.getByRole("checkbox", { name: "Chen" }).uncheck();
+  await expect(dialog.getByText("2 chosen")).toBeVisible();
+  await button(page, "Save players").click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText("Asha, Bela")).toBeVisible();
+  // Bela moves, and the list says where from.
+  await button(page, "Choose players for Pace").click();
+  await expect(dialog.getByText("Now in Batter")).toHaveCount(2);
+  await dialog.getByLabel("Search players").fill("bel");
+  await page.keyboard.press("Enter");
+  await dialog.getByRole("checkbox", { name: /^Bela/ }).check();
+  await button(page, "Save players").click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText(/^1 player has no category/)).toBeVisible();
+  await button(page, "Rename Pace").click();
+  await field(page, "Name").fill("Bowler");
+  await button(page, "Save name").click();
+  await expect(button(page, "Rename Bowler")).toBeVisible();
+
+  const id = page.url().match(/[a-f0-9-]{36}/)![0];
+  await page.goto("/auction/" + id);
+  const row = (name: string) =>
+    page.locator(".auc-row").filter({ hasText: name });
+  await expect(row("Asha")).toContainText("Batter");
+  await expect(row("Bela")).toContainText("Bowler");
+  await expect(row("Chen")).toContainText("Open");
+  // The rules typed here survive a visit to the categories.
+  await field(page, "Team purse · pts").fill("7000");
+  const opened = page.waitForEvent("popup");
+  await page.getByRole("link", { name: /^Manage categories/ }).click();
+  const tab = await opened;
+  await button(tab, "Delete Bowler").click();
+  await button(tab, "Delete category").click();
+  await expect(tab.getByText("Bowler is deleted.")).toBeVisible();
+  await expect(field(tab, "New category")).toBeFocused();
+  await expect(button(tab, "Delete Bowler")).toHaveCount(0);
+  await tab.close();
+  await expect(field(page, "Team purse · pts")).toHaveValue("7000");
+  await expect(row("Bela")).toContainText("Open", { timeout: 15000 });
+  await button(page, "Create auction").click();
+  await expect(button(page, "Create auction")).toHaveCount(0);
+  await page.goto("/people/" + id + "/categories");
+  await expect(page.getByText(/its categories are fixed/)).toBeVisible();
+});

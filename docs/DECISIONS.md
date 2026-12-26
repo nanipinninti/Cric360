@@ -59,3 +59,4 @@
 - CRIC-63 • Only an entry that is in no match and no auction can be removed, because scores, squads and purses refer to it.
 - CRIC-64 • A player's public profile photo also appears in tournaments and auctions they register for, as the founder asked. The privacy switch now says so. A typed email never proves an account, so only an entry made while signed in shows the photo.
 - CRIC-65 • An organizer may add a public profile without asking first, as the founder decided. The player is told and can leave, and is then not added again. Statistics stay unlinked until the player asks. Names in a team are not auction players.
+- CRIC-66 • Categories belong to the tournament, and one player has one category. The auction keeps its own copy, so nothing changes under a running auction. A player without one is listed as Open.

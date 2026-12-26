@@ -11,7 +11,7 @@
 .cup-who > .castMark {
   flex: none;
 }
-:is(.cup-who, .finder li) .avatar {
+:is(.cup-who, .finder li, .cats-people label) .avatar {
   width: 40px;
   height: 40px;
   border-radius: 50%;
@@ -69,4 +69,66 @@
 /* Everyone listed here is in, so only the exceptions need a label. */
 .people-list .statusMark.positive {
   display: none;
+}
+.cup-choice.thirds {
+  grid-template-columns: repeat(3, auto);
+}
+.cats {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.cats li {
+  border-top: var(--rule);
+  padding: 14px 0 4px;
+  overflow-wrap: anywhere;
+}
+.cats strong {
+  font: var(--type-nav);
+  font-weight: 650;
+}
+.cats p {
+  margin: 4px 0 0;
+}
+.cats .cup-tools .btn {
+  padding-inline: 0;
+  margin-inline-end: 18px;
+}
+.cats-usual {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cats-usual .btn {
+  flex: none;
+  width: auto;
+}
+.cats-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.cats-people {
+  max-height: 45vh;
+  overflow-y: auto;
+}
+.cats-people label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  border-top: var(--rule);
+  cursor: pointer;
+}
+.cats-people input {
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  flex: none;
+  accent-color: var(--accent);
+}
+.cats-people small {
+  display: block;
+  font: var(--type-helper);
+  color: var(--dim);
 }

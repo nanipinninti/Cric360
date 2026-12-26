@@ -544,6 +544,114 @@ test("an organizer picks existing players, who are told and can leave, and renam
     .expect(404);
 });
 
+test("categories are made once, filled with players and copied into the auction", async () => {
+  const { manager, guest, url, entries } = await competition();
+  const event = url.split("/").pop();
+  const base = url + "/categories";
+  const add = async (kind: string, name: string) =>
+    (await manager.create(entries, { kind, name, players: [] }).expect(200))
+      .body.id as string;
+  const make = async (name: string, who = manager, at = base) =>
+    (await who.post(at, { name }).expect(200)).body.id as string;
+  const drop = async (id: string) => {
+    const { csrf } = (await manager.client.get("/v1/session")).body;
+    return manager.client.delete(`${base}/${id}`).set("X-CSRF-Token", csrf);
+  };
+  const [asha, bela, chen, sky] = [
+    await add("player", "Asha"),
+    await add("player", "Bela"),
+    await add("player", "Chen"),
+    await add("team", "Sky"),
+  ];
+  await add("team", "Hill");
+  // The same name is the same category, also at the same moment.
+  const [batter, again] = await Promise.all([make("Batter"), make("batter ")]);
+  expect(again).toBe(batter);
+  const bowler = await make("Bowler");
+  await manager.post(base, { name: " " }).expect(400);
+  await guest.post(base, { name: "Keeper" }).expect(401);
+  const fill = (
+    id: string,
+    add: string[],
+    remove: string[] = [],
+    who = manager,
+    at = base,
+  ) => who.post(`${at}/${id}/players`, { add, remove });
+  await fill(batter, [asha, bela, asha]).expect(200);
+  // One category each, so Bela moves.
+  await fill(bowler, [bela, chen]).expect(200);
+  await fill(bowler, [], [chen]).expect(200);
+  // Taking someone out of a category they have left changes nothing.
+  await fill(batter, [], [bela]).expect(200);
+  const sorted = async () =>
+    Object.fromEntries(
+      (await manager.read(url)).entries
+        .filter((e) => e.kind === "player")
+        .map((e) => [e.name, e.categoryId]),
+    );
+  const expected = { Asha: batter, Bela: bowler, Chen: null };
+  expect(await sorted()).toEqual(expected);
+  // Teams and strangers are refused, and nothing changes halfway.
+  await fill(batter, [sky]).expect(409);
+  await fill(batter, [randomUUID()]).expect(409);
+  expect(await sorted()).toEqual(expected);
+  // Another tournament's category or players cannot be reached.
+  const other = await competition();
+  const theirs = await make("Batter", other.manager, other.url + "/categories");
+  await fill(theirs, []).expect(404);
+  await fill(
+    theirs,
+    [asha],
+    [],
+    other.manager,
+    other.url + "/categories",
+  ).expect(409);
+  expect((await drop(theirs)).status).toBe(200);
+  expect((await other.manager.read(other.url)).categories).toHaveLength(1);
+  // Only organizers see them before the auction.
+  expect((await guest.read(url)).categories).toEqual([]);
+
+  const rename = (id: string, name: string) =>
+    manager.post(`${base}/${id}/name`, { name });
+  await rename(bowler, "BATTER").expect(409);
+  await rename(bowler, "Pace").expect(200);
+  const spare = await make("Spare");
+  await fill(spare, [chen]).expect(200);
+  expect((await drop(spare)).status).toBe(200);
+  expect((await drop(spare)).status).toBe(200);
+  expect(await sorted()).toEqual(expected);
+
+  const room = async () =>
+    Object.fromEntries(
+      (
+        await manager.client.get("/v1/auctions/" + event).expect(200)
+      ).body.players.map((p: { name: string; category: string }) => [
+        p.name,
+        p.category,
+      ]),
+    );
+  const copied = { Asha: "Batter", Bela: "Pace", Chen: "Open" };
+  expect(await room()).toEqual(copied);
+  await manager
+    .create("/v1/auctions/" + event, {
+      action: "setup",
+      mode: "hybrid",
+      budget: 1000,
+      base: 100,
+      bands: [{ from: 0, step: 10 }],
+      categories: [],
+      retention: false,
+    })
+    .expect(200);
+  expect(await room()).toEqual(copied);
+  // Fixed from here on, and it says so.
+  await rename(bowler, "Spin").expect(409);
+  await fill(batter, []).expect(409);
+  await manager.post(base, { name: "Late" }).expect(409);
+  expect((await drop(batter)).status).toBe(409);
+  expect(await room()).toEqual(copied);
+});
+
 test("lost entry responses survive closure, with contact uniqueness scoped to event and kind", async () => {
   const { manager, guest, url, entries } = await competition();
   const input = player(),
