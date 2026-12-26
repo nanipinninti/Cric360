@@ -1,3 +1,13 @@
+# Run-outs with completed runs, either batter and crossing
+
+CRIC-90 • Candidate ca5e358 on CRIC-87. A run-out keeps the runs completed before it. The scorer says which batter was out and whether the two had crossed on the unfinished run, and sees who is on strike next. This works with wides, no-balls, byes and leg byes, and in corrections, on the website and in the app.
+
+Checks • All website journeys, all app journeys and all server tests pass, the Redis one included. An independent reviewer replayed 4,697 random matches with 17,842 run-outs against a separate scorer without a difference, and 27,203 changes of older matches gave the same score as before. The review found two defects, both fixed. One app test depended on how many matches the player already had. The test was corrected and its file passes.
+
+Gaps • App 0.5.0 cannot read a match with the new kind of run-out, so scorers and spectators need the next app file. Tried in browsers only so far.
+
+Next • Edits that no longer overwrite each other, then auction sets.
+
 # Every squad on the tournament page, with its captain
 
 CRIC-87 • Candidate ee5ec29 on main. The tournament page lists the players of every team right after the fixtures, with the price each was sold for. The organizer names a captain, a vice-captain and a wicketkeeper there, on the website and in the app. Everybody who can see the page sees them.

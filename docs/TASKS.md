@@ -177,4 +177,5 @@
 | CRIC-87 | CTO-01 • Squads, prices and captains on the tournament page | Pull request, founder review pending |
 | CRIC-88 | CTO-6272882d-f422-4c2b-b2e6-691ef69629fa • Ordered sets of players for the auction | In progress |
 | CRIC-89 | CTO-75f11fae-8005-4a5c-b3cc-5d29a3173567 • Automatic checks for every pull request | In progress |
-| CRIC-90 | CTO-01 • Run-outs with completed runs, either batter and crossing | In progress |
+| CRIC-90 | CTO-01 • Run-outs with completed runs, either batter and crossing | Complete, pull request awaits founder |
+| CRIC-90 | QA-46b01cac-a88b-4423-bb62-db9714ce9484 • Independent review of run-outs | Complete, two defects fixed, two small points accepted |
