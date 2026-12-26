@@ -158,3 +158,4 @@
 | CRIC-70 | CTO-01 • Edit and delete matches | Pull request, founder review pending |
 | CRIC-70 | QA-6c3e0b97-1f42-4a8d-9d75-e2b8c4a01f36 • Independent review of match editing and deletion | Complete, seven points fixed, one recorded |
 | CRIC-72 | CTO-01 • Edit and delete a tournament, reset an auction that has not started | Next |
+| CRIC-71 | CTO-01 • Player photo ahead of the name on the auction screen | Pull request, founder review pending |
