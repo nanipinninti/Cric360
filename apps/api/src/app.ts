@@ -7,6 +7,7 @@ import multer from 'multer'
 import sharp from 'sharp'
 import { z } from 'zod'
 import { registerAuctions } from './auctions.js'
+import { auctionRunning } from './auctionState.js'
 import { registerStats } from './stats.js'
 import { registerEngage } from './engage.js'
 import { registerLogos } from './logos.js'
@@ -536,8 +537,14 @@ export function createApp(
     guests + '/:id',
     auth(async ({ db, user, req }) => {
       const { eventId, id } = z.object({ eventId: uuid, id: uuid }).parse(req.params)
+      // Presenting a player updates this row, so an auction cannot start in between.
+      await db.query('SELECT 1 FROM auctions WHERE event_id=$1 FOR SHARE', [eventId])
       await manage(db, user, eventId)
       const data = z.object({ name, photoPublic: z.boolean() }).parse(req.body)
+      if (await auctionRunning(db, eventId)) {
+        const { rowCount } = await db.query('SELECT 1 FROM guests WHERE id=$1 AND event_id=$2 AND name<>$3', [id, eventId, data.name])
+        check(!rowCount, 409, 'The auction is running. Names can change when it has ended.')
+      }
       if (data.photoPublic) await confirmPhoto(db, id, eventId, req.body.photoUrl)
       const row = (
         await db.query(

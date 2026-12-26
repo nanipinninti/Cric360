@@ -195,3 +195,15 @@ export async function snapshot(db: PoolClient, { auction, ...access }: Session):
     ).rows
   return room
 }
+
+// From the first player presented until the end. Names and squads are on
+// screens then, so they change only through the auction room.
+export async function auctionRunning(db: PoolClient, id: string) {
+  return !!(
+    await db.query(
+      `SELECT 1 FROM auctions a WHERE a.event_id=$1 AND NOT a.finished
+ AND EXISTS(SELECT 1 FROM auction_lots l WHERE l.event_id=a.event_id)`,
+      [id],
+    )
+  ).rowCount
+}

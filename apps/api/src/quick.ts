@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import type { RequestHandler, Router } from 'express'
 import { z } from 'zod'
-import { battingFirst, validateTeam, readScore, score, type Change, type Match, type Setup } from '../../../packages/contracts/src/quick.ts'
+import { battingFirst, lineupsOf, validateTeam, readScore, score, type Change, type Match, type Setup } from '../../../packages/contracts/src/quick.ts'
 import type { Handler, PrivateHandler, audit, check } from './app.js'
 import { logoUrl } from './logos.js'
 import { matchMoved } from './notify.js'
@@ -151,17 +151,18 @@ export function registerQuick(api: Router, services: Services) {
       const id = await locked(ctx)
       const match = await read(ctx, id)
       check(match.canScore)
-      const { revision, first, change } = z
+      const { revision, first, players, change } = z
         .strictObject({
           revision: z.number().int().nonnegative(),
           first: z.number().int().min(0).max(1).default(0),
+          players: z.array(z.array(z.string())).length(2).optional(),
           change: z.strictObject({
             id: uuid,
             index: z.number().int().nonnegative(),
             ball: z.record(z.string(), z.unknown()),
           }),
         })
-        .parse(req.body) as { revision: number; first: number; change: Change }
+        .parse(req.body) as { revision: number; first: number; players?: string[][]; change: Change }
       change.id = change.id.toLowerCase()
       const old = match.changes.find((c) => c.id === change.id)
       if (old) {
@@ -179,6 +180,11 @@ export function registerQuick(api: Router, services: Services) {
         revision > 0 || first === battingFirst(match.setup),
         409,
         'The toss changed who bats first. Review the match before scoring.',
+      )
+      check(
+        revision > 0 || !players || isDeepStrictEqual(players, lineupsOf(match.setup)),
+        409,
+        'The lineups changed. Review the match before scoring.',
       )
       const before = readScore(match.setup, match.changes)
       match.changes.push(change)

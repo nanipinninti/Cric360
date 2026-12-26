@@ -1,4 +1,6 @@
 import { FixtureLineup } from "./FixtureLineup";
+import { MatchLineups } from "./MatchLineups";
+import { outdated } from "./Squads";
 import { PlayerEditor, type PlayerEditorHandle } from "./PlayerEditor";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -1006,6 +1008,9 @@ function Schedule({ t, csrf, refresh }: DeskProps) {
 function Competition(props: DeskProps) {
   const { t } = props;
   const [editing, edit] = useState("");
+  const [lining, line] = useState("");
+  const lined = t.fixtures.find((f) => f.quickId === lining);
+  const old = new Set(outdated(t).map((f) => f.quickId));
   const edited = t.fixtures.find((f) => f.quickId === editing);
   const names = new Map(t.teams.map((team) => [team.id, team.name]));
   const stages = [...new Set(t.standings.map((s) => s.stage))];
@@ -1072,6 +1077,12 @@ function Competition(props: DeskProps) {
                 </b>
               </strong>
               {f.result && <p className="cup-result">{f.result}</p>}
+              {t.manager && old.has(f.quickId) && (
+                <Notice>
+                  A player in this lineup left the team. Change the lineups
+                  before the match.
+                </Notice>
+              )}
               <Actions>
                 <Action to={"card/" + f.quickId}>Scorecard</Action>
                 {t.manager && (
@@ -1082,9 +1093,24 @@ function Competition(props: DeskProps) {
                 {t.manager && !f.started && (
                   <Button onClick={() => edit(f.quickId)}>Change overs</Button>
                 )}
+                {t.manager &&
+                  !f.started &&
+                  (!t.auction || t.auctionFinished) && (
+                    <Button onClick={() => line(f.quickId)}>
+                      Change lineups
+                    </Button>
+                  )}
               </Actions>
             </article>
           ))}
+          {t.manager && lined && (
+            <MatchLineups
+              key={"lineups" + lining}
+              {...props}
+              f={lined}
+              close={() => line("")}
+            />
+          )}
           {t.manager && edited && (
             <MatchOvers
               key={editing}

@@ -1,3 +1,13 @@
+# Squads after the auction • Locked while it runs, open when it ends
+
+CRIC-69 • Candidate 2a4b2bd on main after CRIC-68. From the first player presented until the auction ends, the players and teams page and the server refuse renames, removals and team lists. Changes then happen in the auction room. When it has ended, the organizer sees every player with team and price, filters them, moves and removes players, changes prices, and adds existing or new players. Lineups of a scheduled match can be replaced before its first ball, and a match that names someone who left the team says so. No database change.
+
+Checks • Lint, build and 122 server cases passed and the Redis one was skipped. All 14 Chrome files passed, 119 cases. In Firefox the auction, tournament, journey, quick match and rules files gave 39 passes, and one case there cannot run because Firefox ignores simulated paste data. The pages were checked by eye at phone and laptop size. An independent review by reading found nine points, the main one that balls scored offline on an old lineup could count for other players. All nine are fixed.
+
+Gaps • A player who was in the auction can leave a team but not the tournament, because the auction record names them. Real phones are untested.
+
+Next • Founder runs a practice tournament from auction to toss with two phones.
+
 # Toss • It decides who bats first
 
 CRIC-68 • Candidate 3c2a859 on main after CRIC-67. Before the first ball the scorer records who won the toss and whether they bat or bowl. That side's innings comes first in the score, the chase, the Super Over, the points table and the statistics. The toss can be changed until the first ball, or skipped, and then the first team bats first as before. Existing matches are unchanged. No database change.

@@ -8,6 +8,7 @@ import {
   type Acquisition,
   type Entry,
   type Game,
+  type Lineups,
   type Person,
   type Summary,
   type Tournament,
@@ -15,7 +16,7 @@ import {
 import { entriesReviewed, entryReceived, fixtureScheduled, playerAdded } from './notify.js'
 import { logoUrl } from './logos.js'
 import type { Handler, PrivateHandler, audit, check } from './app.js'
-import { playerPhoto } from './auctionState.js'
+import { auctionRunning, playerPhoto } from './auctionState.js'
 
 type Context = Parameters<Handler>[0]
 type Services = {
@@ -127,6 +128,79 @@ export function registerTournaments(api: Router, services: Services) {
     return row
   }
 
+  const settled = async (db: Context['db'], id: string) =>
+    check(
+      !(await auctionRunning(db, id)),
+      409,
+      'The auction is running. Make changes in the auction room, or here when it has ended.',
+    )
+
+  // The two sides of a match as they stand now, checked for scoring.
+  async function squads(
+    db: Context['db'],
+    event: string,
+    { home, away, lineups, reviewedNames }: { home: string; away: string; lineups?: Lineups; reviewedNames?: Lineups },
+  ): Promise<[Team, Team]> {
+    const auction = (await db.query('SELECT finished FROM auctions WHERE event_id=$1', [event])).rows[0]
+    const teams = (
+      await db.query<Team & { id: string }>(
+        `SELECT id,name,players FROM tournament_entries
+       WHERE event_id=$1 AND kind='team' AND status='approved' AND id IN ($2,$3)`,
+        [event, home, away],
+      )
+    ).rows
+    check(teams.length === 2, 400, 'Choose approved teams from this tournament.')
+    if (auction) {
+      check(auction.finished, 409, 'Finish the auction before scheduling a new fixture.')
+      check(lineups && reviewedNames, 400, 'Select and confirm both auction lineups.')
+    } else check(!lineups && !reviewedNames, 400, 'This tournament has no auction.')
+    const pool = lineups ? await acquisitions(db, event, true) : []
+    const lineup = (id: string, selected?: string[]): Team => {
+      const { name, players } = teams.find((t) => t.id === id)!
+      if (!selected) {
+        check(players.length >= 2, 400, name + ' needs at least two players. Add them in the organizer desk.')
+        return { name, players }
+      }
+      const squad = new Map(pool.filter((p) => p.teamId === id).map((p) => [p.id, p.name]))
+      check(squad.size >= 2, 400, name + ' needs at least two sold or retained players.')
+      check(
+        new Set(selected).size === selected.length && selected.every((pid) => squad.has(pid)),
+        400,
+        'Choose different players from the auction squad for ' + name + '.',
+      )
+      return { name, players: selected.map((pid) => squad.get(pid)!) }
+    }
+    const sides: [Team, Team] = [lineup(home, lineups?.home), lineup(away, lineups?.away)]
+    // Compare only after membership validation. A renamed guest must be
+    // reviewed again. A repeated request compares the frozen match instead.
+    if (reviewedNames)
+      check(
+        isDeepStrictEqual(reviewedNames.home, sides[0].players) &&
+          isDeepStrictEqual(reviewedNames.away, sides[1].players),
+        409,
+        'Player names changed. Review the updated lineups before confirming.',
+      )
+    return sides
+  }
+  function playable(setup: Setup) {
+    try {
+      score(setup, [])
+    } catch (error) {
+      check(false, 400, error instanceof Error ? error.message : 'Invalid match lineup')
+    }
+  }
+  // Counts the match for everyone in it who asked for that.
+  const linkPlayers = (db: Context['db'], event: string, match: string, lineups: Lineups, except: string[] = []) =>
+    db.query(
+      `INSERT INTO match_players(match_id,side,slot,user_id)
+         SELECT $1,p.side,p.slot-1,e.user_id
+         FROM (SELECT 0 AS side,h.id,h.slot FROM unnest($3::uuid[]) WITH ORDINALITY h(id,slot)
+           UNION ALL SELECT 1,a.id,a.slot FROM unnest($4::uuid[]) WITH ORDINALITY a(id,slot)) p
+         JOIN tournament_entries e ON e.id=p.id AND e.event_id=$2 AND e.user_id IS NOT NULL
+           AND NOT e.id=ANY($5::uuid[]) ON CONFLICT DO NOTHING`,
+      [match, event, lineups.home, lineups.away, except],
+    )
+
   // Returns the guest record that an accepted player gets.
   async function accept(db: Context['db'], event: string, entry: { kind: string; name: string }) {
     if (entry.kind === 'team') {
@@ -206,6 +280,7 @@ export function registerTournaments(api: Router, services: Services) {
       const auctionFinished =
         event.auction &&
         !!(await db.query('SELECT 1 FROM auctions WHERE event_id=$1 AND finished', [id])).rowCount
+      const auctionRuns = event.auction && (await auctionRunning(db, id))
       const entries = event.manager
         ? (
             await db.query<Entry>(
@@ -251,18 +326,19 @@ export function registerTournaments(api: Router, services: Services) {
       ).rows
       const games = (
         await db.query<Game>(
-          `SELECT f.quick_id AS "quickId",f.home,f.away,f.starts_at AS "startsAt",f.stage,f.knockout,m.setup,
+          `SELECT f.quick_id AS "quickId",f.home,f.away,f.starts_at AS "startsAt",f.stage,f.knockout,CASE WHEN $2 THEN f.lineups END AS lineups,m.setup,
          COALESCE((SELECT jsonb_agg(jsonb_build_object(
           'id',c.change_id,'index',c.ball_index,'ball',c.ball) ORDER BY c.revision)
           FROM quick_changes c WHERE c.match_id=m.id),'[]') AS changes
        FROM tournament_fixtures f JOIN quick_matches m ON m.id=f.quick_id
        WHERE f.event_id=$1 ORDER BY f.starts_at,f.quick_id`,
-          [id],
+          [id, event.manager],
         )
       ).rows
       return {
         ...event,
         auctionFinished,
+        auctionRuns,
         auctionSquads: auctionFinished && event.manager ? await acquisitions(db, id) : [],
         entries,
         categories,
@@ -428,6 +504,7 @@ export function registerTournaments(api: Router, services: Services) {
       ).rows[0]
       // Already gone, so a repeated request has nothing to add.
       if (!entry) return { id }
+      await settled(db, event.id)
       // This record is what stops them from being added again.
       check(
         !(entry.kind === 'player' && entry.status === 'rejected' && !entry.email && entry.account_id),
@@ -535,6 +612,7 @@ export function registerTournaments(api: Router, services: Services) {
       const event = await lock(ctx, true)
       const id = uuid.parse(req.params.entryId)
       const { name } = z.strictObject({ name: label(50) }).parse(req.body)
+      await settled(db, event.id)
       const entry = (
         await db.query(
           "SELECT kind,guest_id FROM tournament_entries WHERE id=$1 AND event_id=$2 AND status<>'rejected' FOR UPDATE",
@@ -661,6 +739,7 @@ export function registerTournaments(api: Router, services: Services) {
       const event = await lock(ctx, true)
       const id = uuid.parse(req.params.entryId)
       const { players } = z.strictObject({ players: roster }).parse(req.body)
+      await settled(db, event.id)
       const saved = await db.query(
         `UPDATE tournament_entries SET players=$1 WHERE id=$2 AND event_id=$3 AND kind='team' AND status<>'rejected'`,
         [JSON.stringify(players), id, event.id],
@@ -706,43 +785,15 @@ export function registerTournaments(api: Router, services: Services) {
         400,
         'Choose a stage that matches the tournament format.',
       )
-      const teams = (
-        await db.query<Team & { id: string }>(
-          `SELECT id,name,players FROM tournament_entries
-       WHERE event_id=$1 AND kind='team' AND status='approved' AND id IN ($2,$3)`,
-          [event.id, home, away],
-        )
-      ).rows
-      check(teams.length === 2, 400, 'Choose approved teams from this tournament.')
       const busy = await db.query(
         `SELECT 1 FROM tournament_fixtures WHERE event_id=$1 AND starts_at=$2
        AND (home IN ($3,$4) OR away IN ($3,$4))`,
         [event.id, startsAt, home, away],
       )
       check(!busy.rowCount, 409, 'A team is already scheduled for this start time.')
-      const { lineups, reviewedNames } = input
-      if (auction) {
-        check(auction.finished, 409, 'Finish the auction before scheduling a new fixture.')
-        check(lineups && reviewedNames, 400, 'Select and confirm both auction lineups.')
-      } else check(!lineups && !reviewedNames, 400, 'This tournament has no auction.')
-      const pool = lineups ? await acquisitions(db, event.id, true) : []
-      const lineup = (id: string, selected?: string[]): Team => {
-        const { name, players } = teams.find((t) => t.id === id)!
-        if (!selected) {
-          check(players.length >= 2, 400, name + ' needs at least two players. Add them in the organizer desk.')
-          return { name, players }
-        }
-        const squad = new Map(pool.filter((p) => p.teamId === id).map((p) => [p.id, p.name]))
-        check(squad.size >= 2, 400, name + ' needs at least two sold or retained players.')
-        check(
-          new Set(selected).size === selected.length && selected.every((pid) => squad.has(pid)),
-          400,
-          'Choose different players from the auction squad for ' + name + '.',
-        )
-        return { name, players: selected.map((pid) => squad.get(pid)!) }
-      }
+      const { lineups } = input
       const setup: Setup = {
-        teams: [lineup(home, lineups?.home), lineup(away, lineups?.away)],
+        teams: await squads(db, event.id, input),
         overs: input.overs,
         wide: 1,
         noBall: 1,
@@ -751,20 +802,7 @@ export function registerTournaments(api: Router, services: Services) {
         maxOvers: 0,
         superOver: knockout,
       }
-      // Compare only after membership validation. A renamed guest must be
-      // reviewed again. Replays above compare the frozen match instead.
-      if (reviewedNames)
-        check(
-          isDeepStrictEqual(reviewedNames.home, setup.teams[0].players) &&
-            isDeepStrictEqual(reviewedNames.away, setup.teams[1].players),
-          409,
-          'Player names changed. Review the updated lineups before confirming.',
-        )
-      try {
-        score(setup, [])
-      } catch (error) {
-        check(false, 400, error instanceof Error ? error.message : 'Invalid match lineup')
-      }
+      playable(setup)
       const { id } = (
         await db.query(
           'INSERT INTO quick_matches(creator_id,request_key,setup) VALUES($1,gen_random_uuid(),$2) RETURNING id',
@@ -775,15 +813,7 @@ export function registerTournaments(api: Router, services: Services) {
         'INSERT INTO tournament_fixtures(quick_id,event_id,request_key,home,away,starts_at,stage,knockout,lineups) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)',
         [id, event.id, key, home, away, startsAt, stage, knockout, lineups ?? null],
       )
-      if (lineups)
-        await db.query(
-          `INSERT INTO match_players(match_id,side,slot,user_id)
-         SELECT $1,p.side,p.slot-1,e.user_id
-         FROM (SELECT 0 AS side,h.id,h.slot FROM unnest($3::uuid[]) WITH ORDINALITY h(id,slot)
-           UNION ALL SELECT 1,a.id,a.slot FROM unnest($4::uuid[]) WITH ORDINALITY a(id,slot)) p
-         JOIN tournament_entries e ON e.id=p.id AND e.event_id=$2 AND e.user_id IS NOT NULL`,
-          [id, event.id, lineups.home, lineups.away],
-        )
+      if (lineups) await linkPlayers(db, event.id, id, lineups)
       await audit(db, user, 'Tournament fixture scheduled', id, { eventId: event.id })
       await fixtureScheduled(db, user.id, id, setup.teams.map((t) => t.name), event.id, stage)
       return { id }
@@ -812,6 +842,81 @@ export function registerTournaments(api: Router, services: Services) {
       check(!started.rowCount, 409, 'This match has started, so its overs cannot change.')
       await db.query('UPDATE quick_matches SET setup=$1 WHERE id=$2', [{ ...match.setup, overs }, id])
       await audit(db, user, `Match overs changed from ${match.setup.overs} to ${overs}`, id, { eventId: event.id })
+      return { id }
+    }),
+  )
+
+  // A squad can change after a match is scheduled. Every ball is stored by
+  // position in these lists, so they are fixed with the first one.
+  api.post(
+    path + '/fixtures/:matchId/lineups',
+    auth(async (ctx) => {
+      const { db, user, req } = ctx
+      const event = await lock(ctx, true)
+      const id = uuid.parse(req.params.matchId)
+      if ((await db.query('SELECT 1 FROM auctions WHERE event_id=$1', [event.id])).rowCount) check(await canCreate(ctx))
+      const input = fixture.pick({ lineups: true, reviewedNames: true }).parse(req.body)
+      const match = (
+        await db.query<{ setup: Setup; home: string; away: string; lineups: Lineups | null }>(
+          `SELECT m.setup,f.home,f.away,f.lineups FROM quick_matches m JOIN tournament_fixtures f ON f.quick_id=m.id
+       WHERE m.id=$1 AND f.event_id=$2 FOR UPDATE OF m`,
+          [id, event.id],
+        )
+      ).rows[0]
+      check(match, 404, 'Match not found')
+      const { lineups, reviewedNames } = input
+      // A repeat after a lost reply, also when scoring has begun meanwhile.
+      if (
+        lineups &&
+        isDeepStrictEqual(lineups, match.lineups) &&
+        isDeepStrictEqual([reviewedNames?.home, reviewedNames?.away], match.setup.teams.map((t) => t.players))
+      )
+        return { id }
+      const started = await db.query('SELECT 1 FROM quick_changes WHERE match_id=$1 LIMIT 1', [id])
+      check(!started.rowCount, 409, 'This match has started, so its lineups cannot change.')
+      const teams = await squads(db, event.id, { ...input, home: match.home, away: match.away })
+      // Team names stay as they were scheduled.
+      const setup: Setup = {
+        ...match.setup,
+        teams: [
+          { name: match.setup.teams[0].name, players: teams[0].players },
+          { name: match.setup.teams[1].name, players: teams[1].players },
+        ],
+      }
+      playable(setup)
+      await db.query('UPDATE quick_matches SET setup=$1 WHERE id=$2', [setup, id])
+      await db.query('UPDATE tournament_fixtures SET lineups=$1 WHERE quick_id=$2', [lineups ?? null, id])
+      const linked = (
+        await db.query<{ side: 0 | 1; slot: number; user_id: string }>(
+          'DELETE FROM match_players WHERE match_id=$1 RETURNING side,slot,user_id',
+          [id],
+        )
+      ).rows
+      // An account stays with its player, wherever that player now stands.
+      const before = match.lineups
+      const places = ([0, 1] as const).flatMap((side) =>
+        setup.teams[side].players.map((name, slot) => ({
+          side,
+          slot,
+          name,
+          entry: lineups?.[side ? 'away' : 'home'][slot],
+        })),
+      )
+      for (const { side, slot, user_id } of linked) {
+        const entry = before?.[side ? 'away' : 'home'][slot]
+        const name = match.setup.teams[side].players[slot]
+        const place = places.find((p) =>
+          entry && lineups ? p.entry === entry : p.side === side && p.name === name,
+        )
+        if (place)
+          await db.query(
+            'INSERT INTO match_players(match_id,side,slot,user_id) VALUES($1,$2,$3,$4)',
+            [id, place.side, place.slot, user_id],
+          )
+      }
+      // Someone who was here without a link was taken off, so that stays.
+      if (lineups) await linkPlayers(db, event.id, id, lineups, before ? [...before.home, ...before.away] : [])
+      await audit(db, user, 'Match lineups changed', id, { eventId: event.id })
       return { id }
     }),
   )

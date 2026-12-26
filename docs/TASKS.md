@@ -153,3 +153,5 @@
 | CRIC-68 | CTO-01 • Toss before the first ball decides the batting side | Pull request, founder review pending |
 | CRIC-68 | QA-7c3e9a14-2d6b-4f80-a5c1-e98b04d7f362 • Independent review of the toss | Complete, one serious and four small points fixed, one recorded as a risk |
 | CRIC-69 | CTO-01 • Squad editing after the auction, locked while it runs, and lineup changes before the first ball | Next |
+| CRIC-69 | CTO-01 • Squad editing after the auction, lock while it runs, lineup changes before the first ball | Pull request, founder review pending |
+| CRIC-69 | QA-2f81d6b3-95ae-4c07-b1e4-3a7d50c96e18 • Independent review of squad editing | Complete, nine points fixed |

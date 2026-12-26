@@ -171,8 +171,13 @@ export function registerStats(api: Router, services: Services) {
     auth(async (ctx) => {
       const { db, user, req } = ctx
       const id = await lockMatch(ctx, check, true)
-      const { side, slot, code } = z
-        .strictObject({ ...place, code: z.string().trim().toUpperCase().max(20).nullable() })
+      const { side, slot, code, name } = z
+        .strictObject({
+          ...place,
+          code: z.string().trim().toUpperCase().max(20).nullable(),
+          // Who the sender saw in this place.
+          name: z.string().optional(),
+        })
         .parse(req.body)
       const { setup, started } = (
         await db.query<{ setup: Setup; started: boolean }>(
@@ -182,6 +187,11 @@ export function registerStats(api: Router, services: Services) {
         )
       ).rows[0]
       check(slot < setup.teams[side].players.length, 400, 'Choose a player from this match.')
+      check(
+        name === undefined || name === setup.teams[side].players[slot],
+        409,
+        'The lineups changed. Reload the match and choose the player again.',
+      )
       if (code === null) {
         const gone = await db.query('DELETE FROM match_players WHERE match_id=$1 AND side=$2 AND slot=$3', [
           id,

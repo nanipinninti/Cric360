@@ -343,10 +343,11 @@ export function MatchAwardCard({
   );
 }
 
-export function useMatchPlayers(id: string, offline: boolean) {
+// Links are places in the lineups, so they load again when those change.
+export function useMatchPlayers(id: string, offline: boolean, lineups: string) {
   const [list, set] = useState<MatchPlayer[]>([]);
   useEffect(() => {
-    if (offline) return;
+    if (offline || !lineups) return;
     let live = true;
     api<MatchPlayer[]>("/quick/" + id + "/players")
       .then((l) => live && set(l))
@@ -354,7 +355,7 @@ export function useMatchPlayers(id: string, offline: boolean) {
     return () => {
       live = false;
     };
-  }, [id, offline]);
+  }, [id, offline, lineups]);
   return [list, set] as const;
 }
 export function LinkPlayers({
@@ -397,7 +398,12 @@ export function LinkPlayers({
               .map(Number);
             void save<MatchPlayer[]>(
               url,
-              { side, slot, code: String(data.get("code")).trim() },
+              {
+                side,
+                slot,
+                code: String(data.get("code")).trim(),
+                name: setup.teams[side].players[slot],
+              },
               (next) => {
                 update(next);
                 form.reset();
@@ -449,7 +455,7 @@ export function LinkPlayers({
             const remove = () =>
               save<MatchPlayer[]>(
                 url,
-                { side: p.side, slot: p.slot, code: null },
+                { side: p.side, slot: p.slot, code: null, name },
                 (next) => {
                   ask("");
                   update(next);

@@ -20,7 +20,7 @@ import {
   Title,
 } from "./ui";
 import {
-  battingFirst,
+  samePlaces,
   canField,
   canShoot,
   score as replay,
@@ -285,8 +285,8 @@ type Edit = {
   index: number;
   ball: Ball;
   revision: number;
-  // Who batted first when this opened. Players here are positions.
-  opener: number;
+  // The match when this opened. Players here are positions in its lineups.
+  setup: Setup;
   title: string;
   fielders: string[];
 };
@@ -328,7 +328,7 @@ function Editor({
   const correction = edit.title === "Edit delivery";
   const stale =
     edit.revision !== match.changes.length ||
-    edit.opener !== battingFirst(match.setup);
+    !samePlaces(edit.setup, match.setup);
   return (
     <Dialog
       title={edit.title}
@@ -551,7 +551,7 @@ export function MatchView({
     current.legal >= ((setup.powerplayStart ?? 1) - 1) * 6 &&
     current.legal < (setup.powerplay ?? 0) * 6;
 
-  const [choice, choose] = useState({ start: -1, side: 0, index: 0 });
+  const [choice, choose] = useState({ start: -1, setup, index: 0 });
   const end = score.result !== "";
   const left = length * 6 - current.legal;
   const target = first.runs + 1;
@@ -563,7 +563,7 @@ export function MatchView({
     !setup.maxOvers ||
     current.bowlers[i].balls < setup.maxOvers * 6;
   const bowler = atStart
-    ? choice.start === score.balls.length && choice.side === current.side
+    ? choice.start === score.balls.length && samePlaces(choice.setup, setup)
       ? choice.index
       : field.players.findIndex((_, i) => eligible(i))
     : current.bowler;
@@ -579,7 +579,7 @@ export function MatchView({
           : ball,
       title,
       revision: match.changes.length,
-      opener: battingFirst(setup),
+      setup,
       fielders:
         setup.teams[
           1 -
@@ -788,7 +788,7 @@ export function MatchView({
                 onChange={(e) =>
                   choose({
                     start: score.balls.length,
-                    side: current.side,
+                    setup,
                     index: +e.target.value,
                   })
                 }

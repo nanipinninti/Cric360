@@ -1,4 +1,4 @@
-import { skipToss } from "./helpers";
+import { send, skipToss } from "./helpers";
 import { roster } from "./roster";
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
@@ -649,4 +649,67 @@ test("an organizer makes categories once, puts players in them, and the auction 
   await expect(button(page, "Create auction")).toHaveCount(0);
   await page.goto("/people/" + id + "/categories");
   await expect(page.getByText(/its categories are fixed/)).toBeVisible();
+});
+
+test("a ball scored offline on an old lineup is not given to someone else", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await send(page, "/auth/demo", { identity: "admin" });
+  const { id } = await send(page, "/tournaments", {
+    name: "Lineup Cup",
+    format: "league",
+    overs: 1,
+  });
+  const base = "/tournaments/" + id;
+  const enter = (name: string, players: string[]) =>
+    send(page, base + "/entries", { kind: "team", name, players });
+  const home = (await enter("Sky", ["Ari", "Bex"])).id;
+  const away = (await enter("Hill", ["Finn", "Gio"])).id;
+  const match = (
+    await send(page, base + "/fixtures", {
+      home,
+      away,
+      startsAt: "2035-01-01T09:00:00.000Z",
+      stage: "League",
+      knockout: false,
+    })
+  ).id;
+  await page.goto("/quick/" + match);
+  await expect(page.getByText("Synced", { exact: true })).toBeVisible();
+  await page.route("**/v1/quick/**", (route) => route.abort());
+  await skipToss(page);
+  await button(page, "4").click();
+  await expect(page.getByText(/1 pending/).first()).toBeVisible();
+  await send(page, `${base}/entries/${away}/players`, {
+    players: ["Hal", "Gio", "Finn"],
+  });
+  await send(page, `${base}/fixtures/${match}/lineups`, {});
+  await page.unroute("**/v1/quick/**");
+  await expect(page.getByText(/The lineups were changed/)).toBeVisible({
+    timeout: 15000,
+  });
+  await button(page, "Use server score").click();
+  await button(page, "Discard draft").click();
+  await expect(page.getByLabel("Bowler").locator("option")).toHaveText([
+    "Hal",
+    "Gio",
+    "Finn",
+  ]);
+  const saved = await (await page.request.get("/v1/quick/" + match)).json();
+  expect(saved.changes).toEqual([]);
+
+  // Without an auction the organizer takes over the team list in one step.
+  await send(page, `${base}/entries/${home}/players`, {
+    players: ["Ari", "Cole"],
+  });
+  await page.goto(base);
+  await button(page, "Change lineups").click();
+  await expect(page.getByRole("dialog")).toContainText("Cole");
+  await button(page, "Use these lists").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.goto("/quick/" + match);
+  await expect(
+    page.getByRole("list", { name: "Sky players" }).getByRole("listitem"),
+  ).toHaveText(["Ari", "Cole"]);
 });

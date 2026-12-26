@@ -10,6 +10,8 @@ import { Mark } from "./identity";
 import { Avatar } from "./photo";
 import { api, ApiError } from "./model";
 import { message, useSubmit } from "./submit";
+import { pts, teamFor } from "./auctionDisplay";
+import { LineupNotice, SquadDialog, SquadList, useSquads } from "./Squads";
 import {
   Action,
   Actions,
@@ -28,7 +30,15 @@ export function EntryRow({
   t,
   csrf,
   refresh,
-}: DeskProps & { entry: Entry }) {
+  place,
+  kept = false,
+}: DeskProps & {
+  entry: Entry;
+  // After an auction: the team this player is in, and how to change it.
+  place?: { text: string; change?: () => void; team: boolean };
+  // Part of the auction's record, so it cannot be removed.
+  kept?: boolean;
+}) {
   const { busy, error, submit } = useSubmit(csrf);
   const [decision, setDecision] = useState<Entry["status"]>();
   const [editing, edit] = useState(false);
@@ -57,6 +67,7 @@ export function EntryRow({
             <strong>{entry.name}</strong>
           </span>
         </div>
+        {place && <p className="cup-place">{place.text}</p>}
         {entry.email && <p>{entry.email}</p>}
         {entry.players.length > 0 && (
           <details className="cup-order" open={status === "pending"}>
@@ -72,23 +83,32 @@ export function EntryRow({
           </details>
         )}
         <div className="cup-tools">
-          {entry.kind === "team" && status !== "rejected" && (
+          {place?.change && (
+            <Button tone="quiet" onClick={place.change}>
+              {place.team ? "Change team" : "Put in a team"}
+              <span className="sr"> · {entry.name}</span>
+            </Button>
+          )}
+          {entry.kind === "team" && status !== "rejected" && !t.auction && (
             <Button tone="quiet" onClick={() => edit(true)}>
               {entry.players.length ? "Edit players" : "Add players"}
               <span className="sr"> of {entry.name}</span>
             </Button>
           )}
-          {status !== "rejected" && (
+          {status !== "rejected" && !t.auctionRuns && (
             <Button tone="quiet" onClick={() => rename(true)}>
               Rename<span className="sr"> {entry.name}</span>
             </Button>
           )}
           {/* A waiting entry has Reject instead. */}
-          {status !== "pending" && !(status === "rejected" && !entry.email) && (
-            <Button tone="quiet" onClick={() => remove(true)}>
-              Remove<span className="sr"> {entry.name}</span>
-            </Button>
-          )}
+          {status !== "pending" &&
+            !kept &&
+            !t.auctionRuns &&
+            !(status === "rejected" && !entry.email) && (
+              <Button tone="quiet" onClick={() => remove(true)}>
+                Remove<span className="sr"> {entry.name}</span>
+              </Button>
+            )}
         </div>
         {renaming && (
           <Rename
@@ -182,7 +202,7 @@ function RemoveEntry({
                 close();
                 refresh();
               },
-              undefined,
+              refresh,
               "DELETE",
             )
           }
@@ -229,9 +249,8 @@ function TeamPlayers({
         }}
       >
         <p>
-          {t.auction
-            ? "Matches after an auction use the players each team bought, not this list."
-            : "A match needs two players on each side. Matches already scheduled keep their players."}
+          A match needs two players on each side. Matches already scheduled keep
+          their players until you update their lineups.
         </p>
         <Finder
           t={t}
@@ -291,6 +310,7 @@ function Rename({
               close();
               refresh();
             },
+            refresh,
           );
         }}
       >
@@ -841,10 +861,26 @@ export function People({ start, ...props }: DeskProps & { start?: string }) {
   const keys = useRef(new Map<string, string>());
   const endpoint = "/tournaments/" + t.id + "/entries";
   const of = (kind: Entry["kind"]) => t.entries.filter((e) => e.kind === kind);
+  const squads = useSquads(t);
+  const { room } = squads;
+  const [where, narrow] = useState<"all" | "in" | "out">("all");
+  const [placing, setPlacing] = useState<string>();
+  const [renaming, setRenaming] = useState<string>();
+  const renamed = t.entries.find((e) => e.id === renaming);
+  const seat = (id: string) => squads.players.find((p) => p.id === id);
   const order = { pending: 0, approved: 1, rejected: 2 };
   const rows = of(team ? "team" : "player")
     .filter(
       (e) => team || e.name.toLowerCase().includes(q.trim().toLowerCase()),
+    )
+    // Teams in the auction are listed with their squads.
+    .filter((e) => !team || !room?.teams.some((x) => x.id === e.id))
+    .filter(
+      (e) =>
+        team ||
+        !t.auctionFinished ||
+        where === "all" ||
+        (e.status === "approved" && !!seat(e.id)?.teamId === (where === "in")),
     )
     .sort(
       (a, b) =>
@@ -878,13 +914,26 @@ export function People({ start, ...props }: DeskProps & { start?: string }) {
         title="Players and teams"
         detail="Everyone you add joins at once. Names can appear publicly."
       />
-      {t.auction && (
+      {t.auctionRuns ? (
         <Notice>
-          The auction is already set up. Players added here join it once you add
-          them in the <a href={"/auction/" + t.id}>auction room</a>. New teams
-          cannot join it.
+          The auction is running, so players and teams are locked here. Add or
+          correct players in the <a href={"/auction/" + t.id}>auction room</a>.
+          Editing opens here when the auction has ended.
         </Notice>
+      ) : t.auctionFinished ? (
+        <Notice>
+          The auction has ended. You can move, remove and add players here.
+        </Notice>
+      ) : (
+        t.auction && (
+          <Notice>
+            The auction is already set up. Players added here join it once you
+            add them in the <a href={"/auction/" + t.id}>auction room</a>. New
+            teams cannot join it.
+          </Notice>
+        )
       )}
+      {t.auctionFinished && <LineupNotice t={t} />}
       <div className="cup-choice thirds" role="group" aria-label="Show">
         {tabs.map((name) => (
           <button
@@ -907,7 +956,9 @@ export function People({ start, ...props }: DeskProps & { start?: string }) {
         ))}
       </div>
       {tab === "categories" && <Categories {...props} />}
-      {tab === "categories" ? null : team ? (
+      {tab === "categories" ||
+      t.auctionRuns ||
+      (team && t.auction) ? null : team ? (
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -956,22 +1007,105 @@ export function People({ start, ...props }: DeskProps & { start?: string }) {
           onQuery={search}
         />
       )}
-      {tab !== "categories" && (
-        <section className="people-list">
-          <h2>{team ? "Teams" : "Players"} in this tournament</h2>
-          {!rows.length && (
-            <p>
-              {q.trim()
-                ? "Nobody here has this name."
-                : team
-                  ? "No teams yet."
-                  : "No players yet."}
-            </p>
-          )}
-          {rows.map((e) => (
-            <EntryRow {...props} entry={e} key={e.id} />
-          ))}
-        </section>
+      {team && t.auction && (
+        <SquadList {...props} squads={squads} rename={setRenaming} />
+      )}
+      {tab !== "categories" &&
+        !(team && t.auction && (!room || !rows.length)) && (
+          <section className="people-list">
+            <h2>
+              {team && t.auction
+                ? "Teams outside the auction"
+                : (team ? "Teams" : "Players") + " in this tournament"}
+            </h2>
+            {!team && t.auctionFinished && room && (
+              <div
+                className="cup-choice thirds"
+                role="group"
+                aria-label="Filter"
+              >
+                {(["all", "in", "out"] as const).map((w) => {
+                  const approved = of("player").filter(
+                    (e) => e.status === "approved",
+                  );
+                  const seated = approved.filter((e) => seat(e.id)?.teamId);
+                  return (
+                    <button
+                      key={w}
+                      type="button"
+                      aria-pressed={w === where}
+                      onClick={() => narrow(w)}
+                    >
+                      {w === "all"
+                        ? "All"
+                        : w === "in"
+                          ? "In a team · " + seated.length
+                          : "No team · " + (approved.length - seated.length)}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            {!team && t.auction && squads.error && (
+              <Notice tone="error">{squads.error}</Notice>
+            )}
+            {!rows.length && (
+              <p>
+                {q.trim()
+                  ? "Nobody here has this name."
+                  : !team && where !== "all"
+                    ? "Nobody here."
+                    : team
+                      ? "No teams yet."
+                      : "No players yet."}
+              </p>
+            )}
+            {rows.map((e) => {
+              const p = seat(e.id);
+              const own = room && teamFor(room, p?.teamId);
+              return (
+                <EntryRow
+                  {...props}
+                  entry={e}
+                  key={e.id}
+                  // Until the squads are known, nothing is offered that fails.
+                  kept={
+                    t.auction &&
+                    (!room || room.players.some((x) => x.id === e.id))
+                  }
+                  place={
+                    !team && room && p && e.status === "approved"
+                      ? {
+                          text: own
+                            ? own.name + " · " + pts(p.price!)
+                            : "No team",
+                          team: !!own,
+                          change:
+                            room.finished && room.manager
+                              ? () => setPlacing(e.id)
+                              : undefined,
+                        }
+                      : undefined
+                  }
+                />
+              );
+            })}
+          </section>
+        )}
+      {renamed && (
+        <Rename
+          {...props}
+          entry={renamed}
+          close={() => setRenaming(undefined)}
+        />
+      )}
+      {placing && seat(placing) && (
+        <SquadDialog
+          {...props}
+          squads={squads}
+          task={{ kind: "place", player: seat(placing)! }}
+          close={() => setPlacing(undefined)}
+        />
       )}
       <Actions>
         {tab === "players" && (
