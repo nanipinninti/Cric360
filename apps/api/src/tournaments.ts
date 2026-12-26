@@ -37,11 +37,16 @@ const creation = z.strictObject({
   format: z.enum(formats),
   overs: length,
 })
+const roster = z
+  .array(label(50))
+  .max(15)
+  .refine((names) => new Set(names.map((n) => n.toLowerCase())).size === names.length)
 const submission = z.strictObject({
   kind: z.enum(['player', 'team']),
   name: label(50),
-  email: z.string().trim().max(254).email().toLowerCase(),
-  players: z.array(label(50)).max(15),
+  // Only someone without an account has to give one.
+  email: z.string().trim().max(254).email().toLowerCase().optional(),
+  players: roster,
   // Asks to count this entry's matches in the signed-in player's statistics.
   link: z.boolean().optional(),
 })
@@ -105,18 +110,32 @@ export function registerTournaments(api: Router, services: Services) {
       )
     ).rows[0]
     check(row, 404, 'Tournament not found')
-    if (manager && !user?.admin) {
-      check(
-        user &&
-          (
-            await db.query(
-              "SELECT 1 FROM roles WHERE event_id=$1 AND user_id=$2 AND role='organizer' FOR SHARE",
-              [id, user.id],
-            )
-          ).rowCount,
-      )
-    }
+    row.manager =
+      !!user &&
+      (user.admin ||
+        !!(
+          await db.query(
+            "SELECT 1 FROM roles WHERE event_id=$1 AND user_id=$2 AND role='organizer' FOR SHARE",
+            [id, user.id],
+          )
+        ).rowCount)
+    if (manager) check(row.manager)
     return row
+  }
+
+  // Returns the guest record that an accepted player gets.
+  async function accept(db: Context['db'], event: string, entry: { kind: string; name: string }) {
+    if (entry.kind === 'team') {
+      const taken = await db.query(
+        `SELECT 1 FROM tournament_entries WHERE event_id=$1 AND kind='team' AND status='approved' AND lower(name)=lower($2)`,
+        [event, entry.name],
+      )
+      check(!taken.rowCount, 409, 'A team with this name is already in the tournament.')
+      return null
+    }
+    return (
+      await db.query('INSERT INTO guests(event_id,name) VALUES($1,$2) RETURNING id', [event, entry.name])
+    ).rows[0].id as string
   }
 
   api.get(
@@ -248,15 +267,9 @@ export function registerTournaments(api: Router, services: Services) {
     route(async (ctx) => {
       const { db, req } = ctx
       const key = uuid.parse(req.get('Idempotency-Key'))
-      const { link, ...data } = submission.parse(req.body)
-      const { players, kind, name, email } = data
-      check(
-        kind === 'player'
-          ? players.length === 0
-          : players.length >= 2 && new Set(players.map((n) => n.toLowerCase())).size === players.length,
-        400,
-        'Individuals do not need a roster. Enter 2–15 unique display names for a team.',
-      )
+      const { link, email: typed, ...sent } = submission.parse(req.body)
+      const { players, kind, name } = sent
+      check(kind === 'team' || !players.length, 400, 'Individuals do not need a roster.')
       if (link) {
         check(ctx.user, 401, 'Sign in to add this tournament to your statistics.')
         check(kind === 'player', 400, 'Only a player entry can use your account.')
@@ -268,6 +281,11 @@ export function registerTournaments(api: Router, services: Services) {
       }
       const account = link ? ctx.user!.id : null
       const event = await lock(ctx, false)
+      // An account already has an email. An organizer adds other people, whose
+      // email is not known, unless the entry is for the organizer's own account.
+      const email =
+        event.manager && !link ? null : (ctx.user?.email.trim().toLowerCase() ?? typed)
+      check(email !== undefined, 400, 'Enter an email, or sign in first.')
       const previous = (
         await db.query(
           'SELECT id,kind,name,email,players,user_id FROM tournament_entries WHERE event_id=$1 AND request_key=$2',
@@ -275,22 +293,29 @@ export function registerTournaments(api: Router, services: Services) {
         )
       ).rows[0]
       if (previous) {
-        const { id, user_id, ...original } = previous
+        const { id, user_id, email: stored, ...original } = previous
+        // The account's email or role may have changed since the first try.
         check(
-          user_id === account && isDeepStrictEqual(data, original),
+          user_id === account && isDeepStrictEqual(sent, original) && (ctx.user || stored === email),
           409,
           'Request key already used',
         )
         return { id }
       }
-      check(event.open, 409, 'Registration is closed.')
+      // Closing registration stops the public, not the organizer. What an
+      // organizer adds needs no second approval.
+      check(event.open || event.manager, 409, 'Registration is closed.')
+      const status = event.manager ? 'approved' : 'pending'
+      const guest = event.manager ? await accept(db, event.id, sent) : null
       const result = await db.query(
-        `INSERT INTO tournament_entries(event_id,request_key,kind,name,email,players,user_id)
-       VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING RETURNING id`,
-        [event.id, key, kind, name, email, JSON.stringify(players), account],
+        `INSERT INTO tournament_entries(event_id,request_key,kind,name,email,players,user_id,status,guest_id)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT DO NOTHING RETURNING id`,
+        [event.id, key, kind, name, email, JSON.stringify(players), account, status, guest],
       )
       check(result.rowCount, 409, 'An entry already exists. Contact the organizer for changes.')
-      await entryReceived(db, ctx.user?.id, event.id)
+      if (event.manager)
+        await audit(db, ctx.user!, 'Tournament entry added', result.rows[0].id, { eventId: event.id })
+      else await entryReceived(db, ctx.user?.id, event.id)
       return result.rows[0]
     }),
   )
@@ -311,15 +336,7 @@ export function registerTournaments(api: Router, services: Services) {
       check(entry, 404, 'Entry not found')
       if (entry.status === status) return { id }
       check(entry.status === 'pending', 409, 'Entry already reviewed')
-      let guest = null
-      if (status === 'approved' && entry.kind === 'player') {
-        guest = (
-          await db.query('INSERT INTO guests(event_id,name) VALUES($1,$2) RETURNING id', [
-            event.id,
-            entry.name,
-          ])
-        ).rows[0].id
-      }
+      const guest = status === 'approved' ? await accept(db, event.id, entry) : null
       await db.query('UPDATE tournament_entries SET status=$1,guest_id=$2 WHERE id=$3 AND event_id=$4', [
         status,
         guest,
@@ -328,6 +345,24 @@ export function registerTournaments(api: Router, services: Services) {
       ])
       await audit(db, user, 'Tournament entry ' + status, id, { eventId: event.id })
       await entriesReviewed(db, event.id)
+      return { id }
+    }),
+  )
+
+  // Matches already scheduled keep the names they were created with.
+  api.post(
+    path + '/entries/:entryId/players',
+    auth(async (ctx) => {
+      const { db, req, user } = ctx
+      const event = await lock(ctx, true)
+      const id = uuid.parse(req.params.entryId)
+      const { players } = z.strictObject({ players: roster }).parse(req.body)
+      const saved = await db.query(
+        `UPDATE tournament_entries SET players=$1 WHERE id=$2 AND event_id=$3 AND kind='team' AND status<>'rejected'`,
+        [JSON.stringify(players), id, event.id],
+      )
+      check(saved.rowCount, 404, 'Team not found')
+      await audit(db, user, 'Team players changed', id, { eventId: event.id })
       return { id }
     }),
   )
@@ -389,7 +424,10 @@ export function registerTournaments(api: Router, services: Services) {
       const pool = lineups ? await acquisitions(db, event.id, true) : []
       const lineup = (id: string, selected?: string[]): Team => {
         const { name, players } = teams.find((t) => t.id === id)!
-        if (!selected) return { name, players }
+        if (!selected) {
+          check(players.length >= 2, 400, name + ' needs at least two players. Add them in the organizer desk.')
+          return { name, players }
+        }
         const squad = new Map(pool.filter((p) => p.teamId === id).map((p) => [p.id, p.name]))
         check(squad.size >= 2, 400, name + ' needs at least two sold or retained players.')
         check(

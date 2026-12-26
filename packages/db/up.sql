@@ -536,4 +536,28 @@ CREATE OR REPLACE TRIGGER guests_removed AFTER DELETE ON guests FOR EACH ROW
 CREATE OR REPLACE TRIGGER logos_removed AFTER DELETE ON logos FOR EACH ROW
   WHEN (OLD.image IS NULL) EXECUTE FUNCTION discard_logo();
 CREATE INDEX IF NOT EXISTS outbox_notification ON email_outbox(notification_id);
+
+-- An organizer adds people without knowing their email. A team can join before
+-- its players are known. A match still needs two on each side.
+DO $$
+DECLARE
+  old text;
+BEGIN
+  IF NOT EXISTS(SELECT 1 FROM schema_migrations WHERE version=12) THEN
+    ALTER TABLE tournament_entries ALTER COLUMN email DROP NOT NULL;
+    FOR old IN SELECT conname FROM pg_constraint WHERE conrelid='tournament_entries'::regclass
+      AND contype='c' AND pg_get_constraintdef(oid) LIKE '%jsonb_array_length%' LOOP
+      EXECUTE format('ALTER TABLE tournament_entries DROP CONSTRAINT %I',old);
+    END LOOP;
+    ALTER TABLE tournament_entries ADD CONSTRAINT entries_roster
+      CHECK (jsonb_array_length(players) <= CASE kind WHEN 'team' THEN 15 ELSE 0 END);
+    -- Someone whose entry was rejected can correct it and enter again.
+    ALTER TABLE tournament_entries DROP CONSTRAINT IF EXISTS tournament_entries_event_id_kind_email_key;
+    CREATE UNIQUE INDEX entries_by_email ON tournament_entries(event_id,kind,email) WHERE status<>'rejected';
+    DROP INDEX IF EXISTS entries_by_account;
+    CREATE UNIQUE INDEX entries_by_account ON tournament_entries(event_id,user_id)
+      WHERE user_id IS NOT NULL AND status<>'rejected';
+    INSERT INTO schema_migrations(version) VALUES (12);
+  END IF;
+END $$;
 COMMIT;

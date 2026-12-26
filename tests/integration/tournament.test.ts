@@ -102,6 +102,88 @@ test("anonymous creation is denied and a verified creator's parallel retries cre
   ).toEqual([expect.objectContaining({ id: a.body.id, manager: true })]);
 });
 
+test("organizers add people without an email or approval, and accounts register with their own email", async () => {
+  const { manager, guest, url, entries, accept } = await competition();
+  const key = randomUUID(),
+    walkIn = { kind: "player", name: "Walk In", players: [] };
+  const add = (input: object) => manager.create(entries, input).expect(200);
+  // Even while registration is closed. A repeated request adds nobody twice.
+  await manager.post(url + "/open", { open: false }).expect(200);
+  const twice = await Promise.all(
+    [1, 2].map(() => manager.create(entries, walkIn, key).expect(200)),
+  );
+  expect(twice[0].body).toEqual(twice[1].body);
+  await add({ ...walkIn, email: "typed@example.invalid" });
+  const sky = (await add({ kind: "team", name: "Sky", players: [] })).body.id;
+  await manager
+    .create(entries, { kind: "team", name: "SKY", players: [] })
+    .expect(409);
+  const view = await manager.read(url);
+  expect(view.entries).toHaveLength(3);
+  for (const entry of view.entries)
+    expect(entry).toMatchObject({ status: "approved", email: null });
+  expect(view.players.map((p) => p.name)).toEqual(["Walk In", "Walk In"]);
+  expect(view.teams.map((t) => t.name)).toEqual(["Sky"]);
+  await manager.post(url + "/open", { open: true }).expect(200);
+
+  // Someone without an account still gives an email and waits for approval.
+  await guest.create(entries, walkIn).expect(400);
+  const hill = await accept({ ...team("Hill"), players: ["Only"] });
+
+  // An account's own email is used, whatever is sent.
+  const own = await competition("admin"),
+    member = await browser("other");
+  const { email } = (await member.client.get("/v1/session")).body.user;
+  await member
+    .create(own.entries, { ...walkIn, email: "someone@example.invalid" })
+    .expect(200);
+  await member.create(own.entries, walkIn).expect(409);
+  const [entry] = (await own.manager.read(own.url)).entries;
+  expect(entry).toMatchObject({ email, status: "pending" });
+  // Someone who was rejected can correct the entry and try again, once.
+  await own.review(entry.id, "rejected").expect(200);
+  await member.create(own.entries, walkIn).expect(200);
+  await member.create(own.entries, walkIn).expect(409);
+  // Running one event gives no rights in another.
+  await member
+    .post(`${own.entries}/${entry.id}/players`, { players: ["Asha", "Bela"] })
+    .expect(403);
+
+  // A match needs two players a side, and names what is missing.
+  const schedule = () =>
+    manager.create(url + "/fixtures", {
+      home: sky,
+      away: hill,
+      startsAt: "2035-01-01T09:00:00Z",
+      stage: "League",
+      knockout: false,
+    });
+  expect((await schedule().expect(400)).body.error).toContain(
+    "Sky needs at least two players",
+  );
+  const players = (id: string, names: string[]) =>
+    manager.post(`${entries}/${id}/players`, { players: names });
+  await players(sky, ["Asha", "ASHA"]).expect(400);
+  await players(
+    sky,
+    Array(16)
+      .fill("A")
+      .map((a, i) => a + i),
+  ).expect(400);
+  await players(twice[0].body.id, ["Asha", "Bela"]).expect(404);
+  await players(randomUUID(), ["Asha", "Bela"]).expect(404);
+  await guest
+    .post(`${entries}/${sky}/players`, { players: ["Asha", "Bela"] })
+    .expect(401);
+  await players(sky, ["Asha", "Bela"]).expect(200);
+  await players(hill, ["Chen", "Dev"]).expect(200);
+  const match = (await schedule().expect(200)).body.id;
+  // A scheduled match keeps its names.
+  await players(sky, ["Someone", "Else"]).expect(200);
+  const { body } = await guest.client.get("/v1/quick/" + match).expect(200);
+  expect(body.setup.teams[0].players).toEqual(["Asha", "Bela"]);
+});
+
 test("lost entry responses survive closure, with contact uniqueness scoped to event and kind", async () => {
   const { manager, guest, url, entries } = await competition();
   const input = player(),

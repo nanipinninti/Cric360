@@ -279,10 +279,10 @@ const decision = choice("approved", "rejected");
 const submission = {
   kind: choice("player", "team"),
   name: displayName,
-  email: { ...str, format: "email", maxLength: 254 },
   players: { ...list(displayName), maxItems: 15 },
 };
-const account = { link: bool };
+const email = { ...str, format: "email", maxLength: 254 };
+const account = { link: bool, email };
 const schedule = {
   home: id,
   away: id,
@@ -293,6 +293,7 @@ const schedule = {
 schemas.TournamentSummary = obj(summary);
 schemas.TournamentEntry = obj({
   ...submission,
+  email: nullable(email),
   id,
   status: choice("pending", "approved", "rejected"),
   guestId: nullable(id),
@@ -331,6 +332,12 @@ route(
   cup + "/entries/{entryId}/review",
   obj({ id }),
   exact({ status: decision }),
+);
+route(
+  "post",
+  cup + "/entries/{entryId}/players",
+  obj({ id }),
+  exact({ players: submission.players }),
 );
 route("post", cup + "/open", obj({ id }), exact({ open: bool }));
 const names = { ...list(displayName), minItems: 2, maxItems: 15 };

@@ -20,7 +20,8 @@ export type Entry = {
   id: string;
   kind: "player" | "team";
   name: string;
-  email: string;
+  // Null when an organizer added the entry.
+  email: string | null;
   players: string[];
   status: "pending" | "approved" | "rejected";
   guestId: string | null;

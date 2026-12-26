@@ -4,6 +4,7 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 
 ## Accounts, profiles and administration
 
+- Browser: An organizer adds people by name, and someone who signs in registers without typing an email
 - Browser: Home, themes, responsive profile creation, private photo, session recovery and logout
 - Browser: Organizer review updates access and saves guests
 - Browser: Logout clears an open admin tab, including offline and account switch
@@ -87,6 +88,7 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 - Browser: A reconnect and in-page refresh after closure preserve the unconfirmed entry for a single idempotent check
 - Browser: A mobile team draft survives entry changes, offline submission and simultaneous retry without publishing contact data
 - Server: Anonymous creation is denied and a verified creator's parallel retries create one event
+- Server: Organizers add people without an email or approval, and accounts register with their own email
 - Server: Lost entry responses survive closure, with contact uniqueness scoped to event and kind
 - Server: Opposite review decisions have one winner and create at most one event guest
 - Server: Another verified organizer cannot manage the event or access private guest media

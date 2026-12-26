@@ -1279,10 +1279,6 @@ paths:
                   type: string
                   minLength: 1
                   maxLength: 50
-                email:
-                  type: string
-                  format: email
-                  maxLength: 254
                 players:
                   type: array
                   items:
@@ -1292,10 +1288,13 @@ paths:
                   maxItems: 15
                 link:
                   type: boolean
+                email:
+                  type: string
+                  format: email
+                  maxLength: 254
               required:
                 - kind
                 - name
-                - email
                 - players
               additionalProperties: false
   /tournaments/{id}/entries/{entryId}/review:
@@ -1356,6 +1355,67 @@ paths:
                     - rejected
               required:
                 - status
+              additionalProperties: false
+  /tournaments/{id}/entries/{entryId}/players:
+    post:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: path
+          name: entryId
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                required:
+                  - id
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                players:
+                  type: array
+                  items:
+                    type: string
+                    minLength: 1
+                    maxLength: 50
+                  maxItems: 15
+              required:
+                - players
               additionalProperties: false
   /tournaments/{id}/open:
     post:
@@ -2524,10 +2584,6 @@ components:
           type: string
           minLength: 1
           maxLength: 50
-        email:
-          type: string
-          format: email
-          maxLength: 254
         players:
           type: array
           items:
@@ -2535,6 +2591,12 @@ components:
             minLength: 1
             maxLength: 50
           maxItems: 15
+        email:
+          anyOf:
+            - type: string
+              format: email
+              maxLength: 254
+            - type: "null"
         id:
           type: string
           format: uuid
@@ -2552,8 +2614,8 @@ components:
       required:
         - kind
         - name
-        - email
         - players
+        - email
         - id
         - status
         - guestId

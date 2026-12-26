@@ -63,6 +63,10 @@ function App() {
     route,
   );
   const quickRoute = !!matchRoute || route === "quick";
+  const before = useRef("");
+  useEffect(() => {
+    if (route !== "signin") before.current = route;
+  }, [route]);
   // Pages with nothing to lose. Scoring, forms and live rooms are never
   // interrupted by a sign-in prompt.
   const browsing =
@@ -274,6 +278,9 @@ function App() {
         }
         if (path !== "/logout" && auctionRoute)
           goTo("auction/" + auctionRoute[2]);
+        // Someone who signs in to register returns to the form.
+        else if (route === "signin" && before.current.startsWith("register/"))
+          goTo(before.current);
         // Signing in from a prompt keeps the page the visitor is reading.
         else if (path === "/logout" || !(quickRoute || browsing)) goTo("home");
         if (path === "/logout") stopAsking();

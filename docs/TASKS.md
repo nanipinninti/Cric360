@@ -139,3 +139,5 @@
 | CRIC-59 | QA-c9a41e70-5b0f-4b0e-9d53-7e2c60b1f359 • Independent review of the auction socket | Complete, six findings, five fixed and one accepted |
 | CRIC-60 | CTO-01 • Build every merge to main on Vercel | Pull request, founder review pending |
 | CRIC-61 | CTO-01 • Back up, restore and copy the database | Pull request, founder review pending |
+| CRIC-62 | CTO-01 • Add players and teams without emails or approval | Pull request, founder review pending |
+| CRIC-62 | QA-5e2b7c18-0d6a-4f3e-8b91-c4a7d2e6f035 • Independent review of tournament entries | Complete, eight points, six fixed and two accepted |
