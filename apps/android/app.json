@@ -2,7 +2,7 @@
   "expo": {
     "name": "Cric360",
     "slug": "cric360",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "scheme": "cric360",
     "platforms": ["android", "web"],
     "orientation": "default",
@@ -10,13 +10,15 @@
     "icon": "./assets/icon.png",
     "android": {
       "package": "app.cric360.mobile",
-      "versionCode": 2,
+      "versionCode": 3,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive.png",
         "backgroundColor": "#06203f"
       },
       "permissions": [],
       "blockedPermissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE",
         "android.permission.SYSTEM_ALERT_WINDOW",
@@ -27,6 +29,14 @@
     "web": { "output": "single", "bundler": "metro" },
     "plugins": [
       "expo-router",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": false,
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
       ["expo-navigation-bar", { "enforceContrast": false }],
       [
         "expo-splash-screen",

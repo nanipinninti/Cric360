@@ -1,17 +1,25 @@
 // The website's own rules, wording and types. Both read the same files.
 export * from "../../../packages/contracts/src/quick.ts";
 export * from "../../../packages/contracts/src/chase.ts";
+export * from "../../../packages/contracts/src/journal.ts";
 export {
   boardKicker,
   boardText,
   describe,
+  dial,
+  extras,
   inningsDetail,
+  legal,
   overs,
   rate,
+  shotNames,
   token,
+  wickets,
 } from "../../../packages/contracts/src/scorecard.ts";
 export {
   display,
+  number,
+  type Franchise,
   pts,
   stage,
   teamFor,
@@ -27,7 +35,13 @@ export {
   description,
   length,
 } from "../../../packages/contracts/src/tournament.ts";
-export type { Room } from "../../../packages/contracts/src/auction.ts";
+export * from "../../../packages/contracts/src/auctionDesk.ts";
+export type {
+  AuctionCommand,
+  AuctionReceipt,
+  Mode,
+  Room,
+} from "../../../packages/contracts/src/auction.ts";
 export type {
   Feed,
   FeedMatch,
@@ -37,11 +51,25 @@ export type {
   NoticeSettings,
   SearchResult,
 } from "../../../packages/contracts/src/engage.ts";
-export type { MatchAward } from "../../../packages/contracts/src/stats.ts";
+export * from "../../../packages/contracts/src/figures.ts";
+export * from "../../../packages/contracts/src/picture.ts";
+export {
+  analyse,
+  matchLines,
+  type AwardKind,
+  type AwardVersion,
+  type Career,
+  type InningsAnalysis,
+  type MatchAward,
+  type MatchPlayer,
+  type PlayerTotal,
+  type TournamentStats,
+} from "../../../packages/contracts/src/stats.ts";
 export type {
   Summary,
   Tournament,
 } from "../../../packages/contracts/src/tournament.ts";
+export * from "../../../packages/contracts/src/roster.ts";
 export { publicLine, styles } from "../../../packages/contracts/src/profile.ts";
 import type { components } from "../../../packages/contracts/src/index.ts";
 export type Session = components["schemas"]["Session"];

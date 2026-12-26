@@ -19,6 +19,12 @@ export type Remote<T> = State<T> & {
   refreshing: boolean;
 };
 
+// Organizers receive people's email addresses, and the names of the accounts
+// behind an auction. Those never stay on the phone.
+const kept = (data: unknown) =>
+  JSON.stringify(data, (name, value) =>
+    name === "entries" ? [] : name === "access" ? undefined : value,
+  );
 async function save(key: string, text: string) {
   try {
     await AsyncStorage.setItem(prefix + key, text);
@@ -37,7 +43,7 @@ export function useRemote<T>(
   path: string,
   // Milliseconds between reads, or a function that decides after each one.
   every: number | (() => number),
-  watch?: (changed: () => void) => () => void,
+  watch?: (changed: () => Promise<void>) => () => void,
 ): Remote<T> {
   // One account never sees what was saved for another.
   const { owner } = useAccount();
@@ -49,19 +55,26 @@ export function useRemote<T>(
     gone: false,
   });
   const [refreshing, spin] = useState(false);
-  const reading = useRef<{ stop: () => void; again: boolean } | null>(null);
+  const reading = useRef<{
+    stop: () => void;
+    again: boolean;
+    // Also after the reads that were asked for in the meantime.
+    done: Promise<void>;
+  } | null>(null);
   const saved = useRef("");
   const settings = useRef({ every, watch });
   settings.current = { every, watch };
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (): Promise<void> => {
     if (reading.current) {
       // This answer may be older than the news that asked for another.
       reading.current.again = true;
-      return;
+      return reading.current.done;
     }
     const controller = new AbortController();
-    const mine = { stop: () => controller.abort(), again: false };
+    let end = () => {};
+    const done = new Promise<void>((resolve) => (end = resolve));
+    const mine = { stop: () => controller.abort(), again: false, done };
     reading.current = mine;
     const timer = setTimeout(mine.stop, 12_000);
     try {
@@ -81,7 +94,7 @@ export function useRemote<T>(
       }));
       if (saved.current !== key + text) {
         saved.current = key + text;
-        void save(key, text);
+        void save(key, kept(data));
       }
     } catch (error) {
       if (reading.current !== mine) return;
@@ -95,8 +108,9 @@ export function useRemote<T>(
       clearTimeout(timer);
       if (reading.current === mine) {
         reading.current = null;
-        if (mine.again) void load();
+        if (mine.again) await load();
       }
+      end();
     }
   }, [path, key]);
 
@@ -120,7 +134,11 @@ export function useRemote<T>(
         unwatch = undefined;
         if (!on) return;
         tick();
-        unwatch = settings.current.watch?.(() => void load());
+        // The time to the next read follows from what the watcher knows now.
+        unwatch = settings.current.watch?.(async () => {
+          await load();
+          if (open && active) wait();
+        });
       };
       void AsyncStorage.getItem(prefix + key)
         .then((saved) => {

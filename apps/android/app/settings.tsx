@@ -2,7 +2,14 @@ import { router } from "expo-router";
 import { View } from "react-native";
 import { useAccount } from "../src/account";
 import { Mine, SignOut } from "../src/forms";
-import { Bell, ChevronRight, LockKeyhole, ShieldCheck } from "../src/icons";
+import {
+  Bell,
+  Camera,
+  ChartNoAxesColumn,
+  ChevronRight,
+  LockKeyhole,
+  ShieldCheck,
+} from "../src/icons";
 import {
   Button,
   Card,
@@ -42,6 +49,14 @@ export default function Settings() {
               {me.profile ? "Edit profile" : "Create player profile"}
             </Button>
             <LinkRow
+              icon={Camera}
+              title="Player photo"
+              detail={
+                me.profile?.photoUrl ? "Replace or remove" : "Add a photo"
+              }
+              onPress={() => router.navigate("/photo")}
+            />
+            <LinkRow
               icon={LockKeyhole}
               title="Profile privacy"
               detail={
@@ -57,6 +72,12 @@ export default function Settings() {
                 onPress={() => router.push(`/player/${owner!.id}`)}
               />
             )}
+            <LinkRow
+              icon={ChartNoAxesColumn}
+              title="My statistics"
+              detail="Career figures and player code"
+              onPress={() => router.push(`/player/${owner!.id}`)}
+            />
             <LinkRow
               icon={ShieldCheck}
               title="Organizer access"

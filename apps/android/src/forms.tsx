@@ -1,12 +1,15 @@
 import { router } from "expo-router";
 import { useState, type ReactNode } from "react";
 import {
+  KeyboardAvoidingView,
   Modal,
   Pressable,
+  ScrollView,
   TextInput,
   View,
   type TextInputProps,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { refresh, signOut, useAccount } from "./account";
 import { message } from "./api";
 import type { Me } from "./shared";
@@ -154,6 +157,167 @@ export function Toggle({
   );
 }
 
+// One answer from a short list. With `clear`, pressing the answer again takes
+// it back.
+export function Choice<T extends string | number>({
+  label,
+  options,
+  value,
+  change,
+  clear,
+}: {
+  label: string;
+  // The third part says why an answer is not possible now.
+  options: readonly (readonly [T, string, string?])[];
+  value: T | undefined;
+  change: (value: T) => void;
+  clear?: () => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ gap: 8 }}>
+      <Txt kind="nav">{label}</Txt>
+      <View
+        accessibilityRole="radiogroup"
+        accessibilityLabel={label}
+        style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}
+      >
+        {options.map(([key, name, not]) => {
+          const on = key === value;
+          return (
+            <Pressable
+              key={key}
+              accessibilityRole="radio"
+              accessibilityLabel={not ? name + ", " + not : name}
+              accessibilityState={{ checked: on, disabled: !!not }}
+              aria-checked={on}
+              disabled={!!not}
+              onPress={() => (on && clear ? clear() : change(key))}
+              style={{
+                minHeight: 48,
+                minWidth: 48,
+                paddingHorizontal: 14,
+                paddingVertical: 6,
+                borderRadius: 11,
+                borderWidth: 1,
+                alignItems: "center",
+                justifyContent: "center",
+                borderStyle: not ? "dashed" : "solid",
+                borderColor: on ? colors.accent : colors.edge,
+                backgroundColor: on ? colors.accent : colors.surface,
+              }}
+            >
+              <Txt
+                kind="nav"
+                color={on ? colors.onAccent : not ? colors.dim : colors.ink}
+              >
+                {name}
+              </Txt>
+              {!!not && (
+                <Txt size={12} tone="dim">
+                  {not}
+                </Txt>
+              )}
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+// A page over the page, for one task.
+export function Sheet({
+  title,
+  detail,
+  close,
+  foot,
+  children,
+}: {
+  title: string;
+  detail?: string;
+  close: () => void;
+  // Buttons that stay in view while the rest scrolls.
+  foot?: ReactNode;
+  children: ReactNode;
+}) {
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  return (
+    <Modal
+      transparent
+      animationType="slide"
+      onRequestClose={close}
+      aria-label={title}
+    >
+      <KeyboardAvoidingView
+        behavior="padding"
+        style={{ flex: 1, justifyContent: "flex-end" }}
+      >
+        <Pressable
+          accessibilityLabel="Close"
+          accessibilityRole="button"
+          onPress={close}
+          style={{
+            position: "absolute",
+            top: 0,
+            right: 0,
+            bottom: 0,
+            left: 0,
+            backgroundColor: "#020a18b3",
+          }}
+        />
+        <View
+          accessibilityViewIsModal
+          style={{
+            maxHeight: "88%",
+            borderTopLeftRadius: 20,
+            borderTopRightRadius: 20,
+            overflow: "hidden",
+            backgroundColor: colors.surface,
+          }}
+        >
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{
+              gap: 18,
+              padding: 20,
+              paddingBottom: foot ? 20 : insets.bottom + 20,
+              width: "100%",
+              maxWidth: 620,
+              alignSelf: "center",
+            }}
+          >
+            <View>
+              {!!detail && (
+                <Txt kind="helper" tone="dim">
+                  {detail}
+                </Txt>
+              )}
+              <Txt kind="section">{title}</Txt>
+            </View>
+            {children}
+          </ScrollView>
+          {foot && (
+            <View
+              style={{
+                gap: 10,
+                paddingHorizontal: 20,
+                paddingTop: 12,
+                paddingBottom: insets.bottom + 14,
+                borderTopWidth: 1,
+                borderTopColor: colors.line,
+              }}
+            >
+              {foot}
+            </View>
+          )}
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
 export function Ask({
   title,
   detail,
@@ -171,7 +335,12 @@ export function Ask({
 }) {
   const { colors } = useTheme();
   return (
-    <Modal transparent animationType="fade" onRequestClose={onNo}>
+    <Modal
+      transparent
+      animationType="fade"
+      onRequestClose={onNo}
+      aria-label={title}
+    >
       <View
         style={{
           flex: 1,
