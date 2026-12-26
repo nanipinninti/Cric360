@@ -971,6 +971,12 @@ export function Fold({
 }) {
   const { colors } = useTheme();
   const [open, toggle] = useState(first);
+  // It can open by itself later. What is inside stays as it is.
+  const [asked, hear] = useState(first);
+  if (asked !== first) {
+    hear(first);
+    if (first) toggle(true);
+  }
   const Icon = open ? ChevronUp : ChevronDown;
   return (
     <View style={{ borderTopWidth: 1, borderTopColor: colors.line }}>

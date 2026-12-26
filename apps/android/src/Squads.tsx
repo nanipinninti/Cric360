@@ -192,6 +192,16 @@ export function Place({
   const from = teamFor(room, player.teamId);
   const [teamId, choose] = useState(player.teamId ?? "");
   const [price, type] = useState(String(player.price ?? 0));
+  // Somebody else changed this player while the form was open. Start from that,
+  // so saving never puts the older team or price back unseen.
+  const [seen, see] = useState({ teamId: player.teamId, price: player.price });
+  const [moved, note] = useState(false);
+  if (!busy && (seen.teamId !== player.teamId || seen.price !== player.price)) {
+    see({ teamId: player.teamId, price: player.price });
+    choose(player.teamId ?? "");
+    type(String(player.price ?? 0));
+    note(true);
+  }
   const problem =
     remove || !teamId ? "" : priceProblem(room, player, teamId, price);
   const again = () => Promise.all([reload(), refresh()]);
@@ -233,6 +243,12 @@ export function Place({
       onYes={save}
       close={close}
     >
+      {moved && (
+        <Notice>
+          {player.name} changed while this was open. This is the newest team and
+          price.
+        </Notice>
+      )}
       {remove ? (
         <Txt>
           {player.name} leaves {from?.name}, which gets {pts(player.price ?? 0)}{" "}

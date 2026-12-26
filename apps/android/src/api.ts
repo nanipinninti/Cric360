@@ -21,7 +21,7 @@ export const image = (path: string | null | undefined) =>
 
 // Only these answers depend on who is asking. Every other request goes out
 // without the account.
-const personal = (path: string) =>
+export const personal = (path: string) =>
   /^\/(session|feed|me|auth|quick|quick-squads|tournaments|auctions|admin|events|players\/[^/]+\/career)([/?]|$)/.test(
     path,
   );
@@ -46,7 +46,11 @@ export async function request<T>(
   // A connection can hang without ever failing.
   const controller = new AbortController();
   const stop = () => controller.abort();
-  const timer = setTimeout(stop, 15_000);
+  const timer = setTimeout(
+    stop,
+    // A picture takes longer on a slow connection.
+    data instanceof FormData ? 60_000 : 15_000,
+  );
   signal?.addEventListener("abort", stop);
   if (signal?.aborted) stop();
   try {

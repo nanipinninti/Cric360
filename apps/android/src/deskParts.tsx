@@ -271,9 +271,14 @@ export function startOf({ date, time }: Moment) {
   if (!/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(date) || !/^\d{1,2}:\d\d$/.test(time))
     return;
   const at = new Date(y, m - 1, d, h, min);
-  return at.getDate() === d && at.getMonth() === m - 1 && h < 24 && min < 60
-    ? at
-    : undefined;
+  // Also refuses an hour that a change of the clocks skips.
+  const real =
+    at.getFullYear() === y &&
+    at.getMonth() === m - 1 &&
+    at.getDate() === d &&
+    at.getHours() === h &&
+    at.getMinutes() === min;
+  return real && y >= 2000 && y < 2100 ? at : undefined;
 }
 export const startProblem =
   "Enter a start like 25/08/2027 and 18:30, in 24-hour time.";
@@ -305,7 +310,9 @@ export function Start({
             placeholder="DD/MM/YYYY"
             editable={!busy}
             value={value.date}
-            onChangeText={(text) => change({ ...value, date: slashes(text) })}
+            onChangeText={(text) =>
+              change({ ...value, date: slashes(text, value.date) })
+            }
           />
         </View>
         <View style={{ flex: 2 }}>

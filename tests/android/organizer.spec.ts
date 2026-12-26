@@ -741,5 +741,87 @@ test("after an auction squads change and lineups follow", async ({
     home: [ids.Omar, ids.Ravi],
     away: [ids.Lena, ids.Mei, ids.Noor],
   });
+
+  // Another phone changes the price while this form is open.
+  await page.goto("/people/" + id);
+  await press(page, "Change team of Noor");
+  await expect(field(page, "Price · pts")).toHaveValue("50");
+  await send(page, path, {
+    action: "assign",
+    version: await version(),
+    playerId: ids.Noor,
+    teamId: ids.Hill,
+    amount: 75,
+  });
+  await expect(text(page, /^Noor changed while this was open/)).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(field(page, "Price · pts")).toHaveValue("75");
+  await page.close();
+});
+
+test("an open form stays through a new registration and an answer for a stranger", async ({
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(90_000);
+  const page = await person(browser, baseURL, "other");
+  const { id, ids } = await cup(page, "Calm Cup " + tag(), ["Kites", "Larks"]);
+  await page.goto("/tournaments/" + id);
+  await press(page, "Schedule fixture");
+  await choose(page, "First team", "Kites");
+  await choose(page, "Second team", "Larks");
+  const date = field(page, "Start date");
+  await date.pressSequentially("10120272");
+  await expect(date).toHaveValue("10/12/0272");
+  await field(page, "Start time").fill("1830");
+  await press(page, "Schedule fixture");
+  // The heading and the button have the same name, and the button is last.
+  if (!(await date.isVisible())) await press(page, "Schedule fixture");
+  await expect(date).toHaveValue("10/12/0272");
+  await date.fill("10/12/2030");
+  // Correcting one digit in the middle moves nothing else.
+  await date.evaluate((e: HTMLInputElement) => e.setSelectionRange(1, 2));
+  await date.press("Backspace");
+  await expect(date).toHaveValue("1/12/2030");
+
+  await press(page, /^Review entries · 0 pending/);
+  await press(page, "Rename Kites");
+  await field(page, "Name").fill("Night Kites");
+  // An answer for a stranger, as after the session ended.
+  let strangers = 0;
+  await page.route("**/v1/tournaments/" + id, async (route) => {
+    if (strangers++) return route.fallback();
+    const response = await route.fetch();
+    const body = { ...(await response.json()), manager: false, entries: [] };
+    await route.fulfill({ response, json: body });
+  });
+  const visitor = await person(browser, baseURL, "player");
+  await send(visitor, `/tournaments/${id}/entries`, {
+    kind: "team",
+    name: "Wrens",
+    players: ["Uma", "Vic"],
+  });
+  await expect(open(page, "button", /^Review entries · 1 pending/)).toBeVisible(
+    { timeout: 20_000 },
+  );
+  expect(strangers).toBeGreaterThan(1);
+  await expect(field(page, "Name")).toHaveValue("Night Kites");
+  await press(page, "Save name");
+  await expect
+    .poll(async () =>
+      (await read(page, "/tournaments/" + id)).teams.map(
+        (t: { name: string }) => t.name,
+      ),
+    )
+    .toContain("Night Kites");
+  await visitor.goto("/tournaments/" + id);
+  await press(visitor, /^Follow Larks/);
+  await expect
+    .poll(async () =>
+      (await read(visitor, "/me/follows")).map((f: { id: string }) => f.id),
+    )
+    .toContain(ids.Larks);
+  await visitor.close();
   await page.close();
 });

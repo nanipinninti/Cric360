@@ -1,3 +1,4 @@
+import { File } from "expo-file-system";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { launchImageLibraryAsync } from "expo-image-picker";
 import { Platform } from "react-native";
@@ -42,7 +43,21 @@ export async function choosePicture(whole = false): Promise<Picked | null> {
     compress: 0.9,
     base64: true,
   });
-  return { uri: saved.uri, base64: saved.base64! };
+  drop(photo.uri);
+  drop(saved.uri);
+  return {
+    uri: "data:image/webp;base64," + saved.base64!,
+    base64: saved.base64!,
+  };
+}
+// The photo can be private, so no copy of it stays on the phone.
+function drop(uri: string) {
+  if (Platform.OS === "web" || !uri.startsWith("file:")) return;
+  try {
+    new File(uri).delete();
+  } catch {
+    // Android clears this folder by itself.
+  }
 }
 export function pictureForm({ base64 }: Picked) {
   const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));

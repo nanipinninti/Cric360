@@ -147,11 +147,7 @@ export function Desk(props: DeskProps) {
         <Schedule {...props} />
         <Logos {...props} />
         <Settings {...props} />
-        <Part
-          key={String(had.current)}
-          open={had.current}
-          title={`Review entries · ${pending} pending`}
-        >
+        <Part open={had.current} title={`Review entries · ${pending} pending`}>
           {entries.length ? (
             entries.map((e) => <EntryRow {...props} entry={e} key={e.id} />)
           ) : (

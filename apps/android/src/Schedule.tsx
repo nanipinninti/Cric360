@@ -27,6 +27,7 @@ import {
   playable,
   sides,
   squadOf,
+  stillIn,
   unevenNote,
   type Lineups,
 } from "./shared";
@@ -70,9 +71,14 @@ export function Schedule({ t, refresh }: DeskProps) {
     touch();
     edit((old) => ({ ...old, ...next }));
   };
+  // Whoever left a squad since then is dropped.
+  const lineups: Lineups = {
+    home: stillIn(t, form.home, form.lineups.home),
+    away: stillIn(t, form.away, form.lineups.away),
+  };
   const name = (id: string) => t.teams.find((team) => team.id === id)?.name;
   const names = (side: keyof Lineups) =>
-    lineupNames(t, form[side], form.lineups[side]);
+    lineupNames(t, form[side], lineups[side]);
   const flexible = t.format === "groups" || t.format === "custom";
   const knockout = t.format === "knockout" || (flexible && form.knockout);
   const save = (fixture: Fixture) =>
@@ -93,7 +99,7 @@ export function Schedule({ t, refresh }: DeskProps) {
     check(true);
     mark(false);
     const at = startOf(form.start);
-    const { home, away, lineups } = form;
+    const { home, away } = form;
     if (!home || !away) return fail("Choose both teams.");
     if (home === away) return fail("Choose two different teams.");
     if (!at) return fail(startProblem);
@@ -203,10 +209,10 @@ export function Schedule({ t, refresh }: DeskProps) {
                       key={side + form[side]}
                       name={name(form[side]) ?? "?"}
                       squad={squadOf(t, form[side])}
-                      order={form.lineups[side]}
+                      order={lineups[side]}
                       busy={busy}
                       change={(list) =>
-                        set({ lineups: { ...form.lineups, [side]: list } })
+                        set({ lineups: { ...lineups, [side]: list } })
                       }
                     />
                   ),

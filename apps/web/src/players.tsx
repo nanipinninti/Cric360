@@ -592,7 +592,12 @@ export function Guests({
                             path + "/" + g.id,
                             {
                               name: f.get("name"),
-                              photoPublic: f.has("consent"),
+                              // Only a changed permission, so a new name never
+                              // undoes what another organizer decided.
+                              ...(g.photoUrl &&
+                                f.has("consent") !== g.photoPublic && {
+                                  photoPublic: f.has("consent"),
+                                }),
                               photoUrl: g.photoUrl,
                             },
                             "PATCH",

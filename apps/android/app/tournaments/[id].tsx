@@ -29,7 +29,6 @@ import {
   Loaded,
   Mark,
   Notice,
-  openSite,
   Panel,
   Screen,
   Section,
@@ -201,12 +200,13 @@ function Entry({
     </Button>
   );
   // An organizer has "Players and teams" in the desk.
-  if (t.manager) return null;
-  if (!t.mine.length) return t.open ? register("Register", "gold") : null;
   const added = t.mine.find((e) => e.added);
+  if (t.manager && !added) return null;
+  if (!t.mine.length) return t.open ? register("Register", "gold") : null;
   return (
     <>
       {t.open &&
+        !t.manager &&
         t.mine.length === 1 &&
         register(
           t.mine[0].kind === "team"
@@ -584,6 +584,12 @@ function Teams({ t, desk, refresh }: Managed) {
                   No players yet.
                 </Txt>
               )}
+              <Follow
+                kind="team"
+                id={team.id}
+                name={team.name}
+                style={{ alignSelf: "flex-start", marginTop: 10 }}
+              />
               {tools && <TeamTools {...tools} team={team} />}
             </Fold>
           );

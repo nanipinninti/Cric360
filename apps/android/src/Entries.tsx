@@ -279,6 +279,8 @@ export function TeamPlayers({
     fail("");
     set(next);
   };
+  const newest = JSON.stringify(entry.players);
+  const [opened] = useState(newest);
   return (
     <Task
       title="Team players"
@@ -305,6 +307,12 @@ export function TeamPlayers({
         A match needs two players on each side. Matches already scheduled keep
         their players until you update their lineups.
       </Txt>
+      {opened !== newest && !busy && (
+        <Notice>
+          This list changed while it was open. Saving replaces it with yours.
+          Close it to see the newest.
+        </Notice>
+      )}
       <Finder
         t={t}
         create="Add"

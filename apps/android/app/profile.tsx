@@ -183,8 +183,7 @@ function Editor({ profile, name }: { profile: Profile | null; name: string }) {
         value={born}
         error={problem.dob}
         onChangeText={(text) => {
-          // Removing a slash should not put it straight back.
-          type(text.length < born.length ? text : slashes(text));
+          type(slashes(text, born));
           point((p) => ({ ...p, dob: undefined }));
           mark("");
         }}

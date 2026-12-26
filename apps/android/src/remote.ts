@@ -1,9 +1,9 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect } from "expo-router";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
-import { useAccount } from "./account";
-import { ApiError, message, request } from "./api";
+import { check, now, useAccount } from "./account";
+import { ApiError, message, personal, request } from "./api";
 import { prefix } from "./saved";
 
 type State<T> = {
@@ -39,6 +39,9 @@ async function save(key: string, text: string) {
   }
 }
 
+const manages = (data: unknown) =>
+  !!(data as { manager?: boolean } | undefined)?.manager;
+
 // Reads one page of data while its screen is open and the app is in
 // front. The last answer is kept on the phone for the next visit or no signal.
 export function useRemote<T>(
@@ -48,7 +51,7 @@ export function useRemote<T>(
   watch?: (changed: () => Promise<void>) => () => void,
 ): Remote<T> {
   // One account never sees what was saved for another.
-  const { owner } = useAccount();
+  const { owner, session } = useAccount();
   const key = (owner?.id ?? "") + path;
   const [state, set] = useState<State<T> & { key: string }>({
     key,
@@ -67,6 +70,10 @@ export function useRemote<T>(
   const settings = useRef({ every, watch });
   settings.current = { every, watch };
 
+  // What this page showed last, for this account.
+  const shown = useRef<T>(undefined);
+  shown.current = state.key === key ? state.data : undefined;
+
   const load = useCallback(async (): Promise<void> => {
     if (reading.current) {
       // This answer may be older than the news that asked for another.
@@ -80,7 +87,22 @@ export function useRemote<T>(
     reading.current = mine;
     const timer = setTimeout(mine.stop, 12_000);
     try {
-      const data = await request<T>(path, { signal: controller.signal });
+      const ask = () => request<T>(path, { signal: controller.signal });
+      const mayAsk = personal(path) && !!now().owner;
+      let data: T;
+      try {
+        data = await ask();
+        // Perhaps only the session ended, and this answer is for a stranger.
+        if (mayAsk && manages(shown.current) && !manages(data)) {
+          await check();
+          data = await ask();
+        }
+      } catch (error) {
+        if (!mayAsk || !(error instanceof ApiError) || error.status !== 401)
+          throw error;
+        await check();
+        data = await ask();
+      }
       if (reading.current !== mine) return;
       const text = JSON.stringify(data);
       set((old) => ({
@@ -100,7 +122,11 @@ export function useRemote<T>(
       }
     } catch (error) {
       if (reading.current !== mine) return;
-      const gone = error instanceof ApiError && error.status === 404;
+      const gone =
+        error instanceof ApiError &&
+        (error.status === 404 ||
+          // Nothing of these pages stays for somebody who lost access.
+          (never(path) && [401, 403].includes(error.status)));
       if (gone) void AsyncStorage.removeItem(prefix + key).catch(() => {});
       set((old) => {
         const data = gone || old.key !== key ? undefined : old.data;
@@ -171,6 +197,15 @@ export function useRemote<T>(
       };
     }, [key, load]),
   );
+
+  // A new session can be allowed to see more.
+  const csrf = useRef(session?.csrf);
+  useEffect(() => {
+    const before = csrf.current;
+    csrf.current = session?.csrf;
+    if (before && session?.csrf && before !== session.csrf && personal(path))
+      void load();
+  }, [session?.csrf, path, load]);
 
   const reload = useCallback(async () => {
     spin(true);

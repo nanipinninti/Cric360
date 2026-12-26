@@ -169,7 +169,10 @@ function Edit({
 }) {
   const { submit, busy, error, fail } = useSave();
   const [name, type] = useState(g.name);
-  const [shared, allow] = useState(g.photoPublic);
+  // Only a permission that was changed here is sent, so another organizer's
+  // decision stays.
+  const [choice, allow] = useState<boolean>();
+  const shared = choice ?? g.photoPublic;
   return (
     <View>
       <Field
@@ -206,10 +209,14 @@ function Edit({
                   path,
                   {
                     name: name.trim(),
-                    photoPublic: !!g.photoUrl && shared,
+                    ...(g.photoUrl &&
+                      choice !== undefined && { photoPublic: choice }),
                     photoUrl: g.photoUrl,
                   },
-                  () => void reload(),
+                  () => {
+                    allow(undefined);
+                    void reload();
+                  },
                   reload,
                   "PATCH",
                 )

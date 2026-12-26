@@ -83,7 +83,10 @@ export default function PeoplePage() {
 }
 function Auctioned(props: DeskProps) {
   const room = useRemote<Room>("/auctions/" + props.t.id, 15_000);
-  return <People {...props} squads={room} />;
+  // Names and new players also show in the squads.
+  const refresh = async () =>
+    void (await Promise.all([props.refresh(), room.reload()]));
+  return <People {...props} refresh={refresh} squads={room} />;
 }
 
 const tabs = ["players", "teams", "categories"] as const;

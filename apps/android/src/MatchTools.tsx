@@ -278,6 +278,8 @@ function MatchLineups({
     away: stillIn(t, f.away, chosen.away),
   };
   const names = (side: keyof Lineups) => lineupNames(t, f[side], orders[side]);
+  const newest = JSON.stringify(f.lineups);
+  const [opened] = useState(newest);
   return (
     <Task
       title="Change lineups"
@@ -311,6 +313,12 @@ function MatchLineups({
         Only this match changes. Lineups are fixed once the first ball is
         recorded.
       </Txt>
+      {opened !== newest && !busy && (
+        <Notice>
+          These lineups changed while they were open. Saving replaces them with
+          yours. Close this to see the newest.
+        </Notice>
+      )}
       {sides.map((side) =>
         t.auction ? (
           <Lineup
