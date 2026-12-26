@@ -446,12 +446,24 @@ schemas.AuctionRoom = obj({
   history: list(
     obj({
       ...versioned,
-      action: choice("present", "bid", "sold", "unsold", "retain", "finish"),
+      action: choice(
+        "present",
+        "bid",
+        "sold",
+        "unsold",
+        "retain",
+        "finish",
+        "undo",
+        "correct",
+        "assign",
+        "release",
+      ),
       playerId: nullable(id),
       teamId: nullable(id),
       amount: nullable(nonnegative),
     }),
   ),
+  waiting: list(obj({ id, name: str })),
   access: list(
     obj({
       teamId: nullable(id),
@@ -477,6 +489,21 @@ schemas.AuctionCommand = {
     exact({ action: choice("bid"), ...assignment, floor: bool }),
     exact({ action: choice("retain"), ...assignment }),
     exact({ action: choice("finish"), ...versioned }),
+    exact({ action: choice("undo"), ...lot }),
+    exact({ action: choice("correct"), ...assignment }),
+    exact(
+      {
+        action: choice("add"),
+        players: { ...list(id), minItems: 1, maxItems: 400 },
+      },
+      { category: displayName },
+    ),
+    exact({
+      action: choice("assign"),
+      ...lot,
+      teamId: nullable(id),
+      amount: bounded(0, 100000000),
+    }),
   ],
 };
 schemas.AuctionReceipt = exact(versioned, { code: str });

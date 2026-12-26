@@ -3156,10 +3156,15 @@ export interface components {
             history: {
                 version: number;
                 /** @enum {string} */
-                action: "present" | "bid" | "sold" | "unsold" | "retain" | "finish";
+                action: "present" | "bid" | "sold" | "unsold" | "retain" | "finish" | "undo" | "correct" | "assign" | "release";
                 playerId: string | null;
                 teamId: string | null;
                 amount: number | null;
+            }[];
+            waiting: {
+                /** Format: uuid */
+                id: string;
+                name: string;
             }[];
             access: {
                 teamId: string | null;
@@ -3222,6 +3227,34 @@ export interface components {
             /** @enum {string} */
             action: "finish";
             version: number;
+        } | {
+            /** @enum {string} */
+            action: "undo";
+            version: number;
+            /** Format: uuid */
+            playerId: string;
+        } | {
+            /** @enum {string} */
+            action: "correct";
+            version: number;
+            /** Format: uuid */
+            playerId: string;
+            /** Format: uuid */
+            teamId: string;
+            amount: number;
+        } | {
+            /** @enum {string} */
+            action: "add";
+            players: string[];
+            category?: string;
+        } | {
+            /** @enum {string} */
+            action: "assign";
+            version: number;
+            /** Format: uuid */
+            playerId: string;
+            teamId: string | null;
+            amount: number;
         };
         AuctionReceipt: {
             version: number;

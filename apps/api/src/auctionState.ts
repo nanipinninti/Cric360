@@ -101,6 +101,7 @@ export async function snapshot(db: PoolClient, { auction, ...access }: Session):
     teams: [],
     players: [],
     history: [],
+    waiting: [],
     access: [],
     live: null,
   }
@@ -148,7 +149,7 @@ export async function snapshot(db: PoolClient, { auction, ...access }: Session):
   room.players = (
     await db.query(
       `SELECT ${playerFields},p.category,s.team_id AS "teamId",s.amount AS price,
- CASE WHEN s.lot_id IS NOT NULL THEN 'sold' WHEN s.team_id IS NOT NULL THEN 'retained'
+ CASE WHEN s.lot_id IS NOT NULL OR s.assigned THEN 'sold' WHEN s.team_id IS NOT NULL THEN 'retained'
  WHEN p.player_id=$2 THEN 'live' WHEN l.player_id IS NOT NULL THEN 'unsold' ELSE 'available' END AS status
  FROM auction_players p JOIN tournament_entries e ON e.event_id=p.event_id AND e.id=p.player_id
  ${playerJoin}
@@ -165,13 +166,23 @@ export async function snapshot(db: PoolClient, { auction, ...access }: Session):
  FROM auction_lots WHERE event_id=$1
  UNION ALL SELECT closed,status,player_id,team_id,amount FROM auction_lots WHERE event_id=$1 AND closed IS NOT NULL
  UNION ALL SELECT b.version,'bid',l.player_id,b.team_id,b.amount FROM auction_bids b
- JOIN auction_lots l ON l.event_id=b.event_id AND l.id=b.lot_id WHERE b.event_id=$1
- UNION ALL SELECT version,'retain',player_id,team_id,amount FROM auction_sales WHERE event_id=$1 AND lot_id IS NULL
+ JOIN auction_lots l ON l.event_id=b.event_id AND l.id=b.lot_id WHERE b.event_id=$1 AND b.voided IS NULL
+ UNION ALL SELECT version,'retain',player_id,team_id,amount FROM auction_sales WHERE event_id=$1 AND lot_id IS NULL AND NOT assigned
+ UNION ALL SELECT version,action,player_id,team_id,amount FROM auction_changes WHERE event_id=$1
  UNION ALL SELECT version,'finish',NULL,NULL,NULL FROM auctions WHERE event_id=$1 AND finished
- ORDER BY version DESC`,
+ ORDER BY version DESC,action DESC`,
       [id],
     )
   ).rows
+  if (manager)
+    room.waiting = (
+      await db.query(
+        `SELECT e.id,g.name FROM tournament_entries e ${playerJoin}
+ WHERE e.event_id=$1 AND e.kind='player' AND e.status='approved'
+ AND NOT EXISTS(SELECT 1 FROM auction_players p WHERE p.event_id=$1 AND p.player_id=e.id) ORDER BY g.name,e.id`,
+        [id],
+      )
+    ).rows
   if (manager)
     room.access = (
       await db.query(

@@ -57,6 +57,16 @@ const command = z.discriminatedUnion('action', [
   }),
   z.strictObject({ action: z.literal('retain'), version, playerId: uuid, teamId: uuid, amount: points }),
   z.strictObject({ action: z.literal('finish'), version }),
+  z.strictObject({ action: z.literal('undo'), version, playerId: uuid }),
+  z.strictObject({ action: z.literal('correct'), version, playerId: uuid, teamId: uuid, amount: points }),
+  z.strictObject({ action: z.literal('add'), players: z.array(uuid).min(1).max(400), category: category.optional() }),
+  z.strictObject({
+    action: z.literal('assign'),
+    version,
+    playerId: uuid,
+    teamId: uuid.nullable(),
+    amount: z.number().int().min(0).max(100_000_000),
+  }),
 ])
 type Action = z.infer<typeof command>
 const hash = (value: string) => createHash('sha256').update(value).digest('hex')
@@ -73,7 +83,17 @@ function authorize(s: Session, c: AuctionCommand, ensure: typeof check) {
     case 'invite':
     case 'revoke':
     case 'retain':
+    case 'add':
+    case 'assign':
       return ensure(s.manager)
+    // Where owners bid for themselves, nobody else may touch a bid.
+    case 'undo':
+    case 'correct':
+      return ensure(
+        s.conductor && s.auction?.mode !== 'online',
+        403,
+        'Only the auctioneer of a physical or hybrid auction can correct a bid.',
+      )
     case 'claim':
       return // Verified against a single active grant at redemption or replay.
     case 'bid':
@@ -139,6 +159,79 @@ async function setup(
   )
 }
 
+// Approved players join the pool, with their saved category unless one is given.
+async function add(db: PoolClient, id: string, players: string[], category?: string) {
+  return (
+    (
+      await db.query(
+        `INSERT INTO auction_players(event_id,player_id,category)
+ SELECT e.event_id,e.id,COALESCE($3,k.name,'Open') FROM tournament_entries e
+ LEFT JOIN tournament_categories k ON k.id=e.category_id
+ WHERE e.event_id=$1 AND e.id=ANY($2::uuid[]) AND e.status='approved' AND e.kind='player'
+ ON CONFLICT DO NOTHING`,
+        [id, players, category ?? null],
+      )
+    ).rowCount ?? 0
+  )
+}
+const inPool = async (db: PoolClient, id: string, players: string[]) =>
+  (
+    await db.query('SELECT 1 FROM auction_players WHERE event_id=$1 AND player_id=ANY($2::uuid[])', [
+      id,
+      players,
+    ])
+  ).rowCount
+
+const record = (
+  db: PoolClient,
+  id: string,
+  version: number,
+  userId: string,
+  action: 'undo' | 'correct' | 'assign' | 'release',
+  playerId: string,
+  teamId: string | null = null,
+  amount: number | null = null,
+) =>
+  db.query(
+    `INSERT INTO auction_changes(event_id,version,action,player_id,team_id,amount,actor_id)
+ VALUES($1,$2,$3,$4,$5,$6,$7)`,
+    [id, version, action, playerId, teamId, amount, userId],
+  )
+
+// The organizer's word is final, so this works at any price the purse allows
+// and also after the auction. Only an open lot has to be closed first, because
+// the leading team's purse is spoken for.
+async function assign(
+  db: PoolClient,
+  id: string,
+  userId: string,
+  c: Extract<Action, { action: 'assign' }>,
+  ensure: typeof check,
+) {
+  ensure(!(await openLot(db, id)), 409, 'Close the current player first.')
+  const version = c.version + 1
+  // The refund trigger gives back what the earlier team paid.
+  const removed = await db.query('DELETE FROM auction_sales WHERE event_id=$1 AND player_id=$2', [id, c.playerId])
+  if (!c.teamId) {
+    ensure(removed.rowCount, 409, 'This player is not in a team.')
+    await record(db, id, version, userId, 'release', c.playerId)
+    return
+  }
+  await add(db, id, [c.playerId])
+  ensure(await inPool(db, id, [c.playerId]), 400, 'Choose an approved player from this tournament.')
+  const team = (
+    await db.query('SELECT balance FROM auction_teams WHERE event_id=$1 AND team_id=$2', [id, c.teamId])
+  ).rows[0]
+  ensure(team, 400, 'Choose a team in this auction.')
+  ensure(team.balance >= c.amount, 409, 'Insufficient points in this team’s purse.')
+  await db.query(
+    `INSERT INTO auction_sales(event_id,player_id,team_id,amount,version,assigned,actor_id)
+ VALUES($1,$2,$3,$4,$5,true,$6)`,
+    [id, c.playerId, c.teamId, c.amount, version, userId],
+  )
+  await record(db, id, version, userId, 'assign', c.playerId, c.teamId, c.amount)
+}
+
 async function play(
   db: PoolClient,
   id: string,
@@ -147,6 +240,7 @@ async function play(
   c: Extract<Action, { version: number }>,
   ensure: typeof check,
 ) {
+  if (c.action === 'assign') return assign(db, id, userId, c, ensure)
   const lot = await openLot(db, id)
   const version = c.version + 1
   if (c.action === 'finish') {
@@ -183,7 +277,7 @@ async function play(
       'Retention must be enabled and completed before the first player is presented.',
     )
   }
-  if (c.action === 'retain' || c.action === 'bid') {
+  if (c.action === 'retain' || c.action === 'bid' || c.action === 'correct') {
     const team = (
       await db.query('SELECT balance FROM auction_teams WHERE event_id=$1 AND team_id=$2', [id, c.teamId])
     ).rows[0]
@@ -199,6 +293,37 @@ async function play(
     }
   }
   ensure(lot && lot.playerId === c.playerId, 409, 'This player is no longer live. Refresh the auction.')
+  if (c.action === 'undo' || c.action === 'correct') {
+    ensure(lot.teamId, 409, 'There is no bid to correct.')
+    const amount = c.action === 'correct' ? c.amount : null
+    if (c.action === 'correct') {
+      ensure(c.amount >= settings.base, 400, `The lowest bid is the opening price, ${settings.base}.`)
+      ensure(c.amount !== lot.amount || c.teamId !== lot.teamId, 409, 'This is already the leading bid.')
+    }
+    // The last bid was the mistake. A lower amount also takes back every bid
+    // at or above it, so the highest one left always leads.
+    await db.query(
+      `UPDATE auction_bids SET voided=$3 WHERE event_id=$1 AND lot_id=$2 AND voided IS NULL
+   AND (amount=$4 OR amount>=$5::integer)`,
+      [id, lot.id, version, lot.amount, amount],
+    )
+    if (c.action === 'correct')
+      await db.query(
+        `INSERT INTO auction_bids(event_id,version,lot_id,team_id,amount,actor_id)
+   VALUES($1,$2,$3,$4,$5,$6)`,
+        [id, version, lot.id, c.teamId, c.amount, userId],
+      )
+    await db.query(
+      `UPDATE auction_lots l SET team_id=b.team_id,amount=b.amount
+   FROM (SELECT 1) x LEFT JOIN LATERAL (SELECT team_id,amount FROM auction_bids
+     WHERE event_id=$1 AND lot_id=$2 AND voided IS NULL ORDER BY amount DESC LIMIT 1) b ON true
+   WHERE l.event_id=$1 AND l.id=$2`,
+      [id, lot.id],
+    )
+    if (c.action === 'undo') await record(db, id, version, userId, 'undo', c.playerId, lot.teamId, lot.amount)
+    else await record(db, id, version, userId, 'correct', c.playerId, c.teamId, c.amount)
+    return
+  }
   if (c.action === 'bid') {
     ensure(lot.teamId !== c.teamId, 409, 'This team already leads.')
     ensure(
@@ -328,13 +453,15 @@ export function registerAuctions(api: Router, services: Services) {
         return grantId ? { version, code: codeFor(grantId, key) } : { version }
       }
       let grantId: string | undefined
-      const version = (auction?.version ?? 0) + 1
+      // A larger pool changes no price, so it must not refuse the next bid.
+      const version = (auction?.version ?? 0) + (c.action === 'add' ? 0 : 1)
       if (c.action === 'setup') {
         check(!auction, 409, 'This tournament already has an auction.')
         await setup(db, id, c, check)
       } else {
         check(auction, 409, 'Set up the auction first.')
-        check(!auction.finished, 409, 'This auction has finished.')
+        // A squad can still be put right after the auction.
+        check(!auction.finished || c.action === 'assign', 409, 'This auction has finished.')
         if ('expectedVersion' in c) check(c.expectedVersion === auction.version, 409, 'Access may have changed. Review the latest assignment.')
         if ('version' in c) {
           check(
@@ -343,8 +470,16 @@ export function registerAuctions(api: Router, services: Services) {
             'The auction changed. Refresh and check the current player and price.',
           )
           await play(db, id, user.id, auction, c, check)
+        } else if (c.action === 'add') {
+          const players = [...new Set(c.players)]
+          await add(db, id, players, c.category)
+          check(
+            (await inPool(db, id, players)) === players.length,
+            409,
+            'A player is no longer in this tournament. Check the list and try again.',
+          )
         } else grantId = await access(db, id, user.id, c, key, check)
-        await db.query('UPDATE auctions SET version=$2,finished=$3 WHERE event_id=$1', [
+        await db.query('UPDATE auctions SET version=$2,finished=finished OR $3 WHERE event_id=$1', [
           id,
           version,
           c.action === 'finish',
@@ -357,7 +492,7 @@ export function registerAuctions(api: Router, services: Services) {
       ctx.announce(id)
       const details = c.action === 'claim' ? {} : c
       await audit(db, user, 'auction.' + c.action, id, { ...details, version, admin: user.admin })
-      if (c.action === 'close' || c.action === 'retain') await playerSold(db, user.id, id, c.playerId)
+      if (c.action === 'close' || c.action === 'retain' || (c.action === 'assign' && c.teamId)) await playerSold(db, user.id, id, c.playerId)
       if (c.action === 'finish') await auctionFinished(db, user.id, id)
       return grantId ? { version, code: codeFor(grantId, key) } : { version }
     }),

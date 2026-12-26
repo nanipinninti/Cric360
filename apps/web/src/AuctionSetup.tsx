@@ -206,8 +206,8 @@ export function AuctionSetup({ room, locked, pending, send }: Props) {
           </Notice>
         ) : (
           <p>
-            Creating the auction locks the rules and pool. Later approvals won’t
-            join this auction.
+            Creating the auction locks the rules. You can still add players
+            later in the auction room.
           </p>
         )}
 

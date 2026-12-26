@@ -495,6 +495,213 @@ test.each([true, false])(
   },
 );
 
+test("the auctioneer takes back or corrects a bid, also to a lower price, and the sale follows", async () => {
+  const f = await fixture();
+  const { manager, desk, guest, x, X, Y, Z, P, run, read, bid, close } = f;
+  await f.open();
+  const v = async () => (await read()).version;
+  const call = async (team: string, amount: number) =>
+    run(desk, bid(await v(), team, amount, true)).expect(200);
+  const fix = async (teamId: string, amount: number, who = desk) =>
+    run(who, {
+      action: "correct",
+      version: await v(),
+      playerId: P,
+      teamId,
+      amount,
+    });
+  const undo = async (who = desk) =>
+    run(who, { action: "undo", version: await v(), playerId: P });
+  const live = async () => {
+    const { live, history } = await read();
+    return [
+      live!.teamId,
+      live!.amount,
+      live!.next,
+      history.filter((e) => e.action === "bid").map((e) => e.amount),
+    ];
+  };
+  // Z has 40.
+  await call(X, 45);
+  await call(Y, 50);
+  for (const [who, status] of [
+    [guest, 401],
+    [x, 403],
+    [manager, 403],
+  ] as const) {
+    expect((await undo(who)).status).toBe(status);
+    expect((await fix(X, 45, who)).status).toBe(status);
+  }
+  // The wrong team was tapped.
+  expect((await fix(X, 50)).status).toBe(200);
+  expect(await live()).toEqual([X, 50, 55, [50, 45, 40]]);
+  expect((await read()).history[0].action).toBe("correct");
+  expect((await fix(X, 50)).status).toBe(409);
+  // Too high, so everything at or above the right price goes.
+  expect((await fix(Y, 45)).status).toBe(200);
+  expect(await live()).toEqual([Y, 45, 50, [45, 40]]);
+  // Too low, and off the usual steps.
+  expect((await fix(Y, 62)).status).toBe(200);
+  expect(await live()).toEqual([Y, 62, 67, [62, 40]]);
+  expect((await fix(Y, 39)).status).toBe(400);
+  expect((await fix(Y, 101)).status).toBe(409);
+  expect((await fix(randomUUID(), 60)).status).toBe(400);
+  // One step back at a time, until nothing is left. A lost reply is harmless.
+  const request = { action: "undo", version: await v(), playerId: P },
+    key = randomUUID();
+  await run(desk, request, key).expect(200);
+  await run(desk, request, key).expect(200);
+  expect(await live()).toEqual([Z, 40, 45, [40]]);
+  expect((await undo()).status).toBe(200);
+  expect(await live()).toEqual([null, 0, 40, []]);
+  expect((await undo()).status).toBe(409);
+  // Two corrections of the same bid cannot both count.
+  await call(X, 40);
+  const same = { action: "undo", version: await v(), playerId: P };
+  const twice = await Promise.all([run(desk, same), run(desk, same)]);
+  expect(twice.map((r) => r.status).sort()).toEqual([200, 409]);
+  await call(X, 40);
+  await call(Y, 45);
+  expect((await fix(X, 45)).status).toBe(200);
+  await run(desk, close(await v())).expect(200);
+  const room = await read();
+  expect(room.players.find((p) => p.id === P)).toMatchObject({
+    status: "sold",
+    teamId: X,
+    price: 45,
+  });
+  expect(room.teams.map((t) => t.remaining).sort()).toEqual([100, 100, 55]);
+});
+
+test("nobody can touch an owner's bid in an online auction", async () => {
+  const { manager, desk, x, X, P, grant, run, read, bid, setup } =
+    await fixture("online");
+  await run(manager, setup).expect(200);
+  await grant(desk, null);
+  await grant(x, X);
+  const v = async () => (await read()).version;
+  await run(desk, { action: "present", playerId: P, version: await v() });
+  await run(x, bid(await v(), X, 40)).expect(200);
+  for (const action of ["undo", "correct"])
+    await run(desk, {
+      action,
+      version: await v(),
+      playerId: P,
+      ...(action === "correct" ? { teamId: X, amount: 40 } : {}),
+    }).expect(403);
+});
+
+test("an organizer adds players to a running auction and puts anyone into any team, also afterwards", async () => {
+  const f = await fixture();
+  const { manager, desk, guest, x, X, Y, P, Q, run, read, bid, close } = f;
+  const version = await f.open();
+  const late = await f.register("Late"),
+    free = await f.register("Free"),
+    pending = await f.register("Pending", "player", false);
+  expect((await read(manager)).waiting.map((p) => p.name)).toEqual([
+    "Free",
+    "Late",
+  ]);
+  expect((await read()).waiting).toEqual([]);
+  const add = (players: string[], who = manager, category?: string) =>
+    run(who, { action: "add", players, category });
+  await add([late], guest).expect(401);
+  await add([late], x).expect(403);
+  await add([late], desk).expect(403);
+  await add([late, pending]).expect(409);
+  await add([late, randomUUID()]).expect(409);
+  expect((await read(manager)).waiting).toHaveLength(2);
+  // It never refuses the bid that is being called.
+  await add([late], manager, "Pace").expect(200);
+  await add([late]).expect(200);
+  await run(desk, bid(version, X, 45, true)).expect(200);
+  const who = async (id: string) =>
+    (await read()).players.find((p) => p.id === id);
+  expect(await who(late)).toMatchObject({
+    status: "available",
+    category: "Pace",
+  });
+  const put = async (
+    playerId: string,
+    teamId: string | null,
+    amount = 0,
+    by = manager,
+  ) =>
+    (
+      await run(by, {
+        action: "assign",
+        version: (await read()).version,
+        playerId,
+        teamId,
+        amount,
+      })
+    ).status;
+  // The leading team's purse is spoken for until the lot closes.
+  expect(await put(Q, X, 10)).toBe(409);
+  await run(desk, close((await read()).version)).expect(200);
+  for (const [by, status] of [
+    [guest, 401],
+    [x, 403],
+    [desk, 403],
+  ] as const)
+    expect(await put(Q, X, 10, by)).toBe(status);
+  const purse = async (id: string) =>
+    (await read()).teams.find((t) => t.id === id)!.remaining;
+  expect([await purse(X), await purse(Y)]).toEqual([55, 100]);
+  // The sale went to the wrong team at the wrong price.
+  expect(await put(P, Y, 30)).toBe(200);
+  expect([await purse(X), await purse(Y)]).toEqual([100, 70]);
+  expect(await who(P)).toMatchObject({ status: "sold", teamId: Y, price: 30 });
+  // The same team can pay up to what it gets back.
+  expect(await put(P, Y, 101)).toBe(409);
+  expect(await put(P, Y, 100)).toBe(200);
+  expect(await purse(Y)).toBe(0);
+  // Free of charge, and straight from outside the auction.
+  expect(await put(free, Y)).toBe(200);
+  expect(await who(free)).toMatchObject({ teamId: Y, price: 0 });
+  expect(await put(pending, Y)).toBe(400);
+  expect(await put(Q, randomUUID())).toBe(400);
+  // Taken back, the player can be presented again.
+  expect(await put(P, null)).toBe(200);
+  expect(await put(P, null)).toBe(409);
+  expect(await purse(Y)).toBe(100);
+  expect(await who(P)).toMatchObject({ status: "unsold", teamId: null });
+  for (const id of [P, late, Q]) {
+    await run(desk, {
+      action: "present",
+      playerId: id,
+      version: (await read()).version,
+    }).expect(200);
+    await run(desk, {
+      action: "close",
+      playerId: id,
+      version: (await read()).version,
+    }).expect(200);
+  }
+  await run(desk, {
+    action: "finish",
+    version: (await read()).version,
+  }).expect(200);
+  // Squads can still be completed, and the auction stays finished.
+  expect(await put(Q, X, 15)).toBe(200);
+  expect((await read()).finished).toBe(true);
+  await add([late]).expect(409);
+  const cup = await manager.get("/v1/tournaments/" + f.id);
+  expect(cup.auctionSquads).toEqual([
+    { id: free, teamId: Y, name: "Free", retained: false },
+    { id: Q, teamId: X, name: "Q", retained: false },
+  ]);
+  // Every purse still equals its budget less what its squad cost.
+  const room = await read();
+  for (const t of room.teams)
+    expect(
+      t.remaining +
+        room.players
+          .filter((p) => p.teamId === t.id)
+          .reduce((n, p) => n + p.price!, 0),
+    ).toBe(100);
+});
+
 test("A6 an interrupted debit rolls back the lot, sale and receipt before retry on a fresh app", async () => {
   const { url, read, open, close } = await fixture();
   const beforeVersion = await open(),

@@ -274,19 +274,6 @@
 .lotControls[data-bidding="owner"] > .primary:active {
   background: #efb637;
 }
-.lotControls[data-bidding="floor"] {
-  grid-template-columns: 1fr auto;
-  align-items: end;
-  gap: 6px 12px;
-}
-.lotControls[data-bidding="floor"] .lotFields {
-  grid-template-columns: 1.5fr 1fr;
-}
-.lotControls[data-bidding="floor"] > .btn {
-  grid-column: 2;
-  grid-row: 1;
-}
-.lotControls[data-bidding="floor"] > p,
 .lotBands {
   grid-column: 1/-1;
 }
@@ -324,11 +311,6 @@
 @media (max-width: 960px) {
   .lotDesk {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .lotControls[data-bidding="floor"] {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
   }
 }
 @media (max-width: 600px) {
@@ -442,17 +424,6 @@
     font-size: 0.93rem;
   }
 }
-@media (min-width: 961px) {
-  .lotControls[data-bidding="floor"] > p {
-    grid-column: 1;
-    align-self: center;
-  }
-  .lotControls[data-bidding="floor"] > .lotBands {
-    position: relative;
-    grid-column: 2;
-    grid-row: 2;
-  }
-}
 .lotClose .btn {
   color: var(--ink);
 }
@@ -483,22 +454,6 @@
 .lotOwner strong {
   flex: 1 1 6.2rem;
 }
-/* Open the increments over the helper so Close lot stays in place. */
-@media (min-width: 961px) {
-  .lotControls[data-bidding="floor"] .lotBandList {
-    position: absolute;
-    z-index: 2;
-    top: 0;
-    right: calc(100% + 8px);
-    width: 280px;
-    max-height: 8.5rem;
-    overflow: auto;
-    padding: 4px 14px;
-    background: var(--surface);
-    border: var(--rule);
-    border-radius: 10px;
-  }
-}
 .lotLedger summary {
   position: relative;
   padding-right: 24px;
@@ -519,8 +474,80 @@
   background-position: right 14px center;
   background-size: 12px;
 }
-@media (max-width: 480px) {
-  .lotDesk .lotControls[data-bidding="floor"] .lotFields {
-    grid-template-columns: minmax(0, 1fr);
+
+.lotCall {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px;
+}
+.lotCall h2 b {
+  display: block;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.lotCall .field {
+  width: 130px;
+  flex: none;
+}
+.lotTeams {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(max(150px, 30%), 1fr));
+  gap: 10px;
+}
+.lotTeams button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 68px;
+  padding: 10px 12px;
+  border: 1px solid var(--action-edge);
+  border-radius: 14px;
+  background: var(--surface);
+  text-align: left;
+  touch-action: manipulation;
+}
+.lotTeams button > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lotTeams strong {
+  font: var(--type-button);
+  color: var(--ink);
+}
+.lotTeams small {
+  display: block;
+  font: var(--type-helper);
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+.lotTeams .castMark {
+  flex: none;
+  font-size: 1.3rem;
+}
+.lotTeams button[aria-disabled="true"] {
+  cursor: default;
+}
+.lotTeams button[aria-disabled="true"]:not([data-leads="true"]) {
+  opacity: 0.55;
+}
+.lotTeams button[data-leads="true"] {
+  background: var(--action-tint);
+  border-color: var(--accent);
+}
+.lotTeams button:not([aria-disabled="true"]):active {
+  transform: scale(0.97);
+  background: var(--action-tint);
+}
+@media (hover: hover) {
+  .lotTeams button:not([aria-disabled="true"]):hover {
+    background: var(--hover-wash);
   }
+}
+.lotDesk p.lotFixed {
+  color: var(--accent);
+}
+.lotControls .btn[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: default;
 }

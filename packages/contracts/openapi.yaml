@@ -3440,6 +3440,10 @@ components:
                   - unsold
                   - retain
                   - finish
+                  - undo
+                  - correct
+                  - assign
+                  - release
               playerId:
                 anyOf:
                   - type: string
@@ -3461,6 +3465,19 @@ components:
               - playerId
               - teamId
               - amount
+        waiting:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+            required:
+              - id
+              - name
         access:
           type: array
           items:
@@ -3496,6 +3513,7 @@ components:
         - players
         - live
         - history
+        - waiting
         - access
     AuctionCommand:
       oneOf:
@@ -3682,6 +3700,98 @@ components:
           required:
             - action
             - version
+          additionalProperties: false
+        - type: object
+          properties:
+            action:
+              type: string
+              enum:
+                - undo
+            version:
+              type: integer
+              minimum: 0
+            playerId:
+              type: string
+              format: uuid
+          required:
+            - action
+            - version
+            - playerId
+          additionalProperties: false
+        - type: object
+          properties:
+            action:
+              type: string
+              enum:
+                - correct
+            version:
+              type: integer
+              minimum: 0
+            playerId:
+              type: string
+              format: uuid
+            teamId:
+              type: string
+              format: uuid
+            amount:
+              type: integer
+              minimum: 1
+              maximum: 100000000
+          required:
+            - action
+            - version
+            - playerId
+            - teamId
+            - amount
+          additionalProperties: false
+        - type: object
+          properties:
+            action:
+              type: string
+              enum:
+                - add
+            players:
+              type: array
+              items:
+                type: string
+                format: uuid
+              minItems: 1
+              maxItems: 400
+            category:
+              type: string
+              minLength: 1
+              maxLength: 50
+          required:
+            - action
+            - players
+          additionalProperties: false
+        - type: object
+          properties:
+            action:
+              type: string
+              enum:
+                - assign
+            version:
+              type: integer
+              minimum: 0
+            playerId:
+              type: string
+              format: uuid
+            teamId:
+              anyOf:
+                - type: string
+                  format: uuid
+                - type: "null"
+            amount:
+              type: integer
+              minimum: 0
+              maximum: 100000000
+          required:
+            - action
+            - version
+            - playerId
+            - teamId
+            - amount
           additionalProperties: false
     AuctionReceipt:
       type: object

@@ -880,8 +880,9 @@ export function People({ start, ...props }: DeskProps & { start?: string }) {
       />
       {t.auction && (
         <Notice>
-          The auction is already set up. Players and teams added now will not be
-          part of it.
+          The auction is already set up. Players added here join it once you add
+          them in the <a href={"/auction/" + t.id}>auction room</a>. New teams
+          cannot join it.
         </Notice>
       )}
       <div className="cup-choice thirds" role="group" aria-label="Show">

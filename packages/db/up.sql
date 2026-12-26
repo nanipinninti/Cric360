@@ -317,11 +317,18 @@ CREATE TABLE IF NOT EXISTS auction_sales (
     REFERENCES auction_lots(event_id,id,player_id,team_id,amount,closed)
 );
 
+-- Lock in the order the room reads, so a deploy cannot deadlock with viewers.
+LOCK TABLE auction_lots,auction_bids,auction_sales IN ACCESS EXCLUSIVE MODE;
+-- An organizer may put a player into a team without a lot, also for nothing.
+ALTER TABLE auction_sales ADD COLUMN IF NOT EXISTS assigned boolean NOT NULL DEFAULT false;
+-- The version of the correction that took a bid back. The row itself stays.
+ALTER TABLE auction_bids ADD COLUMN IF NOT EXISTS voided integer;
+
 -- AFTER INSERT only fires for a new allocation, including on conflict retries.
 -- The conditional UPDATE locks the purse and checks the latest committed amount.
 CREATE OR REPLACE FUNCTION debit_auction_sale() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-  IF NEW.lot_id IS NULL AND NOT (SELECT retention FROM auctions WHERE event_id=NEW.event_id) THEN
+  IF NEW.lot_id IS NULL AND NOT NEW.assigned AND NOT (SELECT retention FROM auctions WHERE event_id=NEW.event_id) THEN
     RAISE EXCEPTION 'Retention disabled' USING ERRCODE='23514';
   END IF;
   UPDATE auction_teams SET balance=balance-NEW.amount
@@ -334,11 +341,21 @@ END $$;
 CREATE OR REPLACE TRIGGER auction_debit AFTER INSERT ON auction_sales
   FOR EACH ROW EXECUTE FUNCTION debit_auction_sale();
 
+-- Taking a player out of a team gives the points back.
+CREATE OR REPLACE FUNCTION refund_auction_sale() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  UPDATE auction_teams SET balance=balance+OLD.amount
+    WHERE event_id=OLD.event_id AND team_id=OLD.team_id;
+  RETURN NULL;
+END $$;
+CREATE OR REPLACE TRIGGER auction_refund AFTER DELETE ON auction_sales
+  FOR EACH ROW EXECUTE FUNCTION refund_auction_sale();
+
 CREATE OR REPLACE FUNCTION check_auction_close() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
   leader auction_bids%ROWTYPE;
 BEGIN
-  SELECT * INTO leader FROM auction_bids WHERE event_id=NEW.event_id AND lot_id=NEW.id
+  SELECT * INTO leader FROM auction_bids WHERE event_id=NEW.event_id AND lot_id=NEW.id AND voided IS NULL
     ORDER BY amount DESC LIMIT 1;
   IF leader.team_id IS DISTINCT FROM NEW.team_id OR leader.amount IS DISTINCT FROM NEW.amount THEN
     RAISE EXCEPTION 'Lot outcome differs from highest bid' USING ERRCODE='23514';
@@ -590,4 +607,33 @@ ALTER TABLE tournament_entries ADD COLUMN IF NOT EXISTS category_id uuid
   REFERENCES tournament_categories ON DELETE SET NULL;
 CREATE INDEX IF NOT EXISTS entries_by_category ON tournament_entries(category_id) WHERE category_id IS NOT NULL;
 INSERT INTO schema_migrations(version) VALUES (14) ON CONFLICT DO NOTHING;
+
+-- What an organizer or auctioneer put right. Together with lots and bids it is
+-- the history of the room.
+CREATE TABLE IF NOT EXISTS auction_changes (
+  event_id uuid NOT NULL REFERENCES auctions,
+  version integer NOT NULL CHECK (version>0),
+  action text NOT NULL CHECK (action IN ('undo','correct','assign','release')),
+  player_id uuid NOT NULL,
+  team_id uuid,
+  amount integer CHECK (amount BETWEEN 0 AND 100000000),
+  actor_id uuid NOT NULL REFERENCES users,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  PRIMARY KEY(event_id,version),
+  FOREIGN KEY(event_id,player_id) REFERENCES auction_players,
+  FOREIGN KEY(event_id,team_id) REFERENCES auction_teams
+);
+DO $$
+BEGIN
+  IF NOT EXISTS(SELECT 1 FROM schema_migrations WHERE version=15) THEN
+    ALTER TABLE auction_sales DROP CONSTRAINT IF EXISTS auction_sales_amount_check;
+    ALTER TABLE auction_sales ADD CONSTRAINT auction_sales_amount_check
+      CHECK (amount BETWEEN 0 AND 100000000 AND (amount>0 OR assigned)),
+      ADD CONSTRAINT auction_sales_assigned CHECK (NOT assigned OR lot_id IS NULL);
+    -- A bid taken back no longer occupies its amount.
+    ALTER TABLE auction_bids DROP CONSTRAINT IF EXISTS auction_bids_event_id_lot_id_amount_key;
+    CREATE UNIQUE INDEX auction_bid_amounts ON auction_bids(event_id,lot_id,amount) WHERE voided IS NULL;
+    INSERT INTO schema_migrations(version) VALUES (15);
+  END IF;
+END $$;
 COMMIT;

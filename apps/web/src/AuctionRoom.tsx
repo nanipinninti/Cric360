@@ -1,6 +1,6 @@
 import { isValidBid } from "../../../packages/contracts/src/auction.ts";
 import { useEffect, useRef, useState } from "react";
-import { Gavel, Shuffle } from "lucide-react";
+import { Gavel, Pencil, Shuffle, Undo2 } from "lucide-react";
 import type {
   AuctionCommand,
   Room,
@@ -120,6 +120,44 @@ function Present({
   );
 }
 
+function Bands({ room }: { room: Room }) {
+  if (room.settings!.bands.length < 2) return null;
+  return (
+    <details
+      className="lotBands"
+      onKeyDown={(e) => {
+        if (e.key !== "Escape") return;
+        e.currentTarget.open = false;
+        e.currentTarget.querySelector("summary")?.focus();
+      }}
+      onBlur={(e) => {
+        // Wide screens float the list. Inline, closing would move the
+        // control being tapped.
+        if (
+          matchMedia("(min-width: 961px)").matches &&
+          !e.currentTarget.contains(e.relatedTarget)
+        )
+          e.currentTarget.open = false;
+      }}
+    >
+      <summary>Bid increments</summary>
+      <div
+        className="lotBandList"
+        role="group"
+        aria-label="Bid increments"
+        tabIndex={0}
+      >
+        {room.settings!.bands.map((band) => (
+          <div className="lotLine" key={band.from}>
+            <span>From {pts(band.from)}</span>
+            <b>+{pts(band.step)}</b>
+          </div>
+        ))}
+      </div>
+    </details>
+  );
+}
+
 function Bid({
   room,
   owner,
@@ -128,19 +166,16 @@ function Bid({
   review,
 }: {
   room: Room;
-  owner?: Team;
+  owner: Team;
   disabled: boolean;
   changed?: string;
   review: (choice: Decision) => void;
 }) {
   const live = room.live!;
-  const [floorId, setFloorId] = useState("");
   const [custom, setCustom] = useState<string>();
-  const team = owner ?? teamFor(room, floorId);
   const amount = custom === undefined ? live.next : Number(custom);
   const step = display(room).step;
   const [editing, edit] = useState(false);
-  const leads = !!team && live.teamId === team.id;
   const amountField = useRef<HTMLInputElement>(null);
   // Drop an amount once the bidding has reached or passed it. Leave the field
   // alone during typing, or the next digits would extend the new amount.
@@ -150,76 +185,50 @@ function Bid({
       value !== undefined && Number(value) < live.next ? undefined : value,
     );
   }, [live.next]);
-  const error = !team
-    ? ""
-    : leads
-      ? "Already leading. Choose another team to raise."
-      : team.remaining < live.next
-        ? "Insufficient purse for the next bid."
-        : !Number.isSafeInteger(amount) ||
-            amount < live.next ||
-            !isValidBid(room.settings!, live.next, amount)
-          ? "Use " +
-            pts(live.next) +
-            " or a higher bid following the increments."
-          : amount > team.remaining
-            ? "Bid exceeds the remaining purse."
-            : "";
-  if (owner && room.settings!.mode === "physical")
+  const error =
+    owner.remaining < live.next
+      ? "Insufficient purse for the next bid."
+      : !Number.isSafeInteger(amount) ||
+          amount < live.next ||
+          !isValidBid(room.settings!, live.next, amount)
+        ? "Use " + pts(live.next) + " or a higher bid following the increments."
+        : amount > owner.remaining
+          ? "Bid exceeds the remaining purse."
+          : "";
+  if (room.settings!.mode === "physical")
     return (
       <Notice>Only the auctioneer can enter floor bids in this room.</Notice>
     );
-  if (owner && live.teamId === owner.id)
+  if (live.teamId === owner.id)
     return (
       <Notice tone="success">
         Your team is leading. After sale · {pts(owner.remaining - live.amount!)}
       </Notice>
     );
   return (
-    <section className="lotControls" data-bidding={owner ? "owner" : "floor"}>
-      {owner && (
-        <div className="lotChoice">
-          <span role="status" className={changed ? "lotError" : ""}>
-            {changed
-              ? changed
-              : editing
-                ? "Minimum · " + pts(live.next)
-                : "Increment · +" + pts(step)}
-          </span>
-          <Button
-            tone="quiet"
-            aria-expanded={editing}
-            onClick={() => {
-              edit(!editing);
-              setCustom(undefined);
-            }}
-          >
-            {editing ? "Use next bid" : "Custom bid"}
-          </Button>
-        </div>
-      )}
-      {(!owner || editing) && (
+    <section className="lotControls" data-bidding="owner">
+      <div className="lotChoice">
+        <span role="status" className={changed ? "lotError" : ""}>
+          {changed
+            ? changed
+            : editing
+              ? "Minimum · " + pts(live.next)
+              : "Increment · +" + pts(step)}
+        </span>
+        <Button
+          tone="quiet"
+          aria-expanded={editing}
+          onClick={() => {
+            edit(!editing);
+            setCustom(undefined);
+          }}
+        >
+          {editing ? "Use next bid" : "Custom bid"}
+        </Button>
+      </div>
+      {editing && (
         <>
           <div className="lotFields">
-            {!owner && (
-              <Field label="Floor team">
-                <select
-                  value={floorId}
-                  onChange={(e) => setFloorId(e.target.value)}
-                >
-                  <option value="">Select team</option>
-                  {room.teams.map((t) => (
-                    <option
-                      key={t.id}
-                      value={t.id}
-                      disabled={live.teamId === t.id}
-                    >
-                      {t.name} · {pts(t.remaining)}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-            )}
             <Field label="Bid amount">
               <input
                 ref={amountField}
@@ -227,81 +236,286 @@ function Bid({
                 inputMode="numeric"
                 min={live.next}
                 step={room.settings!.bands.length === 1 ? step : "any"}
-                max={team?.remaining}
+                max={owner.remaining}
                 value={custom ?? live.next}
-                aria-invalid={!!error && !leads}
-                aria-describedby={owner ? "ownerHelp" : "floorHelp"}
+                aria-invalid={!!error}
+                aria-describedby="ownerHelp"
                 onFocus={() => setCustom((value) => value ?? String(live.next))}
                 onBlur={() => amount < live.next && setCustom(undefined)}
                 onChange={(e) => setCustom(e.target.value)}
               />
             </Field>
           </div>
-          {room.settings!.bands.length > 1 && (
-            <details
-              className="lotBands"
-              onKeyDown={(e) => {
-                if (e.key !== "Escape") return;
-                e.currentTarget.open = false;
-                e.currentTarget.querySelector("summary")?.focus();
-              }}
-              onBlur={(e) => {
-                // Wide screens float the list. Inline, closing would move the
-                // control being tapped.
-                if (
-                  matchMedia("(min-width: 961px)").matches &&
-                  !e.currentTarget.contains(e.relatedTarget)
-                )
-                  e.currentTarget.open = false;
-              }}
-            >
-              <summary>Bid increments</summary>
-              <div
-                className="lotBandList"
-                role="group"
-                aria-label="Bid increments"
-                tabIndex={0}
-              >
-                {room.settings!.bands.map((band) => (
-                  <div className="lotLine" key={band.from}>
-                    <span>From {pts(band.from)}</span>
-                    <b>+{pts(band.step)}</b>
-                  </div>
-                ))}
-              </div>
-            </details>
-          )}
+          <Bands room={room} />
         </>
       )}
-      <p
-        id={owner ? "ownerHelp" : "floorHelp"}
-        className={error && !leads ? "lotError" : ""}
-        aria-live="polite"
-      >
-        {error ||
-          (team
-            ? "Purse after sale · " + pts(team.remaining - amount)
-            : "Choose the team bidding in the room.")}
+      <p id="ownerHelp" className={error ? "lotError" : ""} aria-live="polite">
+        {error || "Purse after sale · " + pts(owner.remaining - amount)}
       </p>
       <Button
         tone="primary"
-        disabled={disabled || !team || !!error}
+        disabled={disabled || !!error}
         onClick={() =>
-          team &&
           review({
             action: "bid",
             playerId: live.playerId,
-            teamId: team.id,
+            teamId: owner.id,
             amount,
             version: room.version,
-            floor: !owner,
+            floor: false,
           })
         }
       >
         <Gavel size={18} aria-hidden />
-        {!owner ? "Call floor bid" : error ? "Bid" : "Bid " + pts(amount)}
+        {error ? "Bid" : "Bid " + pts(amount)}
       </Button>
     </section>
+  );
+}
+
+// One tap on a team records its bid, to keep pace with a room. Nothing asks for
+// confirmation, because the last bid can be taken back or corrected.
+function Floor({
+  room,
+  disabled,
+  send,
+}: {
+  room: Room;
+  disabled: boolean;
+  send: Props["send"];
+}) {
+  const live = room.live!;
+  const [custom, setCustom] = useState<string>();
+  const [fixing, fix] = useState<number>();
+  const amount = custom === undefined ? live.next : Number(custom);
+  const valid =
+    Number.isSafeInteger(amount) &&
+    amount >= live.next &&
+    isValidBid(room.settings!, live.next, amount);
+  // An amount typed for one bid says nothing about the next.
+  // Someone still typing starts over, so half an amount never joins the new one.
+  const field = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    setCustom(undefined);
+    if (document.activeElement === field.current)
+      requestAnimationFrame(() => field.current?.select());
+  }, [live.next, live.teamId]);
+  const leader = teamFor(room, live.teamId);
+  // Without a bid there is nothing to correct, also not after the next one.
+  useEffect(() => {
+    if (!live.teamId) fix(undefined);
+  }, [live.teamId]);
+  const [sending, wait] = useState(false);
+  const record = async (cmd: AuctionCommand) => {
+    wait(true);
+    await send(cmd);
+    wait(false);
+  };
+  const still = disabled || !leader;
+  const target = { version: room.version, playerId: live.playerId };
+  return (
+    <section className="lotControls" data-bidding="floor">
+      <div className="lotCall">
+        <h2>
+          Tap a team to bid <b>{valid ? pts(amount) : ""}</b>
+        </h2>
+        <Field label="Bid amount">
+          <input
+            ref={field}
+            type="number"
+            inputMode="numeric"
+            min={live.next}
+            value={custom ?? live.next}
+            aria-invalid={!valid}
+            aria-describedby="floorHelp"
+            onFocus={(e) => e.target.select()}
+            onBlur={() => custom === "" && setCustom(undefined)}
+            onChange={(e) => setCustom(e.target.value)}
+          />
+        </Field>
+      </div>
+      <p id="floorHelp" className={valid ? "" : "lotError"} aria-live="polite">
+        {sending
+          ? "Recording…"
+          : valid
+            ? "Change the amount only when a team jumps ahead."
+            : "Use " +
+              pts(live.next) +
+              " or a higher bid following the increments."}
+      </p>
+      <div className="lotTeams" role="group" aria-label="Floor bids">
+        {room.teams.map((team) => {
+          const leads = team.id === live.teamId;
+          const short = team.remaining < amount;
+          return (
+            <button
+              key={team.id}
+              type="button"
+              data-leads={leads}
+              // Keep the place of the focus while a bid is on its way.
+              aria-disabled={disabled || leads || short || !valid}
+              onClick={() => {
+                if (disabled || leads || short || !valid) return;
+                void record({
+                  action: "bid",
+                  ...target,
+                  teamId: team.id,
+                  amount,
+                  floor: true,
+                });
+              }}
+            >
+              <Crest room={room} team={team} />
+              <span>
+                <strong>{team.name}</strong>
+                <small>
+                  {leads
+                    ? "Leading"
+                    : short
+                      ? "Only " + pts(team.remaining)
+                      : pts(team.remaining)}
+                </small>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <Actions>
+        <Button
+          aria-disabled={still}
+          onClick={() => {
+            if (still) return;
+            // One bid at a time, however often it is tapped.
+            ignoreRepeatTap();
+            void record({ action: "undo", ...target });
+          }}
+        >
+          <Undo2 size={16} aria-hidden />
+          Undo last bid
+        </Button>
+        <Button
+          aria-disabled={still}
+          onClick={() => {
+            if (!still) fix(room.version);
+          }}
+        >
+          <Pencil size={16} aria-hidden />
+          Correct bid
+        </Button>
+      </Actions>
+      <Bands room={room} />
+      {fixing !== undefined && leader && (
+        <Correct
+          key={fixing}
+          room={room}
+          moved={fixing !== room.version}
+          again={() => fix(room.version)}
+          disabled={disabled}
+          close={() => fix(undefined)}
+          send={send}
+        />
+      )}
+    </section>
+  );
+}
+
+function Correct({
+  room,
+  moved,
+  again,
+  disabled,
+  close,
+  send,
+}: {
+  room: Room;
+  moved: boolean;
+  again: () => void;
+  disabled: boolean;
+  close: () => void;
+  send: Props["send"];
+}) {
+  const live = room.live!;
+  const [teamId, choose] = useState(live.teamId!);
+  const [value, type] = useState(String(live.amount));
+  const [wrong] = useState({
+    team: teamFor(room, live.teamId),
+    at: live.amount,
+  });
+  const team = teamFor(room, teamId)!;
+  const amount = Number(value);
+  const { base } = room.settings!;
+  const error =
+    !Number.isSafeInteger(amount) || amount < base
+      ? "Use " + pts(base) + " or more."
+      : amount > team.remaining
+        ? team.name + " has only " + pts(team.remaining) + "."
+        : "";
+  const same = teamId === live.teamId && amount === live.amount;
+  const player = room.players.find((p) => p.id === live.playerId);
+  return (
+    <Dialog title="Correct bid" eyebrow={player?.name} onClose={close}>
+      <form
+        className="lotReview"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (disabled || moved || error || same) return;
+          ignoreRepeatTap();
+          close();
+          void send({
+            action: "correct",
+            version: room.version,
+            playerId: live.playerId,
+            teamId,
+            amount,
+          });
+        }}
+      >
+        <p>
+          Recorded now: {wrong.team?.name}, {pts(wrong.at)}. The amount can be
+          lower. Bids at or above it are taken back.
+        </p>
+        <Field label="Right team">
+          <select value={teamId} onChange={(e) => choose(e.target.value)}>
+            {room.teams.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Right amount · pts">
+          <input
+            type="number"
+            inputMode="numeric"
+            required
+            value={value}
+            aria-invalid={!!error}
+            aria-describedby="correctHelp"
+            onChange={(e) => type(e.target.value)}
+          />
+        </Field>
+        <p id="correctHelp" className="lotError" aria-live="polite">
+          {error}
+        </p>
+        {moved ? (
+          <>
+            <Notice tone="error">The bidding moved on. Check it again.</Notice>
+            <Button type="button" onClick={again}>
+              Show the latest bid
+            </Button>
+          </>
+        ) : (
+          <Actions>
+            <Button type="button" onClick={close}>
+              Cancel
+            </Button>
+            <Button tone="primary" disabled={disabled || !!error || same}>
+              Save correction
+            </Button>
+          </Actions>
+        )}
+      </form>
+    </Dialog>
   );
 }
 
@@ -332,7 +546,7 @@ function Review({
     <Dialog
       title={finish ? "End auction?" : bid ? "Confirm bid" : "Close lot?"}
       eyebrow={
-        (bid ? (decision.floor ? "Floor bid" : "Owner bid") : room.name) +
+        (bid ? "Owner bid" : room.name) +
         " · Lot " +
         room.history.filter((e) => e.action === "present").length
       }
@@ -341,7 +555,7 @@ function Review({
       <div className="lotReview">
         {finish ? (
           <p>
-            End bidding for {room.name}? Unsold players cannot be recalled after
+            End bidding for {room.name}? No more players can be presented after
             this step.
           </p>
         ) : (
@@ -622,12 +836,22 @@ export function AuctionRoom(props: Props) {
               />
             )}
             {conductor && mode !== "online" && (
-              <Bid
+              <Floor
                 key={"floor" + live.playerId}
                 room={room}
                 disabled={disabled}
-                review={review}
+                send={send}
               />
+            )}
+            {/* Everyone sees that the price did not move by itself.
+                Below the team buttons, so those never shift. */}
+            {(room.history[0]?.action === "undo" ||
+              room.history[0]?.action === "correct") && (
+              <p role="status" className="lotFixed">
+                {room.history[0].action === "undo"
+                  ? "The auctioneer took back the last bid."
+                  : "The auctioneer corrected the last bid."}
+              </p>
             )}
             {conductor && (
               <div className="lotClose">

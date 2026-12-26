@@ -238,10 +238,11 @@ test("a completed auction supplies confirmed batting order through scoring and p
       version: version++,
     });
     await page.goto("/auction/" + id);
-    await page.getByLabel("Floor team").selectOption(entries.Alpha);
+    await page
+      .getByRole("group", { name: "Floor bids" })
+      .getByRole("button", { name: /^Alpha/ })
+      .press("Enter");
     for (const name of [
-      "Call floor bid",
-      "Confirm bid",
       "Close lot",
       "Confirm sale",
       "Present player",
@@ -898,4 +899,167 @@ test("a rival bid announced while my own bid is being confirmed is not missed", 
     timeout: 4000,
   });
   await expect(button(page, "Bid 700 pts")).toBeEnabled();
+});
+
+test("one tap records a team's bid, mistakes are put right, and the organizer completes squads at any time", async ({
+  page,
+}) => {
+  const session = async () =>
+    (await (await page.request.get("/v1/session")).json()).csrf;
+  const send = async (path: string, data: object) => {
+    const response = await page.request.post("/v1" + path, {
+      data,
+      headers: {
+        "X-CSRF-Token": await session(),
+        "Idempotency-Key": randomUUID(),
+      },
+    });
+    expect(response.status(), path).toBe(200);
+    return response.json();
+  };
+  await page.goto("/");
+  await send("/auth/demo", { identity: "admin" });
+  const { id } = await send("/tournaments", {
+    name: "Tap Cup",
+    format: "league",
+    overs: 2,
+  });
+  const enter = (kind: string, name: string) =>
+    send(`/tournaments/${id}/entries`, { kind, name, players: [] });
+  for (const name of ["Sky", "Hill", "Lake"]) await enter("team", name);
+  await enter("player", "Asha");
+  await send("/auctions/" + id, {
+    action: "setup",
+    mode: "physical",
+    budget: 10000,
+    base: 500,
+    bands: [{ from: 0, step: 100 }],
+    categories: [],
+    retention: false,
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/auction/" + id);
+  await button(page, "Present player").click();
+  const team = (name: string) =>
+    page
+      .getByRole("group", { name: "Floor bids" })
+      .getByRole("button", { name: new RegExp("^" + name) });
+  const leader = page.locator(".castLeader"),
+    value = page.locator(".lotValue");
+  // Straight away, each at the next price.
+  for (const [name, price] of [
+    ["Sky", "500"],
+    ["Hill", "600"],
+    ["Sky", "700"],
+  ]) {
+    await team(name).click();
+    await expect(leader).toContainText(name);
+    await expect(value).toContainText(price);
+  }
+  // The leader cannot raise itself, however often it is tapped.
+  await expect(team("Sky")).toHaveAttribute("aria-disabled", "true");
+  await team("Sky").dblclick({ force: true });
+  await expect(value).toContainText("700");
+  // A jump, and then the next step again.
+  await page.getByLabel("Bid amount").fill("1,5".replace(",", ""));
+  await expect(page.getByText(/^Use 800 pts/)).toBeVisible();
+  await page.getByLabel("Bid amount").fill("1500");
+  await team("Lake").click();
+  await expect(value).toContainText("1,500");
+  await expect(page.getByLabel("Bid amount")).toHaveValue("1600");
+  // Half an amount never joins the next price when another bid arrives.
+  await page.getByLabel("Bid amount").pressSequentially("17");
+  const before: Room = await (
+    await page.request.get("/v1/auctions/" + id)
+  ).json();
+  await send("/auctions/" + id, {
+    action: "undo",
+    version: before.version,
+    playerId: before.live!.playerId,
+  });
+  await expect(page.getByLabel("Bid amount")).toHaveValue("800");
+  await page.waitForTimeout(100);
+  await page.keyboard.type("1500");
+  await expect(page.getByLabel("Bid amount")).toHaveValue("1500");
+  await team("Lake").click();
+  await expect(value).toContainText("1,500");
+  await button(page, "Undo last bid").click();
+  await expect(leader).toContainText("Sky");
+  await expect(value).toContainText("700");
+  await expect(page.getByText(/took back the last bid/)).toBeVisible();
+  // Wrong team and a lower price.
+  await button(page, "Correct bid").click();
+  await page.getByLabel("Right team").selectOption({ label: "Lake" });
+  await page.getByLabel("Right amount · pts").fill("400");
+  await expect(button(page, "Save correction")).toBeDisabled();
+  await page.getByLabel("Right amount · pts").fill("600");
+  await button(page, "Save correction").click();
+  await expect(leader).toContainText("Lake");
+  await expect(value).toContainText("600");
+
+  // Someone arrives late, while the bidding goes on.
+  await page.getByText(/^Add players/).click();
+  await page.getByLabel("New player name").fill("Late Lee");
+  await button(page, "Create and add").click();
+  await expect(page.getByText("Late Lee can now be presented.")).toBeVisible();
+  await team("Hill").click();
+  await expect(value).toContainText("700");
+  await button(page, "Close lot").click();
+  await button(page, "Confirm sale").press("Enter");
+  await expect(button(page, "Present player")).toBeVisible();
+  await expect(page.locator(".lotPick")).toContainText("Late Lee");
+
+  // The sale itself was wrong, and Late Lee joins a team for nothing.
+  await page.getByText("Put a player in a team", { exact: true }).click();
+  const place = async (player: RegExp, to: RegExp, price: string) => {
+    const option = async (label: string, text: RegExp) =>
+      page
+        .getByRole("combobox", { name: label, exact: true })
+        .selectOption(
+          await page
+            .getByRole("combobox", { name: label, exact: true })
+            .locator("option")
+            .filter({ hasText: text })
+            .getAttribute("value"),
+        );
+    await option("Player to place", player);
+    await option("Team", to);
+    if (price) await page.getByLabel("Price · pts").fill(price);
+    await button(page, "Review change").press("Enter");
+  };
+  await place(/^Asha/, /^Sky/, "550");
+  await expect(page.getByText(/Hill gets 700 pts back/)).toBeVisible();
+  await button(page, "Confirm change").press("Enter");
+  await expect(page.getByLabel("Player to place")).toHaveValue("");
+  // Taken back, nobody is shown as sold or unsold.
+  await place(/^Asha/, /^No team/, "");
+  await button(page, "Confirm change").press("Enter");
+  await expect(page.getByLabel("Player to place")).toHaveValue("");
+  await expect(page.locator(".lotStage")).not.toContainText(
+    /Lot closed|No bids received|Awaiting first bid/,
+  );
+  await place(/^Asha/, /^Sky/, "550");
+  await button(page, "Confirm change").press("Enter");
+  await expect(page.getByLabel("Player to place")).toHaveValue("");
+  await place(/^Late Lee/, /^Hill/, "0");
+  await button(page, "Confirm change").press("Enter");
+  await expect(page.getByLabel("Player to place")).toHaveValue("");
+  const room: Room = await (
+    await page.request.get("/v1/auctions/" + id)
+  ).json();
+  expect(
+    Object.fromEntries(room.teams.map((t) => [t.name, t.remaining])),
+  ).toEqual({ Sky: 9450, Hill: 10000, Lake: 10000 });
+  await button(page, "End auction").click();
+  await button(page, "Confirm finish").press("Enter");
+  await expect(
+    page.getByText("Auction complete", { exact: true }),
+  ).toBeVisible();
+  // Still possible afterwards.
+  await place(/^Late Lee/, /^No team/, "");
+  await button(page, "Confirm change").press("Enter");
+  await expect(page.getByLabel("Player to place")).toHaveValue("");
+  await expect(page.getByLabel("Player to place")).not.toContainText(
+    "Late Lee · Hill",
+  );
 });

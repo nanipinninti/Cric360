@@ -125,9 +125,9 @@ test("a tournament runs from registration to champions with every figure agreein
       // The desk must see the claim before it changes access again.
       await expect(page.getByText(/^Expires /)).toHaveCount(0);
     }
-    const floor = ((await read("/auctions/" + id)) as Room).teams.find(
-      (t) => t.name === "Falcons",
-    )!.id;
+    const floor = page
+      .getByRole("group", { name: "Floor bids" })
+      .getByRole("button", { name: /^Falcons/ });
     // The room ignores a fast second tap on one spot, so the desk uses keys.
     const desk = async (name: string) => {
       await expect(button(page, name)).toBeEnabled();
@@ -143,9 +143,8 @@ test("a tournament runs from registration to champions with every figure agreein
         await expect(owner.getByText(/Your team is leading/)).toBeVisible();
         await expect(page.locator(".castLeader")).toContainText("Herons");
       } else {
-        await page.getByLabel("Floor team").selectOption(floor);
-        await desk("Call floor bid");
-        await desk("Confirm bid");
+        await floor.press("Enter");
+        await expect(floor).toContainText("Leading");
       }
       await desk("Close lot");
       await desk("Confirm sale");
