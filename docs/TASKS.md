@@ -163,3 +163,4 @@
 | CRIC-73 | CTO-01 • The scorer names every bowler, no two overs in a row | Pull request, founder review pending |
 | CRIC-74 | CTO-01 • Show each team's players and rename them on the tournament page | Pull request, founder review pending |
 | CRIC-75 | CTO-01 • Android app, part 1: follow scores, tournaments and auctions | Pull request, founder review pending |
+| CRIC-76 | CTO-01 • Make the Android app look like the current website | Pull request, founder review pending |
