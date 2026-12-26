@@ -81,7 +81,12 @@ export function nextPrice(settings: Settings, current: number | null) {
   return current + band.step
 }
 
-const playerFields = `e.id,g.name,CASE WHEN g.photo_public THEN '/v1/photos/'||g.photo_id END AS "photoUrl"`
+// The organizer's photo if it may be shown, or else the one the player made
+// public on their own profile. Every read asks again, so hiding it works at once.
+export const playerPhoto = `'/v1/photos/'||COALESCE(CASE WHEN g.photo_public THEN g.photo_id END,
+  (SELECT p.photo_id FROM profiles p JOIN users u ON u.id=p.user_id
+   WHERE p.user_id=COALESCE(e.account_id,e.user_id) AND p.visible AND p.photo_public AND NOT u.suspended)) AS "photoUrl"`
+const playerFields = `e.id,g.name,${playerPhoto}`
 const playerJoin = `JOIN guests g ON g.id=e.guest_id AND g.event_id=e.event_id`
 
 // Project only public fields. Eligibility freezes at setup, but consent and

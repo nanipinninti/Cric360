@@ -91,6 +91,51 @@ test("an empty hosted database is prepared, and preparing it again changes nothi
   expect(await state()).toEqual({ ...first, events: ["Renamed"] });
 });
 
+test("the upgrade links an old entry only to the account that surely made it", async () => {
+  const people = await pool.query(
+    `INSERT INTO users(subject,email,name) VALUES
+      ('google:m','Mira@example.invalid','Mira'),('google:d1','twice@example.invalid','Dev'),
+      ('google:d2','twice@example.invalid','Dev'),('google:l','l@example.invalid','Lee') RETURNING id,name`,
+  );
+  const id = (name: string) => people.rows.find((u) => u.name === name).id;
+  const event = randomUUID();
+  await pool.query("INSERT INTO events(id,name) VALUES($1,'Old Cup')", [event]);
+  await pool.query(
+    "INSERT INTO tournaments(event_id,creator_id,request_key,format,overs) VALUES($1,$2,$1,'league',5)",
+    [event, id("Lee")],
+  );
+  const enter = (name: string, email: string | null, user?: string) =>
+    pool.query(
+      "INSERT INTO tournament_entries(event_id,request_key,kind,name,email,players,user_id) VALUES($1,gen_random_uuid(),'player',$2,$3,'[]',$4)",
+      [event, name, email, user ?? null],
+    );
+  try {
+    await enter(" mira", "mira@example.invalid");
+    await enter("Dev", "twice@example.invalid");
+    await enter("Someone", "l@example.invalid");
+    await enter("Linked", "typed@example.invalid", id("Lee"));
+    await enter("Added", null);
+    await enter("Stranger", "s@example.invalid");
+    await pool.query("DELETE FROM schema_migrations WHERE version=13");
+    for (let i = 0; i < 2; i++) await migrate();
+    const { rows } = await pool.query(
+      "SELECT trim(e.name) AS entry,u.name FROM tournament_entries e LEFT JOIN users u ON u.id=e.account_id WHERE event_id=$1 AND u.id IS NOT NULL ORDER BY 1",
+      [event],
+    );
+    expect(rows).toEqual([
+      { entry: "Linked", name: "Lee" },
+      { entry: "mira", name: "Mira" },
+    ]);
+  } finally {
+    await pool.query("DELETE FROM tournament_entries WHERE event_id=$1", [
+      event,
+    ]);
+    await pool.query("DELETE FROM tournaments WHERE event_id=$1", [event]);
+    await pool.query("DELETE FROM events WHERE id=$1", [event]);
+    await pool.query("DELETE FROM users");
+  }
+});
+
 test("the hosted server is secure behind HTTPS and finishes its work after answering", async () => {
   const site = "https://cricket.example.invalid";
   const outside = {

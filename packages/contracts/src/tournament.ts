@@ -61,6 +61,8 @@ export type Tournament = Summary & {
   auctionFinished: boolean;
   auctionSquads: Acquisition[];
   entries: Entry[];
+  // What the signed-in person entered here, waiting or approved.
+  mine: Pick<Entry, "kind" | "name" | "status">[];
   teams: { id: string; name: string; logoUrl: string | null }[];
   players: { name: string; photoUrl: string | null }[];
   fixtures: Fixture[];

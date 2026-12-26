@@ -14,6 +14,7 @@ import {
 import { entriesReviewed, entryReceived, fixtureScheduled } from './notify.js'
 import { logoUrl } from './logos.js'
 import type { Handler, PrivateHandler, audit, check } from './app.js'
+import { playerPhoto } from './auctionState.js'
 
 type Context = Parameters<Handler>[0]
 type Services = {
@@ -211,6 +212,15 @@ export function registerTournaments(api: Router, services: Services) {
             )
           ).rows
         : []
+      const mine = user
+        ? (
+            await db.query<Tournament['mine'][number]>(
+              `SELECT kind,name,status FROM tournament_entries
+       WHERE event_id=$1 AND status<>'rejected' AND (account_id=$2 OR email=lower(trim($3))) ORDER BY kind,name`,
+              [id, user.id, user.email],
+            )
+          ).rows
+        : []
       const teams = (
         await db.query<Tournament['teams'][number]>(
           `SELECT id,name,${logoUrl('event_id', 'tournament_entries.id')} AS "logoUrl"
@@ -220,7 +230,7 @@ export function registerTournaments(api: Router, services: Services) {
       ).rows
       const players = (
         await db.query<Tournament['players'][number]>(
-          `SELECT g.name,CASE WHEN g.photo_public THEN '/v1/photos/'||g.photo_id END AS "photoUrl"
+          `SELECT g.name,${playerPhoto}
        FROM tournament_entries e JOIN guests g ON g.id=e.guest_id AND g.event_id=e.event_id
        WHERE e.event_id=$1 AND e.kind='player' AND e.status='approved' ORDER BY g.name,g.id`,
           [id],
@@ -242,6 +252,7 @@ export function registerTournaments(api: Router, services: Services) {
         auctionFinished,
         auctionSquads: auctionFinished && event.manager ? await acquisitions(db, id) : [],
         entries,
+        mine,
         teams,
         players,
         ...summarize(games.map((g) => ({ ...g, startsAt: new Date(g.startsAt).toISOString() }))),
@@ -308,9 +319,9 @@ export function registerTournaments(api: Router, services: Services) {
       const status = event.manager ? 'approved' : 'pending'
       const guest = event.manager ? await accept(db, event.id, sent) : null
       const result = await db.query(
-        `INSERT INTO tournament_entries(event_id,request_key,kind,name,email,players,user_id,status,guest_id)
-       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT DO NOTHING RETURNING id`,
-        [event.id, key, kind, name, email, JSON.stringify(players), account, status, guest],
+        `INSERT INTO tournament_entries(event_id,request_key,kind,name,email,players,user_id,status,guest_id,account_id)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT DO NOTHING RETURNING id`,
+        [event.id, key, kind, name, email, JSON.stringify(players), account, status, guest, email && ctx.user?.id],
       )
       check(result.rowCount, 409, 'An entry already exists. Contact the organizer for changes.')
       if (event.manager)

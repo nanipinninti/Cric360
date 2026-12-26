@@ -314,6 +314,13 @@ schemas.TournamentDetail = obj({
   auctionFinished: bool,
   auctionSquads: list(obj({ id, teamId: id, name: str, retained: bool })),
   entries: list(ref("TournamentEntry")),
+  mine: list(
+    obj({
+      kind: submission.kind,
+      name: str,
+      status: choice("pending", "approved"),
+    }),
+  ),
   teams: list(obj({ id, name: str })),
   players: list(obj({ name: str, photoUrl: nullable(str) })),
   fixtures: list(ref("Fixture")),

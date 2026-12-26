@@ -514,7 +514,9 @@ test("a new player starts public with their photo allowed, and can turn both off
   await signIn(page, "Super Admin");
   await page.goto("/profile");
   const visible = page.getByLabel("Show my public player profile");
-  const photo = page.getByLabel("Allow my photo on my public profile");
+  const photo = page.getByLabel(
+    "Show my photo on my profile, and in tournaments I register for",
+  );
   await expect(visible).toBeChecked();
   await expect(photo).toBeChecked();
   await page.getByLabel("Full name").fill("New Player");
