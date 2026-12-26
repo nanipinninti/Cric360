@@ -1,3 +1,13 @@
+# The projector and the owner's view
+
+CRIC-96, first part • Candidate 47a14cf on CRIC-95. When the server falls silent, the projector shows a wide red message with the time of the last answer and dims the price and the purses. That takes about 8 seconds instead of 14. Owners see a grey price and locked buttons, also in the app. Beside the purse they read how many players they have and how far they can bid, counted with the increments.
+
+Checks • The limit is compared with trying every amount. Website and app journeys stop the server's answers without closing the connection. The complete runs are on the pull request.
+
+Gaps • Open places are not shown, because an auction has no squad size. The screens for a finished set and a break wait for the founder's choice between two pictures.
+
+Next • A full rehearsal with 100 players.
+
 # The auction set manager
 
 CRIC-95 • Candidate e6fc1c7 on CRIC-94. Categories are called sets. The organizer puts them in order, fills them with several players at once and can give a set its own opening price, before and during the auction. A set keeps its name and price once one of its players was presented, and a presented player keeps the set. A player can have a playing role that is separate from the set. A checklist names what is missing before the auction starts. Set changes never refuse a bid. Database version 18 only adds.

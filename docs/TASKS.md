@@ -187,3 +187,4 @@
 | CRIC-97 | CTO-01 • Named pages, whole words in large text and small wording fixes | Complete, pull request awaits founder |
 | CRIC-94 | CTO-2c8e51d7-9a4f-4b63-8d10-6e7f03b5a9c4 and CTO-01 • Error pages, health address, stuck emails and old and new values in the activity log | Complete, pull request awaits founder |
 | CRIC-95 | CTO-d8c8d65b-731c-4961-959b-267977c5b06e and CTO-01 • Auction sets in order with their own price, playing roles and a checklist | Complete, pull request awaits founder |
+| CRIC-96 | CTO-01 • An old price is unmistakable, and owners see their limit. Set summary and break screens | First part complete, pull request awaits founder. Second part awaits a choice between two pictures |
