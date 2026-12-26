@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronRight, Search } from "lucide-react";
+import { hue } from "../../../packages/contracts/src/identity";
 import type { Summary } from "../../../packages/contracts/src/tournament";
 import { Mark } from "./identity";
 import { moveChoice } from "./ui";
@@ -119,11 +120,7 @@ export function EventCards({
                 href={to + t.id}
                 onClickCapture={() => remember({ opened: t.id })}
               >
-                <Mark
-                  name={t.name}
-                  logo={t.logoUrl}
-                  index={[...t.id].reduce((n, c) => n + c.charCodeAt(0), 0)}
-                />
+                <Mark name={t.name} logo={t.logoUrl} index={hue(t.id)} />
                 <span>
                   <strong>{t.name}</strong>
                   <small>{describe(t)}</small>

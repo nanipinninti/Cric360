@@ -1,20 +1,12 @@
 import { router } from "expo-router";
-import { View } from "react-native";
-import { Balls, ScoreBoard } from "../../src/Board";
-import { MatchList } from "../../src/matches";
+import { Pressable, View } from "react-native";
+import { Hero } from "../../src/Hero";
+import { ChevronRight } from "../../src/icons";
+import { MatchBoard } from "../../src/matches";
 import { useRemote } from "../../src/remote";
-import { scoreline } from "../../src/scoreline";
-import {
-  inningsDetail,
-  readScore,
-  type Feed,
-  type FeedMatch,
-  type Match,
-  type Summary,
-} from "../../src/shared";
-import { board } from "../../src/theme";
-import { TournamentList } from "../../src/tournaments";
-import { Button, Empty, Loaded, Screen, Txt } from "../../src/ui";
+import { count, description, type Feed, type Summary } from "../../src/shared";
+import { board, useTheme } from "../../src/theme";
+import { Button, openSite, Screen, Txt, Picture } from "../../src/ui";
 
 export default function Home() {
   const feed = useRemote<Feed>("/feed", 20_000);
@@ -23,87 +15,138 @@ export default function Home() {
     await Promise.all([feed.reload(), cups.reload()]);
   };
   return (
-    <Screen remote={{ reload, refreshing: feed.refreshing || cups.refreshing }}>
-      <Loaded remote={feed} what="matches">
-        {({ live, upcoming, recent }) => {
-          const [first, ...others] = live;
-          const next = [...others, ...upcoming].slice(0, 4);
-          return (
-            <>
-              {first && (
-                <LiveNow key={first.id} match={first} old={feed.stale} />
-              )}
-              {next.length > 0 && (
-                <Section title={others.length ? "Matches" : "Upcoming matches"}>
-                  <MatchList list={next} />
-                </Section>
-              )}
-              {recent.length > 0 && (
-                <Section title="Latest results">
-                  <MatchList list={recent.slice(0, 3)} />
-                </Section>
-              )}
-              {!first && !next.length && !recent.length && (
-                <Empty title="No matches yet. Fixtures and live scores appear here." />
-              )}
-            </>
-          );
-        }}
-      </Loaded>
-      {!!cups.data?.items.length && (
-        <Section title="Tournaments">
-          <TournamentList list={cups.data.items.slice(0, 4)} />
-          {cups.data.items.length > 4 && (
-            <Button onPress={() => router.navigate("/tournaments")}>
-              All tournaments
-            </Button>
-          )}
-        </Section>
+    <Screen
+      lead={<Hero />}
+      remote={{ reload, refreshing: feed.refreshing || cups.refreshing }}
+    >
+      <View style={{ paddingVertical: 44 }}>
+        <MatchBoard feed={feed} />
+      </View>
+      {cups.data && (
+        <OpenEvents items={cups.data.items.filter((t) => t.open)} />
       )}
+      <AuctionBand />
     </Screen>
   );
 }
-function Section({
-  title,
-  children,
-}: {
-  title: string;
-  children: React.ReactNode;
-}) {
+
+function OpenEvents({ items }: { items: Summary[] }) {
+  const { colors } = useTheme();
+  const empty = !items.length;
   return (
-    <View style={{ gap: 12 }}>
-      <Txt kind="heading">{title}</Txt>
-      {children}
+    <View
+      style={{
+        paddingVertical: 44,
+        borderTopWidth: 1,
+        borderTopColor: colors.line,
+      }}
+    >
+      <Txt accessibilityRole="header" weight="figure" size={28}>
+        {empty ? "Run your own tournament" : "Open for entries"}
+      </Txt>
+      <Txt kind="note" tone="dim" style={{ marginTop: 14, marginBottom: 20 }}>
+        {empty
+          ? "Verified organizers collect entries, schedule fixtures and publish standings that update as matches are scored."
+          : "Enter on your own or bring a team. You don’t need an account."}
+      </Txt>
+      <Button
+        style={{ alignSelf: "flex-start" }}
+        hint={empty ? "Opens the website" : undefined}
+        onPress={() =>
+          empty ? openSite("/organizer") : router.navigate("/tournaments")
+        }
+      >
+        {empty ? "Request organizer access" : "See all tournaments"}
+      </Button>
+      <View style={{ marginTop: 12 }}>
+        {items.slice(0, 5).map((t) => (
+          <Pressable
+            key={t.id}
+            accessibilityRole="link"
+            accessibilityLabel={t.name + ". " + description(t)}
+            onPress={() => router.push(`/tournaments/${t.id}`)}
+            android_ripple={{ color: colors.soft }}
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 16,
+              paddingVertical: 16,
+              paddingHorizontal: 4,
+              borderBottomWidth: 1,
+              borderBottomColor: colors.line,
+            }}
+          >
+            <View style={{ flex: 1, gap: 2 }}>
+              <Txt weight="figure" size={20.8}>
+                {t.name}
+              </Txt>
+              <Txt tone="dim">
+                {description(t).split(" · ")[0]}, {count(t.overs, "over")} a
+                side
+                {t.auction && ", player auction"}
+              </Txt>
+            </View>
+            <ChevronRight size={20} color={colors.accent} />
+          </Pressable>
+        ))}
+      </View>
     </View>
   );
 }
 
-function LiveNow({ match, old }: { match: FeedMatch; old: boolean }) {
-  const { data, stale } = useRemote<Match>("/quick/" + match.id, 8000);
-  // Until the full match arrives, the list already knows the score.
-  if (!data) return <MatchList list={[match]} />;
-  const score = readScore(data.setup, data.changes);
-  const line = scoreline(data, score);
-  const over = inningsDetail(data, score, line.idx).groups.at(-1);
-  const balls = over?.indexes.map((i) => score.balls[i]) ?? [];
+const squad = [
+  [require("../../assets/art/bowler.webp"), { left: "-2%", width: "52%" }],
+  [require("../../assets/art/keeper.webp"), { right: "-6%", width: "52%" }],
+  [require("../../assets/art/batter.webp"), { left: "24%", width: "52%" }],
+] as const;
+function AuctionBand() {
   return (
-    <ScoreBoard
-      line={line}
-      logos={data.logos}
-      heading={match.event}
-      live={!line.ended && !stale && !old}
+    <View
+      style={{
+        // Edge to edge, like the website.
+        marginHorizontal: -16,
+        paddingTop: 44,
+        overflow: "hidden",
+        backgroundColor: board.panel,
+      }}
     >
-      {balls.length > 0 && (
-        <View style={{ gap: 8 }}>
-          <Txt kind="small" color={board.dim}>
-            Latest over, {over!.runs} {over!.runs === 1 ? "run" : "runs"}
-          </Txt>
-          <Balls list={balls} dark />
-        </View>
-      )}
-      <Button onPress={() => router.push(`/card/${match.id}`)}>
-        Full scorecard
-      </Button>
-    </ScoreBoard>
+      <View style={{ paddingHorizontal: 16 }}>
+        <Txt
+          accessibilityRole="header"
+          weight="figure"
+          size={33.6}
+          color={board.ink}
+        >
+          Auction night, on the big screen
+        </Txt>
+        <Txt
+          kind="note"
+          color="#cbdcf3"
+          style={{ marginTop: 16, marginBottom: 24 }}
+        >
+          Owners bid from their phones while the room follows on a projector.
+          Every purse and squad updates as each player is sold.
+        </Txt>
+        <Button
+          tone="gold"
+          style={{ alignSelf: "flex-start" }}
+          onPress={() => router.navigate("/auctions")}
+        >
+          Watch auctions
+        </Button>
+      </View>
+      <View style={{ height: 230 }}>
+        {squad.map(([source, place], i) => (
+          <Picture
+            key={i}
+            source={source}
+
+            contentFit="contain"
+            contentPosition="bottom"
+            style={{ position: "absolute", bottom: 0, height: 200, ...place }}
+          />
+        ))}
+      </View>
+    </View>
   );
 }

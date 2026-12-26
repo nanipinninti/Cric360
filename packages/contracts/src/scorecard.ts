@@ -120,3 +120,63 @@ export function inningsDetail(
   };
   return { end, groups, dismissal };
 }
+
+function innings(setup: Setup, score: Score) {
+  const idx = score.innings.length - 1;
+  const tieBreak = idx >= 2;
+  return {
+    current: score.innings[idx],
+    first: score.innings[tieBreak ? 2 : 0],
+    tieBreak,
+    chasing: idx % 2 === 1,
+    length: tieBreak ? 1 : setup.overs,
+  };
+}
+// The line above the score.
+export function boardKicker(setup: Setup, score: Score) {
+  const { current, tieBreak, chasing, length } = innings(setup, score);
+  const powerplay =
+    !tieBreak &&
+    !score.result &&
+    current.legal >= ((setup.powerplayStart ?? 1) - 1) * 6 &&
+    current.legal < (setup.powerplay ?? 0) * 6;
+  const phase = tieBreak
+    ? "Super Over"
+    : powerplay && current.freeHit
+      ? chasing
+        ? "2nd"
+        : "1st"
+      : score.result
+        ? "Final"
+        : chasing
+          ? "Second innings"
+          : "First innings";
+  return (
+    phase +
+    " · " +
+    (powerplay ? "Powerplay" : length + (length === 1 ? " over" : " overs"))
+  );
+}
+// The line below it: the result, the chase or the run rate.
+export function boardText(setup: Setup, score: Score, waiting: boolean) {
+  const { current, first, chasing, length } = innings(setup, score);
+  const left = length * 6 - current.legal;
+  const target = first.runs + 1;
+  return (
+    score.result ||
+    (waiting
+      ? "Waiting for the toss"
+      : chasing
+        ? "Need " +
+          (target - current.runs) +
+          " from " +
+          left +
+          " · Target " +
+          target
+        : "Run rate " +
+          rate(current.runs, current.legal) +
+          " · " +
+          left +
+          (left === 1 ? " ball left" : " balls left"))
+  );
+}

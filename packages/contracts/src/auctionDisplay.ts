@@ -75,3 +75,76 @@ export function totals(room: Room) {
   );
   return { sales, kept, unsold, spend };
 }
+
+// Everything the stage says about the lot, on the website and in the app.
+export function stage(room: Room, stale = false) {
+  const now = display(room);
+  const { team, state, bids, recalled, step } = now;
+  const label = {
+    opening: "Opening bid",
+    bid: "Leading bid",
+    retained: "Retained by",
+    sold: "Sold to",
+    unsold: "Lot closed",
+    waiting: "Auction ready",
+    live: "Live",
+    available: "Available",
+    finished: "Auction complete",
+  }[state];
+  const sold = state === "sold" || state === "retained";
+  const waiting = state === "waiting";
+  const capped =
+    room.live &&
+    !room.teams.some(
+      (t) => t.id !== team?.id && t.remaining >= room.live!.next,
+    );
+  const sub = capped
+    ? team
+      ? "No higher bid possible"
+      : "No team can afford the opening bid"
+    : state === "bid"
+      ? "Next bid"
+      : state === "opening"
+        ? "Bid increment"
+        : sold
+          ? "Remaining purse"
+          : state === "unsold"
+            ? "Back in the pool"
+            : "Players in the pool";
+  return {
+    ...now,
+    eyebrow:
+      (stale ? "Last confirmed · " : "") +
+      (recalled ? "Re-auction · " : "") +
+      label,
+    leader: team
+      ? team.name
+      : waiting
+        ? "Waiting for the auctioneer"
+        : state === "unsold"
+          ? "No bids received"
+          : "Awaiting first bid",
+    sub,
+    next: String(
+      capped
+        ? ""
+        : room.live
+          ? state === "opening"
+            ? "+" + pts(step)
+            : pts(room.live.next)
+          : team
+            ? pts(team.remaining)
+            : waiting
+              ? room.players.length
+              : "",
+    ),
+    note:
+      state === "bid"
+        ? bids.length + (bids.length === 1 ? " bid" : " bids")
+        : state === "sold"
+          ? "Sold"
+          : state === "retained"
+            ? "Retained"
+            : "",
+  };
+}

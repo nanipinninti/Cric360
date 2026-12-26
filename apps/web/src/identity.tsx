@@ -1,34 +1,9 @@
 import { useState } from "react";
+import { crests, initials } from "../../../packages/contracts/src/identity";
 import { Brand } from "./ui";
 
-const colors = [
-  "#72dbff",
-  "#ffbd63",
-  "#9ce5b6",
-  "#b8abff",
-  "#ffaea4",
-  "#8bb9ff",
-  "#f5db72",
-  "#ffade2",
-  "#77e2d7",
-  "#ccd5ff",
-  "#f4ba95",
-  "#c6e07a",
-];
-const letters = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-export function initials(name: string) {
-  return (
-    name
-      .split(/[\s·]+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map(
-        (p) => p.match(/^\d{1,2}/)?.[0] ?? [...letters.segment(p)][0].segment,
-      )
-      .join("")
-      .toLocaleUpperCase() || "•"
-  );
-}
+export { initials };
+
 // Decorative. The name always sits beside it. Use the team's place in its
 // event for the colour. Without an event, leave it neutral.
 export function Mark({
@@ -54,7 +29,7 @@ export function Mark({
         backgroundColor:
           index === undefined || index < 0
             ? "#d5e4f7"
-            : colors[index % colors.length],
+            : crests[index % crests.length],
       }}
       aria-hidden
     >

@@ -6,6 +6,8 @@ export default defineConfig({
   workers: 1,
   timeout: 45000,
   use: {
+    // A step that cannot happen says which one, instead of the whole journey.
+    actionTimeout: 8000,
     baseURL: "http://127.0.0.1:5175",
     channel: process.env.PW_CHANNEL || undefined,
     screenshot: "only-on-failure",

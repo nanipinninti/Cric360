@@ -1,187 +1,125 @@
-import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
-import { useId, useState, type ReactNode } from "react";
 import { View } from "react-native";
-import type { scoreline } from "./scoreline";
-import { token, type Ball } from "./shared";
+import {
+  boardKicker,
+  boardText,
+  overs,
+  type Match,
+  type Score,
+} from "./shared";
 import { board } from "./theme";
-import { Mark, Txt } from "./ui";
+import { Mark, Panel, Txt } from "./ui";
 
-export function Panel({ children }: { children: ReactNode }) {
-  const id = useId();
-  const [box, measure] = useState({ width: 0, height: 0 });
-  return (
-    <View
-      onLayout={(e) => measure(e.nativeEvent.layout)}
-      style={{
-        borderRadius: 20,
-        overflow: "hidden",
-        backgroundColor: board.back,
-      }}
-    >
-      <Svg
-        width={box.width}
-        height={box.height}
-        style={{ position: "absolute" }}
-        aria-hidden
-      >
-        <Defs>
-          <LinearGradient id={id} x1="0" y1="0" x2="0.5" y2="1">
-            <Stop offset="0" stopColor={board.top} />
-            <Stop offset="0.75" stopColor={board.back} />
-          </LinearGradient>
-        </Defs>
-        <Rect width="100%" height="100%" fill={`url(#${id})`} />
-      </Svg>
-      {children}
-    </View>
-  );
-}
-
-export function Balls({ list, dark }: { list: Ball[]; dark?: boolean }) {
-  return (
-    <View
-      importantForAccessibility="no-hide-descendants"
-      aria-hidden
-      style={{ flexDirection: "row", flexWrap: "wrap", gap: 7 }}
-    >
-      {list.map((b, i) => {
-        const out = b.wicket !== "none";
-        const big = !b.kind && b.extra === "none" && b.runs >= 4;
-        const extra = b.extra !== "none";
-        return (
-          <View
-            key={i}
-            style={{
-              minWidth: 32,
-              height: 32,
-              paddingHorizontal: 7,
-              borderRadius: 16,
-              alignItems: "center",
-              justifyContent: "center",
-              borderWidth: 1,
-              borderColor:
-                out || big ? "transparent" : dark ? "#3d5e92" : "#8fa3bd",
-              backgroundColor: out
-                ? "#c4264f"
-                : big
-                  ? "#27baff"
-                  : extra
-                    ? "#ffce59"
-                    : "transparent",
-            }}
-          >
-            <Txt
-              weight="bold"
-              size={14}
-              allowFontScaling={false}
-              color={
-                out
-                  ? "#ffffff"
-                  : big || extra
-                    ? "#06203f"
-                    : dark
-                      ? "#ffffff"
-                      : undefined
-              }
-            >
-              {token(b)}
-            </Txt>
-          </View>
-        );
-      })}
-    </View>
-  );
-}
-
-// The score at a glance.
-export function ScoreBoard({
-  line,
-  logos,
-  heading,
-  live,
-  children,
-}: {
-  line: ReturnType<typeof scoreline>;
-  logos: [string | null, string | null] | null;
-  heading: string;
-  live?: boolean;
-  children?: ReactNode;
-}) {
-  const { batting, other } = line;
-  return (
-    <Panel>
-      <View style={{ padding: 18, gap: 12 }}>
-        <View
-          accessible
-          // Only the score speaks up when it changes.
-          accessibilityLiveRegion="polite"
-          accessibilityLabel={[
-            live ? "Live" : "",
-            heading,
-            line.phase,
-            batting.name + " " + batting.runs.replace("/", " for "),
-            batting.overs.replace("ov", "overs"),
-            other &&
-              other.name +
-                " " +
-                other.runs.replace("/", " for ") +
-                ", " +
-                other.overs.replace("ov", "overs"),
-            line.text,
-            line.freeHit ? "Free hit" : "",
-          ]
-            .filter(Boolean)
-            .join(". ")}
-          style={{ gap: 10 }}
+// The score at a glance, worded by the same code as the website's.
+export function ScoreBoard({ match, score }: { match: Match; score: Score }) {
+  const { setup, logos } = match;
+  const idx = score.innings.length - 1;
+  const now = score.innings[idx];
+  const first = score.innings[idx >= 2 ? 2 : 0];
+  const ended = !!score.result;
+  const waiting = !match.changes.length && !setup.toss;
+  const kicker = boardKicker(setup, score);
+  const text = boardText(setup, score, waiting);
+  const free = now.freeHit && !ended;
+  const row = (inn: typeof now) => {
+    const { name } = setup.teams[inn.side];
+    return (
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+        <Mark name={name} logo={logos?.[inn.side]} size={24.5} />
+        <Txt kind="nav" color={board.ink} style={{ flex: 1 }}>
+          {name}
+        </Txt>
+        <Txt weight="bold" size={18} color={board.ink}>
+          {inn.runs}/{inn.wickets}
+        </Txt>
+        <Txt
+          kind="nav"
+          color="#d0e7ff"
+          style={{ minWidth: 50, textAlign: "right" }}
         >
-          <Txt kind="small" color={board.dim}>
-            {live && (
-              <Txt kind="small" weight="bold" color="#ff91aa">
-                Live{"  "}
-              </Txt>
-            )}
-            {heading}, {line.phase.toLowerCase()}
-          </Txt>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-            <Mark name={batting.name} logo={logos?.[batting.side]} size={36} />
-            <Txt kind="heading" color={board.ink} style={{ flex: 1 }}>
-              {batting.name}
+          {overs(inn.legal)} ov
+        </Txt>
+      </View>
+    );
+  };
+  const said = (inn: typeof now) =>
+    `${setup.teams[inn.side].name} ${inn.runs} for ${inn.wickets}, ${overs(inn.legal)} overs`;
+  return (
+    <Panel style={{ padding: 18 }}>
+      <View
+        accessible
+        accessibilityLiveRegion="polite"
+        accessibilityLabel={[
+          kicker,
+          free ? "Free hit" : "",
+          ended ? said(first) : "",
+          said(now),
+          text,
+        ]
+          .filter(Boolean)
+          .join(". ")}
+        style={{ gap: 9 }}
+      >
+        <Txt
+          kind="caption"
+          color="#b8deff"
+          style={{ textTransform: "uppercase", letterSpacing: 0.7 }}
+        >
+          {kicker}
+          {free && (
+            <Txt kind="caption" weight="bold" color="#83f3da">
+              {"   "}Free hit
             </Txt>
-          </View>
+          )}
+        </Txt>
+        {ended ? (
+          <>
+            {row(first)}
+            <View style={{ height: 1, backgroundColor: board.line }} />
+            {row(now)}
+          </>
+        ) : (
           <View
             style={{
               flexDirection: "row",
-              alignItems: "baseline",
               flexWrap: "wrap",
-              columnGap: 12,
+              alignItems: "baseline",
+              columnGap: 14,
+              rowGap: 4,
             }}
           >
-            <Txt
-              weight="black"
-              size={58}
-              color={board.ink}
-              maxFontSizeMultiplier={1.3}
-              style={{ letterSpacing: -1.5 }}
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                alignSelf: "center",
+                gap: 10,
+              }}
             >
-              {batting.runs}
+              <Mark
+                name={setup.teams[now.side].name}
+                logo={logos?.[now.side]}
+                size={29}
+              />
+              <Txt kind="section" color={board.ink} style={{ flexShrink: 1 }}>
+                {setup.teams[now.side].name}
+              </Txt>
+            </View>
+            <Txt
+              weight="figure"
+              size={52}
+              color={board.ink}
+              maxFontSizeMultiplier={1.2}
+            >
+              {now.runs}/{now.wickets}
             </Txt>
-            <Txt color={board.dim}>{batting.overs}</Txt>
+            <Txt kind="nav" color="#d0e7ff">
+              {overs(now.legal)} ov
+            </Txt>
           </View>
-          {other && (
-            <Txt color={board.dim}>
-              {other.name}{" "}
-              <Txt weight="bold" color={board.ink}>
-                {other.runs}
-              </Txt>{" "}
-              in {other.overs}
-            </Txt>
-          )}
-          <Txt kind="strong" color={line.ended ? board.gold : board.sky}>
-            {line.text}
-            {line.freeHit ? ". Free hit" : ""}
-          </Txt>
-        </View>
-        {children}
+        )}
+        <Txt kind="nav" color={board.ink} style={{ marginTop: 3 }}>
+          {text}
+        </Txt>
       </View>
     </Panel>
   );

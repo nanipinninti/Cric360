@@ -36,6 +36,8 @@ import {
   type Toss,
 } from "../../../packages/contracts/src/quick";
 import {
+  boardKicker,
+  boardText,
   describe,
   extras,
   inningsDetail,
@@ -500,20 +502,11 @@ export function MatchView({
     current = score.innings[inn];
   const team = setup.teams[current.side],
     field = setup.teams[1 - current.side];
-  const tieBreak = inn >= 2,
-    chasing = inn % 2 === 1;
-  const length = tieBreak ? 1 : setup.overs;
+  const tieBreak = inn >= 2;
   const first = score.innings[tieBreak ? 2 : 0];
-  const powerplay =
-    !tieBreak &&
-    !score.result &&
-    current.legal >= ((setup.powerplayStart ?? 1) - 1) * 6 &&
-    current.legal < (setup.powerplay ?? 0) * 6;
 
   const [choice, choose] = useState({ start: -1, setup, index: 0 });
   const end = score.result !== "";
-  const left = length * 6 - current.legal;
-  const target = first.runs + 1;
   const atStart =
     score.balls.length === current.start ||
     (current.legal % 6 === 0 && legal(score.balls[score.balls.length - 1]));
@@ -626,21 +619,7 @@ export function MatchView({
             aria-atomic="true"
           >
             <div className="qc-kicker">
-              {tieBreak
-                ? "Super Over"
-                : powerplay && current.freeHit
-                  ? chasing
-                    ? "2nd"
-                    : "1st"
-                  : end
-                    ? "Final"
-                    : chasing
-                      ? "Second innings"
-                      : "First innings"}{" "}
-              ·{" "}
-              {powerplay
-                ? "Powerplay"
-                : length + (length === 1 ? " over" : " overs")}
+              {boardKicker(setup, score)}
               {current.freeHit && !end && (
                 <strong className="qc-free">Free hit</strong>
               )}
@@ -670,23 +649,7 @@ export function MatchView({
               </b>
               <span>{overs(current.legal)} ov</span>
             </div>
-            <div>
-              {score.result ||
-                (waiting
-                  ? "Waiting for the toss"
-                  : chasing
-                    ? "Need " +
-                      (target - current.runs) +
-                      " from " +
-                      left +
-                      " · Target " +
-                      target
-                    : "Run rate " +
-                      rate(current.runs, current.legal) +
-                      " · " +
-                      left +
-                      (left === 1 ? " ball left" : " balls left"))}
-            </div>
+            <div>{boardText(setup, score, waiting)}</div>
           </div>
           {setup.toss && (
             <p className="qc-toss" role="status">

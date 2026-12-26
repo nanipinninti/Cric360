@@ -9,42 +9,52 @@ import {
 } from "react";
 import { useColorScheme } from "react-native";
 
-// The website's colours.
+// The website's colours, from its running pages.
 const light = {
   page: "#fcfdff",
   surface: "#ffffff",
-  soft: "#eaf1fb",
-  ink: "#08203f",
-  dim: "#506580",
-  line: "#d8e2ee",
-  accent: "#0b55b8",
+  soft: "#eff3f8",
+  ink: "#101e31",
+  dim: "#506075",
+  line: "#dbe3ec",
+  edge: "#bfc9d4",
+  accent: "#0754b3",
   onAccent: "#ffffff",
   live: "#b51d48",
-  good: "#00696e",
-  badge: "#fbe9ee",
+  good: "#00664b",
+  danger: "#aa1b3c",
+  gold: "#8a4b00",
+  nav: "#06203f",
+  glass: "#f4f9fff2",
+  glassEdge: "#0b2a5226",
 };
 const dark: typeof light = {
   page: "#090f17",
   surface: "#111b28",
-  soft: "#1a2a3f",
-  ink: "#f2f7ff",
-  dim: "#a4b9d3",
-  line: "#24364d",
-  accent: "#81c6ff",
-  onAccent: "#06203f",
+  soft: "#192637",
+  ink: "#f5f8fd",
+  dim: "#abbcd0",
+  line: "#283748",
+  edge: "#425263",
+  accent: "#70cfff",
+  onAccent: "#031729",
   live: "#ff91aa",
-  good: "#66decf",
-  badge: "#34202c",
+  good: "#74e1bc",
+  danger: "#ff96a5",
+  gold: "#ffce59",
+  nav: "#ffffff",
+  glass: "#0a1b33f2",
+  glassEdge: "#ffffff24",
 };
 // Scoreboards are dark in both themes.
 export const board = {
-  top: "#0f4a9c",
-  back: "#071a36",
   ink: "#ffffff",
-  dim: "#b9cbe4",
-  sky: "#8fdcff",
+  dim: "#c9dcf5",
+  kicker: "#8fe0ff",
   gold: "#ffce59",
-  line: "#27426d",
+  onGold: "#14203a",
+  panel: "#071a38",
+  line: "#ffffff30",
 };
 export type Colors = typeof light;
 export type Choice = "system" | "light" | "dark";

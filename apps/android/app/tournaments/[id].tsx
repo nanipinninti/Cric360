@@ -1,29 +1,32 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { ChevronDown, ChevronUp } from "../../src/icons";
-import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
+import { RefreshCw } from "../../src/icons";
 import { useRemote } from "../../src/remote";
-import type { Tournament } from "../../src/shared";
-import { useTheme } from "../../src/theme";
 import {
+  decidedFinal,
+  description,
+  length,
+  type Tournament,
+} from "../../src/shared";
+import { board, useTheme } from "../../src/theme";
+import {
+  Avatar,
   Button,
   Card,
-  Empty,
-  LinkRow,
+  Crumbs,
+  Fold,
+  Kicker,
   Loaded,
   Mark,
+  openSite,
+  Panel,
   Screen,
-  Segments,
+  Section,
   Table,
+  TextLink,
   Txt,
 } from "../../src/ui";
-import { formatOf, plural, when } from "../../src/words";
-
-const views = [
-  ["matches", "Matches"],
-  ["table", "Table"],
-  ["teams", "Teams"],
-] as const;
+import { day, plural } from "../../src/words";
 
 export default function TournamentPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -31,45 +34,21 @@ export default function TournamentPage() {
     "/tournaments/" + encodeURIComponent(id),
     15_000,
   );
-  const [view, show] = useState<(typeof views)[number][0]>("matches");
   return (
-    <Screen title="Tournament" back remote={cup}>
+    <Screen remote={cup}>
+      <Crumbs to="/tournaments" label="Tournaments">
+        <TextLink icon={RefreshCw} onPress={() => void cup.reload()}>
+          Refresh
+        </TextLink>
+      </Crumbs>
       <Loaded remote={cup} what="tournament">
         {(t) => (
           <>
-            <View
-              style={{ flexDirection: "row", alignItems: "center", gap: 14 }}
-            >
-              <Mark name={t.name} logo={t.logoUrl} size={64} />
-              <View style={{ flex: 1, gap: 2 }}>
-                <Txt kind="title">{t.name}</Txt>
-                <Txt tone="dim">
-                  {formatOf(t)}, {plural(t.teams.length, "team")}
-                </Txt>
-              </View>
-            </View>
-            {t.auction && (
-              <Button primary onPress={() => router.push(`/auction/${t.id}`)}>
-                {t.auctionRuns
-                  ? "Watch the auction"
-                  : t.auctionFinished
-                    ? "Auction results"
-                    : "Player auction"}
-              </Button>
-            )}
-            <Segments
-              label="Tournament details"
-              options={views}
-              value={view}
-              change={show}
-            />
-            {view === "matches" ? (
-              <Fixtures t={t} />
-            ) : view === "table" ? (
-              <Standings t={t} />
-            ) : (
-              <Teams t={t} />
-            )}
+            <Heading t={t} />
+            <Champions t={t} />
+            <Fixtures t={t} />
+            {t.format !== "knockout" && <Standings t={t} />}
+            <Teams t={t} />
           </>
         )}
       </Loaded>
@@ -77,152 +56,285 @@ export default function TournamentPage() {
   );
 }
 
-const nameOf = (t: Tournament, id: string) =>
-  t.teams.find((x) => x.id === id)?.name ?? "Team";
+function Heading({ t }: { t: Tournament }) {
+  const half = { flexGrow: 1, flexBasis: 140 };
+  return (
+    <Panel>
+      <View style={{ flexDirection: "row", gap: 14 }}>
+        {t.logoUrl && <Mark name={t.name} logo={t.logoUrl} size={50} />}
+        <View style={{ flex: 1, gap: 7 }}>
+          <Kicker color={board.kicker}>Competition</Kicker>
+          <Txt
+            kind="title"
+            size={26.4}
+            color={board.ink}
+            style={{ letterSpacing: -1 }}
+          >
+            {t.name}
+          </Txt>
+          <Txt color={board.dim}>{description(t)}</Txt>
+        </View>
+      </View>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          alignSelf: "flex-start",
+          gap: 8,
+          marginVertical: 14,
+          paddingVertical: 5,
+          paddingHorizontal: 10,
+          borderRadius: 14,
+          backgroundColor: "#ffffff1f",
+        }}
+      >
+        <View
+          style={{
+            width: 7,
+            height: 7,
+            borderRadius: 4,
+            backgroundColor: board.ink,
+          }}
+        />
+        <Txt kind="caption" color={board.ink}>
+          {t.open ? "Registration open" : "Registration closed"}
+        </Txt>
+      </View>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 14 }}>
+        {t.fixtures.length > 0 && (
+          <Button
+            tone="board"
+            style={half}
+            hint="Opens the website"
+            onPress={() => openSite("/stats/" + t.id)}
+          >
+            Statistics and awards
+          </Button>
+        )}
+        {t.auction && (
+          <Button
+            tone="board"
+            style={half}
+            onPress={() => router.push(`/auction/${t.id}`)}
+          >
+            Auction room
+          </Button>
+        )}
+        {t.open && (
+          <Button
+            tone="gold"
+            style={half}
+            hint="Opens the website"
+            onPress={() => openSite("/register/" + t.id)}
+          >
+            Register
+          </Button>
+        )}
+      </View>
+      <View
+        style={{
+          flexDirection: "row",
+          gap: 35,
+          marginTop: 20,
+          paddingTop: 20,
+          borderTopWidth: 1,
+          borderTopColor: board.line,
+        }}
+      >
+        {[
+          ["Teams", t.teams.length],
+          ["Players", t.players.length],
+          ["Fixtures", t.fixtures.length],
+        ].map(([label, n]) => (
+          <View key={label} accessible accessibilityLabel={label + " " + n}>
+            <Txt kind="helper" color={board.dim}>
+              {label}
+            </Txt>
+            <Txt weight="figure" size={40} color={board.ink}>
+              {n}
+            </Txt>
+          </View>
+        ))}
+      </View>
+    </Panel>
+  );
+}
+
+const side = (t: Tournament, id: string) => {
+  const index = t.teams.findIndex((x) => x.id === id);
+  return {
+    index,
+    name: t.teams[index]?.name ?? "?",
+    logo: t.teams[index]?.logoUrl,
+  };
+};
+function Side({ t, id }: { t: Tournament; id: string }) {
+  const team = side(t, id);
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 9,
+        flexShrink: 1,
+      }}
+    >
+      <Mark {...team} size={24} />
+      <Txt kind="card" style={{ flexShrink: 1 }}>
+        {team.name}
+      </Txt>
+    </View>
+  );
+}
+
+function Champions({ t }: { t: Tournament }) {
+  const { colors } = useTheme();
+  const final = decidedFinal(t);
+  if (!final?.winner) return null;
+  return (
+    <Section title="Champions">
+      <Txt weight="figure" size={34} color={colors.accent}>
+        {side(t, final.winner).name}
+      </Txt>
+      <Txt kind="note" tone="dim">
+        {final.result}
+      </Txt>
+    </Section>
+  );
+}
 
 function Fixtures({ t }: { t: Tournament }) {
-  const { colors } = useTheme();
-  if (!t.fixtures.length) return <Empty title="No matches scheduled yet." />;
   return (
-    <Card>
-      {t.fixtures.map((f, i) => {
-        const state =
-          f.result || (f.started ? "In progress" : when(f.startsAt));
-        const teams = [f.home, f.away];
+    <Section title="Fixtures">
+      {!t.fixtures.length && (
+        <Txt kind="note" tone="dim">
+          The organizer hasn’t scheduled a match yet.
+        </Txt>
+      )}
+      {t.fixtures.map((f) => {
+        const names = side(t, f.home).name + " v " + side(t, f.away).name;
         return (
-          <View
+          <Card
             key={f.quickId}
-            style={{ borderTopWidth: i ? 1 : 0, borderTopColor: colors.line }}
+            style={{ padding: 16, marginBottom: 12, gap: 8 }}
           >
-            <LinkRow
-              onPress={() => router.push(`/card/${f.quickId}`)}
-              label={[
-                f.stage,
-                teams.map((x) => nameOf(t, x)).join(" versus "),
-                state,
-              ].join(". ")}
+            <Txt kind="helper" tone="dim">
+              {f.stage} ·{" "}
+              {f.overs !== t.overs && (
+                <Txt kind="helper" tone="dim" weight="bold">
+                  {length(f.overs)} ·{" "}
+                </Txt>
+              )}
+              {day(f.startsAt)}
+            </Txt>
+            <View
+              accessible
+              accessibilityLabel={names}
+              style={{
+                flexDirection: "row",
+                flexWrap: "wrap",
+                alignItems: "center",
+                columnGap: 12,
+                rowGap: 6,
+              }}
             >
-              <Txt kind="small" tone="dim">
-                {f.stage}
+              <Side t={t} id={f.home} />
+              <Txt tone="dim">v</Txt>
+              <Side t={t} id={f.away} />
+            </View>
+            {!!f.result && (
+              <Txt kind="note" weight="strong" tone="good">
+                {f.result}
               </Txt>
-              {teams.map((team) => (
-                <View
-                  key={team}
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 10,
-                    paddingVertical: 3,
-                  }}
-                >
-                  <Mark
-                    name={nameOf(t, team)}
-                    index={t.teams.findIndex((x) => x.id === team)}
-                    logo={t.teams.find((x) => x.id === team)?.logoUrl}
-                    size={28}
-                  />
-                  <Txt
-                    kind="strong"
-                    weight={f.winner && f.winner !== team ? "regular" : "bold"}
-                    style={{ flex: 1 }}
-                  >
-                    {nameOf(t, team)}
-                  </Txt>
-                </View>
-              ))}
-              <Txt
-                kind="small"
-                weight="medium"
-                tone={f.started ? "accent" : "good"}
-              >
-                {state}
-              </Txt>
-            </LinkRow>
-          </View>
+            )}
+            <Button
+              hint={names}
+              onPress={() => router.push(`/card/${f.quickId}`)}
+            >
+              Scorecard
+            </Button>
+          </Card>
         );
       })}
-    </Card>
+    </Section>
   );
 }
 
 function Standings({ t }: { t: Tournament }) {
   const stages = [...new Set(t.standings.map((s) => s.stage))];
-  if (!stages.length)
-    return <Empty title="The table appears after matches are scheduled." />;
-  return stages.map((stage) => (
-    <View key={stage} style={{ gap: 10 }}>
-      <Txt kind="heading">{stage}</Txt>
-      <Table
-        caption="Team"
-        columns={[
-          ["P", 24],
-          ["W", 24],
-          ["L", 24],
-          ["T", 24],
-          ["NRR", 52],
-          ["Pts", 36],
-        ]}
-        strong={5}
-        rows={t.standings
-          .filter((s) => s.stage === stage)
-          .map((s) => ({
-            key: s.teamId,
-            name: nameOf(t, s.teamId),
-            title: <Txt kind="label">{nameOf(t, s.teamId)}</Txt>,
-            cells: [
-              s.played,
-              s.won,
-              s.lost,
-              s.tied,
-              s.nrr === null ? "–" : (s.nrr > 0 ? "+" : "") + s.nrr.toFixed(2),
-              s.points,
-            ].map(String),
-          }))}
-      />
-    </View>
-  ));
-}
-
-function Teams({ t }: { t: Tournament }) {
-  const free = t.auction ? t.players.filter((p) => !p.teamId) : t.players;
   return (
-    <>
-      {!t.teams.length && <Empty title="No approved teams yet." />}
-      <View style={{ gap: 12 }}>
-        {t.teams.map((team, i) => {
-          const signed = t.players.filter((p) => p.teamId === team.id);
-          return (
-            <Squad
-              key={team.id}
-              team={team}
-              index={i}
-              players={
-                signed.length
-                  ? signed
-                  : team.players.map((name) => ({
-                      id: name,
-                      name,
-                      photoUrl: null,
-                    }))
-              }
-              unfolded={t.teams.length <= 2}
-            />
-          );
-        })}
-      </View>
-      {free.length > 0 && (
-        <View style={{ gap: 10 }}>
-          <Txt kind="heading">
-            {t.auction ? "Players without a team" : "Players"}
-          </Txt>
-          <Card style={{ paddingVertical: 6 }}>
-            <People list={free} />
-          </Card>
-        </View>
+    <Section title="Standings">
+      {!stages.length && (
+        <Txt kind="note" tone="dim">
+          Points tables will appear here for league and group fixtures.
+        </Txt>
       )}
-    </>
+      {stages.map((stage) => (
+        <Card
+          key={stage}
+          style={{ paddingHorizontal: 10, paddingBottom: 6, marginBottom: 14 }}
+        >
+          <Txt
+            kind="nav"
+            style={{ marginTop: 16, marginBottom: 4, marginLeft: 4 }}
+          >
+            {stage}
+          </Txt>
+          <Table
+            caption="Team"
+            columns={[
+              ["P", 21],
+              ["W", 21],
+              ["L", 19],
+              ["T", 19],
+              ["NRR", 56],
+              ["Pts", 34],
+            ]}
+            strong={5}
+            rows={t.standings
+              .filter((s) => s.stage === stage)
+              .map((s) => {
+                const { name } = side(t, s.teamId);
+                return {
+                  key: s.teamId,
+                  name,
+                  title: (
+                    <Txt kind="caption" weight="bold">
+                      {name}
+                    </Txt>
+                  ),
+                  cells: [
+                    s.played,
+                    s.won,
+                    s.lost,
+                    s.tied,
+                    s.nrr === null ? "—" : s.nrr.toFixed(3),
+                    s.points,
+                  ].map(String),
+                };
+              })}
+          />
+        </Card>
+      ))}
+      {stages.length > 0 && (
+        <Fold
+          label="How standings work"
+          head={
+            <Txt kind="button" tone="accent">
+              How standings work
+            </Txt>
+          }
+        >
+          <Txt kind="note" tone="dim">
+            Win 2 points, tie 1, loss 0. Equal points are sorted by net run
+            rate, then wins. Knockout fixtures do not award points.
+          </Txt>
+        </Fold>
+      )}
+    </Section>
   );
 }
+
 type Face = { id: string; name: string; photoUrl: string | null };
 function People({ list }: { list: Face[] }) {
   return list.map((p) => (
@@ -231,67 +343,75 @@ function People({ list }: { list: Face[] }) {
       style={{
         flexDirection: "row",
         alignItems: "center",
-        gap: 12,
-        paddingHorizontal: 14,
-        paddingVertical: 7,
+        gap: 10,
+        minHeight: 48,
       }}
     >
-      <Mark name={p.name} logo={p.photoUrl} size={38} round />
+      <Avatar name={p.name} photo={p.photoUrl} />
       <Txt style={{ flex: 1 }}>{p.name}</Txt>
     </View>
   ));
 }
-function Squad({
-  team,
-  index,
-  players,
-  unfolded,
-}: {
-  team: { name: string; logoUrl: string | null };
-  index: number;
-  players: Face[];
-  unfolded: boolean;
-}) {
-  const { colors } = useTheme();
-  const [open, toggle] = useState(unfolded);
-  const Icon = open ? ChevronUp : ChevronDown;
-  const count = plural(players.length, "player");
+function Teams({ t }: { t: Tournament }) {
+  const free = t.auction ? t.players.filter((p) => !p.teamId) : t.players;
   return (
-    <Card>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={team.name + ", " + count}
-        accessibilityState={{ expanded: open }}
-        aria-expanded={open}
-        onPress={() => toggle(!open)}
-        android_ripple={{ color: colors.soft }}
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 12,
-          padding: 14,
-        }}
-      >
-        <Mark name={team.name} logo={team.logoUrl} index={index} size={40} />
-        <View style={{ flex: 1 }}>
-          <Txt kind="strong">{team.name}</Txt>
-          <Txt kind="small" tone="dim">
-            {count}
+    <>
+      <Section title="Teams">
+        {!t.teams.length && (
+          <Txt kind="note" tone="dim">
+            No approved teams yet.
           </Txt>
-        </View>
-        <Icon size={20} color={colors.dim} />
-      </Pressable>
-      {open && (
-        <View style={{ paddingBottom: 8 }}>
-          {players.length ? (
-            <People list={players} />
+        )}
+        {t.teams.map((team, index) => {
+          const signed = t.players.filter((p) => p.teamId === team.id);
+          const list: Face[] = signed.length
+            ? signed
+            : team.players.map((name) => ({ id: name, name, photoUrl: null }));
+          const count = plural(list.length, "player");
+          return (
+            <Fold
+              key={team.id}
+              label={team.name + ", " + count}
+              open={t.teams.length <= 4}
+              head={
+                <>
+                  <Mark
+                    name={team.name}
+                    logo={team.logoUrl}
+                    index={index}
+                    size={28}
+                  />
+                  <View style={{ flex: 1 }}>
+                    <Txt kind="nav">{team.name}</Txt>
+                    <Txt kind="helper" tone="dim">
+                      {count}
+                    </Txt>
+                  </View>
+                </>
+              }
+            >
+              {list.length ? (
+                <People list={list} />
+              ) : (
+                <Txt kind="note" tone="dim">
+                  No players yet.
+                </Txt>
+              )}
+            </Fold>
+          );
+        })}
+      </Section>
+      {(!t.auction || free.length > 0) && (
+        <Section title={t.auction ? "Players without a team" : "Players"}>
+          {free.length ? (
+            <People list={free} />
           ) : (
-            <Txt tone="dim" style={{ paddingHorizontal: 14, paddingBottom: 6 }}>
-              No players yet.
+            <Txt kind="note" tone="dim">
+              No approved players yet.
             </Txt>
           )}
-        </View>
+        </Section>
       )}
-    </Card>
+    </>
   );
 }

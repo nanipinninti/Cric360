@@ -48,15 +48,23 @@ async function accessible(page: Page) {
     .analyze();
   expect(violations.map((v) => [v.id, v.nodes[0].html])).toEqual([]);
 }
-// The browser build keeps the previous tab stacked behind the open one.
-const link = (p: Page, name: RegExp) => p.getByRole("link", { name }).last();
+// The browser build keeps earlier pages behind the open one, switched off.
+const open = (
+  p: Page,
+  role: "link" | "tab" | "button",
+  name: string | RegExp,
+) =>
+  p
+    .getByRole(role, { name, exact: true })
+    .and(p.locator(":not([inert] *)"))
+    .last();
+const link = (p: Page, name: RegExp) => open(p, "link", name);
+const tab = (p: Page, name: string) => open(p, "tab", name);
 // Pictures for the reviewer, only when asked for.
 const shot = (page: Page, name: string) =>
   process.env.SHOTS
     ? page.screenshot({ path: process.env.SHOTS + "/" + name + ".png" })
     : undefined;
-const tab = (p: Page, name: string) =>
-  p.getByRole("tab", { name, exact: true });
 
 test("live score, scorecard, tournament and saved data without a connection", async ({
   page,
@@ -91,20 +99,23 @@ test("live score, scorecard, tournament and saved data without a connection", as
 
   await page.goto("/");
   await expect(page.getByLabel(/^Live\. Harbour Cup/)).toBeVisible();
-  await expect(page.getByText("Upcoming matches")).toBeVisible();
   await noOverflow(page);
   await accessible(page);
   await shot(page, "home");
-  await page.getByRole("button", { name: "Full scorecard" }).click();
+  await tab(page, "Upcoming").click();
+  await expect(
+    link(page, /^Harbour Cup .*, Second\. .*2:00.pm$/i),
+  ).toBeVisible();
+  await tab(page, "Live 1").click();
+  await link(page, /^Live\. Harbour Cup/).click();
   await expect(page).toHaveURL("/card/" + match);
-  await tab(page, "Comets").click();
   await expect(page.getByText(/^Caught by Cole Ravens/)).toBeVisible();
   await shot(page, "card");
   await noOverflow(page);
   await accessible(page);
 
   // A ball scored elsewhere arrives by itself.
-  const chase = page.getByText(/needed off \d+ balls?$/).last();
+  const chase = page.getByText(/^Need \d+ from \d+ · Target \d+$/);
   const before = await chase.innerText();
   await record(o, match, [{ runs: 4, bowler: 1 }], first.length);
   await expect(chase).not.toHaveText(before, { timeout: 9000 });
@@ -114,12 +125,12 @@ test("live score, scorecard, tournament and saved data without a connection", as
   await expect(page.getByText(/Showing the last saved update/)).toBeVisible({
     timeout: 9000,
   });
-  await expect(
-    page.getByLabel(/^2 overs a side\. Second innings/),
-  ).toBeVisible();
+  await expect(page.getByLabel(/^Second innings · 2 overs\. /)).toBeVisible();
   // The old score is never called live, on Home either.
   await page.goto("/");
-  await expect(page.getByLabel(/^Harbour Cup .*Second innings/)).toBeVisible();
+  await expect(
+    page.getByLabel(/^Harbour Cup .*Last known score$/),
+  ).toBeVisible();
   await expect(page.getByLabel(/^Live\./)).toHaveCount(0);
   await page.goto("/card/" + match);
   await expect(page.getByText(/Showing the last saved update/)).toBeVisible();
@@ -129,16 +140,13 @@ test("live score, scorecard, tournament and saved data without a connection", as
   await expect(page.getByText(/Can't reach Cric360/)).toBeVisible();
   await page.unroute("**/v1/**");
   await page.getByRole("button", { name: "Try again" }).click();
-  await expect(link(page, /^Opening\. Comets versus Ravens/)).toBeVisible();
-  await expect(link(page, /^Second\. .*Tomorrow, 2:00 pm/)).toBeVisible();
+  await expect(page.getByText(/^Opening · /)).toBeVisible();
+  await expect(page.getByText(/^Second · .*2:00.pm$/i)).toBeVisible();
   await noOverflow(page);
   await accessible(page);
   await shot(page, "cup");
-  await tab(page, "Table").click();
   await expect(page.getByLabel(/^Comets, P 0, W 0/).first()).toBeVisible();
   await noOverflow(page);
-  await shot(page, "table");
-  await tab(page, "Teams").click();
   await expect(page.getByText("Ari Comets")).toBeVisible();
   await expect(page.getByText("Solo Star")).toBeVisible();
   await page.getByRole("button", { name: /^Comets, 4 players/ }).click();
@@ -158,22 +166,47 @@ test("tabs, search, appearance and pages that do not exist", async ({
   await cup(o, name, [], []);
   await o.close();
   await page.goto("/");
-  await page.getByRole("tab", { name: "Matches" }).click();
-  await page.getByRole("tab", { name: "Results", exact: true }).click();
+  // The practice chase: 21 needed, so a six leaves 15. Undo brings it back.
+  await page.getByRole("button", { name: "6 runs" }).click();
+  await expect(page.getByText("15 runs needed from 11 balls")).toBeVisible();
+  await page.getByRole("button", { name: "Undo last ball" }).click();
+  await expect(page.getByText("21 runs needed from 12 balls")).toBeVisible();
+  for (let i = 0; i < 4; i++)
+    await page.getByRole("button", { name: "6 runs" }).click();
+  await expect(page.getByText(/^Home side win by 7 wickets/)).toBeVisible();
+  await page.getByRole("button", { name: "Play again" }).click();
+  await tab(page, "Matches").click();
+  // Home has the same filters. Wait until its page is switched off.
+  await expect(
+    page
+      .getByRole("heading", { name: "Matches" })
+      .and(page.locator(":not([inert] *)")),
+  ).toHaveCount(2);
+  await tab(page, "Results").click();
   await expect(tab(page, "Results")).toHaveAttribute("aria-selected", "true");
   await noOverflow(page);
-  await page.getByRole("tab", { name: "Tournaments" }).click();
+  await tab(page, "Tournaments").click();
   const search = page.getByLabel("Search tournaments");
   await search.fill("malaga");
   await expect(link(page, new RegExp("^" + name))).toBeVisible();
   await search.fill("nothing like this");
-  await expect(page.getByText(/No tournament matches/)).toBeVisible();
-  await page.getByRole("tab", { name: "Profile" }).click();
+  await expect(page.getByText("No matching tournaments")).toBeVisible();
+  await tab(page, "More").click();
   await tab(page, "Dark").click();
   await accessible(page);
   await shot(page, "dark");
   await page.reload();
   await expect(tab(page, "Dark")).toHaveAttribute("aria-selected", "true");
+  // Search is on every page and finds more than tournaments.
+  await open(page, "button", "Search").click();
+  await page.getByLabel("Search teams, players and tournaments").fill("malaga");
+  await expect(link(page, new RegExp("^" + name))).toBeVisible();
+  await noOverflow(page);
+  await accessible(page);
+  await tab(page, "More").click();
+  await link(page, /^Auction$/).click();
+  await expect(page.getByText("Follow live bids, team purses")).toBeVisible();
+  await noOverflow(page);
   await page.goto("/tournaments/" + randomUUID());
   await expect(page.getByText("Tournament not found")).toBeVisible();
   await page.goto("/card/nonsense");
@@ -213,8 +246,8 @@ test("an auction moves by itself, with and without the live line", async ({
   await command({ action: "claim", code });
 
   await page.goto("/tournaments/" + id);
-  await page.getByRole("button", { name: "Player auction" }).click();
-  await expect(page.getByText("Waiting for the first player")).toBeVisible();
+  await page.getByRole("button", { name: "Auction room" }).click();
+  await expect(page.getByText("Waiting for the auctioneer")).toBeVisible();
   const present = async (p: string) =>
     command({ action: "present", version: await version(), playerId: ids[p] });
   const bid = async (p: string, team: string, amount: number) =>
@@ -228,13 +261,15 @@ test("an auction moves by itself, with and without the live line", async ({
     });
   await present("Ravi");
   // Without the live line the next question is up to 30 seconds away.
-  await expect(page.getByLabel(/^Opening price\. Ravi/)).toBeVisible({
+  await expect(page.getByLabel(/^Opening bid\. Ravi/)).toBeVisible({
     timeout: 2000,
   });
   await bid("Ravi", "Sky", 500);
   await bid("Ravi", "Hill", 600);
   await expect(
-    page.getByLabel("Highest bid. Ravi, Batter. 600 points. Hill"),
+    page.getByLabel(
+      "Leading bid. Ravi, Batter. 600 points. Hill. Next bid 700 pts",
+    ),
   ).toBeVisible({ timeout: 2000 });
   await shot(page, "auction");
   await noOverflow(page);
@@ -244,8 +279,12 @@ test("an auction moves by itself, with and without the live line", async ({
     version: await version(),
     playerId: ids.Ravi,
   });
-  await expect(page.getByLabel(/^Sold\. Ravi/)).toBeVisible({ timeout: 2000 });
-  await expect(page.getByText("1 player, 9,400 pts left")).toBeVisible();
+  await expect(page.getByLabel(/^Sold to\. Ravi/)).toBeVisible({
+    timeout: 2000,
+  });
+  await expect(
+    page.getByRole("button", { name: "Hill, 1 in squad, 9,400 pts" }),
+  ).toBeVisible();
 
   // A phone that cannot keep the line open asks instead.
   const plain = await browser.newPage({ baseURL });
@@ -258,9 +297,9 @@ test("an auction moves by itself, with and without the live line", async ({
     };
   });
   await plain.goto("/auction/" + id);
-  await expect(plain.getByLabel(/^Sold\. Ravi/)).toBeVisible();
+  await expect(plain.getByLabel(/^Sold to\. Ravi/)).toBeVisible();
   await present("Omar");
-  await expect(plain.getByLabel(/^Opening price\. Omar/)).toBeVisible({
+  await expect(plain.getByLabel(/^Opening bid\. Omar/)).toBeVisible({
     timeout: 6000,
   });
   await plain.close();

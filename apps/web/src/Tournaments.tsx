@@ -21,7 +21,11 @@ import {
   Users,
 } from "lucide-react";
 import {
+  decidedFinal,
+  description,
   formats,
+  labels,
+  length,
   plainName,
   type Entry,
   type Lineups,
@@ -52,16 +56,6 @@ import { api, ApiError, type Mutate, type Session } from "./model";
 import { goTo } from "./routes";
 import "./tournaments.css";
 
-const labels: Record<Summary["format"], string> = {
-  league: "League",
-  "round-robin": "Round robin",
-  groups: "Groups",
-  knockout: "Knockout",
-  custom: "Custom",
-};
-const length = (overs: number) => overs + (overs === 1 ? " over" : " overs");
-const description = (t: Summary) =>
-  labels[t.format] + " · " + length(t.overs) + " per side";
 const value = (f: FormData, key: string) => String(f.get(key) ?? "").trim();
 function NewTournament({ csrf }: { csrf: string }) {
   const { submit, busy, error } = useSubmit(csrf);
@@ -1158,12 +1152,7 @@ function Competition(props: DeskProps) {
       logo={t.teams.find((team) => team.id === id)?.logoUrl}
     />
   );
-  // Only one decided match named Final makes a champion. A points table does
-  // not, because the organizer may still plan a knockout stage.
-  const finals = t.fixtures.filter(
-    (f) => f.knockout && /^(the |grand )?finals?$/i.test(f.stage.trim()),
-  );
-  const final = finals.length === 1 && finals[0].winner ? finals[0] : undefined;
+  const final = decidedFinal(t);
   const champion = final?.winner ? names.get(final.winner) : undefined;
   return (
     <div className="cup-stack">
