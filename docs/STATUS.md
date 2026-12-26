@@ -1,3 +1,13 @@
+# Auction sets that work in order
+
+CRIC-88 • Candidate c2086a6 on CRIC-89. The chosen set stays chosen after every sale and after a reload. "Draw random" takes only players of that set who have not been offered yet. Unsold players wait until the auctioneer presses "Re-auction unsold". The auctioneer sees how many players of each set are waiting, sold and unsold, and which set comes next. The projector and the owners see the current set. The website and the app do the same.
+
+Checks • All 161 server tests, the Redis one included, all website journeys and all app journeys pass. The pictures were reviewed on phone and desktop.
+
+Gaps • If the auction is reset while the auctioneer's screen is asleep, that screen can keep the old set until another is chosen. Not tried on a real phone or with a screen reader.
+
+Next • Corrections of a score: another bowler, a mistaken delivery and an abandoned match.
+
 # Automatic checks for every pull request
 
 CRIC-89 • Candidate 655d04b on CRIC-91. GitHub now checks types, generated contracts, the production build, known security problems, all server tests on PostgreSQL 16 and 17 with Redis, every website journey and every app journey. `all-checks` is the one name to require before a merge. The same checks run every night.
