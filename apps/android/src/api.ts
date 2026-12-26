@@ -6,6 +6,8 @@ export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    // What is saved now, when somebody else changed it meanwhile.
+    readonly changed?: unknown,
   ) {
     super(message);
   }
@@ -73,6 +75,7 @@ export async function request<T>(
       throw new ApiError(
         body?.error ?? "Cric360 is unavailable. Try again in a moment.",
         response.status,
+        body?.changed,
       );
     if (body === null) throw new TypeError("Incomplete response");
     return body;

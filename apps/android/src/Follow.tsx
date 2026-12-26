@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, View, type ViewStyle } from "react-native";
-import { follow, refresh, useAccount } from "./account";
+import { follow, useAccount } from "./account";
 import { ApiError } from "./api";
 import { Star } from "./icons";
 import type { FollowKind } from "./shared";
@@ -43,11 +43,6 @@ export function Follow({
   const on = !!follows?.some((f) => f.kind === kind && f.id === id);
   const press = async () => {
     if (busy) return;
-    if (!follows) {
-      fail("Your follows could not load. Trying again…");
-      void refresh();
-      return;
-    }
     wait(true);
     fail("");
     try {
@@ -59,7 +54,7 @@ export function Follow({
     }
     wait(false);
   };
-  const problem = !!error && !(follows && error.startsWith("Your follows")) && (
+  const problem = !!error && (
     <Txt
       kind="helper"
       color={board ? dark.ink : colors.danger}

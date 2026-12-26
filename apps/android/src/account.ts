@@ -219,10 +219,17 @@ export async function follow(kind: FollowKind, id: string, on: boolean) {
   });
   if (state.owner?.id !== owner) return;
   latest++;
+  // Pressed before the list was there. The answer has all of it, and the rest
+  // that was still on its way is asked for again.
+  if (!state.follows) {
+    put({ follows: list });
+    void refresh();
+    return;
+  }
   const same = (f: Followed) => f.kind === kind && f.id === id;
   put({
     follows: [
-      ...(state.follows ?? []).filter((f) => !same(f)),
+      ...state.follows.filter((f) => !same(f)),
       ...list.filter(same),
     ].sort((a, b) => a.name.localeCompare(b.name)),
   });

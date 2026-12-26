@@ -1940,3 +1940,34 @@ test("a guest rename racing lineup confirmation requires review and cannot rewri
   expect(card.body.setup.teams[0].players).toEqual(["Q", "Updated player"]);
   expect((await manager.read(event)).fixtures).toHaveLength(1);
 });
+
+test("an invitation or a claimed code during a lot does not refuse the next bid", async () => {
+  const { manager, x, y, X, Y, open, run, read, bid } = await fixture();
+  const admin = await actor("admin"),
+    fresh = await actor();
+  const version = await open();
+  const grant = async (teamId: string) =>
+    (await read(manager)).access.find((g) => g.teamId === teamId)?.id ?? null;
+  const replace = (teamId: string, seen: string | null) => ({
+    action: "invite",
+    teamId,
+    seen,
+    // Bids go on while this is open, so the version is no longer the newest.
+    expectedVersion: version,
+  });
+  const before = await grant(Y);
+  expect(before).toBeTruthy();
+  await run(x, bid(version, X, 45)).expect(200);
+  const { body } = await run(manager, replace(Y, before)).expect(200);
+  // Two organizers replace the same assignment: only the first one wins.
+  await run(admin, replace(Y, before)).expect(409);
+  const invited = await grant(Y);
+  expect(invited).not.toBe(before);
+  await run(fresh, { action: "claim", code: body.code }).expect(200);
+  // A claimed code is another assignment, so nobody is displaced unseen.
+  await run(admin, replace(Y, invited)).expect(409);
+  await run(y, bid(version + 1, Y, 50)).expect(403);
+  await run(fresh, bid(version + 1, Y, 50)).expect(200);
+  expect((await read()).live).toMatchObject({ amount: 50, teamId: Y });
+  expect((await read()).access).toEqual([]);
+});

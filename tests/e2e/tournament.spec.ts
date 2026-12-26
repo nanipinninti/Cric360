@@ -1062,3 +1062,53 @@ test("the tournament page shows who plays for which team and the organizer renam
       }
   await other.close();
 });
+
+test("two organizers change one team list, and the second one decides", async ({
+  page,
+  browser,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, "Other");
+  const { id } = await send(page, "/tournaments", {
+    name: "Shared list Cup",
+    format: "league",
+    overs: 5,
+  });
+  await send(page, `/tournaments/${id}/entries`, {
+    kind: "team",
+    name: "Sky",
+    players: ["Asha", "Bela"],
+  });
+  const context = await browser.newContext({
+    baseURL: new URL("/", page.url()).href,
+  });
+  const admin = await context.newPage();
+  await admin.goto("/");
+  await send(admin, "/auth/demo", { identity: "admin" });
+  for (const tab of [page, admin]) {
+    await tab.goto("/tournaments/" + id);
+    await button(tab, "Set captain of Sky").click();
+  }
+  const captain = (tab: Page) =>
+    tab.getByRole("combobox", { name: "Captain", exact: true });
+  await captain(page).selectOption("Asha");
+  await captain(admin).selectOption("Bela");
+  await button(page, "Save").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await button(admin, "Save").click();
+  const dialog = admin.getByRole("dialog");
+  await expect(dialog.getByRole("alert")).toContainText(
+    "Now captain is Asha, vice-captain is nobody",
+  );
+  await accessible(admin);
+  if (process.env.SHOTS)
+    await dialog.screenshot({ path: process.env.SHOTS + "/web-conflict.png" });
+  const saved = async () =>
+    (await (await page.request.get("/v1/tournaments/" + id)).json()).teams[0]
+      .leaders.captain;
+  expect(await saved()).toBe("Asha");
+  await button(admin, "Replace with mine").click();
+  await expect(dialog).toHaveCount(0);
+  expect(await saved()).toBe("Bela");
+  await context.close();
+});

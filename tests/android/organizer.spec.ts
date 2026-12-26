@@ -432,6 +432,24 @@ test("a request is approved in the app, and two organizers change the same thing
     stage: "Semi",
     overs: 7,
   });
+  // Now the same detail. The second one sees it and decides.
+  for (const p of [o, kiran]) {
+    await p.goto("/tournaments/" + id);
+    await press(p, edit);
+  }
+  await field(o, "Stage").fill("Final");
+  await field(kiran, "Stage").fill("Decider");
+  await press(o, "Save match");
+  await expect(open(o, "button", edit)).toBeVisible();
+  await press(kiran, "Save match");
+  await expect(text(kiran, /The stage is now Final\./)).toBeVisible();
+  await good(kiran, "conflict");
+  const stage = async () =>
+    (await read(o, "/tournaments/" + id)).fixtures[0].stage;
+  expect(await stage()).toBe("Final");
+  await press(kiran, "Replace with mine");
+  await expect(open(kiran, "button", edit)).toBeVisible();
+  expect(await stage()).toBe("Decider");
 
   // Both decide about one entry. The second one hears what happened.
   const guest = await browser.newPage({ baseURL });

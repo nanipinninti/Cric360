@@ -21,12 +21,19 @@ class Problem extends Error {
   constructor(
     readonly status: number,
     message: string,
+    // What is saved now, when it is not what the sender had on the screen.
+    readonly changed?: unknown,
   ) {
     super(message)
   }
 }
-export function check(condition: unknown, status = 403, message = 'Access denied'): asserts condition {
-  if (!condition) throw new Problem(status, message)
+export function check(
+  condition: unknown,
+  status = 403,
+  message = 'Access denied',
+  changed?: unknown,
+): asserts condition {
+  if (!condition) throw new Problem(status, message, changed)
 }
 const digest = (s: string) => createHash('sha256').update(s).digest('hex')
 const token = () => randomBytes(32).toString('hex')
@@ -601,7 +608,7 @@ export function createApp(
   const errors: ErrorRequestHandler = (err, req, res, _next) => {
     // A handler may have allowed caching before it failed.
     res.set('Cache-Control', 'private, no-store')
-    if (err instanceof Problem) res.status(err.status).json({ error: err.message })
+    if (err instanceof Problem) res.status(err.status).json({ error: err.message, changed: err.changed })
     else if (err instanceof z.ZodError || err.status === 400 || err.status === 413)
       res.status(400).json({ error: 'Check the submitted fields' })
     else if (['23503', '23505', '40001', '40P01', '55P03'].includes(err.code))

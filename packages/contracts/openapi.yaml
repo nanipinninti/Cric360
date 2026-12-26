@@ -24,6 +24,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
   /auth/google:
@@ -55,6 +56,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
       requestBody:
@@ -97,6 +99,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
       requestBody:
@@ -144,6 +147,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
   /me:
@@ -165,6 +169,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
   /profile:
@@ -196,6 +201,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
       requestBody:
@@ -266,6 +272,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
   /applications:
@@ -298,6 +305,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
       requestBody:
@@ -330,6 +338,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
   /admin/applications/{id}:
@@ -367,6 +376,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
       requestBody:
@@ -424,6 +434,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
       requestBody:
@@ -484,6 +495,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
     post:
@@ -520,6 +532,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
       requestBody:
@@ -569,6 +582,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
       requestBody:
@@ -619,6 +633,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
       requestBody:
@@ -663,6 +678,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
   /events/{eventId}/guests/{id}/photo:
@@ -708,6 +724,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
       requestBody:
@@ -764,6 +781,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
   /photos/{id}:
@@ -792,6 +810,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
   /quick-squads:
@@ -815,6 +834,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
     put:
@@ -840,6 +860,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
       requestBody:
@@ -869,6 +890,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
     post:
@@ -900,6 +922,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
       requestBody:
@@ -933,6 +956,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
     delete:
@@ -970,6 +994,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
       requestBody:
@@ -1015,6 +1040,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
       requestBody:
@@ -1075,6 +1101,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
       requestBody:
@@ -1118,6 +1145,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
     delete:
@@ -1149,6 +1177,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
   /quick/{id}/join:
@@ -1181,6 +1210,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
       requestBody:
@@ -1223,6 +1253,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
     post:
@@ -1260,6 +1291,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
       requestBody:
@@ -1315,6 +1347,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
     post:
@@ -1352,6 +1385,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
       requestBody:
@@ -1414,6 +1448,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
       requestBody:
@@ -1470,6 +1505,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
       requestBody:
@@ -1551,6 +1587,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
       requestBody:
@@ -1610,6 +1647,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
   /tournaments/{id}/categories:
@@ -1648,6 +1686,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
       requestBody:
@@ -1706,6 +1745,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
       requestBody:
@@ -1719,6 +1759,8 @@ paths:
                   type: string
                   minLength: 1
                   maxLength: 50
+                seen:
+                  type: string
               required:
                 - name
               additionalProperties: false
@@ -1764,6 +1806,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
       requestBody:
@@ -1785,6 +1828,13 @@ paths:
                     type: string
                     format: uuid
                   maxItems: 400
+                seen:
+                  type: object
+                  additionalProperties:
+                    anyOf:
+                      - type: string
+                        format: uuid
+                      - type: "null"
               required:
                 - add
                 - remove
@@ -1831,6 +1881,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
   /tournaments/{id}/entries/{entryId}/leave:
@@ -1875,6 +1926,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
   /tournaments/{id}/entries/{entryId}/name:
@@ -1919,6 +1971,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
       requestBody:
@@ -1932,6 +1985,8 @@ paths:
                   type: string
                   minLength: 1
                   maxLength: 50
+                seen:
+                  type: string
               required:
                 - name
               additionalProperties: false
@@ -1989,6 +2044,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
   /tournaments/{id}/entries/{entryId}/players:
@@ -2033,6 +2089,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
       requestBody:
@@ -2049,6 +2106,10 @@ paths:
                     minLength: 1
                     maxLength: 50
                   maxItems: 15
+                seen:
+                  type: array
+                  items:
+                    type: string
               required:
                 - players
               additionalProperties: false
@@ -2094,6 +2155,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
       requestBody:
@@ -2115,6 +2177,26 @@ paths:
                   anyOf:
                     - type: string
                     - type: "null"
+                seen:
+                  type: object
+                  properties:
+                    captain:
+                      anyOf:
+                        - type: string
+                        - type: "null"
+                    viceCaptain:
+                      anyOf:
+                        - type: string
+                        - type: "null"
+                    keeper:
+                      anyOf:
+                        - type: string
+                        - type: "null"
+                  required:
+                    - captain
+                    - viceCaptain
+                    - keeper
+                  additionalProperties: false
               required:
                 - captain
                 - viceCaptain
@@ -2156,6 +2238,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
       requestBody:
@@ -2212,6 +2295,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
       requestBody:
@@ -2358,6 +2442,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
       requestBody:
@@ -2432,6 +2517,55 @@ paths:
                     - home
                     - away
                   additionalProperties: false
+                seen:
+                  type: object
+                  properties:
+                    home:
+                      type: string
+                      format: uuid
+                    away:
+                      type: string
+                      format: uuid
+                    stage:
+                      type: string
+                      minLength: 1
+                      maxLength: 50
+                    startsAt:
+                      type: string
+                      format: date-time
+                    knockout:
+                      type: boolean
+                    overs:
+                      type: integer
+                      minimum: 1
+                      maximum: 50
+                    lineups:
+                      anyOf:
+                        - type: object
+                          properties:
+                            home:
+                              type: array
+                              items:
+                                type: string
+                                format: uuid
+                              minItems: 2
+                              maxItems: 15
+                              uniqueItems: true
+                            away:
+                              type: array
+                              items:
+                                type: string
+                                format: uuid
+                              minItems: 2
+                              maxItems: 15
+                              uniqueItems: true
+                          required:
+                            - home
+                            - away
+                          additionalProperties: false
+                        - type: "null"
+                  required: []
+                  additionalProperties: false
               required: []
               additionalProperties: false
     delete:
@@ -2475,6 +2609,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
       requestBody:
@@ -2532,6 +2667,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
       requestBody:
@@ -2592,6 +2728,55 @@ paths:
                         - home
                         - away
                       additionalProperties: false
+                    seen:
+                      type: object
+                      properties:
+                        home:
+                          type: string
+                          format: uuid
+                        away:
+                          type: string
+                          format: uuid
+                        stage:
+                          type: string
+                          minLength: 1
+                          maxLength: 50
+                        startsAt:
+                          type: string
+                          format: date-time
+                        knockout:
+                          type: boolean
+                        overs:
+                          type: integer
+                          minimum: 1
+                          maximum: 50
+                        lineups:
+                          anyOf:
+                            - type: object
+                              properties:
+                                home:
+                                  type: array
+                                  items:
+                                    type: string
+                                    format: uuid
+                                  minItems: 2
+                                  maxItems: 15
+                                  uniqueItems: true
+                                away:
+                                  type: array
+                                  items:
+                                    type: string
+                                    format: uuid
+                                  minItems: 2
+                                  maxItems: 15
+                                  uniqueItems: true
+                              required:
+                                - home
+                                - away
+                              additionalProperties: false
+                            - type: "null"
+                      required: []
+                      additionalProperties: false
                   required:
                     - lineups
                     - reviewedNames
@@ -2621,6 +2806,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
     delete:
@@ -2658,6 +2844,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
       requestBody:
@@ -2708,6 +2895,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
       requestBody:
@@ -2741,6 +2929,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
     post:
@@ -2772,6 +2961,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
       requestBody:
@@ -2833,6 +3023,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
     post:
@@ -2866,6 +3057,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
       requestBody:
@@ -2930,6 +3122,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
   /me/code:
@@ -2961,6 +3154,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
       requestBody:
@@ -3021,6 +3215,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
   /tournaments/{id}/stats:
@@ -3048,6 +3243,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
   /tournaments/{id}/awards:
@@ -3080,6 +3276,7 @@ paths:
                 properties:
                   error:
                     type: string
+                  changed: {}
                 required:
                   - error
       requestBody:
@@ -4214,6 +4411,9 @@ components:
           items:
             type: object
             properties:
+              id:
+                type: string
+                format: uuid
               teamId:
                 anyOf:
                   - type: string
@@ -4228,6 +4428,7 @@ components:
                   - type: string
                   - type: "null"
             required:
+              - id
               - teamId
               - name
               - expiresAt
@@ -4325,6 +4526,11 @@ components:
               type: integer
               minimum: 0
             teamId:
+              anyOf:
+                - type: string
+                  format: uuid
+                - type: "null"
+            seen:
               anyOf:
                 - type: string
                   format: uuid

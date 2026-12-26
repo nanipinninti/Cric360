@@ -32,6 +32,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -90,6 +91,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -147,6 +149,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -197,6 +200,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -241,6 +245,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -308,6 +313,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -355,6 +361,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -414,6 +421,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -458,6 +466,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -521,6 +530,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -584,6 +594,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -631,6 +642,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -674,6 +686,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -737,6 +750,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -790,6 +804,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -825,6 +840,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -884,6 +900,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -922,6 +939,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -967,6 +985,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -1013,6 +1032,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -1050,6 +1070,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -1095,6 +1116,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -1134,6 +1156,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -1180,6 +1203,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -1226,6 +1250,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -1284,6 +1309,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -1338,6 +1364,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -1390,6 +1417,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -1425,6 +1453,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -1480,6 +1509,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -1527,6 +1557,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -1574,6 +1605,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -1620,6 +1652,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -1668,6 +1701,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -1712,6 +1746,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -1779,6 +1814,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -1840,6 +1876,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -1895,6 +1932,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -1953,6 +1991,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -1989,6 +2028,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         name: string;
+                        seen?: string;
                     };
                 };
             };
@@ -2013,6 +2053,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -2050,6 +2091,9 @@ export interface paths {
                     "application/json": {
                         add: string[];
                         remove: string[];
+                        seen?: {
+                            [key: string]: string | null;
+                        };
                     };
                 };
             };
@@ -2074,6 +2118,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -2129,6 +2174,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -2182,6 +2228,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -2218,6 +2265,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         name: string;
+                        seen?: string;
                     };
                 };
             };
@@ -2242,6 +2290,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -2296,6 +2345,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -2334,6 +2384,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         players: string[];
+                        seen?: string[];
                     };
                 };
             };
@@ -2358,6 +2409,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -2396,6 +2448,11 @@ export interface paths {
                         captain: string | null;
                         viceCaptain: string | null;
                         keeper: string | null;
+                        seen?: {
+                            captain: string | null;
+                            viceCaptain: string | null;
+                            keeper: string | null;
+                        };
                     };
                 };
             };
@@ -2420,6 +2477,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -2479,6 +2537,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -2563,6 +2622,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -2615,6 +2675,21 @@ export interface paths {
                             home: string[];
                             away: string[];
                         };
+                        seen?: {
+                            /** Format: uuid */
+                            home?: string;
+                            /** Format: uuid */
+                            away?: string;
+                            stage?: string;
+                            /** Format: date-time */
+                            startsAt?: string;
+                            knockout?: boolean;
+                            overs?: number;
+                            lineups?: {
+                                home: string[];
+                                away: string[];
+                            } | null;
+                        };
                     };
                 };
             };
@@ -2639,6 +2714,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -2684,6 +2760,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -2726,6 +2803,21 @@ export interface paths {
                             home: string[];
                             away: string[];
                         };
+                        seen?: {
+                            /** Format: uuid */
+                            home?: string;
+                            /** Format: uuid */
+                            away?: string;
+                            stage?: string;
+                            /** Format: date-time */
+                            startsAt?: string;
+                            knockout?: boolean;
+                            overs?: number;
+                            lineups?: {
+                                home: string[];
+                                away: string[];
+                            } | null;
+                        };
                     };
                 };
             };
@@ -2750,6 +2842,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -2796,6 +2889,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -2837,6 +2931,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -2881,6 +2976,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -2926,6 +3022,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -2973,6 +3070,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -3019,6 +3117,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -3065,6 +3164,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -3118,6 +3218,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -3173,6 +3274,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -3223,6 +3325,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -3271,6 +3374,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -3332,6 +3436,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -3680,6 +3785,8 @@ export interface components {
                 name: string;
             }[];
             access: {
+                /** Format: uuid */
+                id: string;
                 teamId: string | null;
                 name: string | null;
                 expiresAt: string | null;
@@ -3707,6 +3814,7 @@ export interface components {
             action: "invite" | "revoke";
             expectedVersion: number;
             teamId: string | null;
+            seen?: string | null;
         } | {
             /** @enum {string} */
             action: "claim";

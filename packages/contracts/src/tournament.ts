@@ -323,3 +323,19 @@ export function decidedFinal(t: Pick<Tournament, "fixtures">) {
   );
   return finals.length === 1 && finals[0].winner ? finals[0] : undefined;
 }
+
+// What a form showed when it opened, sent along so that the server notices a
+// change made by somebody else meanwhile.
+export const matchSeen = (f: Fixture) => ({
+  home: f.home,
+  away: f.away,
+  startsAt: f.startsAt,
+  stage: f.stage,
+  knockout: f.knockout,
+  overs: f.overs,
+  lineups: f.lineups ?? null,
+});
+export const placesOf = (
+  ids: string[],
+  places: Record<string, string | null | undefined>,
+) => Object.fromEntries(ids.map((id) => [id, places[id] ?? null]));

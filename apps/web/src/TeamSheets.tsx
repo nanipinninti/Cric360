@@ -177,8 +177,9 @@ function TeamLeaders({
   refresh,
   close,
 }: DeskProps & { team: Team; close: () => void }) {
-  const { submit, error, busy, fail } = useSubmit(csrf);
-  const [leaders, set] = useState(leadersOf(team));
+  const { submit, error, busy, fail, clash } = useSubmit(csrf);
+  const [seen] = useState(leadersOf(team));
+  const [leaders, set] = useState(seen);
   // The page may have loaded newer players since this opened.
   const now = t.teams.find((other) => other.id === team.id);
   const squad = (now ? squadList(t, now) : []).sort((a, b) =>
@@ -197,11 +198,12 @@ function TeamLeaders({
           e.preventDefault();
           void submit(
             "/tournaments/" + t.id + "/entries/" + team.id + "/leaders",
-            leaders,
+            { ...leaders, seen },
             () => {
               close();
               refresh();
             },
+            refresh,
           );
         }}
       >
@@ -238,7 +240,7 @@ function TeamLeaders({
             Cancel
           </Button>
           <Button tone="primary" disabled={busy}>
-            {busy ? "Saving…" : "Save"}
+            {busy ? "Saving…" : clash ? "Replace with mine" : "Save"}
           </Button>
         </Actions>
       </form>

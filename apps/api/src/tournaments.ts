@@ -61,6 +61,7 @@ const submission = z.strictObject({
   // An organizer picks someone's public profile. Its own name is used.
   person: uuid.optional(),
 })
+const renaming = z.strictObject({ name: label(50), seen: z.string().max(80).optional() })
 const side = z.array(uuid).min(2).max(15)
 const names = z.array(z.string().min(1).max(50)).min(2).max(15)
 const fixture = z.strictObject({
@@ -77,8 +78,10 @@ const fixture = z.strictObject({
   // Leave this out to use the tournament's own number.
   overs: length.optional(),
 })
-// Only what changes is sent, so two organizers do not undo each other.
-const edit = fixture.partial()
+// Only what changes is sent, so two organizers do not undo each other. `seen`
+// is what the sender had on the screen, to notice a change they do not know.
+const match = fixture.omit({ reviewedNames: true, lineups: true }).extend({ lineups: fixture.shape.lineups.nullable() })
+const edit = fixture.partial().extend({ seen: match.partial().optional() })
 const summary = `
   SELECT t.event_id AS id,e.name,t.format,t.overs,t.open,${logoUrl('t.event_id')} AS "logoUrl",
     EXISTS(SELECT 1 FROM auctions a WHERE a.event_id=t.event_id) AS auction,
@@ -122,6 +125,16 @@ const present = (l: Partial<Leaders>, squad: Set<string>): Leaders => {
 export function registerTournaments(api: Router, services: Services) {
   const { route, auth, audit } = services
   const check: Services['check'] = services.check
+  // Someone else saved something different since the sender looked. A repeat
+  // of a request that already worked is not a conflict.
+  function fresh<T>(seen: T | undefined, now: T, wanted: T, text: string) {
+    check(
+      seen === undefined || isDeepStrictEqual(seen, now) || isDeepStrictEqual(wanted, now),
+      409,
+      `Another organizer changed this while it was open. ${text} Replace it with yours, or close this to keep it.`,
+      now,
+    )
+  }
   const root = '/tournaments'
   const path = root + '/:id'
 
@@ -743,15 +756,18 @@ export function registerTournaments(api: Router, services: Services) {
       const { db, req, user } = ctx
       const event = await lock(ctx, true)
       const id = uuid.parse(req.params.entryId)
-      const { name } = z.strictObject({ name: label(50) }).parse(req.body)
+      const { name, seen } = renaming.parse(req.body)
       await settled(db, event.id)
       const entry = (
         await db.query(
-          "SELECT kind,guest_id FROM tournament_entries WHERE id=$1 AND event_id=$2 AND status<>'rejected' FOR UPDATE",
+          `SELECT COALESCE(g.name,e.name) AS name,e.kind,e.guest_id FROM tournament_entries e
+           LEFT JOIN guests g ON g.id=e.guest_id AND g.event_id=e.event_id
+           WHERE e.id=$1 AND e.event_id=$2 AND e.status<>'rejected' FOR UPDATE OF e`,
           [id, event.id],
         )
       ).rows[0]
       check(entry, 404, 'Entry not found')
+      fresh(seen, entry.name, name, `The name is now ${entry.name}.`)
       if (entry.kind === 'team') {
         const taken = await db.query(
           `SELECT 1 FROM tournament_entries WHERE event_id=$1 AND kind='team' AND status='approved'
@@ -778,9 +794,12 @@ export function registerTournaments(api: Router, services: Services) {
   }
   async function chosen(ctx: Context, event: string) {
     const id = uuid.parse(ctx.req.params.categoryId)
-    const found = await ctx.db.query('SELECT 1 FROM tournament_categories WHERE id=$1 AND event_id=$2', [id, event])
+    const found = await ctx.db.query<{ name: string }>(
+      'SELECT name FROM tournament_categories WHERE id=$1 AND event_id=$2',
+      [id, event],
+    )
     check(found.rowCount, 404, 'Category not found')
-    return id
+    return { id, name: found.rows[0].name }
   }
   api.post(
     path + '/categories',
@@ -814,8 +833,9 @@ export function registerTournaments(api: Router, services: Services) {
     category + '/name',
     auth(async (ctx) => {
       const event = await sorting(ctx)
-      const { name } = z.strictObject({ name: label(50) }).parse(ctx.req.body)
-      const id = await chosen(ctx, event.id)
+      const { name, seen } = renaming.parse(ctx.req.body)
+      const { id, name: old } = await chosen(ctx, event.id)
+      fresh(seen, old, name, `The name is now ${old}.`)
       const taken = await ctx.db.query(
         'SELECT 1 FROM tournament_categories WHERE event_id=$1 AND lower(name)=lower($2) AND id<>$3',
         [event.id, name, id],
@@ -834,9 +854,30 @@ export function registerTournaments(api: Router, services: Services) {
       const { db, user } = ctx
       const event = await sorting(ctx)
       const some = z.array(uuid).max(400)
-      const { add, remove } = z.strictObject({ add: some, remove: some }).parse(ctx.req.body)
-      const id = await chosen(ctx, event.id)
+      // `seen` is the category each added player had on the screen.
+      const { add, remove, seen } = z
+        .strictObject({ add: some, remove: some, seen: z.record(uuid, uuid.nullable()).optional() })
+        .parse(ctx.req.body)
+      const { id } = await chosen(ctx, event.id)
       const wanted = [...new Set(add)]
+      if (seen) {
+        const now = (
+          await db.query<{ id: string; name: string; categoryId: string | null; category: string | null }>(
+            `SELECT e.id,COALESCE(g.name,e.name) AS name,e.category_id AS "categoryId",k.name AS category
+             FROM tournament_entries e LEFT JOIN guests g ON g.id=e.guest_id AND g.event_id=e.event_id
+             LEFT JOIN tournament_categories k ON k.id=e.category_id WHERE e.id=ANY($1::uuid[]) AND e.event_id=$2
+             ORDER BY 2,e.id`,
+            [wanted, event.id],
+          )
+        ).rows
+        const moved = now.filter((p) => p.categoryId !== id && p.id in seen && seen[p.id] !== p.categoryId)
+        check(
+          !moved.length,
+          409,
+          `Another organizer changed this while it was open. ${moved.map((p) => `${p.name} is now in ${p.category ?? 'no category'}.`).join(' ')} Move them here anyway, or close this to keep it.`,
+          Object.fromEntries(now.map((p) => [p.id, p.categoryId])),
+        )
+      }
       await db.query('UPDATE tournament_entries SET category_id=NULL WHERE category_id=$1 AND id=ANY($2::uuid[])', [
         id,
         remove,
@@ -870,7 +911,9 @@ export function registerTournaments(api: Router, services: Services) {
       const { db, req, user } = ctx
       const event = await lock(ctx, true)
       const id = uuid.parse(req.params.entryId)
-      const { players } = z.strictObject({ players: roster }).parse(req.body)
+      const { players, seen } = z
+        .strictObject({ players: roster, seen: z.array(z.string()).max(15).optional() })
+        .parse(req.body)
       await settled(db, event.id)
       const old = (
         await db.query<{ players: string[]; leaders: Partial<Leaders> }>(
@@ -880,6 +923,7 @@ export function registerTournaments(api: Router, services: Services) {
         )
       ).rows[0]
       check(old, 404, 'Team not found')
+      fresh(seen, old.players, players, `The list is now ${old.players.join(', ') || 'empty'}.`)
       // One corrected name is the same person, who stays captain.
       const gone = old.players.filter((name) => !players.includes(name))
       const added = players.filter((name) => !old.players.includes(name))
@@ -905,7 +949,8 @@ export function registerTournaments(api: Router, services: Services) {
       const event = await lock(ctx, true)
       const id = uuid.parse(req.params.entryId)
       const key = label(50).nullable()
-      const leaders = z.strictObject({ captain: key, viceCaptain: key, keeper: key }).parse(req.body)
+      const all = z.strictObject({ captain: key, viceCaptain: key, keeper: key })
+      const { seen, ...leaders } = all.extend({ seen: all.optional() }).parse(req.body)
       const team = (
         await db.query<{
           id: string
@@ -919,8 +964,10 @@ export function registerTournaments(api: Router, services: Services) {
       ).rows[0]
       check(team, 404, 'Team not found')
       const signed = (
-        await db.query<{ id: string; teamId: string }>(
-          'SELECT player_id AS id,team_id AS "teamId" FROM auction_sales WHERE event_id=$1 AND team_id=$2',
+        await db.query<{ id: string; teamId: string; name: string }>(
+          `SELECT s.player_id AS id,s.team_id AS "teamId",g.name FROM auction_sales s
+           JOIN tournament_entries e ON e.id=s.player_id JOIN guests g ON g.id=e.guest_id AND g.event_id=e.event_id
+           WHERE s.event_id=$1 AND s.team_id=$2`,
           [event.id, id],
         )
       ).rows
@@ -936,10 +983,18 @@ export function registerTournaments(api: Router, services: Services) {
         400,
         'The captain and the vice-captain must be different players.',
       )
+      const now = present(team.leaders, squad)
+      const called = (key: string | null) => signed.find((p) => p.id === key)?.name ?? key ?? 'nobody'
+      fresh(
+        seen,
+        now,
+        leaders,
+        `Now captain is ${called(now.captain)}, vice-captain is ${called(now.viceCaptain)} and wicketkeeper is ${called(now.keeper)}.`,
+      )
       await db.query('UPDATE tournament_entries SET leaders=$1 WHERE id=$2', [JSON.stringify(leaders), id])
       await audit(db, user, 'Team captain changed', id, {
         eventId: event.id,
-        before: present(team.leaders, squad),
+        before: now,
         after: leaders,
       })
       return { id }
@@ -1052,7 +1107,8 @@ export function registerTournaments(api: Router, services: Services) {
       )
     ).rows[0]
     check(match, 404, 'Match not found')
-    const { lineups, reviewedNames } = input
+    const { lineups, reviewedNames, seen } = input
+    if (seen) await noticed(ctx, event.id, match, input, seen)
     const {
       home = match.home,
       away = match.away,
@@ -1125,6 +1181,46 @@ export function registerTournaments(api: Router, services: Services) {
     })
     return { id }
   }
+  // Which of the details being sent somebody else changed meanwhile.
+  async function noticed(
+    { db }: Context,
+    event: string,
+    match: Planned & { startsAt: Date; stage: string; knockout: boolean },
+    input: z.infer<typeof edit>,
+    seen: NonNullable<z.infer<typeof edit>['seen']>,
+  ) {
+    const { home, away, startsAt, stage, knockout, lineups } = match
+    const now = { home, away, startsAt, stage, knockout, lineups, overs: match.setup.overs }
+    const moved = (Object.keys(now) as (keyof typeof now)[]).filter(
+      (key) =>
+        input[key] !== undefined &&
+        seen[key] !== undefined &&
+        !isDeepStrictEqual(seen[key], now[key]) &&
+        !isDeepStrictEqual(input[key], now[key]),
+    )
+    if (!moved.length) return
+    const names = (
+      await db.query<{ id: string; name: string }>('SELECT id,name FROM tournament_entries WHERE event_id=$1', [event])
+    ).rows
+    const name = (id: string) => names.find((e) => e.id === id)?.name ?? 'another team'
+    const said: Record<keyof typeof now, string> = {
+      home: `The first team is now ${name(home)}.`,
+      away: `The second team is now ${name(away)}.`,
+      // The reader's own clock is on the page behind this form.
+      startsAt: 'It has a new start time.',
+      stage: `The stage is now ${stage}.`,
+      knockout: knockout ? 'It is now a knockout match.' : 'It is no longer a knockout match.',
+      overs: `It now has ${now.overs} overs.`,
+      lineups: `The lineups are now ${match.setup.teams.map((t) => t.name + ': ' + t.players.join(', ')).join('; ')}.`,
+    }
+    check(
+      false,
+      409,
+      `Another organizer changed this match while it was open. ${moved.map((key) => said[key]).join(' ')} Replace it with yours, or close this to keep it.`,
+      now,
+    )
+  }
+
   type Planned = { home: string; away: string; lineups: Lineups | null; setup: Setup }
   // An account stays with its player, wherever that player now stands.
   async function relink(db: Context['db'], event: string, id: string, before: Planned, after: Planned) {
@@ -1177,7 +1273,7 @@ export function registerTournaments(api: Router, services: Services) {
   // An empty request takes over the current team lists.
   api.post(
     one + '/lineups',
-    auth(async (ctx) => change(ctx, edit.pick({ lineups: true, reviewedNames: true }).parse(ctx.req.body), true)),
+    auth(async (ctx) => change(ctx, edit.pick({ lineups: true, reviewedNames: true, seen: true }).parse(ctx.req.body), true)),
   )
   api.delete(
     one,

@@ -3,7 +3,12 @@ import { Pressable, View } from "react-native";
 import { Task, useSave, type DeskProps } from "./deskParts";
 import { Field } from "./forms";
 import { Check } from "./icons";
-import { usualCategories, type Entry, type Tournament } from "./shared";
+import {
+  placesOf,
+  usualCategories,
+  type Entry,
+  type Tournament,
+} from "./shared";
 import { useTheme } from "./theme";
 import { Avatar, Button, Card, Notice, SearchBox, TextLink, Txt } from "./ui";
 
@@ -168,7 +173,7 @@ function CategoryTask({
   gone: () => void;
 }) {
   const { colors } = useTheme();
-  const { submit, busy, error, fail } = useSave();
+  const { submit, busy, error, fail, clash } = useSave();
   // What was ticked when this opened. Only differences from it are saved.
   const [before] = useState(
     () =>
@@ -176,6 +181,10 @@ function CategoryTask({
         players.filter((p) => p.categoryId === category.id).map((p) => p.id),
       ),
   );
+  const [seen] = useState(() => ({
+    name: category.name,
+    places: Object.fromEntries(players.map((p) => [p.id, p.categoryId])),
+  }));
   const [picked, pick] = useState(before);
   const [name, type] = useState(category.name);
   const [q, search] = useState("");
@@ -202,15 +211,22 @@ function CategoryTask({
       );
     if (job === "name")
       return name.trim()
-        ? void submit(base + "/name", { name: name.trim() }, done, refresh)
+        ? void submit(
+            base + "/name",
+            { name: name.trim(), seen: seen.name },
+            done,
+            refresh,
+          )
         : fail("Enter a name.");
     // Someone removed meanwhile is no longer listed here.
     const here = new Set(players.map((p) => p.id));
+    const add = [...picked].filter((id) => !before.has(id) && here.has(id));
     void submit(
       base + "/players",
       {
-        add: [...picked].filter((id) => !before.has(id) && here.has(id)),
+        add,
         remove: [...before].filter((id) => !picked.has(id)),
+        seen: placesOf(add, seen.places),
       },
       done,
       refresh,
@@ -228,13 +244,15 @@ function CategoryTask({
       about={category.name}
       error={error}
       yes={
-        job === "delete"
-          ? "Delete category"
-          : job === "name"
-            ? "Save name"
-            : players.length
-              ? "Save players"
-              : undefined
+        clash
+          ? "Replace with mine"
+          : job === "delete"
+            ? "Delete category"
+            : job === "name"
+              ? "Save name"
+              : players.length
+                ? "Save players"
+                : undefined
       }
       danger={job === "delete"}
       busy={busy}

@@ -16,6 +16,8 @@ export function useSubmit(
   const [busy, wait] = useState(false);
   const [error, fail] = useState("");
   // Sent, but nobody knows whether it arrived.
+  // Someone else saved something different. The next press replaces it.
+  const [clash, know] = useState<{ path: string; now: unknown }>();
   const [uncertain, remember] = useState<object>();
   const lock = useRef(false);
   const keys = useRef(new Map<string, string>());
@@ -28,7 +30,8 @@ export function useSubmit(
   }, []);
   async function submit<T = { id: string }>(
     path: string,
-    body: object,
+    // `seen` in it is what the form showed when it opened.
+    input: object,
     done: (answer: T) => void,
     // Reads again what the page shows, when the answer says it is out of date
     // or no answer came.
@@ -36,6 +39,10 @@ export function useSubmit(
     method = "POST",
   ) {
     if (lock.current) return;
+    const body =
+      clash?.path === path && "seen" in input
+        ? { ...input, seen: clash.now }
+        : input;
     lock.current = true;
     fail("");
     wait(true);
@@ -48,6 +55,8 @@ export function useSubmit(
       keys.current.delete(signature);
       if (alive.current) done(answer);
     } catch (e) {
+      if (e instanceof ApiError && e.changed !== undefined)
+        know({ path, now: e.changed });
       const refused = e instanceof ApiError && e.status < 500;
       remember(refused ? undefined : body);
       fail(e instanceof ApiError ? e.message : lost);
@@ -57,5 +66,5 @@ export function useSubmit(
       wait(false);
     }
   }
-  return { submit, busy, error, fail, uncertain };
+  return { submit, busy, error, fail, uncertain, clash: !!clash };
 }

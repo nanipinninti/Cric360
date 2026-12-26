@@ -201,7 +201,13 @@ function route(method, path, result = obj({ ok: bool }), body) {
             ? { "image/webp": { schema: upload } }
             : json(result),
       },
-      default: { description: "Error", content: json(obj({ error: str })) },
+      default: {
+        description: "Error",
+        content: json({
+          ...obj({ error: str }),
+          properties: { error: str, changed: {} },
+        }),
+      },
     },
   };
   if (body)
@@ -399,15 +405,24 @@ route(
 route("delete", cup + "/entries/{entryId}", obj({ id }));
 const category = cup + "/categories/{categoryId}";
 route("post", cup + "/categories", obj({ id }), exact({ name: displayName }));
-route("post", category + "/name", obj({ id }), exact({ name: displayName }));
+// What the sender had on the screen. A 409 answers with what is saved now.
+route(
+  "post",
+  category + "/name",
+  obj({ id }),
+  exact({ name: displayName }, { seen: str }),
+);
 route(
   "post",
   category + "/players",
   obj({ id }),
-  exact({
-    add: { ...list(id), maxItems: 400 },
-    remove: { ...list(id), maxItems: 400 },
-  }),
+  exact(
+    {
+      add: { ...list(id), maxItems: 400 },
+      remove: { ...list(id), maxItems: 400 },
+    },
+    { seen: { type: "object", additionalProperties: nullable(id) } },
+  ),
 );
 route("delete", category, obj({ id }));
 route("post", cup + "/entries/{entryId}/leave", obj({ id }));
@@ -415,7 +430,7 @@ route(
   "post",
   cup + "/entries/{entryId}/name",
   obj({ id }),
-  exact({ name: displayName }),
+  exact({ name: displayName }, { seen: str }),
 );
 route(
   "get",
@@ -434,12 +449,27 @@ route(
   "post",
   cup + "/entries/{entryId}/players",
   obj({ id }),
-  exact({ players: submission.players }),
+  exact({ players: submission.players }, { seen: list(str) }),
 );
-route("post", cup + "/entries/{entryId}/leaders", obj({ id }), exact(leaders));
+route(
+  "post",
+  cup + "/entries/{entryId}/leaders",
+  obj({ id }),
+  exact(leaders, { seen: exact(leaders) }),
+);
 route("post", cup + "/open", obj({ id }), exact({ open: bool }));
 const names = { ...list(displayName), minItems: 2, maxItems: 15 };
 const side = { ...list(id), minItems: 2, maxItems: 15, uniqueItems: true };
+const matchSeen = {
+  seen: exact(
+    {},
+    {
+      ...schedule,
+      overs: bounded(1, 50),
+      lineups: nullable(exact({ home: side, away: side })),
+    },
+  ),
+};
 route("post", cup + "/fixtures", obj({ id }), {
   oneOf: [
     exact(schedule),
@@ -461,6 +491,7 @@ route(
       overs: bounded(1, 50),
       lineups: exact({ home: side, away: side }),
       reviewedNames: exact({ home: names, away: names }),
+      ...matchSeen,
     },
   ),
 );
@@ -473,10 +504,13 @@ route(
 route("post", cup + "/fixtures/{matchId}/lineups", obj({ id }), {
   oneOf: [
     exact({}),
-    exact({
-      lineups: exact({ home: side, away: side }),
-      reviewedNames: exact({ home: names, away: names }),
-    }),
+    exact(
+      {
+        lineups: exact({ home: side, away: side }),
+        reviewedNames: exact({ home: names, away: names }),
+      },
+      matchSeen,
+    ),
   ],
 });
 const auctionPath = "/auctions/{id}";
@@ -547,6 +581,7 @@ schemas.AuctionRoom = obj({
   waiting: list(obj({ id, name: str })),
   access: list(
     obj({
+      id,
       teamId: nullable(id),
       name: nullable(str),
       expiresAt: nullable(str),
@@ -560,11 +595,14 @@ schemas.AuctionCommand = {
       ...auctionSettings,
       categories: list(exact({ playerId: id, category: displayName })),
     }),
-    exact({
-      action: choice("invite", "revoke"),
-      expectedVersion: nonnegative,
-      teamId: nullable(id),
-    }),
+    exact(
+      {
+        action: choice("invite", "revoke"),
+        expectedVersion: nonnegative,
+        teamId: nullable(id),
+      },
+      { seen: nullable(id) },
+    ),
     exact({ action: choice("claim"), code: str }),
     exact({ action: choice("present", "close"), ...lot }),
     exact({ action: choice("bid"), ...assignment, floor: bool }),

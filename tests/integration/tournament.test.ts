@@ -7,6 +7,7 @@ import type {
   Person,
   Tournament,
 } from "../../packages/contracts/src/tournament.js";
+import { matchSeen } from "../../packages/contracts/src/tournament.js";
 
 if (
   !process.env.DATABASE_URL?.match(/\/cric_test_\d+_\d+$/) ||
@@ -1084,4 +1085,107 @@ test("after an auction the squad has prices, and only a signed player can be cap
   const moved = await read();
   expect(moved.teams.map((t) => t.leaders.captain)).toEqual([null, null]);
   expect(moved.players[0].price).toBeNull();
+});
+
+test("a second organizer is told about a change instead of undoing it", async () => {
+  const { manager, url, entries, accept } = await competition();
+  const admin = await browser("admin");
+  const kites = await accept({ ...team("Kites"), players: ["Ann", "Bob"] }),
+    larks = await accept({ ...team("Larks"), players: ["Cid", "Dee"] }),
+    owls = await accept({ ...team("Owls"), players: ["Eve", "Fay"] });
+  const at = (id: string) => entries + "/" + id;
+  const conflict = async (path: string, body: object, says: string) => {
+    const { body: answer } = await admin.post(path, body).expect(409);
+    expect(answer.error).toContain(says);
+    // Knowing it, the same request may replace it. A repeat changes nothing.
+    for (let i = 0; i < 2; i++)
+      await admin.post(path, { ...body, seen: answer.changed }).expect(200);
+    // An older app sends nothing about it, which still works.
+    const { seen: _, ...old } = body as { seen: unknown };
+    await admin.post(path, old).expect(200);
+  };
+  // The team list.
+  const seen = ["Ann", "Bob"];
+  await manager
+    .post(at(kites) + "/players", { players: ["Ann", "Bob", "Gil"], seen })
+    .expect(200);
+  await conflict(
+    at(kites) + "/players",
+    { players: ["Ann", "Hal"], seen },
+    "Ann, Bob, Gil",
+  );
+  // The roles.
+  const nobody = { captain: null, viceCaptain: null, keeper: null };
+  await manager
+    .post(at(larks) + "/leaders", { ...nobody, captain: "Cid", seen: nobody })
+    .expect(200);
+  await conflict(
+    at(larks) + "/leaders",
+    { ...nobody, captain: "Dee", seen: nobody },
+    "captain is Cid",
+  );
+  // A name, of a team and of a category.
+  await manager
+    .post(at(owls) + "/name", { name: "Night Owls", seen: "Owls" })
+    .expect(200);
+  await conflict(
+    at(owls) + "/name",
+    { name: "Barn Owls", seen: "Owls" },
+    "Night Owls",
+  );
+  const category = async (name: string) =>
+    (await manager.post(url + "/categories", { name }).expect(200)).body.id;
+  const one = await category("Set 1"),
+    two = await category("Set 2");
+  const part = (id: string) => url + "/categories/" + id;
+  // Players put into another category meanwhile.
+  const [p, q] = [
+    await accept({
+      kind: "player",
+      name: "Ivy",
+      email: "ivy@example.invalid",
+      players: [],
+    }),
+    await accept({
+      kind: "player",
+      name: "Jon",
+      email: "jon@example.invalid",
+      players: [],
+    }),
+  ];
+  await manager
+    .post(part(one) + "/players", { add: [p], remove: [], seen: { [p]: null } })
+    .expect(200);
+  await conflict(
+    part(two) + "/players",
+    { add: [p, q], remove: [], seen: { [p]: null, [q]: null } },
+    "Ivy is now in Set 1",
+  );
+  await manager
+    .post(part(one) + "/name", { name: "First set", seen: "Set 1" })
+    .expect(200);
+  await conflict(
+    part(one) + "/name",
+    { name: "Opening set", seen: "Set 1" },
+    "First set",
+  );
+  // A match. Different details are merged, the same one is not.
+  const { body } = await manager
+    .create(url + "/fixtures", {
+      home: kites,
+      away: larks,
+      startsAt: "2027-01-10T09:00:00.000Z",
+      stage: "League",
+      knockout: false,
+    })
+    .expect(200);
+  const path = url + "/fixtures/" + body.id;
+  const match = async () => (await manager.read(url)).fixtures[0];
+  const opened = matchSeen(await match());
+  await manager.post(path, { stage: "Opening day", seen: opened }).expect(200);
+  await admin.post(path, { overs: 7, seen: opened }).expect(200);
+  expect(await match()).toMatchObject({ stage: "Opening day", overs: 7 });
+  await conflict(path, { stage: "Finale", seen: opened }, "Opening day");
+  expect(await match()).toMatchObject({ stage: "Finale", overs: 7 });
+  await manager.post(path, { seen: { invented: 1 } }).expect(400);
 });

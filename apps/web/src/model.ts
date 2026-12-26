@@ -20,6 +20,8 @@ export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    // What is saved now, when somebody else changed it meanwhile.
+    readonly changed?: unknown,
   ) {
     super(message);
   }
@@ -56,6 +58,7 @@ export async function api<T>(
     throw new ApiError(
       result?.error || "Service unavailable. Please try again.",
       response.status,
+      result?.changed,
     );
   return result;
 }

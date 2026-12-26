@@ -3,6 +3,7 @@ import type {
   Lineups,
   Tournament,
 } from "../../../packages/contracts/src/tournament";
+import { matchSeen } from "../../../packages/contracts/src/tournament";
 import {
   keptLineup,
   lineupNames,
@@ -37,7 +38,8 @@ export function MatchEdit({
   refresh: () => void;
   close: () => void;
 }) {
-  const { submit, error, busy, fail } = useSubmit(csrf);
+  const { submit, error, busy, fail, clash } = useSubmit(csrf);
+  const [seen] = useState(() => matchSeen(f));
   const start = (x: Fixture) => ({
     home: x.home,
     away: x.away,
@@ -116,6 +118,7 @@ export function MatchEdit({
                   reviewedNames: { home: names("home"), away: names("away") },
                 }),
               }),
+              seen,
             },
             () => {
               close();
@@ -241,7 +244,7 @@ export function MatchEdit({
             tone="primary"
             disabled={busy || !!problem || !!short || same}
           >
-            {busy ? "Saving…" : "Save match"}
+            {busy ? "Saving…" : clash ? "Replace with mine" : "Save match"}
           </Button>
         </Actions>
       </form>

@@ -392,8 +392,13 @@ function Retain({ room, locked, send }: Props) {
 
 export function Access(props: Props & { signedIn: boolean }) {
   const { room, locked, send, signedIn } = props;
-  type Change = { title: string; cmd: AuctionCommand; version: number };
+  type Change = {
+    title: string;
+    cmd: Extract<AuctionCommand, { action: "invite" | "revoke" }>;
+  };
   const [change, setChange] = useState<Change>();
+  const seen = (teamId: string | null) =>
+    room.access.find((g) => g.teamId === teamId)?.id ?? null;
   function review(next?: Change) {
     ignoreRepeatTap();
     setChange(next);
@@ -409,10 +414,11 @@ export function Access(props: Props & { signedIn: boolean }) {
           </p>
           {[{ id: null, name: "Auctioneer" }, ...room.teams].map((t) => {
             const grant = room.access.find((g) => g.teamId === t.id);
-            const invite: AuctionCommand = {
+            const invite: Change["cmd"] = {
               action: "invite",
               expectedVersion: room.version,
               teamId: t.id,
+              seen: grant?.id ?? null,
             };
             return (
               <div className="auc-row" key={t.id ?? "desk"}>
@@ -440,7 +446,6 @@ export function Access(props: Props & { signedIn: boolean }) {
                         ? review({
                             title: t.name,
                             cmd: invite,
-                            version: room.version,
                           })
                         : void send(invite)
                     }
@@ -459,8 +464,8 @@ export function Access(props: Props & { signedIn: boolean }) {
                             action: "revoke",
                             expectedVersion: room.version,
                             teamId: t.id,
+                            seen: grant?.id ?? null,
                           },
-                          version: room.version,
                         })
                       }
                     >
@@ -481,8 +486,10 @@ export function Access(props: Props & { signedIn: boolean }) {
               onClose={() => review(undefined)}
             >
               <p>This immediately cancels the existing code or assignment.</p>
-              {change.version !== room.version ? (
-                <Notice>Room changed. Review access again.</Notice>
+              {change.cmd.seen !== seen(change.cmd.teamId) ? (
+                <Notice>
+                  Access changed while this was open. Close it and look again.
+                </Notice>
               ) : (
                 <Actions>
                   <Button onClick={() => review(undefined)}>Cancel</Button>

@@ -224,21 +224,22 @@ export function Rename({
   entry: Pick<Entry, "id" | "kind" | "name">;
   close: () => void;
 }) {
-  const { submit, error, busy, fail } = useSave();
+  const { submit, error, busy, fail, clash } = useSave();
+  const [seen] = useState(entry.name);
   const [name, type] = useState(entry.name.slice(0, 50));
   return (
     <Task
       title={"Rename " + entry.kind}
       about={entry.name}
       error={error}
-      yes="Save name"
+      yes={clash ? "Replace with mine" : "Save name"}
       busy={busy}
       close={close}
       onYes={() =>
         name.trim()
           ? void submit(
               "/tournaments/" + t.id + "/entries/" + entry.id + "/name",
-              { name: name.trim() },
+              { name: name.trim(), seen },
               () => {
                 close();
                 void refresh();
@@ -273,7 +274,8 @@ export function TeamPlayers({
   refresh,
   close,
 }: DeskProps & { entry: Entry; close: () => void }) {
-  const { submit, error, busy, fail } = useSave();
+  const { submit, error, busy, fail, clash } = useSave();
+  const [seen] = useState(entry.players);
   const [rows, set] = useState<Row[]>(() =>
     [...entry.players, "", ""]
       .slice(0, Math.max(2, entry.players.length))
@@ -283,14 +285,12 @@ export function TeamPlayers({
     fail("");
     set(next);
   };
-  const newest = JSON.stringify(entry.players);
-  const [opened] = useState(newest);
   return (
     <Task
       title="Team players"
       about={entry.name}
       error={error}
-      yes="Save players"
+      yes={clash ? "Replace with mine" : "Save players"}
       busy={busy}
       close={close}
       onYes={() =>
@@ -298,7 +298,7 @@ export function TeamPlayers({
           ? fail("Check the fields marked in red.")
           : void submit(
               "/tournaments/" + t.id + "/entries/" + entry.id + "/players",
-              { players: rosterNames(rows) },
+              { players: rosterNames(rows), seen },
               () => {
                 close();
                 void refresh();
@@ -311,12 +311,6 @@ export function TeamPlayers({
         A match needs two players on each side. Matches already scheduled keep
         their players until you update their lineups.
       </Txt>
-      {opened !== newest && !busy && (
-        <Notice>
-          This list changed while it was open. Saving replaces it with yours.
-          Close it to see the newest.
-        </Notice>
-      )}
       <Finder
         t={t}
         create="Add"
@@ -345,21 +339,22 @@ export function TeamLeaders({
   refresh,
   close,
 }: DeskProps & { team: Tournament["teams"][number]; close: () => void }) {
-  const { submit, error, busy, fail } = useSave();
-  const [leaders, set] = useState(leadersOf(team));
+  const { submit, error, busy, fail, clash } = useSave();
+  const [seen] = useState(leadersOf(team));
+  const [leaders, set] = useState(seen);
   const squad = squadList(t, team).sort((a, b) => a.name.localeCompare(b.name));
   return (
     <Task
       title="Captain and roles"
       about={team.name}
       error={error}
-      yes="Save"
+      yes={clash ? "Replace with mine" : "Save"}
       busy={busy}
       close={close}
       onYes={() =>
         void submit(
           "/tournaments/" + t.id + "/entries/" + team.id + "/leaders",
-          leaders,
+          { ...leaders, seen },
           () => {
             close();
             void refresh();

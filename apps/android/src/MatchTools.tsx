@@ -18,6 +18,7 @@ import { Lineup } from "./Lineup";
 import {
   keptLineup,
   lineupNames,
+  matchSeen,
   playable,
   sides,
   squadOf,
@@ -77,7 +78,8 @@ export function MatchTools({ gone, ...props }: Props & { gone: () => void }) {
 }
 
 function MatchEdit({ t, f, refresh, close }: Props & { close: () => void }) {
-  const { submit, busy, error, fail } = useSave();
+  const { submit, busy, error, fail, clash } = useSave();
+  const [seen] = useState(() => matchSeen(f));
   // Only what differs from the match as it was opened is sent, so a change
   // someone else made to another detail stays.
   const [opened] = useState(() => ({
@@ -149,7 +151,7 @@ function MatchEdit({ t, f, refresh, close }: Props & { close: () => void }) {
     if (!Object.keys(changes).length) return close();
     void submit(
       "/tournaments/" + t.id + "/fixtures/" + f.quickId,
-      changes,
+      { ...changes, seen },
       () => {
         close();
         void refresh();
@@ -162,7 +164,7 @@ function MatchEdit({ t, f, refresh, close }: Props & { close: () => void }) {
       title="Edit match"
       about={f.stage}
       error={problem || error}
-      yes="Save match"
+      yes={clash ? "Replace with mine" : "Save match"}
       busy={busy}
       onYes={save}
       close={close}
@@ -267,7 +269,8 @@ function MatchLineups({
   refresh,
   close,
 }: Props & { names: string; close: () => void }) {
-  const { submit, busy, error, fail } = useSave();
+  const { submit, busy, error, fail, clash } = useSave();
+  const [seen] = useState(() => matchSeen(f));
   // Whoever left a team is dropped, everyone else keeps the place.
   const [chosen, order] = useState<Lineups>(() => ({
     home: f.lineups?.home ?? [],
@@ -278,15 +281,19 @@ function MatchLineups({
     away: stillIn(t, f.away, chosen.away),
   };
   const names = (side: keyof Lineups) => lineupNames(t, f[side], orders[side]);
-  const newest = JSON.stringify(f.lineups);
-  const [opened] = useState(newest);
   return (
     <Task
       title="Change lineups"
       about={about}
       error={error}
       yes={
-        f.started ? undefined : t.auction ? "Save lineups" : "Use these lists"
+        f.started
+          ? undefined
+          : clash
+            ? "Replace with mine"
+            : t.auction
+              ? "Save lineups"
+              : "Use these lists"
       }
       busy={busy}
       close={close}
@@ -299,6 +306,7 @@ function MatchLineups({
             ? {
                 lineups: orders,
                 reviewedNames: { home: names("home"), away: names("away") },
+                seen,
               }
             : {},
           () => {
@@ -313,12 +321,6 @@ function MatchLineups({
         Only this match changes. Lineups are fixed once the first ball is
         recorded.
       </Txt>
-      {opened !== newest && !busy && (
-        <Notice>
-          These lineups changed while they were open. Saving replaces them with
-          yours. Close this to see the newest.
-        </Notice>
-      )}
       {sides.map((side) =>
         t.auction ? (
           <Lineup

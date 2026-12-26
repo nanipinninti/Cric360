@@ -5,6 +5,7 @@ import type {
   Person,
   Tournament,
 } from "../../../packages/contracts/src/tournament";
+import { placesOf } from "../../../packages/contracts/src/tournament";
 import { PlayerEditor, type PlayerEditorHandle } from "./PlayerEditor";
 import { Mark } from "./identity";
 import { Avatar } from "./photo";
@@ -221,7 +222,8 @@ export function TeamPlayers({
   refresh,
   close,
 }: DeskProps & { entry: Entry; close: () => void }) {
-  const { submit, error, busy, fail } = useSubmit(csrf);
+  const { submit, error, busy, fail, clash } = useSubmit(csrf);
+  const [seen] = useState(entry.players);
   const editor = useRef<PlayerEditorHandle>(null);
   const names = [...entry.players];
   while (names.length < 2) names.push("");
@@ -240,11 +242,12 @@ export function TeamPlayers({
           if (!players) return;
           void submit(
             "/tournaments/" + t.id + "/entries/" + entry.id + "/players",
-            { players },
+            { players, seen },
             () => {
               close();
               refresh();
             },
+            refresh,
           );
         }}
       >
@@ -275,7 +278,7 @@ export function TeamPlayers({
             Cancel
           </Button>
           <Button tone="primary" disabled={busy}>
-            {busy ? "Saving…" : "Save players"}
+            {busy ? "Saving…" : clash ? "Replace with mine" : "Save players"}
           </Button>
         </Actions>
       </form>
@@ -293,7 +296,8 @@ export function Rename({
   entry: Pick<Entry, "id" | "kind" | "name">;
   close: () => void;
 }) {
-  const { submit, error, busy } = useSubmit(csrf);
+  const { submit, error, busy, clash } = useSubmit(csrf);
+  const [seen] = useState(entry.name);
   return (
     <Dialog
       title={"Rename " + entry.kind}
@@ -308,7 +312,7 @@ export function Rename({
           const name = String(new FormData(e.currentTarget).get("name")).trim();
           void submit(
             "/tournaments/" + t.id + "/entries/" + entry.id + "/name",
-            { name },
+            { name, seen },
             () => {
               close();
               refresh();
@@ -334,7 +338,7 @@ export function Rename({
             Cancel
           </Button>
           <Button tone="primary" disabled={busy}>
-            {busy ? "Saving…" : "Save name"}
+            {busy ? "Saving…" : clash ? "Replace with mine" : "Save name"}
           </Button>
         </Actions>
       </form>
@@ -684,7 +688,7 @@ function CategoryDialog({
   close: () => void;
   gone: () => void;
 }) {
-  const { submit, busy, error } = useSubmit(csrf);
+  const { submit, busy, error, clash } = useSubmit(csrf);
   // What was ticked when this opened. Only differences from it are saved.
   const [before] = useState(
     () =>
@@ -692,6 +696,10 @@ function CategoryDialog({
         players.filter((p) => p.categoryId === category.id).map((p) => p.id),
       ),
   );
+  const [seen] = useState(() => ({
+    name: category.name,
+    places: Object.fromEntries(players.map((p) => [p.id, p.categoryId])),
+  }));
   const [picked, pick] = useState(before);
   const [q, search] = useState("");
   const base = "/tournaments/" + t.id + "/categories/" + category.id;
@@ -728,17 +736,22 @@ function CategoryDialog({
               base + "/name",
               {
                 name: String(new FormData(e.currentTarget).get("name")).trim(),
+                seen: seen.name,
               },
               done,
               refresh,
             );
           // Someone removed meanwhile is no longer listed here.
           const here = new Set(players.map((p) => p.id));
+          const add = [...picked].filter(
+            (id) => !before.has(id) && here.has(id),
+          );
           void submit(
             base + "/players",
             {
-              add: [...picked].filter((id) => !before.has(id) && here.has(id)),
+              add,
               remove: [...before].filter((id) => !picked.has(id)),
+              seen: placesOf(add, seen.places),
             },
             done,
             refresh,
@@ -836,11 +849,13 @@ function CategoryDialog({
           >
             {busy
               ? "Saving…"
-              : task === "delete"
-                ? "Delete category"
-                : task === "name"
-                  ? "Save name"
-                  : "Save players"}
+              : clash
+                ? "Replace with mine"
+                : task === "delete"
+                  ? "Delete category"
+                  : task === "name"
+                    ? "Save name"
+                    : "Save players"}
           </Button>
         </Actions>
       </form>

@@ -101,6 +101,13 @@ export function EngageProvider({
       // Answers can arrive out of order. Take only the item each one is about.
       setFollow: (kind, id, list) => {
         latest.current++;
+        // Pressed before the list was there. The answer has all of it, and the
+        // rest that was still on its way is asked for again.
+        if (!mine || !state.follows) {
+          set({ owner: user, follows: list, failed: false });
+          refresh();
+          return;
+        }
         const same = (f: Followed) => f.kind === kind && f.id === id;
         set((s) =>
           s.owner === user
@@ -136,12 +143,9 @@ export function FollowButton({
   name: string;
   compact?: boolean;
 }) {
-  const { user, csrf, follows, setFollow, failed, refresh } = useEngage();
+  const { user, csrf, follows, setFollow } = useEngage();
   const [busy, wait] = useState(false);
   const [error, fail] = useState("");
-  useEffect(() => {
-    if (follows) fail("");
-  }, [follows]);
   if (kind === "player" && id === user) return null;
   const on = !!follows?.some((f) => f.kind === kind && f.id === id);
   if (!user)
@@ -159,13 +163,8 @@ export function FollowButton({
         data-on={on || undefined}
         aria-pressed={compact ? on : undefined}
         aria-label={compact ? "Follow " + name : undefined}
-        disabled={busy || (!follows && !failed)}
+        disabled={busy}
         onClick={() => {
-          if (!follows) {
-            fail("Your follows could not load. Trying again…");
-            refresh();
-            return;
-          }
           wait(true);
           fail("");
           api<Followed[]>("/me/follows", "PUT", { kind, id, follow: !on }, csrf)

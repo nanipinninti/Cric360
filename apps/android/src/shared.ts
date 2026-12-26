@@ -41,6 +41,8 @@ export {
   leaderNames,
   leadersOf,
   length,
+  matchSeen,
+  placesOf,
   plainName,
   squadList,
 } from "../../../packages/contracts/src/tournament.ts";

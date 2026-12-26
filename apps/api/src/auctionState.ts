@@ -62,6 +62,9 @@ export async function lockAuction(
   }
 }
 
+// Names one invitation or assignment. Claiming a code makes it another one.
+export const grantStamp = `md5(g.id::text||COALESCE(g.user_id::text,''))::uuid`
+
 type Lot = { id: string; playerId: string; amount: number | null; teamId: string | null }
 export async function openLot(db: PoolClient, id: string): Promise<Lot | null> {
   return (
@@ -186,7 +189,7 @@ export async function snapshot(db: PoolClient, { auction, ...access }: Session):
   if (manager)
     room.access = (
       await db.query(
-        `SELECT g.team_id AS "teamId",u.name,
+        `SELECT ${grantStamp} AS id,g.team_id AS "teamId",u.name,
  CASE WHEN g.user_id IS NULL THEN g.expires_at END AS "expiresAt"
  FROM auction_grants g LEFT JOIN users u ON u.id=g.user_id
  WHERE g.event_id=$1 AND NOT g.revoked ORDER BY g.team_id NULLS FIRST`,

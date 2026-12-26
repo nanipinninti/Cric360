@@ -6,7 +6,7 @@ import { z } from 'zod'
 import type { AuctionCommand, AuctionReceipt, Settings } from '../../../packages/contracts/src/auction.ts'
 import { auctionFinished, playerSold, signingsUndone } from './notify.js'
 import type { Handler, PrivateHandler, audit, check } from './app.js'
-import { lockAuction, openLot, snapshot, nextPrice, type Session } from './auctionState.js'
+import { grantStamp, lockAuction, openLot, snapshot, nextPrice, type Session } from './auctionState.js'
 
 type Services = {
   route: (fn: Handler) => RequestHandler
@@ -37,7 +37,13 @@ const command = z.discriminatedUnion('action', [
       .max(20),
     categories: z.array(z.strictObject({ playerId: uuid, category })).default([]),
   }),
-  z.strictObject({ action: z.enum(['invite', 'revoke']), expectedVersion: version, teamId: uuid.nullable() }),
+  z.strictObject({
+    action: z.enum(['invite', 'revoke']),
+    expectedVersion: version,
+    teamId: uuid.nullable(),
+    // The assignment on the sender's screen. An older app leaves it out.
+    seen: z.guid().nullable().optional(),
+  }),
   z.strictObject({
     action: z.literal('claim'),
     code: z
@@ -483,8 +489,12 @@ export function registerAuctions(api: Router, services: Services) {
         return grantId ? { version, code: codeFor(grantId, key) } : { version }
       }
       let grantId: string | undefined
-      // A larger pool changes no price, so it must not refuse the next bid.
-      let version = (auction?.version ?? 0) + (c.action === 'add' ? 0 : 1)
+      // More players or another owner change no price, so they must not refuse
+      // the next bid.
+      // An older app says nothing about the assignment it replaces, only which
+      // version it saw, so its changes still count.
+      const quiet = c.action === 'add' || c.action === 'claim' || ('expectedVersion' in c && c.seen !== undefined)
+      let version = (auction?.version ?? 0) + (quiet ? 0 : 1)
       if (c.action === 'setup') {
         check(!auction, 409, 'This tournament already has an auction.')
         await setup(db, id, c, check)
@@ -493,7 +503,18 @@ export function registerAuctions(api: Router, services: Services) {
         check(auction, 409, 'Set up the auction first.')
         // A squad can still be put right after the auction.
         check(!auction.finished || c.action === 'assign', 409, 'This auction has finished.')
-        if ('expectedVersion' in c) check(c.expectedVersion === auction.version, 409, 'Access may have changed. Review the latest assignment.')
+        if ('expectedVersion' in c) {
+          const now = await db.query<{ stamp: string }>(
+            `SELECT ${grantStamp} AS stamp FROM auction_grants g
+             WHERE event_id=$1 AND team_id IS NOT DISTINCT FROM $2::uuid AND NOT revoked`,
+            [id, c.teamId],
+          )
+          check(
+            c.seen === undefined ? c.expectedVersion === auction.version : c.seen === (now.rows[0]?.stamp ?? null),
+            409,
+            'Access may have changed. Review the latest assignment.',
+          )
+        }
         if ('version' in c) {
           check(
             c.version === auction.version,

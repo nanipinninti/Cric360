@@ -144,10 +144,25 @@ test("follow buttons survive slow answers and explain a failed load", async ({
     page.getByRole("button", { name: "Follow " + t.name }),
   );
   await a.click();
-  await expect(page.getByText(/could not load. Trying again/)).toBeVisible();
+  await expect(page.getByText("Unavailable")).toBeVisible();
   await page.unroute("**/v1/me/follows");
+  // Pressed while the list is still on its way: the press counts.
+  let ready = () => {};
+  const list = new Promise<void>((done) => (ready = done));
+  await page.route("**/v1/me/follows", async (route) => {
+    if (route.request().method() === "GET") await list;
+    await route.continue().catch(() => {});
+  });
+  await page.reload();
   await a.click();
-  await expect(page.getByText(/could not load. Trying again/)).toHaveCount(0);
+  await expect(a).toHaveAttribute("aria-pressed", "true");
+  await expect(b).toHaveAttribute("aria-pressed", "false");
+  ready();
+  await page.unroute("**/v1/me/follows");
+  await page.reload();
+  await expect(a).toHaveAttribute("aria-pressed", "true");
+  await a.click();
+  await expect(a).toHaveAttribute("aria-pressed", "false");
   // The first answer arrives last and must not undo the second follow.
   await page.route("**/v1/me/follows", async (route) => {
     const mine = route.request().postDataJSON()?.id === event.teams[0].id;

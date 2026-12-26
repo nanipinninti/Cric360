@@ -62,6 +62,7 @@ export type Room = {
   waiting: { id: string; name: string }[];
   // Manager only. Null team represents the auctioneer.
   access: {
+    id: string;
     teamId: string | null;
     name: string | null;
     expiresAt: string | null;
@@ -76,6 +77,8 @@ export type AuctionCommand =
       action: "invite" | "revoke";
       expectedVersion: number;
       teamId: string | null;
+      // The assignment on the sender's screen, or null for none.
+      seen?: string | null;
     }
   | { action: "claim"; code: string }
   | { action: "present"; version: number; playerId: string }

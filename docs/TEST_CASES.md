@@ -310,3 +310,7 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 - Server rules: Chosen openers and new batters, refused choices, old matches, corrections, retirement and Super Over
 - Android app in a browser: A team gets a captain, a vice-captain and a wicketkeeper
 - Server: Captains only from the team's own players, before and after an auction, and prices of signed players
+- Server: A second organizer is told about a change instead of undoing it
+- Server: An invitation or a claimed code during a lot does not refuse the next bid
+- Browser: Two organizers change one team list, and the second one decides (website and app)
+- Browser: A Follow press before the list has loaded counts
