@@ -1,3 +1,13 @@
+# Statistics, analysis and sharing in the Android app
+
+CRIC-83 • Candidate 174adf2 on CRIC-81. The app shows tournament statistics, careers and match analysis, lets organizers choose awards and link players, and shares pictures of results, awards, standings, champions and auction sales. No change to the API or the database. The app gains one library, `expo-sharing`.
+
+Checks • Six app journeys in a phone-sized browser, with figures compared to known deliveries. The website's statistics, sharing and tournament journeys pass. The website's pictures were compared before and after the move and are the same. An independent reviewer found eight problems. All are fixed, the important ones with a test. On an Android 14 virtual phone: the charts and figures match the balls entered, Hindi and long names fit in the pictures, and the phone's share window opens with the picture.
+
+Gaps • Tried on a virtual phone only, not a real one. TalkBack is untested. Pictures can only be shared, not saved by a button of their own.
+
+Next • Organizer pages, then one APK for the founder.
+
 # Auction in the Android app
 
 CRIC-81 • Candidate 977344e on CRIC-80. Franchise owners join with a code and bid, the auctioneer runs the auction, and organizers set it up, all in the app. No change to the API or the database.
