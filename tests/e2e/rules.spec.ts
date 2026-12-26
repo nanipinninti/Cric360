@@ -684,7 +684,7 @@ test("a mistaken ball is removed and put back, and a whole over gets its real bo
   await edit(3).click();
   await button(page, "Remove this delivery").click();
   await button(page, "Remove delivery").click();
-  await expect(dialog).toContainText("Another bowler has started");
+  await expect(dialog).toContainText("cannot be removed");
   await button(page, "Keep it").click();
   await button(page, "Cancel").click();
   // Hal bowled the second over, not Gio. Finn bowled the one before.
@@ -749,14 +749,19 @@ test("rain ends a match without a result, and a ball scored offline waits for it
   await page.route("**/v1/quick/**", (route) => route.abort());
   await tap(page, "6");
   await expect(page.getByText(/1 pending/).first()).toBeVisible();
-  const end = (reason: string | null) =>
-    send(page, "/quick/" + id + "/no-result", { changes: 1, reason });
-  await end("Bad light");
+  await send(page, "/quick/" + id + "/no-result", {
+    changes: 1,
+    reason: "Bad light",
+  });
   await page.unroute("**/v1/quick/**");
   await expect(
     page.getByText(/ended this match without a result/).first(),
   ).toBeVisible({ timeout: 15000 });
-  await end(null);
+  await expect(page.locator(".quickConflict")).toContainText(
+    "Delivery 2 · 6 runs",
+  );
+  // The organizer can resume here too, and nothing is lost.
+  await button(page, "Resume match").click();
   await expect(page.getByText("Synced", { exact: true })).toBeVisible({
     timeout: 15000,
   });

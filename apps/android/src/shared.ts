@@ -17,6 +17,7 @@ export {
   shotNames,
   inShort,
   token,
+  heldBack,
   wickets,
 } from "../../../packages/contracts/src/scorecard.ts";
 export {

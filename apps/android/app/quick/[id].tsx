@@ -26,6 +26,7 @@ import {
   tossText,
   waiting,
   type Match,
+  heldBack,
 } from "../../src/shared";
 import { useSubmit } from "../../src/submit";
 import { useTheme } from "../../src/theme";
@@ -140,6 +141,12 @@ function Scoring({ actor, id }: { actor: string; id: string }) {
   const toss = tossText(setup);
   const names = setup.teams.map((t) => t.name).join(" v ");
   const manager = match.owner || !!session?.user?.admin;
+  // Also with deliveries waiting on this phone, which need it to be sent.
+  const canResume =
+    manager &&
+    (conflict
+      ? !gone && conflict.setup.noResult !== undefined
+      : synced && score.abandoned);
   return (
     <Screen>
       <Crumbs to="/quick" label="Back">
@@ -200,9 +207,7 @@ function Scoring({ actor, id }: { actor: string; id: string }) {
             <Txt weight="bold">This phone · {inShort(match)}</Txt>
             {match.changes.slice(journal.ack).map((c) => (
               <Txt key={c.id} kind="helper" tone="dim">
-                Delivery {c.index + 1} · {plural(c.ball.runs, "run")}
-                {c.ball.extra !== "none" && " · " + c.ball.extra}
-                {c.ball.wicket !== "none" && " · " + c.ball.wicket}
+                {heldBack(match, c)}
               </Txt>
             ))}
             <Button onPress={() => router.push(`/card/${id}`)}>
@@ -298,13 +303,13 @@ function Scoring({ actor, id }: { actor: string; id: string }) {
             End without a result
           </TextLink>
         )}
-        {synced && manager && score.abandoned && (
+        {canResume && (
           <TextLink
             icon={Play}
             onPress={() =>
               void resume.submit(
                 "/quick/" + id + "/no-result",
-                { changes: match.changes.length, reason: null },
+                { changes: (conflict ?? match).changes.length, reason: null },
                 s.retry,
                 s.retry,
               )

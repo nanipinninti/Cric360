@@ -876,6 +876,10 @@ test("fixtures isolate approved teams, serialize kickoff slots and replay points
   const off = (reason: string | null) =>
     manager.post(wet + "/no-result", { changes: 1, reason }).expect(200);
   await off("Rain");
+  // Both matches are over, so the awards are no longer about leaders so far.
+  expect(
+    (await guest.read(url + "/stats")) as unknown as { finished: boolean },
+  ).toMatchObject({ finished: true });
   const table = await card();
   expect(table.standings).toMatchObject([
     { teamId: home, played: 2, points: 3, nrr: 2, won: 1, noResult: 1 },
@@ -891,6 +895,48 @@ test("fixtures isolate approved teams, serialize kickoff slots and replay points
   await off(null);
   expect((await card()).standings).toMatchObject(corrected.standings);
   expect((await news()).live.some((m) => m.id === rained)).toBe(true);
+});
+
+test("a match that rain stopped before it began opens again with a new time", async () => {
+  const { manager, guest, url, accept } = await competition();
+  const home = await accept(team("Wet Kites")),
+    away = await accept(team("Wet Larks"));
+  const at = (day: number) => `2035-09-${10 + day}T08:00:00.000Z`;
+  const ids: string[] = [];
+  for (let day = 0; day < 13; day++)
+    ids.push(
+      (
+        await manager
+          .create(url + "/fixtures", {
+            home,
+            away,
+            startsAt: at(day),
+            stage: "League",
+            knockout: false,
+            overs: 1,
+          })
+          .expect(200)
+      ).body.id,
+    );
+  for (const id of ids.slice(0, 12))
+    await manager
+      .post("/v1/quick/" + id + "/no-result", { changes: 0, reason: "Rain" })
+      .expect(200);
+  // Matches that ended do not hide the next one.
+  const { upcoming } = (await guest.read("/v1/feed")) as unknown as {
+    upcoming: { id: string }[];
+  };
+  expect(upcoming.map((m) => m.id)).not.toContain(ids[0]);
+  expect(upcoming.length).toBeGreaterThan(0);
+  const first = async () =>
+    (await guest.read(url)).fixtures.find((f) => f.quickId === ids[0])!;
+  expect((await first()).result).toBe("No result · Rain");
+  const edit = (body: object) =>
+    manager.post(url + "/fixtures/" + ids[0], body).expect(200);
+  await edit({ stage: "Reserve day" });
+  expect((await first()).result).toBe("No result · Rain");
+  await edit({ startsAt: at(20 - 1) });
+  expect((await first()).result).toBe("");
 });
 
 test("one match can have its own overs until its first ball", async () => {

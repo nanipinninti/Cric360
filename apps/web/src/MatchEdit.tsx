@@ -145,6 +145,11 @@ export function MatchEdit({
             onChange={(e) => set({ time: e.target.value })}
           />
         </Field>
+        {!f.started && f.result && form.time !== opened.time && (
+          <Notice>
+            This match ended without a result. A new time opens it again.
+          </Notice>
+        )}
         <Field label="Stage">
           <input
             required

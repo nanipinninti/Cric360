@@ -172,7 +172,10 @@ export async function matchMoved(
   const key = 'result:' + id
   const outcome =
     after.result && (after.result !== before.result || totals !== summary(before, teams))
-      ? { title: after.result, body: totals }
+      ? // Nobody is named by this result, and a side may not have batted.
+        after.abandoned
+        ? { title: after.result, body: versus + (after.last < 0 ? '' : ' · ' + totals) }
+        : { title: after.result, body: totals }
       : before.result && !after.result
         ? { title: versus + ' result withdrawn', body: before.abandoned ? 'Play continues.' : 'The score was corrected and play continues.' }
         : undefined

@@ -531,14 +531,17 @@ export function untouched(ball: Ball, shown: Ball, recorded: Ball): Ball {
   const { batters: _, ...rest } = ball;
   return recorded.batters ? { ...rest, batters: recorded.batters } : rest;
 }
-// The later delivery to look at again because of this change: its new batter is
-// only assumed now, or its run-out has become somebody else's.
+// The delivery to look at again because of this change: a later one, or the one
+// put back, whose new batter is only assumed now, or a later run-out that has
+// become somebody else's.
 export function assumed(s: Setup, changes: Change[], next: Change) {
-  const before = new Map(trace(s, changes).facings.map((f) => [f.index, f]));
+  const was = trace(s, changes);
+  const before = new Map(was.facings.map((f) => [f.index, f]));
+  const back = !!was.balls[next.index]?.removed;
   return trace(s, [...changes, next]).facings.find((f) => {
     const old = before.get(f.index);
     return (
-      f.index > next.index &&
+      (f.index > next.index || (back && f.index === next.index)) &&
       ((f.guessed && !old?.guessed) ||
         (f.ball.wicket === "runOut" &&
           !!old &&
@@ -597,6 +600,8 @@ export function restored(s: Setup, changes: Change[], index: number): Ball {
 export const entered = (s: Setup, changes: Change[]) =>
   settle(s, changes).balls;
 const oneBowler = "Keep the same bowler until the over ends.";
+const stays =
+  "Later deliveries would no longer fit their overs or innings, so this one cannot be removed. Correct it instead.";
 function calculate(
   s: Setup,
   changes: Change[],
@@ -611,9 +616,11 @@ function calculate(
       ? replay(s, balls, true, facings)
       : replay(s, balls, false, facings, named, came);
   } catch (e) {
+    // The form to remove a delivery has none of the fields named here.
     check(
-      !changes.at(-1)?.ball?.removed || (e as Error).message !== oneBowler,
-      "Another bowler has started the next over, so this delivery cannot be removed. Correct it instead.",
+      !changes.at(-1)?.ball?.removed ||
+        ![oneBowler, "Choose a bowler."].includes((e as Error).message),
+      stays,
     );
     throw e;
   }
@@ -636,6 +643,18 @@ function places(s: Setup, balls: Ball[]) {
       return [index, { innings, over }] as const;
     }),
   );
+}
+// The first ball of every over, with the bowler of the over before it.
+function starts(balls: Ball[], at: ReturnType<typeof places>) {
+  const list: { at: number; last: number }[] = [];
+  let was: { innings: number; over: number; bowler: number } | undefined;
+  for (const [n, { innings, over }] of at) {
+    const same = was?.innings === innings;
+    if (!same || was!.over !== over)
+      list.push({ at: n, last: same ? was!.bowler : -1 });
+    was = { innings, over, bowler: balls[n].bowler };
+  }
+  return list;
 }
 function settle(s: Setup, changes: Change[]) {
   check(Array.isArray(changes), "Invalid delivery history.");
@@ -724,6 +743,7 @@ function settle(s: Setup, changes: Change[]) {
       // Keep previously recorded balls attached to the same batting side.
       const before = places(s, balls);
       const { whole, ...kept } = ball;
+      const back = !!balls[index].removed && !ball.removed;
       if (whole) {
         const here = before.get(index);
         check(here, "Put this delivery back first.");
@@ -741,11 +761,20 @@ function settle(s: Setup, changes: Change[]) {
       }
       balls[index] = kept;
       const after = places(s, balls);
+      if (back) {
+        // It can move the start of its over and of every later one.
+        const old = new Map(starts(balls, before).map((x) => [x.at, x.last]));
+        named = starts(balls, after)
+          .filter((x) => !old.has(x.at) || old.get(x.at) !== x.last)
+          .map((x) => x.at);
+      }
       check(
         [...before].every(
           ([n, { innings }]) => (after.get(n)?.innings ?? innings) === innings,
         ),
-        "This correction would move recorded deliveries between innings.",
+        ball.removed
+          ? stays
+          : "This correction would move recorded deliveries between innings.",
       );
     } else balls.push(ball);
   }

@@ -570,7 +570,7 @@ test("a mistaken ball is removed and put back, and a whole over gets its real bo
   await key(page, /^Edit delivery 3\./).click();
   await key(page, "Remove this delivery").click();
   await key(page, "Remove delivery").click();
-  await expect(text(page, /Another bowler has started/)).toBeVisible();
+  await expect(text(page, /cannot be removed/)).toBeVisible();
   await key(page, "Keep it").click();
   await key(page, "Cancel").click();
   await key(page, /^Edit delivery 7\./).click();
@@ -618,14 +618,16 @@ test("rain ends a match without a result, and a ball scored offline waits for it
   await page.route("**/v1/quick/**", (r) => r.abort());
   await key(page, "6").click();
   await expect(text(page, "Offline · 1 pending")).toBeVisible();
-  const end = (reason: string | null) =>
-    send(page, "/quick/" + id + "/no-result", { changes: 1, reason });
-  await end("Bad light");
+  await send(page, "/quick/" + id + "/no-result", {
+    changes: 1,
+    reason: "Bad light",
+  });
   await page.unroute("**/v1/quick/**");
   await expect(text(page, /ended this match without a result/)).toBeVisible({
     timeout: 20_000,
   });
-  await end(null);
+  await expect(text(page, "Delivery 2 · 6 runs")).toBeVisible();
+  await key(page, "Resume match").click();
   await expect(text(page, "Synced")).toBeVisible({ timeout: 20_000 });
   await expect(page.getByLabel(/Comets 10 for 0/)).toBeVisible();
   expect((await score(page, id)).changes).toHaveLength(2);

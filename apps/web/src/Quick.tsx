@@ -19,7 +19,7 @@ import {
   type Match,
   type Setup,
 } from "../../../packages/contracts/src/quick";
-import { inShort } from "../../../packages/contracts/src/scorecard";
+import { heldBack, inShort } from "../../../packages/contracts/src/scorecard";
 import { api, type Session } from "./model";
 import {
   Actions,
@@ -378,18 +378,21 @@ export function QuickMatch({
             )}
           {!card &&
             !offline &&
-            !pending &&
-            !conflict &&
+            // Also with deliveries waiting here, which need it to be sent.
+            (conflict ? conflict.setup.noResult !== undefined : !pending) &&
             session?.user &&
             (match.owner || session.user.admin) &&
-            (computed.abandoned ? (
+            (conflict || computed.abandoned ? (
               <button
                 type="button"
                 disabled={resume.busy}
                 onClick={() =>
                   void resume.submit(
                     "/quick/" + id + "/no-result",
-                    { changes: match.changes.length, reason: null },
+                    {
+                      changes: (conflict ?? match).changes.length,
+                      reason: null,
+                    },
                     retry,
                     retry,
                   )
@@ -494,11 +497,7 @@ export function QuickMatch({
           </b>
           <ol>
             {match.changes.slice(journal.ack).map((c) => (
-              <li key={c.id}>
-                Delivery {c.index + 1} · {c.ball.runs} runs{" "}
-                {c.ball.extra !== "none" && c.ball.extra}{" "}
-                {c.ball.wicket !== "none" && c.ball.wicket}
-              </li>
+              <li key={c.id}>{heldBack(match, c)}</li>
             ))}
           </ol>
           <Actions>

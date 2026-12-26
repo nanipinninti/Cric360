@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto'
 import type { RequestHandler, Router } from 'express'
 import { z } from 'zod'
-import type { Setup, Change } from '../../../packages/contracts/src/quick.ts'
+import { readScore, type Setup, type Change } from '../../../packages/contracts/src/quick.ts'
 import {
   addLines,
   awardKinds,
@@ -371,7 +371,10 @@ export function registerStats(api: Router, services: Services) {
       rules: version,
       uncredited,
       players,
-      finished: games.length > 0 && games.every((g) => award(g, version).finished),
+      // A match without a result is over as well.
+      finished:
+        games.length > 0 &&
+        games.every((g) => award(g, version).finished || !!readScore(g.setup, g.changes).result),
       awards: awardKinds.map((kind) => {
         const pick = chosen.find((c) => c.kind === kind)
         const best = rank(players, kind, version)[0]

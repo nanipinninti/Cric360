@@ -188,6 +188,11 @@ function MatchEdit({ t, f, refresh, close }: Props & { close: () => void }) {
           wrong={checked && moved && !at}
           change={({ date, time }) => set({ date, time })}
         />
+        {!f.started && !!f.result && moved && (
+          <Notice>
+            This match ended without a result. A new time opens it again.
+          </Notice>
+        )}
         <Field
           label="Stage"
           maxLength={50}

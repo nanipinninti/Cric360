@@ -4,6 +4,7 @@ import {
   readScore,
   trace,
   type Ball,
+  type Change,
   type Innings,
   type Match,
   type Score,
@@ -221,5 +222,23 @@ export function boardText(setup: Setup, score: Score, waiting: boolean) {
           " · " +
           left +
           (left === 1 ? " ball left" : " balls left"))
+  );
+}
+
+// A change that is still on this device, as the scorer made it.
+export function heldBack({ setup, changes }: Match, { index, ball }: Change) {
+  const { innings } = readScore(setup, changes);
+  const side = innings.filter((i) => i.start <= index).at(-1)?.side ?? 0;
+  return (
+    `Delivery ${index + 1} · ` +
+    (ball.removed
+      ? "Removed"
+      : describe(
+          ball,
+          setup,
+          false,
+          setup.teams[1 - side].players,
+          setup.teams[side].players,
+        ))
   );
 }

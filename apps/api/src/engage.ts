@@ -117,7 +117,7 @@ export function registerEngage(api: Router, services: Services) {
       const played = await matches(ctx, 'last.at IS NOT NULL', 'last.at DESC', 60)
       const upcoming = await matches(
         ctx,
-        "last.at IS NULL AND f.starts_at>now()-interval '6 hours'",
+        "last.at IS NULL AND f.starts_at>now()-interval '6 hours' AND NOT m.setup ? 'noResult'",
         'f.starts_at',
         12,
       )

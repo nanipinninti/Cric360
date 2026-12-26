@@ -769,7 +769,7 @@ test("taking out a ball never mixes overs or innings", () => {
   const extra = [...over(0, 0), ...over(6, 1, 1)];
   expect(() =>
     score(five, [...extra, fix(2, extra[2].ball, { removed: true })]),
-  ).toThrow("Another bowler has started");
+  ).toThrow("cannot be removed");
   // The last ball of an over reopens it for the same bowler.
   const open = score(five, [
     ...over(0, 0),
@@ -782,7 +782,7 @@ test("taking out a ball never mixes overs or innings", () => {
   const both = [...over(0, 0), ball(6, 0, { batters: [0, 1] })];
   expect(() =>
     score(small, [...both, fix(5, both[5].ball, { removed: true })]),
-  ).toThrow("between innings");
+  ).toThrow("cannot be removed");
   // Without the ball after it, the first innings goes on.
   const again = [
     ...both,
@@ -796,6 +796,54 @@ test("taking out a ball never mixes overs or innings", () => {
   expect(none.innings[0]).toMatchObject({ runs: 0, legal: 0, striker: -2 });
 });
 
+test("putting a delivery back follows the bowling rules and asks who came in", () => {
+  const long: Setup = { ...five, overs: 5 };
+  const over = (from: number, bowler: number, count = 6) =>
+    Array.from({ length: count }, (_, i) =>
+      ball(from + i, 0, { bowler, ...(from + i ? {} : { batters: [0, 1] }) }),
+    );
+  const out = (n: number, b: Ball) => fix(n, b, { removed: true });
+  // Its over was bowled by somebody else before the over ahead changed hands.
+  const next = ball(6, 0, { bowler: 1 });
+  const moved = [
+    ...over(0, 0),
+    next,
+    out(6, next.ball),
+    fix(0, over(0, 0)[0].ball, { bowler: 1, whole: true }),
+  ];
+  expect(() => score(long, [...moved, fix(6, next.ball)])).toThrow(
+    "two overs in a row",
+  );
+  score(long, [...moved, fix(6, next.ball, { bowler: 2 })]);
+  // The ball that would start the third over belongs to the same bowler.
+  const second = [6, 7, 8].map((n) => ball(n, 0, { bowler: 1 }));
+  const full = [
+    ...over(0, 0),
+    ...second,
+    out(7, second[1].ball),
+    ...[9, 10, 11, 12].map((n) => ball(n, 0, { bowler: 1 })),
+  ];
+  expect(score(long, full).innings[0].legal).toBe(12);
+  expect(() => score(long, [...full, fix(7, second[1].ball)])).toThrow(
+    "two overs in a row",
+  );
+  // Overs recorded before that rule stay, also when a ball returns.
+  const old = [...over(0, 0), ...over(6, 1), ...over(12, 2)];
+  const early = [...old, out(17, old[17].ball), fix(17, old[17].ball)];
+  expect(score(long, early).innings[0].legal).toBe(18);
+  // A wicket fell just before it meanwhile, so somebody else faces it.
+  const start = [ball(0, 0, { batters: [0, 1] }), ball(1), ball(2, 4)];
+  const log = [
+    ...start,
+    out(2, start[2].ball),
+    fix(1, start[1].ball, { wicket: "bowled" }),
+  ];
+  expect(assumed(long, log, fix(2, start[2].ball))).toBe(2);
+  // Nothing to ask when the same two are in.
+  expect(assumed(long, log.slice(0, 4), fix(2, start[2].ball))).toBeUndefined();
+  // Nor for a new ball.
+  expect(assumed(long, log, ball(3))).toBeUndefined();
+});
 test("a whole over moves to another bowler", () => {
   const setupOf: Setup = { ...five, overs: 5 };
   const wide = { extra: "wide" as const };
