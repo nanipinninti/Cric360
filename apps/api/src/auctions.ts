@@ -235,7 +235,7 @@ async function add(db: PoolClient, id: string, players: string[], category?: str
 }
 
 // The organizer arranges sets until their players come up. Nothing here changes
-// a price, a bid or a sale. Returns what was there before, for the audit.
+// a price, a bid or a sale. Returns what the activity record says.
 async function arrangeSets(
   db: PoolClient,
   id: string,
@@ -256,7 +256,7 @@ async function arrangeSets(
     fresh(c.seen, shown, c.order, `The order is now ${shown.join(', ')}.`)
     const order = [...new Set([...c.order.filter((n) => names.includes(n)), ...names])]
     await save(order.map((n) => sets.find((s) => s.name === n)!))
-    return { before: names }
+    return changed({ order: names }, { order })
   }
   if (c.action === 'add_set') {
     ensure(!isOpen(c.name), 409, `${openSet} is the list of players without a set. Choose another name.`)
@@ -264,7 +264,7 @@ async function arrangeSets(
     if (names.some((n) => n.toLowerCase() === c.name.toLowerCase())) return {}
     ensure(names.length < 30, 409, 'An auction can have 30 sets.')
     await save([...sets, { name: c.name, base: null }])
-    return {}
+    return { about: c.name }
   }
   const set = sets.find((s) => s.name === c.set)
   // Already deleted, so a repeated request has nothing to add.
@@ -304,7 +304,16 @@ async function arrangeSets(
       [id, wanted, set.name, openSet, moving.map((p) => p.id)],
     )
     await save(await setsOf(db, id, sets))
-    return { before: Object.fromEntries(moving.map((p) => [p.id, p.now])) }
+    const members = await db.query<{ id: string; name: string }>(
+      `SELECT e.id,g.name FROM auction_players p JOIN tournament_entries e ON e.event_id=p.event_id AND e.id=p.player_id
+ JOIN guests g ON g.id=e.guest_id AND g.event_id=e.event_id WHERE p.event_id=$1 AND p.category=$2 ORDER BY g.name,e.id`,
+      [id, set.name],
+    )
+    const after = members.rows.map((p) => p.name)
+    const added = new Set(moving.filter((p) => wanted.includes(p.id)).map((p) => p.id))
+    const kept = members.rows.filter((p) => !added.has(p.id)).map((p) => p.name)
+    const gone = moving.filter((p) => !wanted.includes(p.id)).map((p) => p.name)
+    return { about: set.name, ...changed({ players: [...kept, ...gone] }, { players: after }) }
   }
   const members = await db.query<{ presented: boolean }>(
     `SELECT EXISTS(SELECT 1 FROM auction_lots l WHERE l.event_id=$1 AND l.player_id=p.player_id) AS presented
@@ -323,7 +332,7 @@ async function arrangeSets(
     fresh(c.seen, count, 0, `${set.name} now has ${count} ${count === 1 ? 'player' : 'players'}.`)
     await move(openSet)
     await save(await setsOf(db, id, sets.filter((s) => s !== set)))
-    return { before: set }
+    return { about: set.name }
   }
   const { name = set.name, base = set.base } = c
   if (c.base !== undefined) {
@@ -341,7 +350,10 @@ async function arrangeSets(
     await move(name)
   }
   await save(sets.map((s) => (s === set ? { name, base } : s)))
-  return { before: set }
+  return {
+    about: set.name,
+    ...changed({ name: set.name, openingPrice: set.base }, { name, openingPrice: base }),
+  }
 }
 const inPool = async (db: PoolClient, id: string, players: string[]) =>
   (
@@ -597,7 +609,7 @@ const hidden = async (db: PoolClient, id: string, version: number) =>
 // What an activity record says about a corrected bid, a squad place or access.
 type Told = Extract<Action, { action: 'undo' | 'correct' | 'assign' }> | Extract<AuctionCommand, { action: 'invite' | 'revoke' }>
 const told = (c: AuctionCommand): c is Told => ['undo', 'correct', 'assign', 'invite', 'revoke'].includes(c.action)
-const nameOf = async (db: PoolClient, id: string, entry: string | null | undefined): Promise<string | null> =>
+export const nameOf = async (db: PoolClient, id: string, entry: string | null | undefined): Promise<string | null> =>
   (
     await db.query<{ name: string }>(
       `SELECT COALESCE(g.name,e.name) AS name FROM tournament_entries e

@@ -116,8 +116,11 @@ export const usualCategories = [
 
 // "auction.finish" reads as "Auction · finish".
 export const activity = (action: string) =>
-  action.charAt(0).toUpperCase() +
-  action.slice(1).replace(/[._]/g, (c) => (c === "." ? " · " : " "));
+  (action.charAt(0).toUpperCase() + action.slice(1))
+    .replace(/[._]/g, (c) => (c === "." ? " · " : " "))
+    // Sets had this name before.
+    .replace("Player categories", "Auction sets")
+    .replace("Player category", "Auction set");
 export const eventRoles = [
   "organizer",
   "captain",
@@ -201,6 +204,9 @@ const fields: Record<string, string> = {
   teams: "Teams",
   team: "Team",
   amount: "Points",
+  playingRole: "Playing role",
+  order: "Order",
+  openingPrice: "Opening price",
   startsAt: "Start",
   stage: "Stage",
   knockout: "Knockout match",

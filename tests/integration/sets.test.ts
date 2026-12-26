@@ -322,7 +322,11 @@ test("sets change during a lot without refusing a bid, until their players are p
   expect(rows.map((r) => r.action)).toContain("auction.order_sets");
   expect(rows.at(-1)).toMatchObject({
     action: "auction.edit_set",
-    details: { before: { name: "Spin", base: 250 }, base: null },
+    details: {
+      about: "Spin",
+      before: { openingPrice: 250 },
+      after: { openingPrice: null },
+    },
   });
 });
 

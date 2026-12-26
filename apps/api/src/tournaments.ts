@@ -24,7 +24,7 @@ import { changed } from './changed.js'
 import { freshness, unmoved, type Placed } from './fresh.js'
 import { isOpen, openSet, playingRoles } from '../../../packages/contracts/src/sets.ts'
 import { deletion, removeMatch, tossText, unchanged, versus } from './quick.js'
-import { removeAuction } from './auctions.js'
+import { nameOf, removeAuction } from './auctions.js'
 
 type Context = Parameters<Handler>[0]
 type User = Parameters<PrivateHandler>[0]['user']
@@ -820,7 +820,11 @@ export function registerTournaments(api: Router, services: Services) {
       fresh(seen, entry.role, role, `The playing role is now ${entry.role ?? 'not set'}.`)
       await db.query('UPDATE tournament_entries SET playing_role=$1 WHERE id=$2', [role, id])
       ctx.announce(event.id)
-      await audit(db, user, 'Playing role changed', id, { eventId: event.id, before: entry.role, after: role })
+      await audit(db, user, 'Playing role changed', id, {
+        eventId: event.id,
+        about: await nameOf(db, event.id, id),
+        ...changed({ playingRole: entry.role }, { playingRole: role }),
+      })
       return { id }
     }),
   )
@@ -870,7 +874,7 @@ export function registerTournaments(api: Router, services: Services) {
           [event.id, name],
         )
       ).rows[0]
-      await audit(db, user, 'Player category added', id, { eventId: event.id })
+      await audit(db, user, 'Player category added', id, { eventId: event.id, about: name })
       return { id }
     }),
   )
@@ -912,7 +916,8 @@ export function registerTournaments(api: Router, services: Services) {
          FROM unnest($2::uuid[]) WITH ORDINALITY o(id,place) WHERE c.id=o.id AND c.event_id=$1`,
         [event.id, next],
       )
-      await audit(db, user, 'Player categories ordered', event.id, { before: now, after: next })
+      const names = (order: string[]) => order.map((id) => saved.find((c) => c.id === id)!.name)
+      await audit(db, user, 'Player categories ordered', event.id, changed({ order: names(now) }, { order: names(next) }))
       return { id: event.id }
     }),
   )
@@ -928,8 +933,17 @@ export function registerTournaments(api: Router, services: Services) {
       const { add, remove, seen } = z
         .strictObject({ add: some, remove: some, seen: z.record(uuid, uuid.nullable()).optional() })
         .parse(ctx.req.body)
-      const { id } = await chosen(ctx, event.id)
+      const { id, name } = await chosen(ctx, event.id)
       const wanted = [...new Set(add)]
+      const members = async () =>
+        (
+          await db.query<{ name: string }>(
+            `SELECT COALESCE(g.name,e.name) AS name FROM tournament_entries e
+             LEFT JOIN guests g ON g.id=e.guest_id AND g.event_id=e.event_id WHERE e.category_id=$1 ORDER BY 1`,
+            [id],
+          )
+        ).rows.map((p) => p.name)
+      const before = await members()
       if (seen) {
         const now = (
           await db.query<Placed>(
@@ -952,7 +966,11 @@ export function registerTournaments(api: Router, services: Services) {
         [id, wanted, event.id],
       )
       check(saved.rowCount === wanted.length, 409, 'A player is no longer in this tournament. Check the list and save again.')
-      await audit(db, user, 'Player category filled', id, { eventId: event.id })
+      await audit(db, user, 'Player category filled', id, {
+        eventId: event.id,
+        about: name,
+        ...changed({ players: before }, { players: await members() }),
+      })
       return { id }
     }),
   )
@@ -962,8 +980,10 @@ export function registerTournaments(api: Router, services: Services) {
     auth(async (ctx) => {
       const event = await sorting(ctx)
       const id = uuid.parse(ctx.req.params.categoryId)
-      const gone = await ctx.db.query('DELETE FROM tournament_categories WHERE id=$1 AND event_id=$2', [id, event.id])
-      if (gone.rowCount) await audit(ctx.db, ctx.user, 'Player category deleted', id, { eventId: event.id })
+      const gone = (
+        await ctx.db.query('DELETE FROM tournament_categories WHERE id=$1 AND event_id=$2 RETURNING name', [id, event.id])
+      ).rows[0]
+      if (gone) await audit(ctx.db, ctx.user, 'Player category deleted', id, { eventId: event.id, about: gone.name })
       return { id }
     }),
   )

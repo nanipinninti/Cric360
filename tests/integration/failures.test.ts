@@ -6,7 +6,7 @@ import { afterAll, afterEach, expect, test, vi } from "vitest";
 import { createApp } from "../../apps/api/src/app.js";
 import { memoryBus, redisBus, type Bus } from "../../apps/api/src/live.js";
 import { deliver, type Message } from "../../apps/api/src/mail.js";
-import { history } from "../../packages/contracts/src/desk.js";
+import { activity, history } from "../../packages/contracts/src/desk.js";
 import type { components } from "../../packages/contracts/src/index.js";
 
 if (
@@ -359,6 +359,30 @@ test("the activity log says what changed, from what to what", async () => {
       changes: ["Ended without a result: from none to Rain"],
     },
   ]);
+
+  const solo = (name: string) =>
+    made(base + "/entries", { kind: "player", name, players: [] });
+  const jo = await solo("Jo"),
+    lee = await solo("Lee");
+  await post(`${base}/entries/${jo}/role`, { role: "Bowler" });
+  expect((await last(jo))[1]).toEqual({
+    about: "Jo · Summer Cup",
+    changes: ["Playing role: from none to Bowler"],
+  });
+  const stars = await made(base + "/categories", { name: "Stars" }),
+    others = await made(base + "/categories", { name: "Others" });
+  await post(`${base}/categories/${stars}/players`, {
+    add: [jo, lee],
+    remove: [],
+  });
+  expect((await last(stars))[1]).toEqual({
+    about: "Stars · Summer Cup",
+    changes: ["Players: from nobody to Jo, Lee"],
+  });
+  await post(`${base}/categories/order`, { order: [stars, others] });
+  const [ordered, sets] = await last(cup);
+  expect(activity(ordered)).toBe("Auction sets ordered");
+  expect(sets.changes).toEqual(["Order: from Others, Stars to Stars, Others"]);
 
   const guest = await made(`/events/${cup}/guests`, { name: "Kit" });
   await admin
