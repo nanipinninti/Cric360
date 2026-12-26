@@ -1,10 +1,11 @@
 import type { PoolClient } from 'pg'
-import type { Room, Settings } from '../../../packages/contracts/src/auction.ts'
+import type { AuctionSet, Room, Settings } from '../../../packages/contracts/src/auction.ts'
+import { arrange, isOpen, natural, openSet } from '../../../packages/contracts/src/sets.ts'
 import { logoUrl } from './logos.js'
 import type { Handler, check } from './app.js'
 
 type Context = Parameters<Handler>[0]
-type Auction = Settings & { version: number; finished: boolean }
+type Auction = Settings & { version: number; finished: boolean; sets: AuctionSet[] }
 export type Session = Pick<Room, 'id' | 'name' | 'manager' | 'conductor' | 'ownerTeamId'> & {
   auction: Auction | null
 }
@@ -38,7 +39,7 @@ export async function lockAuction(
   const auction =
     (
       await db.query<Auction>(
-        `SELECT mode,budget,base,bands,retention,version,finished
+        `SELECT mode,budget,base,bands,retention,version,finished,sets
  FROM auctions WHERE event_id=$1`,
         [id],
       )
@@ -65,18 +66,43 @@ export async function lockAuction(
 // Names one invitation or assignment. Claiming a code makes it another one.
 export const grantStamp = `md5(g.id::text||COALESCE(g.user_id::text,''))::uuid`
 
-type Lot = { id: string; playerId: string; amount: number | null; teamId: string | null }
+type Lot = { id: string; playerId: string; category: string; amount: number | null; teamId: string | null }
 export async function openLot(db: PoolClient, id: string): Promise<Lot | null> {
   return (
     (
       await db.query<Lot>(
-        `SELECT id,player_id AS "playerId",team_id AS "teamId",amount FROM auction_lots
- WHERE event_id=$1 AND status='open'`,
+        `SELECT l.id,l.player_id AS "playerId",l.team_id AS "teamId",l.amount,p.category FROM auction_lots l
+ JOIN auction_players p ON p.event_id=l.event_id AND p.player_id=l.player_id
+ WHERE l.event_id=$1 AND l.status='open'`,
         [id],
       )
     ).rows[0] ?? null
   )
 }
+
+// The rules for one player. Only the opening price can be the set's own. It is
+// fixed once a player of the set was presented, so no bid sees it change.
+export const rulesFor = (auction: Auction, category: string): Settings => ({
+  ...auction,
+  base: auction.sets.find((s) => s.name === category)?.base ?? auction.base,
+})
+// Every set, in order. An auction from before sets had an order lists only the
+// names of its players, and so may an older version of this server.
+export async function setsOf(db: PoolClient, id: string, sets: AuctionSet[]): Promise<AuctionSet[]> {
+  const used = await db.query<{ category: string }>('SELECT DISTINCT category FROM auction_players WHERE event_id=$1', [id])
+  return arrange(
+    sets.map((s) => s.name),
+    used.rows.map((p) => p.category),
+  ).map((name) => sets.find((s) => s.name === name) ?? { name, base: null })
+}
+// The tournament's sets: those with a place first, then the others by name.
+export const categoriesOf = async (db: PoolClient, id: string) =>
+  (
+    await db.query<{ id: string; name: string; position: number | null }>(
+      'SELECT id,name,position FROM tournament_categories WHERE event_id=$1',
+      [id],
+    )
+  ).rows.sort((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity) || natural(a.name, b.name))
 
 export function nextPrice(settings: Settings, current: number | null) {
   if (current === null) return settings.base
@@ -89,7 +115,7 @@ export function nextPrice(settings: Settings, current: number | null) {
 export const playerPhoto = `'/v1/photos/'||COALESCE(CASE WHEN g.photo_public THEN g.photo_id END,
   (SELECT p.photo_id FROM profiles p JOIN users u ON u.id=p.user_id
    WHERE p.user_id=COALESCE(e.account_id,e.user_id) AND p.visible AND p.photo_public AND NOT u.suspended)) AS "photoUrl"`
-const playerFields = `e.id,g.name,${playerPhoto}`
+const playerFields = `e.id,g.name,e.playing_role AS "playingRole",${playerPhoto}`
 const playerJoin = `JOIN guests g ON g.id=e.guest_id AND g.event_id=e.event_id`
 
 // Project only public fields. Eligibility freezes at setup, but consent and
@@ -103,6 +129,7 @@ export async function snapshot(db: PoolClient, { auction, ...access }: Session):
     finished: false,
     teams: [],
     players: [],
+    sets: [],
     history: [],
     waiting: [],
     access: [],
@@ -126,10 +153,16 @@ export async function snapshot(db: PoolClient, { auction, ...access }: Session):
           [id],
         )
       ).rows
+      const saved = await categoriesOf(db, id)
+      const names = arrange(
+        saved.filter((c) => c.position !== null).map((c) => c.name),
+        [...saved.map((c) => c.name), ...room.players.map((p) => p.category)],
+      )
+      room.sets = names.map((name) => ({ name, base: null }))
     }
     return room
   }
-  const { version, finished, ...settings } = auction
+  const { version, finished, sets, ...settings } = auction
   room.version = version
   room.finished = finished
   room.settings = settings
@@ -139,7 +172,7 @@ export async function snapshot(db: PoolClient, { auction, ...access }: Session):
       playerId: lot.playerId,
       amount: lot.amount ?? 0,
       teamId: lot.teamId,
-      next: nextPrice(settings, lot.amount),
+      next: nextPrice(rulesFor(auction, lot.category), lot.amount),
     }
   room.teams = (
     await db.query(
@@ -162,6 +195,10 @@ export async function snapshot(db: PoolClient, { auction, ...access }: Session):
       [id, lot?.playerId ?? null],
     )
   ).rows
+  // Nobody needs to see that there is no player without a set.
+  room.sets = (await setsOf(db, id, sets)).filter(
+    (s) => !isOpen(s.name) || room.players.some((p) => p.category === s.name),
+  )
   room.history = (
     await db.query(
       `
@@ -180,7 +217,7 @@ export async function snapshot(db: PoolClient, { auction, ...access }: Session):
   if (manager)
     room.waiting = (
       await db.query(
-        `SELECT e.id,g.name FROM tournament_entries e ${playerJoin}
+        `SELECT ${playerFields} FROM tournament_entries e ${playerJoin}
  WHERE e.event_id=$1 AND e.kind='player' AND e.status='approved'
  AND NOT EXISTS(SELECT 1 FROM auction_players p WHERE p.event_id=$1 AND p.player_id=e.id) ORDER BY g.name,e.id`,
         [id],

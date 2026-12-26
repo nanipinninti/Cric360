@@ -117,6 +117,12 @@ export function stage(room: Room, stale = false) {
   return {
     ...now,
     // The auctioneer has all the counts beside it.
+    // Not said twice when the set has the same name.
+    role:
+      now.player?.playingRole &&
+      now.player.playingRole.toLowerCase() !== now.player.category.toLowerCase()
+        ? now.player.playingRole
+        : "",
     set: !now.player
       ? "Player auction"
       : now.player.category + (room.conductor ? "" : ` · ${inSet} waiting`),

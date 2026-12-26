@@ -7,6 +7,7 @@ import {
   type Room,
 } from "./auction.ts";
 import { display, pts, teamFor, type Franchise } from "./auctionDisplay.ts";
+import { openingPrice, setNames } from "./sets.ts";
 
 // What owners, the auctioneer and the organizer may do and are told, on the
 // website and in the app. The server checks everything again.
@@ -69,19 +70,7 @@ export function ownerStatus(room: Room) {
   return owner.remaining < live.next ? "Purse too low" : "Ready";
 }
 
-// A set is a category of players that is auctioned together. "Set 2" comes
-// before "Set 10".
-const chunks = (name: string) => name.toLowerCase().split(/(\d+)/);
-function natural(a: string, b: string) {
-  const x = chunks(a),
-    y = chunks(b);
-  for (let i = 0; i < Math.min(x.length, y.length); i++) {
-    const order =
-      i % 2 ? Number(x[i]) - Number(y[i]) : x[i].localeCompare(y[i]);
-    if (order) return order;
-  }
-  return x.length - y.length || a.localeCompare(b);
-}
+// A set is a group of players that is auctioned together.
 const count = (name: string, players: LotPlayer[]) => {
   const of = (status: LotPlayer["status"]) =>
     players.filter((p) => p.status === status).length;
@@ -95,7 +84,7 @@ const count = (name: string, players: LotPlayer[]) => {
 };
 export type SetCount = ReturnType<typeof count>;
 export const setCounts = (room: Room) =>
-  [...new Set(room.players.map((p) => p.category))].sort(natural).map((name) =>
+  setNames(room).map((name) =>
     count(
       name,
       room.players.filter((p) => p.category === name),
@@ -105,7 +94,7 @@ export const setText = (c: SetCount) =>
   `${c.waiting} waiting · ${c.sold} sold · ${c.unsold} unsold` +
   (c.retained ? ` · ${c.retained} retained` : "");
 
-// What the auctioneer works through. An empty set means all categories.
+// What the auctioneer works through. An empty name means all sets.
 // "again" is the version at which the re-auction of unsold players was started,
 // or 0. "version" tells this auction from one before its setup was reset.
 export type Run = { set: string; again: number; version: number };
@@ -136,7 +125,8 @@ const round = (room: Room, run: Run) =>
 // The choice after news from the room, or the same object without a change.
 export function followRun(room: Room, run: Run): Run {
   if (!run.set && !run.again) return run;
-  if (run.set && !inSet(room, run.set).length) return firstRun;
+  // Its last player can move away, and another one can come.
+  if (run.set && !setNames(room).includes(run.set)) return firstRun;
   // The last one was offered. Only the auctioneer starts another re-auction.
   const over = !!run.again && !round(room, run).length;
   if (over && !run.set) return firstRun;
@@ -192,7 +182,7 @@ export function nextUp(room: Room, run: Run, selection: string) {
     following,
     text: pick
       ? pick.name + " · " + pick.category + (again ? " · Unsold" : "")
-      : `${run.set || "All categories"} finished. ` +
+      : `${run.set || "All sets"} finished. ` +
         (unsold.length ? people(unsold.length) + " unsold." : "Nobody unsold."),
     note: again
       ? "Only unsold players are offered now." +
@@ -210,7 +200,7 @@ export const draw = (players: LotPlayer[]) =>
 export function currentSet(room: Room, run: Run) {
   const live = room.players.find((p) => p.id === room.live?.playerId);
   const set = live?.category ?? run.set;
-  return { set, ...count(set || "All categories", inSet(room, set)) };
+  return { set, ...count(set || "All sets", inSet(room, set)) };
 }
 
 const higher = (room: Room) =>
@@ -228,7 +218,10 @@ export const ownerError = (room: Room, owner: Franchise, amount: number) =>
       (amount > owner.remaining ? "Bid exceeds the remaining purse." : "");
 // A correction may go down, but never below the opening price.
 export function correctionError(room: Room, team: Franchise, amount: number) {
-  const { base } = room.settings!;
+  const base = openingPrice(
+    room,
+    room.players.find((p) => p.id === room.live?.playerId),
+  );
   return !Number.isSafeInteger(amount) || amount < base
     ? "Use " + pts(base) + " or more."
     : amount > team.remaining

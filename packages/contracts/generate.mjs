@@ -355,6 +355,9 @@ const schedule = {
 };
 const final = { final: bool };
 schemas.TournamentSummary = obj(summary);
+const playingRole = nullable(
+  choice("Batter", "Bowler", "All-rounder", "Wicketkeeper-batter"),
+);
 schemas.TournamentEntry = obj({
   ...submission,
   email: nullable(email),
@@ -362,6 +365,7 @@ schemas.TournamentEntry = obj({
   status: choice("pending", "approved", "rejected"),
   guestId: nullable(id),
   categoryId: nullable(id),
+  playingRole,
   photoUrl: nullable(str),
 });
 schemas.Fixture = obj({
@@ -467,7 +471,22 @@ route(
     { seen: { type: "object", additionalProperties: nullable(id) } },
   ),
 );
+route(
+  "post",
+  cup + "/categories/order",
+  obj({ id }),
+  exact(
+    { order: { ...list(id), minItems: 1, maxItems: 100 } },
+    { seen: { ...list(id), maxItems: 100 } },
+  ),
+);
 route("delete", category, obj({ id }));
+route(
+  "post",
+  cup + "/entries/{entryId}/role",
+  obj({ id }),
+  exact({ role: playingRole }, { seen: playingRole }),
+);
 route("post", cup + "/entries/{entryId}/leave", obj({ id }));
 route(
   "post",
@@ -592,12 +611,14 @@ schemas.AuctionRoom = obj({
       id,
       name: str,
       photoUrl: nullable(str),
+      playingRole: nullable(str),
       category: str,
       status: choice("available", "live", "sold", "unsold", "retained"),
       teamId: nullable(id),
       price: nullable(nonnegative),
     }),
   ),
+  sets: list(obj({ name: str, base: nullable(points) })),
   live: nullable(
     obj({
       playerId: id,
@@ -626,7 +647,14 @@ schemas.AuctionRoom = obj({
       amount: nullable(nonnegative),
     }),
   ),
-  waiting: list(obj({ id, name: str })),
+  waiting: list(
+    obj({
+      id,
+      name: str,
+      photoUrl: nullable(str),
+      playingRole: nullable(str),
+    }),
+  ),
   access: list(
     obj({
       id,
@@ -664,6 +692,35 @@ schemas.AuctionCommand = {
         players: { ...list(id), minItems: 1, maxItems: 400 },
       },
       { category: displayName },
+    ),
+    exact({ action: choice("add_set"), name: displayName }),
+    exact(
+      { action: choice("edit_set"), set: displayName },
+      {
+        name: displayName,
+        base: nullable(points),
+        seen: exact({ base: nullable(points) }),
+      },
+    ),
+    exact(
+      { action: choice("delete_set"), set: displayName },
+      { seen: nonnegative },
+    ),
+    exact(
+      {
+        action: choice("order_sets"),
+        order: { ...list(displayName), minItems: 1, maxItems: 500 },
+      },
+      { seen: { ...list(displayName), maxItems: 500 } },
+    ),
+    exact(
+      {
+        action: choice("fill_set"),
+        set: displayName,
+        add: { ...list(id), maxItems: 400 },
+        remove: { ...list(id), maxItems: 400 },
+      },
+      { seen: { type: "object", additionalProperties: nullable(displayName) } },
     ),
     exact({
       action: choice("assign"),

@@ -627,6 +627,8 @@ test("categories are made once, filled with players and copied into the auction"
   const rename = (id: string, name: string) =>
     manager.post(`${base}/${id}/name`, { name });
   await rename(bowler, "BATTER").expect(409);
+  await rename(bowler, "open").expect(409);
+  await manager.post(base, { name: "Open" }).expect(409);
   await rename(bowler, "Pace").expect(200);
   const spare = await make("Spare");
   await fill(spare, [chen]).expect(200);

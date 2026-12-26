@@ -204,6 +204,16 @@ const rules = (
       `${e}/categories/${randomUUID()}/players`,
       { add: [], remove: [] },
     ],
+    "post /tournaments/:id/categories/order": [
+      "owner",
+      e + "/categories/order",
+      { order: [randomUUID()] },
+    ],
+    "post /tournaments/:id/entries/:entryId/role": [
+      "owner",
+      `${e}/entries/${entry}/role`,
+      { role: "Batter" },
+    ],
     "delete /tournaments/:id/categories/:categoryId": [
       "owner",
       `${e}/categories/${randomUUID()}`,

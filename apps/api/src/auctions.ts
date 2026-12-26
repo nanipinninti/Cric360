@@ -3,11 +3,23 @@ import { createHash, randomUUID } from 'node:crypto'
 import type { RequestHandler, Router } from 'express'
 import type { PoolClient } from 'pg'
 import { z } from 'zod'
-import type { AuctionCommand, AuctionReceipt, Settings } from '../../../packages/contracts/src/auction.ts'
+import type { AuctionCommand, AuctionReceipt, AuctionSet } from '../../../packages/contracts/src/auction.ts'
+import { arrange, isOpen, openSet } from '../../../packages/contracts/src/sets.ts'
+import { freshness, unmoved, type Placed } from './fresh.js'
 import { auctionFinished, playerSold, signingsUndone } from './notify.js'
 import type { Handler, PrivateHandler, audit, check } from './app.js'
 import { changed } from './changed.js'
-import { grantStamp, lockAuction, openLot, snapshot, nextPrice, type Session } from './auctionState.js'
+import {
+  categoriesOf,
+  grantStamp,
+  lockAuction,
+  nextPrice,
+  openLot,
+  rulesFor,
+  setsOf,
+  snapshot,
+  type Session,
+} from './auctionState.js'
 
 type Services = {
   route: (fn: Handler) => RequestHandler
@@ -67,6 +79,27 @@ const command = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('undo'), version, playerId: uuid }),
   z.strictObject({ action: z.literal('correct'), version, playerId: uuid, teamId: uuid, amount: points }),
   z.strictObject({ action: z.literal('add'), players: z.array(uuid).min(1).max(400), category: category.optional() }),
+  z.strictObject({ action: z.literal('add_set'), name: category }),
+  z.strictObject({
+    action: z.literal('edit_set'),
+    set: category,
+    name: category.optional(),
+    base: points.nullable().optional(),
+    seen: z.strictObject({ base: points.nullable() }).optional(),
+  }),
+  z.strictObject({ action: z.literal('delete_set'), set: category, seen: z.number().int().min(0).optional() }),
+  z.strictObject({
+    action: z.literal('order_sets'),
+    order: z.array(category).min(1).max(500),
+    seen: z.array(category).max(500).optional(),
+  }),
+  z.strictObject({
+    action: z.literal('fill_set'),
+    set: category,
+    add: z.array(uuid).max(400),
+    remove: z.array(uuid).max(400),
+    seen: z.record(uuid, category.nullable()).optional(),
+  }),
   z.strictObject({
     action: z.literal('assign'),
     version,
@@ -76,6 +109,8 @@ const command = z.discriminatedUnion('action', [
   }),
 ])
 type Action = z.infer<typeof command>
+type SetAction = Extract<Action, { action: `${string}_set` | 'order_sets' }>
+const aboutSets = (c: Action): c is SetAction => /_sets?$/.test(c.action)
 const hash = (value: string) => createHash('sha256').update(value).digest('hex')
 // Recover a lost invitation response with the original high-entropy request
 // key. Neither the raw key nor the bearer code is stored in the database.
@@ -91,6 +126,11 @@ function authorize(s: Session, c: AuctionCommand, ensure: typeof check) {
     case 'revoke':
     case 'retain':
     case 'add':
+    case 'add_set':
+    case 'edit_set':
+    case 'delete_set':
+    case 'order_sets':
+    case 'fill_set':
     case 'assign':
       return ensure(s.manager)
     // Where owners bid for themselves, nobody else may touch a bid.
@@ -165,6 +205,17 @@ async function setup(
     400,
     'Choose eligible players from this tournament.',
   )
+  // The tournament's sets come along in their order, also the empty ones.
+  const saved = await categoriesOf(db, id)
+  const used = await setsOf(db, id, [])
+  const sets = arrange(
+    saved.filter((k) => k.position !== null).map((k) => k.name),
+    [...saved, ...used].map((k) => k.name),
+  )
+  await db.query('UPDATE auctions SET sets=$2 WHERE event_id=$1', [
+    id,
+    JSON.stringify(sets.map((name) => ({ name, base: null }))),
+  ])
 }
 
 // Approved players join the pool, with their saved category unless one is given.
@@ -181,6 +232,116 @@ async function add(db: PoolClient, id: string, players: string[], category?: str
       )
     ).rowCount ?? 0
   )
+}
+
+// The organizer arranges sets until their players come up. Nothing here changes
+// a price, a bid or a sale. Returns what was there before, for the audit.
+async function arrangeSets(
+  db: PoolClient,
+  id: string,
+  auction: NonNullable<Session['auction']>,
+  c: SetAction,
+  ensure: typeof check,
+) {
+  const fresh = freshness(ensure)
+  const sets = await setsOf(db, id, auction.sets)
+  const save = (next: AuctionSet[]) =>
+    db.query('UPDATE auctions SET sets=$2 WHERE event_id=$1', [id, JSON.stringify(next)])
+  const names = sets.map((s) => s.name)
+  if (c.action === 'order_sets') {
+    // A screen that is out of date neither loses nor invents a set. Players
+    // without a set are only listed while there are some.
+    const loose = await db.query('SELECT 1 FROM auction_players WHERE event_id=$1 AND category=$2 LIMIT 1', [id, openSet])
+    const shown = names.filter((n) => n !== openSet || loose.rowCount)
+    fresh(c.seen, shown, c.order, `The order is now ${shown.join(', ')}.`)
+    const order = [...new Set([...c.order.filter((n) => names.includes(n)), ...names])]
+    await save(order.map((n) => sets.find((s) => s.name === n)!))
+    return { before: names }
+  }
+  if (c.action === 'add_set') {
+    ensure(!isOpen(c.name), 409, `${openSet} is the list of players without a set. Choose another name.`)
+    // Adding it again changes nothing, so a retry is harmless.
+    if (names.some((n) => n.toLowerCase() === c.name.toLowerCase())) return {}
+    ensure(names.length < 30, 409, 'An auction can have 30 sets.')
+    await save([...sets, { name: c.name, base: null }])
+    return {}
+  }
+  const set = sets.find((s) => s.name === c.set)
+  // Already deleted, so a repeated request has nothing to add.
+  if (!set && c.action === 'delete_set') return {}
+  ensure(set && set.name !== openSet, 409, 'This set was renamed or deleted. Close this and look again.')
+  if (c.action === 'fill_set') {
+    const wanted = [...new Set(c.add)]
+    const players = (
+      await db.query<Placed & { pooled: boolean; presented: boolean }>(
+        `SELECT e.id,g.name,NULLIF(p.category,$3) AS now,NULLIF(p.category,$3) AS set,p.player_id IS NOT NULL AS pooled,
+ EXISTS(SELECT 1 FROM auction_lots l WHERE l.event_id=$1 AND l.player_id=e.id) AS presented
+ FROM tournament_entries e JOIN guests g ON g.id=e.guest_id AND g.event_id=e.event_id
+ LEFT JOIN auction_players p ON p.event_id=e.event_id AND p.player_id=e.id
+ WHERE e.event_id=$1 AND e.id=ANY($2::uuid[]) AND e.kind='player' AND e.status='approved' ORDER BY g.name,e.id`,
+        [id, [...wanted, ...c.remove], openSet],
+      )
+    ).rows
+    const adding = players.filter((p) => wanted.includes(p.id))
+    ensure(
+      adding.length === wanted.length,
+      409,
+      'A player is no longer in this tournament. Check the list and save again.',
+    )
+    unmoved(ensure, c.seen, adding, set.name)
+    // Taking someone out of a set they have left changes nothing.
+    const moving = players.filter((p) => (wanted.includes(p.id) ? p.now !== set.name : p.now === set.name))
+    const late = moving.filter((p) => p.presented).map((p) => p.name)
+    ensure(
+      !late.length,
+      409,
+      `${late.join(', ')} ${late.length === 1 ? 'was' : 'were'} already presented and cannot change the set any more.`,
+    )
+    await add(db, id, wanted, set.name)
+    await db.query(
+      `UPDATE auction_players SET category=CASE WHEN player_id=ANY($2::uuid[]) THEN $3 ELSE $4 END
+ WHERE event_id=$1 AND player_id=ANY($5::uuid[])`,
+      [id, wanted, set.name, openSet, moving.map((p) => p.id)],
+    )
+    await save(await setsOf(db, id, sets))
+    return { before: Object.fromEntries(moving.map((p) => [p.id, p.now])) }
+  }
+  const members = await db.query<{ presented: boolean }>(
+    `SELECT EXISTS(SELECT 1 FROM auction_lots l WHERE l.event_id=$1 AND l.player_id=p.player_id) AS presented
+ FROM auction_players p WHERE p.event_id=$1 AND p.category=$2`,
+    [id, set.name],
+  )
+  ensure(
+    !members.rows.some((p) => p.presented),
+    409,
+    `A player of ${set.name} was already presented, so this set stays as it is.`,
+  )
+  const move = (to: string) =>
+    db.query('UPDATE auction_players SET category=$3 WHERE event_id=$1 AND category=$2', [id, set.name, to])
+  if (c.action === 'delete_set') {
+    const count = members.rows.length
+    fresh(c.seen, count, 0, `${set.name} now has ${count} ${count === 1 ? 'player' : 'players'}.`)
+    await move(openSet)
+    await save(await setsOf(db, id, sets.filter((s) => s !== set)))
+    return { before: set }
+  }
+  const { name = set.name, base = set.base } = c
+  if (c.base !== undefined) {
+    const price = set.base ?? auction.base
+    fresh(c.seen?.base, set.base, c.base, `The opening price is now ${price} points.`)
+    ensure(base === null || base <= auction.budget, 400, 'Opening price must fit within the team purse.')
+  }
+  if (name !== set.name) {
+    ensure(!isOpen(name), 409, `${openSet} is the list of players without a set. Choose another name.`)
+    ensure(
+      !names.some((n) => n !== set.name && n.toLowerCase() === name.toLowerCase()),
+      409,
+      'A set with this name already exists.',
+    )
+    await move(name)
+  }
+  await save(sets.map((s) => (s === set ? { name, base } : s)))
+  return { before: set }
 }
 const inPool = async (db: PoolClient, id: string, players: string[]) =>
   (
@@ -244,7 +405,7 @@ async function play(
   db: PoolClient,
   id: string,
   userId: string,
-  settings: Settings,
+  auction: NonNullable<Session['auction']>,
   c: Extract<Action, { version: number }>,
   ensure: typeof check,
 ) {
@@ -279,7 +440,7 @@ async function play(
       return
     }
     ensure(
-      settings.retention &&
+      auction.retention &&
         !(await db.query('SELECT 1 FROM auction_lots WHERE event_id=$1 LIMIT 1', [id])).rowCount,
       409,
       'Retention must be enabled and completed before the first player is presented.',
@@ -301,6 +462,7 @@ async function play(
     }
   }
   ensure(lot && lot.playerId === c.playerId, 409, 'This player is no longer live. Refresh the auction.')
+  const settings = rulesFor(auction, lot.category)
   if (c.action === 'undo' || c.action === 'correct') {
     ensure(lot.teamId, 409, 'There is no bid to correct.')
     const amount = c.action === 'correct' ? c.amount : null
@@ -536,11 +698,12 @@ export function registerAuctions(api: Router, services: Services) {
       }
       let grantId: string | undefined
       let before = {}
-      // More players or another owner change no price, so they must not refuse
+      // More players, other sets or another owner change no price, so they must not refuse
       // the next bid. An older app says nothing about the assignment it replaces,
       // only which version it saw, so its changes still count.
       const swap = (c.action === 'claim' || ('expectedVersion' in c && c.seen !== undefined)) && !!(await openLot(db, id))
-      const quiet = c.action === 'add' || swap
+      const quiet = c.action === 'add' || aboutSets(c) || swap
+      let arranged = {}
       let version = (auction?.version ?? 0) + (quiet ? 0 : 1)
       if (c.action === 'setup') {
         check(!auction, 409, 'This tournament already has an auction.')
@@ -587,7 +750,8 @@ export function registerAuctions(api: Router, services: Services) {
             409,
             'A player is no longer in this tournament. Check the list and try again.',
           )
-        } else grantId = await access(db, id, user.id, c, key, check)
+        } else if (aboutSets(c)) arranged = await arrangeSets(db, id, auction, c, check)
+        else grantId = await access(db, id, user.id, c, key, check)
         await db.query('UPDATE auctions SET version=$2,finished=finished OR $3 WHERE event_id=$1', [
           id,
           version,
@@ -604,7 +768,7 @@ export function registerAuctions(api: Router, services: Services) {
         details.about = await nameOf(db, id, 'playerId' in c ? c.playerId : c.teamId)
         Object.assign(details, changed(before, await facts(db, id, c)))
       } else if (c.action === 'claim') Object.assign(details, changed({ access: unused }, { access: user.name }))
-      await audit(db, user, 'auction.' + c.action, id, { ...details, version, admin: user.admin })
+      await audit(db, user, 'auction.' + c.action, id, { ...details, ...arranged, version, admin: user.admin })
       if (c.action === 'close' || c.action === 'retain' || (c.action === 'assign' && c.teamId)) await playerSold(db, user.id, id, c.playerId)
       if (c.action === 'finish') await auctionFinished(db, user.id, id)
       return grantId ? { version, code: codeFor(grantId, key) } : { version }

@@ -19,8 +19,10 @@ import {
 import { entriesReviewed, entryReceived, fixtureMoved, fixtureRemoved, fixtureScheduled, playerAdded, tournamentRemoved } from './notify.js'
 import { logoUrl } from './logos.js'
 import type { Handler, PrivateHandler, audit, check } from './app.js'
-import { auctionRunning, playerPhoto } from './auctionState.js'
+import { auctionRunning, categoriesOf, playerPhoto } from './auctionState.js'
 import { changed } from './changed.js'
+import { freshness, unmoved, type Placed } from './fresh.js'
+import { isOpen, openSet, playingRoles } from '../../../packages/contracts/src/sets.ts'
 import { deletion, removeMatch, tossText, unchanged, versus } from './quick.js'
 import { removeAuction } from './auctions.js'
 
@@ -128,16 +130,7 @@ const present = (l: Partial<Leaders>, squad: Set<string>): Leaders => {
 export function registerTournaments(api: Router, services: Services) {
   const { route, auth, audit } = services
   const check: Services['check'] = services.check
-  // Someone else saved something different since the sender looked. A repeat
-  // of a request that already worked is not a conflict.
-  function fresh<T>(seen: T | undefined, now: T, wanted: T, text: string) {
-    check(
-      seen === undefined || isDeepStrictEqual(seen, now) || isDeepStrictEqual(wanted, now),
-      409,
-      `Another organizer changed this while it was open. ${text} Replace it with yours, or close this to keep it.`,
-      now,
-    )
-  }
+  const fresh = freshness(check)
   const root = '/tournaments'
   const path = root + '/:id'
 
@@ -351,7 +344,8 @@ export function registerTournaments(api: Router, services: Services) {
       const entries = event.manager
         ? (
             await db.query<Entry>(
-              `SELECT e.id,e.kind,COALESCE(g.name,e.name) AS name,e.email,e.players,e.status,e.guest_id AS "guestId",e.category_id AS "categoryId",${playerPhoto}
+              `SELECT e.id,e.kind,COALESCE(g.name,e.name) AS name,e.email,e.players,e.status,e.guest_id AS "guestId",e.category_id AS "categoryId",
+         e.playing_role AS "playingRole",${playerPhoto}
        FROM tournament_entries e LEFT JOIN guests g ON g.id=e.guest_id AND g.event_id=e.event_id
        WHERE e.event_id=$1 ORDER BY e.status,3,e.id`,
               [id],
@@ -363,12 +357,7 @@ export function registerTournaments(api: Router, services: Services) {
         (!!user?.admin ||
           !!(await db.query('SELECT 1 FROM tournaments WHERE event_id=$1 AND creator_id=$2', [id, user?.id])).rowCount)
       const categories = event.manager
-        ? (
-            await db.query<Tournament['categories'][number]>(
-              'SELECT id,name FROM tournament_categories WHERE event_id=$1 ORDER BY lower(name)',
-              [id],
-            )
-          ).rows
+        ? (await categoriesOf(db, id)).map(({ id, name }) => ({ id, name }))
         : []
       const mine = user
         ? (
@@ -810,13 +799,39 @@ export function registerTournaments(api: Router, services: Services) {
     }),
   )
 
+  // How a player plays, for the auction stage. Allowed at any time, because it
+  // changes no name, set or price.
+  api.post(
+    path + '/entries/:entryId/role',
+    auth(async (ctx) => {
+      const { db, req, user } = ctx
+      const event = await lock(ctx, true)
+      const id = uuid.parse(req.params.entryId)
+      const known = z.enum(playingRoles).nullable()
+      const { role, seen } = z.strictObject({ role: known, seen: known.optional() }).parse(req.body)
+      const entry = (
+        await db.query<{ role: (typeof playingRoles)[number] | null }>(
+          `SELECT playing_role AS role FROM tournament_entries
+           WHERE id=$1 AND event_id=$2 AND kind='player' AND status<>'rejected' FOR UPDATE`,
+          [id, event.id],
+        )
+      ).rows[0]
+      check(entry, 404, 'Entry not found')
+      fresh(seen, entry.role, role, `The playing role is now ${entry.role ?? 'not set'}.`)
+      await db.query('UPDATE tournament_entries SET playing_role=$1 WHERE id=$2', [role, id])
+      ctx.announce(event.id)
+      await audit(db, user, 'Playing role changed', id, { eventId: event.id, before: entry.role, after: role })
+      return { id }
+    }),
+  )
+
   const category = path + '/categories/:categoryId'
-  // The auction keeps the names it was set up with, so a later change here
-  // would only look like it worked.
+  // The auction keeps its own sets, so a later change here would only look like
+  // it worked.
   async function sorting(ctx: Context) {
     const event = await lock(ctx, true)
     const auction = await ctx.db.query('SELECT 1 FROM auctions WHERE event_id=$1', [event.id])
-    check(!auction.rowCount, 409, 'The auction is already set up, so its categories are fixed.')
+    check(!auction.rowCount, 409, 'The auction is already set up. Change its sets in the auction room.')
     return event
   }
   async function chosen(ctx: Context, event: string) {
@@ -825,7 +840,7 @@ export function registerTournaments(api: Router, services: Services) {
       'SELECT name FROM tournament_categories WHERE id=$1 AND event_id=$2',
       [id, event],
     )
-    check(found.rowCount, 404, 'Category not found')
+    check(found.rowCount, 404, 'Set not found')
     return { id, name: found.rows[0].name }
   }
   api.post(
@@ -842,13 +857,16 @@ export function registerTournaments(api: Router, services: Services) {
         )
       ).rows[0]
       if (same) return same
+      check(!isOpen(name), 409, `${openSet} is the list of players without a set. Choose another name.`)
       const { count } = (
         await db.query('SELECT count(*)::int AS count FROM tournament_categories WHERE event_id=$1', [event.id])
       ).rows[0]
-      check(count < 30, 409, 'A tournament can have 30 categories.')
+      check(count < 30, 409, 'A tournament can have 30 sets.')
       const { id } = (
         await db.query<{ id: string }>(
-          'INSERT INTO tournament_categories(event_id,name) VALUES($1,$2) RETURNING id',
+          // Last, once somebody has put the sets in order.
+          `INSERT INTO tournament_categories(event_id,name,position)
+           SELECT $1,$2,max(position)+1 FROM tournament_categories WHERE event_id=$1 RETURNING id`,
           [event.id, name],
         )
       ).rows[0]
@@ -863,17 +881,39 @@ export function registerTournaments(api: Router, services: Services) {
       const { name, seen } = renaming.parse(ctx.req.body)
       const { id, name: old } = await chosen(ctx, event.id)
       fresh(seen, old, name, `The name is now ${old}.`)
+      check(old === name || !isOpen(name), 409, `${openSet} is the list of players without a set. Choose another name.`)
       const taken = await ctx.db.query(
         'SELECT 1 FROM tournament_categories WHERE event_id=$1 AND lower(name)=lower($2) AND id<>$3',
         [event.id, name, id],
       )
-      check(!taken.rowCount, 409, 'A category with this name already exists.')
+      check(!taken.rowCount, 409, 'A set with this name already exists.')
       await ctx.db.query('UPDATE tournament_categories SET name=$1 WHERE id=$2', [name, id])
       await audit(ctx.db, ctx.user, 'Player category renamed', id, {
         eventId: event.id,
         ...changed({ name: old }, { name }),
       })
       return { id }
+    }),
+  )
+  api.post(
+    path + '/categories/order',
+    auth(async (ctx) => {
+      const { db, req, user } = ctx
+      const event = await sorting(ctx)
+      const ids = z.array(uuid).max(100)
+      const { order, seen } = z.strictObject({ order: ids.min(1), seen: ids.optional() }).parse(req.body)
+      const saved = await categoriesOf(db, event.id)
+      const now = saved.map((c) => c.id)
+      fresh(seen, now, order, `The order is now ${saved.map((c) => c.name).join(', ')}.`)
+      // A screen that is out of date neither loses nor invents a set.
+      const next = [...new Set([...order.filter((id) => now.includes(id)), ...now])]
+      await db.query(
+        `UPDATE tournament_categories c SET position=o.place
+         FROM unnest($2::uuid[]) WITH ORDINALITY o(id,place) WHERE c.id=o.id AND c.event_id=$1`,
+        [event.id, next],
+      )
+      await audit(db, user, 'Player categories ordered', event.id, { before: now, after: next })
+      return { id: event.id }
     }),
   )
   // Only the changes are sent, so a list that was out of date undoes nothing.
@@ -892,21 +932,15 @@ export function registerTournaments(api: Router, services: Services) {
       const wanted = [...new Set(add)]
       if (seen) {
         const now = (
-          await db.query<{ id: string; name: string; categoryId: string | null; category: string | null }>(
-            `SELECT e.id,COALESCE(g.name,e.name) AS name,e.category_id AS "categoryId",k.name AS category
+          await db.query<Placed>(
+            `SELECT e.id,COALESCE(g.name,e.name) AS name,e.category_id AS now,k.name AS set
              FROM tournament_entries e LEFT JOIN guests g ON g.id=e.guest_id AND g.event_id=e.event_id
              LEFT JOIN tournament_categories k ON k.id=e.category_id WHERE e.id=ANY($1::uuid[]) AND e.event_id=$2
              ORDER BY 2,e.id`,
             [wanted, event.id],
           )
         ).rows
-        const moved = now.filter((p) => p.categoryId !== id && p.id in seen && seen[p.id] !== p.categoryId)
-        check(
-          !moved.length,
-          409,
-          `Another organizer changed this while it was open. ${moved.map((p) => `${p.name} is now in ${p.category ?? 'no category'}.`).join(' ')} Move them here anyway, or close this to keep it.`,
-          Object.fromEntries(now.map((p) => [p.id, p.categoryId])),
-        )
+        unmoved(check, seen, now, id)
       }
       await db.query('UPDATE tournament_entries SET category_id=NULL WHERE category_id=$1 AND id=ANY($2::uuid[])', [
         id,

@@ -34,7 +34,9 @@ export type Entry = {
   players: string[];
   status: "pending" | "approved" | "rejected";
   guestId: string | null;
+  // The auction set, and how the player plays. Two separate things.
   categoryId: string | null;
+  playingRole?: string | null;
   // The photo spectators see.
   photoUrl: string | null;
 };

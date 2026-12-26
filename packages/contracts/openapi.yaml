@@ -1967,6 +1967,68 @@ paths:
                 - add
                 - remove
               additionalProperties: false
+  /tournaments/{id}/categories/order:
+    post:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                required:
+                  - id
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  changed: {}
+                required:
+                  - error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                order:
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+                  minItems: 1
+                  maxItems: 100
+                seen:
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+                  maxItems: 100
+              required:
+                - order
+              additionalProperties: false
   /tournaments/{id}/categories/{categoryId}:
     delete:
       parameters:
@@ -2012,6 +2074,79 @@ paths:
                   changed: {}
                 required:
                   - error
+  /tournaments/{id}/entries/{entryId}/role:
+    post:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: path
+          name: entryId
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                required:
+                  - id
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  changed: {}
+                required:
+                  - error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                role:
+                  anyOf:
+                    - type: string
+                      enum:
+                        - Batter
+                        - Bowler
+                        - All-rounder
+                        - Wicketkeeper-batter
+                    - type: "null"
+                seen:
+                  anyOf:
+                    - type: string
+                      enum:
+                        - Batter
+                        - Bowler
+                        - All-rounder
+                        - Wicketkeeper-batter
+                    - type: "null"
+              required:
+                - role
+              additionalProperties: false
   /tournaments/{id}/entries/{entryId}/leave:
     post:
       parameters:
@@ -4101,6 +4236,15 @@ components:
             - type: string
               format: uuid
             - type: "null"
+        playingRole:
+          anyOf:
+            - type: string
+              enum:
+                - Batter
+                - Bowler
+                - All-rounder
+                - Wicketkeeper-batter
+            - type: "null"
         photoUrl:
           anyOf:
             - type: string
@@ -4114,6 +4258,7 @@ components:
         - status
         - guestId
         - categoryId
+        - playingRole
         - photoUrl
     Fixture:
       type: object
@@ -4526,6 +4671,10 @@ components:
                 anyOf:
                   - type: string
                   - type: "null"
+              playingRole:
+                anyOf:
+                  - type: string
+                  - type: "null"
               category:
                 type: string
               status:
@@ -4550,10 +4699,27 @@ components:
               - id
               - name
               - photoUrl
+              - playingRole
               - category
               - status
               - teamId
               - price
+        sets:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              base:
+                anyOf:
+                  - type: integer
+                    minimum: 1
+                    maximum: 100000000
+                  - type: "null"
+            required:
+              - name
+              - base
         live:
           anyOf:
             - type: object
@@ -4630,9 +4796,19 @@ components:
                 format: uuid
               name:
                 type: string
+              photoUrl:
+                anyOf:
+                  - type: string
+                  - type: "null"
+              playingRole:
+                anyOf:
+                  - type: string
+                  - type: "null"
             required:
               - id
               - name
+              - photoUrl
+              - playingRole
         access:
           type: array
           items:
@@ -4670,6 +4846,7 @@ components:
         - ownerTeamId
         - teams
         - players
+        - sets
         - live
         - history
         - waiting
@@ -4928,6 +5105,134 @@ components:
           required:
             - action
             - players
+          additionalProperties: false
+        - type: object
+          properties:
+            action:
+              type: string
+              enum:
+                - add_set
+            name:
+              type: string
+              minLength: 1
+              maxLength: 50
+          required:
+            - action
+            - name
+          additionalProperties: false
+        - type: object
+          properties:
+            action:
+              type: string
+              enum:
+                - edit_set
+            set:
+              type: string
+              minLength: 1
+              maxLength: 50
+            name:
+              type: string
+              minLength: 1
+              maxLength: 50
+            base:
+              anyOf:
+                - type: integer
+                  minimum: 1
+                  maximum: 100000000
+                - type: "null"
+            seen:
+              type: object
+              properties:
+                base:
+                  anyOf:
+                    - type: integer
+                      minimum: 1
+                      maximum: 100000000
+                    - type: "null"
+              required:
+                - base
+              additionalProperties: false
+          required:
+            - action
+            - set
+          additionalProperties: false
+        - type: object
+          properties:
+            action:
+              type: string
+              enum:
+                - delete_set
+            set:
+              type: string
+              minLength: 1
+              maxLength: 50
+            seen:
+              type: integer
+              minimum: 0
+          required:
+            - action
+            - set
+          additionalProperties: false
+        - type: object
+          properties:
+            action:
+              type: string
+              enum:
+                - order_sets
+            order:
+              type: array
+              items:
+                type: string
+                minLength: 1
+                maxLength: 50
+              minItems: 1
+              maxItems: 500
+            seen:
+              type: array
+              items:
+                type: string
+                minLength: 1
+                maxLength: 50
+              maxItems: 500
+          required:
+            - action
+            - order
+          additionalProperties: false
+        - type: object
+          properties:
+            action:
+              type: string
+              enum:
+                - fill_set
+            set:
+              type: string
+              minLength: 1
+              maxLength: 50
+            add:
+              type: array
+              items:
+                type: string
+                format: uuid
+              maxItems: 400
+            remove:
+              type: array
+              items:
+                type: string
+                format: uuid
+              maxItems: 400
+            seen:
+              type: object
+              additionalProperties:
+                anyOf:
+                  - type: string
+                    minLength: 1
+                    maxLength: 50
+                  - type: "null"
+          required:
+            - action
+            - set
+            - add
+            - remove
           additionalProperties: false
         - type: object
           properties:

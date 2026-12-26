@@ -8,10 +8,14 @@ export type Settings = {
   bands: Band[];
   retention: boolean;
 };
+// Without a price of its own a set opens at the auction's.
+export type AuctionSet = { name: string; base: number | null };
 export type LotPlayer = {
   id: string;
   name: string;
   photoUrl: string | null;
+  // How they play. The category is the set they are auctioned in.
+  playingRole?: string | null;
   category: string;
   status: "available" | "live" | "sold" | "unsold" | "retained";
   teamId: string | null;
@@ -33,6 +37,8 @@ export type Room = {
     logoUrl: string | null;
   }[];
   players: LotPlayer[];
+  // In the order of the auction. A copy saved on a phone earlier has none.
+  sets?: AuctionSet[];
   live: null | {
     playerId: string;
     amount: number;
@@ -59,7 +65,12 @@ export type Room = {
     amount: number | null;
   }[];
   // Manager only. Approved players who are not in this auction yet.
-  waiting: { id: string; name: string }[];
+  waiting: {
+    id: string;
+    name: string;
+    photoUrl?: string | null;
+    playingRole?: string | null;
+  }[];
   // Manager only. Null team represents the auctioneer.
   access: {
     id: string;
@@ -111,6 +122,27 @@ export type AuctionCommand =
   // The organizer adds players while the auction runs. It never interrupts a
   // bid, so it carries no version.
   | { action: "add"; players: string[]; category?: string }
+  // Sets change without a version too, so they never refuse a bid. `seen` is
+  // what the sender had on the screen.
+  | { action: "add_set"; name: string }
+  | {
+      action: "edit_set";
+      set: string;
+      name?: string;
+      base?: number | null;
+      seen?: { base: number | null };
+    }
+  | { action: "delete_set"; set: string; seen?: number }
+  | { action: "order_sets"; order: string[]; seen?: string[] }
+  // Also brings approved players into the auction. Those in `remove` have no
+  // set afterwards.
+  | {
+      action: "fill_set";
+      set: string;
+      add: string[];
+      remove: string[];
+      seen?: Record<string, string | null>;
+    }
   // Puts a player into a team for a price, moves them, or with no team takes
   // them back. Also after the auction.
   | {

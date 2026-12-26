@@ -652,4 +652,15 @@ ALTER TABLE tournament_fixtures ADD COLUMN IF NOT EXISTS final boolean NOT NULL 
   CONSTRAINT fixtures_final CHECK (knockout OR NOT final);
 CREATE UNIQUE INDEX IF NOT EXISTS tournament_final ON tournament_fixtures(event_id) WHERE final;
 INSERT INTO schema_migrations(version) VALUES (17) ON CONFLICT DO NOTHING;
+
+-- How someone plays is separate from the set they are auctioned in. Sets have an
+-- order, and a running auction keeps its own in one list: [{"name","base"}].
+-- Empty means nobody arranged them, as in every auction before this.
+ALTER TABLE tournament_entries ADD COLUMN IF NOT EXISTS playing_role text
+  CONSTRAINT entries_playing_role CHECK (playing_role IS NULL OR (kind='player'
+    AND playing_role IN ('Batter','Bowler','All-rounder','Wicketkeeper-batter')));
+ALTER TABLE tournament_categories ADD COLUMN IF NOT EXISTS position integer;
+ALTER TABLE auctions ADD COLUMN IF NOT EXISTS sets jsonb NOT NULL DEFAULT '[]'
+  CONSTRAINT auctions_sets CHECK (jsonb_typeof(sets)='array');
+INSERT INTO schema_migrations(version) VALUES (18) ON CONFLICT DO NOTHING;
 COMMIT;

@@ -2293,6 +2293,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tournaments/{id}/categories/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        order: string[];
+                        seen?: string[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            changed?: unknown;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tournaments/{id}/categories/{categoryId}": {
         parameters: {
             query?: never;
@@ -2343,6 +2404,68 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/entries/{entryId}/role": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": string;
+                };
+                path: {
+                    id: string;
+                    entryId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        role: ("Batter" | "Bowler" | "All-rounder" | "Wicketkeeper-batter") | null;
+                        seen?: ("Batter" | "Bowler" | "All-rounder" | "Wicketkeeper-batter") | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            changed?: unknown;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3829,6 +3952,7 @@ export interface components {
             status: "pending" | "approved" | "rejected";
             guestId: string | null;
             categoryId: string | null;
+            playingRole: ("Batter" | "Bowler" | "All-rounder" | "Wicketkeeper-batter") | null;
             photoUrl: string | null;
         };
         Fixture: {
@@ -3956,11 +4080,16 @@ export interface components {
                 id: string;
                 name: string;
                 photoUrl: string | null;
+                playingRole: string | null;
                 category: string;
                 /** @enum {string} */
                 status: "available" | "live" | "sold" | "unsold" | "retained";
                 teamId: string | null;
                 price: number | null;
+            }[];
+            sets: {
+                name: string;
+                base: number | null;
             }[];
             live: {
                 /** Format: uuid */
@@ -3981,6 +4110,8 @@ export interface components {
                 /** Format: uuid */
                 id: string;
                 name: string;
+                photoUrl: string | null;
+                playingRole: string | null;
             }[];
             access: {
                 /** Format: uuid */
@@ -4066,6 +4197,38 @@ export interface components {
             action: "add";
             players: string[];
             category?: string;
+        } | {
+            /** @enum {string} */
+            action: "add_set";
+            name: string;
+        } | {
+            /** @enum {string} */
+            action: "edit_set";
+            set: string;
+            name?: string;
+            base?: number | null;
+            seen?: {
+                base: number | null;
+            };
+        } | {
+            /** @enum {string} */
+            action: "delete_set";
+            set: string;
+            seen?: number;
+        } | {
+            /** @enum {string} */
+            action: "order_sets";
+            order: string[];
+            seen?: string[];
+        } | {
+            /** @enum {string} */
+            action: "fill_set";
+            set: string;
+            add: string[];
+            remove: string[];
+            seen?: {
+                [key: string]: string | null;
+            };
         } | {
             /** @enum {string} */
             action: "assign";

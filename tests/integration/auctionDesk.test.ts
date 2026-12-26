@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import type { LotPlayer, Room } from "../../packages/contracts/src/auction.js";
 import {
+  correctionError,
   currentSet,
   draw,
   firstRun,
@@ -148,7 +149,7 @@ test("a finished set stays chosen and offers the next one with new players", () 
   h.lot("A");
   expect(nextUp(h.room, h.choose("Set 10"), "").following).toBeUndefined();
   expect(nextUp(h.room, firstRun, "").text).toBe(
-    "All categories finished. 2 players unsold.",
+    "All sets finished. 2 players unsold.",
   );
 });
 
@@ -253,7 +254,7 @@ test("the desk, the owners and the projector name the same set and number", () =
   const run = h.choose("");
   expect(currentSet(h.room, run)).toMatchObject({
     set: "",
-    name: "All categories",
+    name: "All sets",
     waiting: 3,
   });
   h.present("B");
@@ -268,4 +269,43 @@ test("an ended auction does not ask anybody to watch", () => {
   expect(roleName(guest)).toBe("Watch only");
   expect(roleName({ ...guest, finished: true })).toBe("Auction ended");
   expect(roleName({ ...room, finished: true })).toBe("Auctioneer");
+});
+
+test("the organizer's order decides which set comes next, and an empty set stays chosen", () => {
+  const h = hall({ "Set 1": ["A"], "Set 2": ["B"], "Set 3": ["C"] });
+  h.room.sets = ["Set 3", "Set 1", "Later", "Set 2"].map((name) => ({
+    name,
+    base: null,
+  }));
+  expect(setCounts(h.room).map((s) => s.name)).toEqual([
+    "Set 3",
+    "Set 1",
+    "Later",
+    "Set 2",
+  ]);
+  const run = h.choose("Set 3");
+  h.lot("C", true);
+  expect(nextUp(h.room, run, "").following).toBe("Set 1");
+  // Reordered in the middle of the auction. A set without players is skipped.
+  h.room.sets = ["Set 3", "Later", "Set 2", "Set 1"].map((name) => ({
+    name,
+    base: null,
+  }));
+  expect(nextUp(h.room, run, "").following).toBe("Set 2");
+  expect(followRun(h.room, h.choose("Later")).set).toBe("Later");
+});
+
+test("a set's own price limits a correction, and the stage names the playing role once", () => {
+  const h = hall({ Batter: ["A"], Open: ["B"] });
+  h.room.sets = [{ name: "Batter", base: 40 }];
+  h.present("A");
+  const sky = h.room.teams[0];
+  expect(correctionError(h.room, sky, 30)).toBe("Use 40 pts or more.");
+  expect(correctionError(h.room, sky, 40)).toBe("");
+  const player = h.room.players.find((p) => p.id === "A")!;
+  expect(stage(h.room).role).toBe("");
+  player.playingRole = "Batter";
+  expect(stage(h.room).role).toBe("");
+  player.playingRole = "All-rounder";
+  expect(stage(h.room).role).toBe("All-rounder");
 });
