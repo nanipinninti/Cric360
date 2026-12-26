@@ -1,3 +1,13 @@
+# The scorer chooses every batter
+
+CRIC-85 • Candidate f391034 on main. The scorer names the two openers and everyone who comes in after a wicket or a retirement, on the website and in the app. The lineup is only a list now. The first ball after a change stores who came in, so scoring without a connection and corrections keep working. Matches scored before keep their order and figures.
+
+Checks • All 125 website journeys, all 36 app journeys and all 138 server tests, Redis included, pass on this commit. New tests cover openers, new batters, refused choices, corrections, old matches, retirement and a Super Over. An independent reviewer compared 3,000 random matches with a separate scorer, and 50,143 changes under the old and new rules, without a difference. That ran one commit earlier, before a small fix to corrections: correcting the runs no longer records batters nobody chose. The website and app screens for choosing were checked by eye at phone size.
+
+Gaps • The app needs a new file, version 0.5.0. Version 0.4.0 cannot open a match in which the batters were chosen. Tried in a browser and on a virtual phone only, not on a real one.
+
+Next • Founder approves the plan of the next phase. Three independent reviewers assessed scoring, auctions and release safety without changing anything.
+
 # Missing pages and private profiles on the website
 
 CRIC-84 • Candidate 3cac6f6 on CRIC-82. An address that does not exist now says so to guests too, instead of asking them to sign in. A private player page has a title and a way on. No change to the API, the database or the app, which already did both.

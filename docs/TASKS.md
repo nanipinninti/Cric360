@@ -172,3 +172,5 @@
 | CRIC-83 | MOBILE-5059102f-f19f-42f6-87ad-d0c5dea77406 • Statistics, analysis and sharing in the Android app | Pull request, founder review pending |
 | CRIC-82 | MOBILE-c21a1485-5eb1-4b20-8102-6c61d7345659 • Organizer pages in the Android app | Pull request, founder review pending |
 | CRIC-84 | CTO-01 • Clear pages for wrong addresses and private profiles | Pull request, founder review pending |
+| CRIC-85 | CTO-01 • The scorer chooses openers and incoming batters | Pull request, founder review pending |
+| CRIC-86 | SCORING-cd279f04-8930-4284-9869-fb20d36b52fa, AUCTION-57c6c49d-11aa-495c-b6b5-e0c760b5be47, RELEASE-3a0d9c95-8589-48b2-8601-5e6276387961 • Independent read-only assessment for the next phase | Done, plan needs founder approval |
