@@ -617,7 +617,7 @@ test("an organizer makes sets once, puts players in them, and the auction uses t
   // Bela moves, and the list says where from.
   await button(page, "Choose players for Pace").click();
   await expect(dialog.getByText("Now in Batter")).toHaveCount(2);
-  await dialog.getByLabel("Search by name or playing role").fill("bel");
+  await dialog.getByLabel("Search name or role").fill("bel");
   await page.keyboard.press("Enter");
   await dialog.getByRole("checkbox", { name: /^Bela/ }).check();
   await button(page, "Save players").click();

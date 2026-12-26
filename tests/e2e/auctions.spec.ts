@@ -1529,6 +1529,17 @@ test("an organizer arranges sets before and during the auction, and a second one
     ).id;
   await page.setViewportSize({ width: 360, height: 780 });
   const dialog = page.getByRole("dialog");
+  // The narrowest phone, and letters twice as large.
+  const small = async () => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await noOverflow(page);
+    await page.setViewportSize({ width: 360, height: 780 });
+    await page.evaluate(
+      () => (document.documentElement.style.fontSize = "200%"),
+    );
+    await noOverflow(page);
+    await page.evaluate(() => (document.documentElement.style.fontSize = ""));
+  };
   // The playing role belongs to the player, not to a set.
   await page.goto("/people/" + id);
   await button(page, "Playing role of Guest 1").click();
@@ -1556,7 +1567,7 @@ test("an organizer arranges sets before and during the auction, and a second one
   await expect(dialog.getByRole("status")).toHaveText("Marquee is now 3 of 3.");
   await expect(button(page, "Move Marquee down")).toBeFocused();
   await shot(page, "web-order");
-  await noOverflow(page);
+  await small();
   await accessible(page);
   await button(page, "Save order").click();
   await expect(dialog).toHaveCount(0);
@@ -1564,10 +1575,10 @@ test("an organizer arranges sets before and during the auction, and a second one
 
   // A few chosen ones together, then everybody else with one press.
   await button(page, "Choose players for Marquee").click();
-  await dialog.getByLabel("Search by name or playing role").fill("keeper");
+  await dialog.getByLabel("Search name or role").fill("keeper");
   await expect(dialog.getByRole("checkbox")).toHaveCount(1);
   await button(page, "Choose all").click();
-  await dialog.getByLabel("Search by name or playing role").fill("");
+  await dialog.getByLabel("Search name or role").fill("");
   await dialog.getByRole("checkbox", { name: "Guest 2", exact: true }).check();
   await shot(page, "web-choose");
   await button(page, "Save players").click();
@@ -1575,7 +1586,7 @@ test("an organizer arranges sets before and during the auction, and a second one
   await button(page, "Add all 18 players without a set to Set 1").click();
   await expect(page.getByText("18 players are now in Set 1.")).toBeVisible();
   await shot(page, "web-sets");
-  await noOverflow(page);
+  await small();
   await accessible(page);
 
   await page.goto("/auction/" + id);
@@ -1603,7 +1614,7 @@ test("an organizer arranges sets before and during the auction, and a second one
   await button(page, "Save set").click();
   await expect(tool.getByText("Opens at 300 pts")).toBeVisible();
   await shot(page, "web-room");
-  await noOverflow(page);
+  await small();
   await accessible(page);
 
   // The second organizer changes the order while the first one looks at it.

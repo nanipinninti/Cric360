@@ -431,11 +431,7 @@ function SetTask({
       {job === "players" &&
         (players.length ? (
           <View>
-            <SearchBox
-              label="Search by name or playing role"
-              value={q}
-              change={search}
-            />
+            <SearchBox label="Search name or role" value={q} change={search} />
             <View
               style={{
                 flexDirection: "row",

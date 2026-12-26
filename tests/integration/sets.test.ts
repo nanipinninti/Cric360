@@ -1,5 +1,4 @@
 import { createHash, randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
 import { Pool } from "pg";
 import request from "supertest";
 import { afterAll, expect, test } from "vitest";
@@ -487,8 +486,7 @@ test("an auction from before sets had an order works as it did, also with the ea
     "Set 3": "Dev",
     "Set 10": "Asha",
   });
-  // A reset removes the auction's sets with it, and the schema runs again.
-  await pool.query(await readFile("packages/db/up.sql", "utf8"));
+  // A reset removes the auction's sets with it.
   const { version } = await c.manager.room(c.id);
   await c.manager
     .ask({ path: c.path, body: { version }, method: "DELETE" })
@@ -518,6 +516,9 @@ test("the checklist tells what the room really lacks", async () => {
     "Teams without an owner: Hill, Lake, Sky.",
     "The purse is too small for 2 players at the lowest opening price, 100 pts: Hill, Lake, Sky.",
   ]);
+  // The copy on a phone has no roles, and must not claim that owners miss.
+  const saved = { ...(await c.manager.room(c.id)), access: undefined };
+  expect(checklist(saved as never).join()).not.toMatch(/owner|auctioneer/);
   // An invitation nobody used is not an owner yet.
   await c
     .run(c.manager, {

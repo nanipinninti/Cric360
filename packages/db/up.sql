@@ -659,7 +659,16 @@ INSERT INTO schema_migrations(version) VALUES (17) ON CONFLICT DO NOTHING;
 ALTER TABLE tournament_entries ADD COLUMN IF NOT EXISTS playing_role text
   CONSTRAINT entries_playing_role CHECK (playing_role IS NULL OR (kind='player'
     AND playing_role IN ('Batter','Bowler','All-rounder','Wicketkeeper-batter')));
+COMMIT;
+
+-- One table at a time. Whoever reads a room holds its auction and then waits for
+-- the entries, so locking both here would stop a deploy during an auction.
+BEGIN;
+SELECT pg_advisory_xact_lock(360001);
 ALTER TABLE tournament_categories ADD COLUMN IF NOT EXISTS position integer;
+COMMIT;
+BEGIN;
+SELECT pg_advisory_xact_lock(360001);
 ALTER TABLE auctions ADD COLUMN IF NOT EXISTS sets jsonb NOT NULL DEFAULT '[]'
   CONSTRAINT auctions_sets CHECK (jsonb_typeof(sets)='array');
 INSERT INTO schema_migrations(version) VALUES (18) ON CONFLICT DO NOTHING;

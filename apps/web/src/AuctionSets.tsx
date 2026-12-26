@@ -421,7 +421,7 @@ function SetDialog({
         {task === "players" &&
           (players.length ? (
             <>
-              <Field label="Search by name or playing role">
+              <Field label="Search name or role">
                 <input
                   type="search"
                   autoComplete="off"

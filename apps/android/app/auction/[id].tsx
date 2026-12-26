@@ -214,7 +214,8 @@ function Floor({
       {!finished && (manager || (!conductor && !owner)) && <Access {...desk} />}
       {manager && (
         <>
-          {canReset(room) && <Checklist room={room} />}
+          {/* The saved copy lacks the roles, so it cannot tell what is missing. */}
+          {canReset(room) && !!room.access && <Checklist room={room} />}
           <Squads {...desk} refresh={refresh} />
           <Reset room={room} locked={locked} refresh={refresh} />
         </>

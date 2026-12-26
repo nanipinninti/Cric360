@@ -270,7 +270,8 @@ export function checklist(room: Room): string[] {
     notes.push(
       `${people(players.length)} for ${teams.length} teams. A match needs ${squadNeeds} on each side.`,
     );
-  if (!settings) return notes;
+  // A copy saved on a phone does not hold who has which role.
+  if (!settings || !room.access) return notes;
 
   const holds = (teamId: string | null) =>
     room.access.some((g) => g.teamId === teamId && g.name);

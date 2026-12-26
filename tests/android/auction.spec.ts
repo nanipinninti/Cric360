@@ -890,7 +890,9 @@ test("sets are arranged on a phone, before and during the auction, and two organ
   const text = (words: string | RegExp) =>
     page.getByText(words, { exact: true }).and(page.locator(":visible"));
   const good = async (name: string) => {
+    await page.setViewportSize({ width: 320, height: 780 });
     await noOverflow(page);
+    await page.setViewportSize(phone.viewport);
     await accessible(page);
     if (!process.env.SHOTS) return;
     for (const colorScheme of ["light", "dark"] as const) {
@@ -976,6 +978,13 @@ test("sets are arranged on a phone, before and during the auction, and two organ
   await expect(
     page.getByLabel(/Guest 1, Stars\. Wicketkeeper-batter\. 300 points/),
   ).toBeVisible();
+  if (process.env.SHOTS) {
+    await page.evaluate(() => scrollTo(0, 0));
+    await page
+      .getByLabel(/Guest 1, Stars/)
+      .evaluate((e) => e.scrollIntoView({ block: "center" }));
+    await shot(page, "app-lot-360-light");
+  }
   const { version } = await state(page, id);
   // Its fold stayed open. Guest 1 is on the stage and cannot move any more.
   await expect(

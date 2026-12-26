@@ -107,7 +107,7 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 - Server: An organizer picks existing players, who are told and can leave, and renames entries
 - Browser: An organizer finds existing players, creates guests, fills a team and renames, and a picked player can leave
 - Server: Categories are made once, filled with players and copied into the auction
-- Browser: An organizer makes categories once, puts players in them, and the auction uses them
+- Browser: An organizer makes sets once, puts players in them, and the auction uses them
 - Server: The upgrade links an old entry only to the account that surely made it
 - Server: A registered player sees their own entry, and their public photo appears once approved
 - Server: Lost entry responses survive closure, with contact uniqueness scoped to event and kind
@@ -330,3 +330,14 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 - Browser: A failure around every page is not a blank page
 - Browser: A crash loses no ball that was scored without a connection (website and app)
 - Browser: An administrator sees stuck emails, the live state and what changed (website and app)
+- Server: Sets keep their order from the tournament into the auction, and twenty guests need few requests
+- Server: Sets change during a lot without refusing a bid, until their players are presented
+- Server: Only the organizer and an administrator arrange sets and playing roles
+- Server: Two organizers never undo each other's sets, and a repeated request counts once
+- Server: The tables can be brought up to date while somebody reads an auction
+- Server: An auction from before sets had an order works as it did, also with the earlier server
+- Server: The checklist tells what the room really lacks
+- Server rules: The organizer's order decides which set comes next, and an empty set stays chosen
+- Server rules: A set's own price limits a correction, and the stage names the playing role once
+- Browser: An organizer arranges sets before and during the auction, and a second one is asked first
+- Android app in a browser: Sets are arranged on a phone, before and during the auction, and two organizers do not undo each other
