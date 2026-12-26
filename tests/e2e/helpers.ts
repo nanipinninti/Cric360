@@ -109,3 +109,21 @@ export async function accessible(page: Page) {
   const { violations } = await new AxeBuilder({ page }).analyze();
   expect(violations.map((v) => [v.id, v.nodes[0].html])).toEqual([]);
 }
+
+// Records a delivery with one of the scoring buttons. The scorer names every
+// bowler, so a new over first gets the first player who may bowl it.
+export async function tap(page: Page, name: string) {
+  const bowler = page.getByRole("combobox", { name: "Bowler" });
+  const key = page.getByRole("button", { name, exact: true });
+  await expect(async () => {
+    if ((await bowler.inputValue({ timeout: 1000 })) === "")
+      await bowler.selectOption(
+        (await bowler
+          .locator('option:enabled:not([value=""])')
+          .first()
+          .getAttribute("value"))!,
+      );
+    // A tab in the background draws slowly, so give it time.
+    await key.click({ timeout: 5000 });
+  }).toPass();
+}

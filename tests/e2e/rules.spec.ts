@@ -1,10 +1,12 @@
 import {
   accessible,
+  ball,
   noOverflow,
   send,
   setup,
   signIn,
   skipToss,
+  tap,
 } from "./helpers";
 import { roster } from "./roster";
 import { test, expect } from "@playwright/test";
@@ -41,9 +43,9 @@ test("reuse a private squad, select the XI, retire a batter and share a one-tip 
   await button("Create match").click();
   await expect(page.locator(".qc-board")).toContainText("Powerplay");
   await skipToss(page);
-  await button("4").click();
+  await tap(page, "4");
   await expect(page.getByText("Retired", { exact: true })).toBeVisible();
-  await button("Wicket").click();
+  await tap(page, "Wicket");
   await page
     .getByRole("combobox", { name: "Dismissal" })
     .selectOption("oneTip");
@@ -225,7 +227,7 @@ test("reordering, renaming and undo preserve captain and bench, later squad edit
   await expect(page.locator(".qc-board")).toContainText(team);
   await skipToss(page);
   const cardURL = page.url().replace("/quick/", "/card/");
-  await button("1").click();
+  await tap(page, "1");
   await expect(page.getByText("Synced", { exact: true })).toBeVisible();
   await page.goto("/quick");
   await reuse.selectOption(team);
@@ -304,19 +306,20 @@ test("the toss puts the other team in first, on every screen", async ({
   await expect(board.locator(".qc-score")).toContainText("Ravens");
   await expect(page.locator(".qc-bats")).toContainText("Finn *");
   await expect(page.getByLabel("Bowler").locator("option")).toHaveText([
+    "Choose the bowler",
     "Ari",
     "Bex",
   ]);
   // The bowler chosen from the other team is forgotten.
-  await expect(page.getByLabel("Bowler")).toHaveValue("0");
-  await press("4");
+  await expect(page.getByLabel("Bowler")).toHaveValue("");
+  await tap(page, "4");
   await expect(page.getByRole("button", { name: "Change toss" })).toHaveCount(
     0,
   );
-  for (let i = 0; i < 5; i++) await press("0");
+  for (let i = 0; i < 5; i++) await tap(page, "0");
   await expect(board.locator(".qc-score")).toContainText("Comets");
   await expect(board).toContainText("Need 5 from 6");
-  await press("6");
+  await tap(page, "6");
   await expect(board).toContainText("Comets won by 1 wicket");
   await expect(page.getByText("Synced", { exact: true })).toBeVisible();
   await reader.reload();
@@ -337,7 +340,7 @@ test("a ball scored offline is not moved when another scorer records the toss", 
   // Only this page loses its connection.
   await page.route("**/v1/quick/**", (route) => route.abort());
   await skipToss(page);
-  await page.getByRole("button", { name: "4", exact: true }).click();
+  await tap(page, "4");
   await expect(page.getByText(/1 pending/).first()).toBeVisible();
   await send(page, "/quick/" + id + "/toss", { winner: 1, chose: "bat" });
   await page.unroute("**/v1/quick/**");
@@ -349,7 +352,7 @@ test("a ball scored offline is not moved when another scorer records the toss", 
   await page.getByRole("button", { name: "Use server score" }).click();
   await page.getByRole("button", { name: "Discard draft" }).click();
   await expect(page.locator(".qc-score")).toContainText("Ravens");
-  await page.getByRole("button", { name: "4", exact: true }).click();
+  await tap(page, "4");
   await expect.poll(async () => (await match()).changes.length).toBe(1);
 });
 
@@ -360,7 +363,7 @@ test("a wicket form left open does not count for the other team after a toss", a
   const { id } = await send(page, "/quick", setup(1));
   await page.goto("/quick/" + id);
   await skipToss(page);
-  await page.getByRole("button", { name: "Wicket", exact: true }).click();
+  await tap(page, "Wicket");
   await send(page, "/quick/" + id + "/toss", { winner: 1, chose: "bat" });
   await expect(page.locator(".qc-score")).toContainText("Ravens", {
     timeout: 12000,
@@ -372,4 +375,74 @@ test("a wicket form left open does not count for the other team after a toss", a
   const match = await (await page.request.get("/v1/quick/" + id)).json();
   expect(match.changes).toEqual([]);
   await expect(page.getByRole("dialog")).toBeVisible();
+});
+
+test("the scorer names every bowler and nobody bowls two overs in a row", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, "Player");
+  const { id } = await send(page, "/quick", setup(3));
+  await page.goto("/quick/" + id);
+  await skipToss(page);
+  const bowler = page.getByRole("combobox", { name: "Bowler" });
+  const key = (name: string) => page.getByRole("button", { name, exact: true });
+  const dot = async (count: number) => {
+    for (let i = 0; i < count; i++) await key("0").click();
+  };
+  await expect(bowler).toHaveValue("");
+  await expect(page.getByText(/^Choose who bowls over 1/)).toBeVisible();
+  for (const name of ["0", "6", "Wide", "No-ball", "Wicket", "More extras"])
+    await expect(key(name)).toBeDisabled();
+  await accessible(page);
+  await noOverflow(page);
+  await bowler.selectOption({ label: "Gio" });
+  // An over that opens with a wide stays with its bowler.
+  await key("Wide").click();
+  await expect(bowler).toBeDisabled();
+  await dot(5);
+  await key("0").focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText(/^Choose who bowls over 2/)).toBeVisible();
+  await expect(bowler).toBeFocused();
+  await expect(key("0")).toBeDisabled();
+  await expect(bowler.locator("option")).toHaveText([
+    "Choose the bowler",
+    "Finn",
+    "Gio · bowled the last over",
+    "Hal",
+    "Ivy",
+  ]);
+  await expect(bowler.locator("option").nth(2)).toBeDisabled();
+  await expect(page.getByText("Synced", { exact: true })).toBeVisible();
+  // The server refuses it as well, whatever the page shows.
+  const refused = await page.request.post(`/v1/quick/${id}/changes`, {
+    headers: {
+      "X-CSRF-Token": (await (await page.request.get("/v1/session")).json())
+        .csrf,
+      "Idempotency-Key": randomUUID(),
+    },
+    data: {
+      revision: 7,
+      change: { id: randomUUID(), index: 7, ball: ball({ bowler: 1 }) },
+    },
+  });
+  expect(refused.ok()).toBe(false);
+  // A reload forgets a name that has no ball yet, never a ball.
+  await bowler.selectOption({ label: "Hal" });
+  await page.reload();
+  await expect(bowler).toHaveValue("");
+  await bowler.selectOption({ label: "Hal" });
+  await dot(6);
+  await expect(page.getByText(/^Choose who bowls over 3/)).toBeVisible();
+  await expect(bowler.locator("option")).toHaveText([
+    "Choose the bowler",
+    "Finn",
+    "Gio",
+    "Hal · bowled the last over",
+    "Ivy",
+  ]);
+  await bowler.selectOption({ label: "Gio" });
+  await key("4").click();
+  await expect(page.locator(".qc-score")).toContainText("5/0");
 });

@@ -1,4 +1,4 @@
-import { skipToss } from "./helpers";
+import { skipToss, tap } from "./helpers";
 import { roster } from "./roster";
 import { randomUUID } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
@@ -72,14 +72,14 @@ test("guest match survives offline restart and publishes one corrected score to 
     await context.setOffline(true);
     await expect(page.getByText(/Offline/i).first()).toBeVisible();
     await skipToss(page);
-    await page.getByRole("button", { name: "4", exact: true }).click();
+    await tap(page, "4");
     await expect(page.getByText(/1 pending/i).first()).toBeVisible();
     await page.close();
     const resumed = await context.newPage();
     await resumed.setViewportSize({ width: 390, height: 844 });
     await resumed.goto(url);
     await expect(resumed.getByText(/1 pending/i).first()).toBeVisible();
-    await resumed.getByRole("button", { name: "2", exact: true }).click();
+    await tap(resumed, "2");
     await expect(resumed.getByText(/2 pending/i).first()).toBeVisible();
     expect((await read()).changes).toHaveLength(0);
     await context.setOffline(false);
@@ -108,13 +108,13 @@ test("guest match survives offline restart and publishes one corrected score to 
     });
     // Finish the over, chase the corrected target, and verify the persisted outcome.
     for (const name of ["0", "0", "0", "0", "6", "2"]) {
-      await resumed.getByRole("button", { name, exact: true }).click();
+      await tap(resumed, name);
     }
     // Eight would already win against the uncorrected total of six.
     await expect(resumed.locator(".qc-board")).toContainText(
       "Need 1 from 4 · Target 9",
     );
-    await resumed.getByRole("button", { name: "1", exact: true }).click();
+    await tap(resumed, "1");
     await expect(resumed.locator(".qc-board")).toContainText(
       "Ravens won by 2 wickets",
     );
@@ -186,7 +186,7 @@ test("two tabs converge without a request loop and a conflicting offline ball re
     if (req.method() === "GET" && new URL(req.url()).pathname === path) reads++;
   });
   await skipToss(page);
-  await page.getByRole("button", { name: "4", exact: true }).click();
+  await tap(page, "4");
   await expect(board(duplicate)).toHaveText("4/0");
   await expect(page.getByText(/Synced/i).first()).toBeVisible();
   // Sample an idle window shorter than the refresh interval to catch storage-event feedback loops.
@@ -200,7 +200,7 @@ test("two tabs converge without a request loop and a conflicting offline ball re
   });
   try {
     await context.setOffline(true);
-    await page.getByRole("button", { name: "2", exact: true }).click();
+    await tap(page, "2");
     await expect(page.getByText(/1 pending/i).first()).toBeVisible();
     const remote = competing.request;
     const csrf = (await (await remote.get("/v1/session")).json()).csrf;
@@ -263,7 +263,7 @@ for (const pending of [false, true])
         await button(other, "Join match").click();
         await expect(other).toHaveURL(url);
         await skipToss(other);
-        await button(other, "4").click();
+        await tap(other, "4");
         await expect(other.locator(".qc-score b")).toHaveText("4/0");
         await expect(other.getByText(/Synced/i).first()).toBeVisible();
         await page.bringToFront();
@@ -273,7 +273,7 @@ for (const pending of [false, true])
         await button(page, "Scorer access").click();
         if (pending) {
           await context.setOffline(true);
-          await button(other, "2").click();
+          await tap(other, "2");
           await expect(other.getByText(/1 pending/i).first()).toBeVisible();
         }
         await button(page, "Revoke access").click();
@@ -326,7 +326,7 @@ test("a lost response after commit leaves exactly one delivery on reload", async
     await route.abort("failed");
   });
   await skipToss(page);
-  await page.getByRole("button", { name: "4", exact: true }).click();
+  await tap(page, "4");
   const read = async (): Promise<Match> =>
     (await page.request.get(path)).json();
   await expect.poll(async () => (await read()).changes.length).toBe(1);
@@ -343,7 +343,7 @@ test("match controls and correction dialog fit both themes and restore keyboard 
   test.setTimeout(90000);
   const { id } = await createQuick(page);
   await skipToss(page);
-  await page.getByRole("button", { name: "4", exact: true }).click();
+  await tap(page, "4");
   await expect(page.getByText(/Synced/i).first()).toBeVisible();
   const edit = page.getByRole("button", {
     name: "Edit delivery 1",

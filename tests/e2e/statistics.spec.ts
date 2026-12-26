@@ -12,6 +12,7 @@ import {
   setup,
   signIn,
   skipToss,
+  tap,
 } from "./helpers";
 
 test("a scorer adds a shot direction and fielder without slowing a basic ball", async ({
@@ -25,7 +26,7 @@ test("a scorer adds a shot direction and fielder without slowing a basic ball", 
   await page.goto("/quick/" + id);
   await skipToss(page);
   // One tap still records a ball, with no direction attached.
-  await button(page, "1").click();
+  await tap(page, "1");
   await expect.poll(latest).toHaveLength(1);
   expect((await latest())[0].ball).not.toHaveProperty("shot");
   const toggle = page.getByRole("button", { name: "Shot direction" });
@@ -33,16 +34,16 @@ test("a scorer adds a shot direction and fielder without slowing a basic ball", 
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await button(page, "Cover").click();
   await expect(button(page, "Cover")).toHaveAttribute("aria-pressed", "true");
-  await button(page, "4").click();
+  await tap(page, "4");
   await expect.poll(latest).toHaveLength(2);
   expect((await latest())[1].ball).toMatchObject({ runs: 4, shot: "cover" });
   // The choice belongs to one ball. A wide cannot carry it.
   await expect(button(page, "Cover")).toHaveAttribute("aria-pressed", "false");
   await button(page, "Point").click();
-  await button(page, "Wide").click();
+  await tap(page, "Wide");
   await expect.poll(latest).toHaveLength(3);
   expect((await latest())[2].ball).not.toHaveProperty("shot");
-  await button(page, "Wicket").click();
+  await tap(page, "Wicket");
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByLabel("Fielder (optional)")).toHaveCount(0);
   await dialog.getByLabel("Dismissal").selectOption("caught");
