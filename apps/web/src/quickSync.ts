@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  battingFirst,
   score,
   readScore,
   type Match,
   type Ball,
+  type Toss,
 } from "../../../packages/contracts/src/quick";
 import { api, ApiError, type Session } from "./model";
 
@@ -171,6 +173,14 @@ export function useQuickSync(
             );
             break;
           }
+          // Nobody's ball may move to the other team.
+          if (battingFirst(remote.setup) !== battingFirst(local.match.setup)) {
+            block(remote);
+            report(
+              "The toss was recorded on another device and changed who bats first. Choose Use server score, then record these deliveries again.",
+            );
+            break;
+          }
           if (n > local.ack && !store({ ...local, ack: n, seen: Date.now() }))
             break;
           // An older offline scorer could queue a now-invalid winner. Validate
@@ -190,7 +200,12 @@ export function useQuickSync(
             await api<Match>(
               path + "/changes",
               "POST",
-              { revision: n, change: local.match.changes[n] },
+              {
+                revision: n,
+                // Left out when it is the usual side, which an older server accepts.
+                ...(battingFirst(local.match.setup) ? { first: 1 } : {}),
+                change: local.match.changes[n],
+              },
               session.csrf,
               undefined,
               AbortSignal.timeout(10000),
@@ -283,9 +298,27 @@ export function useQuickSync(
       sync.current();
     }
   }
+  async function toss(choice: Toss) {
+    const match = checkMatch(
+      await api<Match>(
+        path + "/toss",
+        "POST",
+        choice,
+        session?.csrf ?? "",
+        undefined,
+        AbortSignal.timeout(10000),
+      ),
+    );
+    // A ball recorded meanwhile stays, and the next sync compares both.
+    if (!pending(current.current))
+      store({ match, ack: match.changes.length, seen: Date.now() });
+    // An answer already on its way may still be from before the toss.
+    sync.current();
+  }
   return {
     journal,
     record,
+    toss,
     pending: pending(journal),
     problem,
     stale,

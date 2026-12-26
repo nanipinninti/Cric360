@@ -143,8 +143,9 @@ export function summarize(games: Game[]): {
       teams.forEach((id, side) => {
         const t = get(fixture.stage, id);
         if (!result) return;
-        const own = innings[side],
-          opponent = innings[1 - side];
+        // The toss decides who batted first, not the order in the fixture.
+        const own = innings.slice(0, 2).find((i) => i.side === side)!,
+          opponent = innings.slice(0, 2).find((i) => i.side !== side)!;
         t.forRuns += own.runs;
         t.forBalls += denominator(own, setup);
         t.againstRuns += opponent.runs;

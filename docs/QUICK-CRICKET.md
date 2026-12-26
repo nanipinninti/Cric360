@@ -4,7 +4,7 @@ Use the existing project prerequisites and run `pnpm demo`. Open [Quick match](h
 
 ## Acceptance journey
 
-1. Create a one-over match with three guest names per team. Enter names in batting order. Team A bats first.
+1. Create a one-over match with three guest names per team. Enter names in batting order. The toss decides who bats first. Without one, Team A does.
 2. Copy the scorecard link into a separate signed-out browser. Confirm the reader can see the match without scoring controls.
 3. Record four, wait for Synced, take the scoring browser offline and score two. Reopen the same match in the same browser profile while offline. Check for 6/0 with one pending delivery.
 4. Reconnect and verify the scorecard reaches 6/0. Edit the first ball to six. Check for 8/0 with both the original and corrected values. Record four dots. Chase nine with six and four. Verify the result and scorecard after reloading.

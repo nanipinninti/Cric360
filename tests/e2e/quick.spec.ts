@@ -1,3 +1,4 @@
+import { skipToss } from "./helpers";
 import { roster } from "./roster";
 import { randomUUID } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
@@ -70,6 +71,7 @@ test("guest match survives offline restart and publishes one corrected score to 
     });
     await context.setOffline(true);
     await expect(page.getByText(/Offline/i).first()).toBeVisible();
+    await skipToss(page);
     await page.getByRole("button", { name: "4", exact: true }).click();
     await expect(page.getByText(/1 pending/i).first()).toBeVisible();
     await page.close();
@@ -183,6 +185,7 @@ test("two tabs converge without a request loop and a conflicting offline ball re
   context.on("request", (req) => {
     if (req.method() === "GET" && new URL(req.url()).pathname === path) reads++;
   });
+  await skipToss(page);
   await page.getByRole("button", { name: "4", exact: true }).click();
   await expect(board(duplicate)).toHaveText("4/0");
   await expect(page.getByText(/Synced/i).first()).toBeVisible();
@@ -259,6 +262,7 @@ for (const pending of [false, true])
         await other.getByLabel("Scoring code").fill(code);
         await button(other, "Join match").click();
         await expect(other).toHaveURL(url);
+        await skipToss(other);
         await button(other, "4").click();
         await expect(other.locator(".qc-score b")).toHaveText("4/0");
         await expect(other.getByText(/Synced/i).first()).toBeVisible();
@@ -321,6 +325,7 @@ test("a lost response after commit leaves exactly one delivery on reload", async
     expect(response.status()).toBe(200);
     await route.abort("failed");
   });
+  await skipToss(page);
   await page.getByRole("button", { name: "4", exact: true }).click();
   const read = async (): Promise<Match> =>
     (await page.request.get(path)).json();
@@ -337,6 +342,7 @@ test("match controls and correction dialog fit both themes and restore keyboard 
 }) => {
   test.setTimeout(90000);
   const { id } = await createQuick(page);
+  await skipToss(page);
   await page.getByRole("button", { name: "4", exact: true }).click();
   await expect(page.getByText(/Synced/i).first()).toBeVisible();
   const edit = page.getByRole("button", {

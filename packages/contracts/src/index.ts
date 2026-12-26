@@ -1218,7 +1218,62 @@ export interface paths {
                     "application/json": {
                         revision: number;
                         change: components["schemas"]["QuickChange"];
+                        first?: number;
                     };
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QuickMatch"];
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quick/{id}/toss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["QuickToss"];
                 };
             };
             responses: {
@@ -2887,6 +2942,12 @@ export interface components {
             oneTip?: boolean;
             retireAt?: number;
             superOver?: boolean;
+            toss?: components["schemas"]["QuickToss"];
+        };
+        QuickToss: {
+            winner: number;
+            /** @enum {string} */
+            chose: "bat" | "bowl";
         };
         QuickBall: {
             runs: number;

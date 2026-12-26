@@ -73,8 +73,10 @@ const schemas = {
       oneTip: bool,
       retireAt: bounded(0, 999),
       superOver: bool,
+      toss: ref("QuickToss"),
     },
   ),
+  QuickToss: exact({ winner: bounded(0, 1), chose: choice("bat", "bowl") }),
   QuickBall: exact(
     {
       runs: bounded(0, 6),
@@ -262,8 +264,12 @@ route(
   "post",
   quick + "/changes",
   match,
-  exact({ revision: nonnegative, change: ref("QuickChange") }),
+  exact(
+    { revision: nonnegative, change: ref("QuickChange") },
+    { first: bounded(0, 1) },
+  ),
 );
+route("post", quick + "/toss", match, ref("QuickToss"));
 route("post", quick + "/code", obj({ code: str }));
 route("delete", quick + "/code", match);
 route("post", quick + "/join", match, obj({ code: str }));

@@ -891,7 +891,7 @@ function Schedule({ t, csrf, refresh }: DeskProps) {
             </Field>
           ))}
           <small>
-            First team bats first. Times shown in{" "}
+            The toss decides who bats first. Times shown in{" "}
             {Intl.DateTimeFormat().resolvedOptions().timeZone}.
           </small>
           {t.auction && (
@@ -972,7 +972,7 @@ function Schedule({ t, csrf, refresh }: DeskProps) {
         >
           <p>
             {new Date(review.startsAt).toLocaleString()} ·{" "}
-            {length(review.overs)} · {teamName(review.home)} bats first
+            {length(review.overs)} · The toss decides who bats first
           </p>
           {sides.map((side) => (
             <section className="fixture-review" key={side}>

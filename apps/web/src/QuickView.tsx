@@ -20,10 +20,12 @@ import {
   Title,
 } from "./ui";
 import {
+  battingFirst,
   canField,
   canShoot,
   score as replay,
   shots,
+  tossText,
   trace,
   type Ball,
   type Match,
@@ -31,9 +33,11 @@ import {
   type Score,
   type Shot,
   type Team,
+  type Toss,
 } from "../../../packages/contracts/src/quick";
 import { Analysis, shotNames } from "./Analysis";
 import { Views } from "./Stats";
+import { TossForm } from "./Toss";
 import "./quick.css";
 
 import { Roster, useSquads, lineup } from "./QuickRoster";
@@ -62,7 +66,7 @@ export function SetupView({
       <Title
         label="Quick cricket"
         title="Quick match"
-        detail="Set the batting order for both sides. Team A bats first."
+        detail="Set the batting order for both sides. The toss comes next."
       />
       <form
         onSubmit={(e) => {
@@ -281,6 +285,8 @@ type Edit = {
   index: number;
   ball: Ball;
   revision: number;
+  // Who batted first when this opened. Players here are positions.
+  opener: number;
   title: string;
   fielders: string[];
 };
@@ -320,7 +326,9 @@ function Editor({
   const set = (next: Ball) => change(tidy(next));
   const { index } = edit;
   const correction = edit.title === "Edit delivery";
-  const stale = edit.revision !== match.changes.length;
+  const stale =
+    edit.revision !== match.changes.length ||
+    edit.opener !== battingFirst(match.setup);
   return (
     <Dialog
       title={edit.title}
@@ -508,6 +516,9 @@ type CardProps = {
   match: Match;
   score: Score;
   record?: RecordBall;
+  // Before the first ball. Rejects when it could not be saved.
+  saveToss?: (toss: Toss) => Promise<void>;
+  offline?: boolean;
   award?: ReactNode;
   // Public profiles by "side:slot".
   profiles?: Map<string, string>;
@@ -516,6 +527,8 @@ export function MatchView({
   match,
   score,
   record,
+  saveToss,
+  offline = false,
   award,
   profiles,
 }: CardProps) {
@@ -538,7 +551,7 @@ export function MatchView({
     current.legal >= ((setup.powerplayStart ?? 1) - 1) * 6 &&
     current.legal < (setup.powerplay ?? 0) * 6;
 
-  const [choice, choose] = useState({ start: -1, index: 0 });
+  const [choice, choose] = useState({ start: -1, side: 0, index: 0 });
   const end = score.result !== "";
   const left = length * 6 - current.legal;
   const target = first.runs + 1;
@@ -550,7 +563,7 @@ export function MatchView({
     !setup.maxOvers ||
     current.bowlers[i].balls < setup.maxOvers * 6;
   const bowler = atStart
-    ? choice.start === score.balls.length
+    ? choice.start === score.balls.length && choice.side === current.side
       ? choice.index
       : field.players.findIndex((_, i) => eligible(i))
     : current.bowler;
@@ -566,6 +579,7 @@ export function MatchView({
           : ball,
       title,
       revision: match.changes.length,
+      opener: battingFirst(setup),
       fielders:
         setup.teams[
           1 -
@@ -589,8 +603,25 @@ export function MatchView({
   };
   // Keep a chosen direction until its ball is recorded, even if the wicket or
   // extras form is cancelled.
-  useEffect(() => direct(undefined), [score.balls.length]);
+  useEffect(() => direct(undefined), [score.balls.length, current.side]);
   const canWrite = !!record && !end;
+  const fresh = match.changes.length === 0;
+  const [skipped, skip] = useState(false);
+  const [again, redo] = useState(false);
+  const waiting = fresh && !setup.toss && !skipped;
+  const tossing = canWrite && fresh && (again || waiting);
+  // The control that was used disappears, so the focus needs a new place.
+  const play = useRef<HTMLDivElement>(null);
+  const acted = useRef(false);
+  useEffect(() => {
+    if (!acted.current) return;
+    acted.current = false;
+    play.current
+      ?.querySelector<HTMLElement>(
+        tossing ? ".qc-tossing h2" : ".qc-pad select",
+      )
+      ?.focus();
+  }, [tossing]);
   const last = score.balls.length - 1;
   return (
     <section className="qc">
@@ -607,7 +638,7 @@ export function MatchView({
             : setup.teams[0].name + " v " + setup.teams[1].name
         }
       />
-      <div className={canWrite ? "qc-grid qc-play" : "qc-play"}>
+      <div ref={play} className={canWrite ? "qc-grid qc-play" : "qc-play"}>
         <div>
           <div
             className={end ? "qc-board qc-final" : "qc-board"}
@@ -661,20 +692,38 @@ export function MatchView({
             </div>
             <div>
               {score.result ||
-                (chasing
-                  ? "Need " +
-                    (target - current.runs) +
-                    " from " +
-                    left +
-                    " · Target " +
-                    target
-                  : "Run rate " +
-                    rate(current.runs, current.legal) +
-                    " · " +
-                    left +
-                    (left === 1 ? " ball left" : " balls left"))}
+                (waiting
+                  ? "Waiting for the toss"
+                  : chasing
+                    ? "Need " +
+                      (target - current.runs) +
+                      " from " +
+                      left +
+                      " · Target " +
+                      target
+                    : "Run rate " +
+                      rate(current.runs, current.legal) +
+                      " · " +
+                      left +
+                      (left === 1 ? " ball left" : " balls left"))}
             </div>
           </div>
+          {setup.toss && (
+            <p className="qc-toss" role="status">
+              {tossText(setup)}.
+              {canWrite && fresh && !tossing && (
+                <Button
+                  tone="quiet"
+                  onClick={() => {
+                    acted.current = true;
+                    redo(true);
+                  }}
+                >
+                  Change toss
+                </Button>
+              )}
+            </p>
+          )}
           {score.capped !== undefined && (
             <p className="qc-meta" role="status">
               Target reached · only {score.balls[score.capped].runs} completed{" "}
@@ -684,7 +733,7 @@ export function MatchView({
               on delivery {score.capped + 1}.
             </p>
           )}
-          {!end && (
+          {!end && !tossing && !waiting && (
             <div className="qc-bats">
               {[current.striker, current.partner]
                 .filter((i) => i >= 0)
@@ -703,7 +752,28 @@ export function MatchView({
             </div>
           )}
         </div>
-        {canWrite && (
+        {tossing && saveToss && (
+          <TossForm
+            setup={setup}
+            offline={offline}
+            save={async (toss) => {
+              acted.current = true;
+              try {
+                await saveToss(toss);
+                redo(false);
+              } catch (e) {
+                acted.current = false;
+                throw e;
+              }
+            }}
+            skip={() => {
+              acted.current = true;
+              skip(true);
+              redo(false);
+            }}
+          />
+        )}
+        {canWrite && !tossing && (
           <div
             className="qc-pad"
             onFocusCapture={(event) => {
@@ -716,7 +786,11 @@ export function MatchView({
                 value={bowler}
                 disabled={!atStart}
                 onChange={(e) =>
-                  choose({ start: score.balls.length, index: +e.target.value })
+                  choose({
+                    start: score.balls.length,
+                    side: current.side,
+                    index: +e.target.value,
+                  })
                 }
               >
                 {field.players.map((name, i) => (
@@ -809,6 +883,24 @@ export function MatchView({
       )}
       {view === "analysis" && score.balls.length > 0 ? (
         <Analysis match={match} />
+      ) : waiting ? (
+        <section className="qc-innings">
+          <div className="qc-grid">
+            {setup.teams.map((side) => (
+              <div key={side.name}>
+                <h2>{side.name}</h2>
+                <ol className="qc-lineup" aria-label={side.name + " players"}>
+                  {side.players.map((name, i) => (
+                    <li key={name}>
+                      {name}
+                      {side.captain === i ? " (c)" : ""}
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            ))}
+          </div>
+        </section>
       ) : (
         score.innings
           .map((_, idx) => (

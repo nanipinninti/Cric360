@@ -273,6 +273,7 @@ export function QuickMatch({
     journal,
     pending,
     record,
+    toss,
     problem,
     stale,
     storageError,
@@ -458,6 +459,8 @@ export function QuickMatch({
         match={match}
         score={computed}
         record={editable ? record : undefined}
+        saveToss={toss}
+        offline={offline}
         profiles={
           new Map(
             players.flatMap((p) =>

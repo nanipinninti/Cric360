@@ -129,6 +129,7 @@ const rules = (
       q + "/changes",
       { revision: 0, change: { id: randomUUID(), index: 0, ball } },
     ],
+    "post /quick/:id/toss": ["owner", q + "/toss", { winner: 0, chose: "bat" }],
     "post /quick/:id/code": ["owner", q + "/code"],
     "delete /quick/:id/code": ["owner", q + "/code"],
     "post /quick/:id/join": ["owner", q + "/join", { code: "WRONGCODE1" }],

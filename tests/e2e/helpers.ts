@@ -12,6 +12,8 @@ export async function signIn(page: Page, role: string) {
     page.getByRole("button", { name: /Open account for/ }),
   ).toBeVisible();
 }
+export const skipToss = (page: Page) =>
+  page.getByRole("button", { name: /^Skip toss/ }).click();
 // Set up long matches through the API. The tests below act through the page.
 export async function send(
   page: Page,
