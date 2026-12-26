@@ -12,6 +12,7 @@ import {
   type Setup,
   type Shot,
 } from "../../../packages/contracts/src/quick";
+import { shotNames } from "../../../packages/contracts/src/scorecard";
 import {
   analyse,
   type InningsAnalysis,
@@ -19,16 +20,6 @@ import {
 import { DataTable } from "./ui";
 import "./stats.css";
 
-export const shotNames: Record<Shot, string> = {
-  fineLeg: "Fine leg",
-  squareLeg: "Square leg",
-  midwicket: "Midwicket",
-  longOn: "Long on",
-  longOff: "Long off",
-  cover: "Cover",
-  point: "Point",
-  third: "Third",
-};
 const overs = (balls: number) => Math.floor(balls / 6) + "." + (balls % 6);
 const plural = (n: number, word: string) =>
   n + " " + word + (n === 1 ? "" : "s");

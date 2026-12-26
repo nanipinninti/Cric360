@@ -1,0 +1,3 @@
+# Its own project, so installing here never touches the website.
+packages:
+  - "."

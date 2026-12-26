@@ -1,0 +1,11 @@
+node_modules/
+.expo/
+dist/
+# Generated from app.json by "expo prebuild".
+/android/
+expo-env.d.ts
+*.apk
+*.aab
+*.jks
+*.keystore
+google-services.json

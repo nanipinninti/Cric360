@@ -1,3 +1,13 @@
+# The Android app begins with everything a spectator needs
+
+CRIC-75 • Candidate a3bbdf7 on main after CRIC-74. `apps/android` holds a native app built with Expo and React Native. It shows live scores, scorecards, fixtures, tables, teams and auctions in the approved V7 look, in light and dark. Auctions move at once over the live line, and by asking the server when that line is unavailable. The last answer stays on the phone, is shown without a connection and is never called live. Scorecard and auction calculations moved from the website to `packages/contracts`, so both use the same ones. No change to the API or database.
+
+Checks • The app was opened only in a phone-sized browser, never on Android. There, 3 journeys passed against a throwaway database, including lost connections, contrast and names for screen readers. The Android bundle builds, 2.8 MB, and Expo's own check passed 20 of 20. Website: lint, build, 129 server cases with the Redis one skipped, and all 124 Chrome cases passed.
+
+Gaps • No APK has been built, because the Android tools are not installed. A real phone, TalkBack, enlarged text, the Back button and low-end speed are untested. Sign-in, scoring, bidding, notifications and search for teams and players are not in the app. This change had no independent review and Firefox was not run again.
+
+Next • Founder approval to install the Android tools, then an APK on a real phone. Sign-in follows.
+
 # The tournament page shows who plays for whom • Names change there too
 
 CRIC-74 • Candidate d6372ce on main after CRIC-73. Each team on the tournament page opens to its players. After an auction these are the players it signed, and the rest stand under "Players without a team". Without an auction they are the names the team registered. Organizers rename players and teams there, and edit a team's own list. No database change.

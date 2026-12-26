@@ -1,3 +1,5 @@
 packages:
   - apps/*
   - packages/*
+  # Installs on its own, so the website never downloads the mobile tools.
+  - "!apps/android"

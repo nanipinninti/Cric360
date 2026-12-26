@@ -3,7 +3,7 @@ import type {
   AuctionCommand,
   Room,
 } from "../../../packages/contracts/src/auction";
-import { pts, teamFor } from "./auctionDisplay";
+import { pts, teamFor } from "../../../packages/contracts/src/auctionDisplay";
 import { api } from "./model";
 import { ignoreRepeatTap } from "./repeatTap";
 import { message } from "./submit";

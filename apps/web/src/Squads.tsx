@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import type { LotPlayer, Room } from "../../../packages/contracts/src/auction";
 import type { Tournament } from "../../../packages/contracts/src/tournament";
-import { pts, teamFor } from "./auctionDisplay";
+import { pts, teamFor } from "../../../packages/contracts/src/auctionDisplay";
 import { Mark } from "./identity";
 import { api } from "./model";
 import { Avatar } from "./photo";

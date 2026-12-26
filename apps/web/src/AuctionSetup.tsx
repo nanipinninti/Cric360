@@ -1,5 +1,5 @@
 import { Crest } from "./AuctionCast";
-import { pts } from "./auctionDisplay";
+import { pts } from "../../../packages/contracts/src/auctionDisplay";
 import { ignoreRepeatTap } from "./repeatTap";
 import { useSubmit } from "./submit";
 import { useState } from "react";

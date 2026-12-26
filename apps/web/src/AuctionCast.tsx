@@ -7,7 +7,13 @@ import {
   UsersRound,
 } from "lucide-react";
 import type { Room, LotPlayer } from "../../../packages/contracts/src/auction";
-import { display, number, pts, totals, teamFor } from "./auctionDisplay";
+import {
+  display,
+  number,
+  pts,
+  totals,
+  teamFor,
+} from "../../../packages/contracts/src/auctionDisplay";
 import { Brand, Dialog } from "./ui";
 import { Mark } from "./identity";
 import batter from "./batter.svg";

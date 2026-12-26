@@ -7,7 +7,12 @@ import type {
 } from "../../../packages/contracts/src/auction.ts";
 import { Actions, Button, Dialog, Field, Notice } from "./ui";
 import { Stage, Recap, Crest, Projector } from "./AuctionCast";
-import { display, number, pts, teamFor } from "./auctionDisplay";
+import {
+  display,
+  number,
+  pts,
+  teamFor,
+} from "../../../packages/contracts/src/auctionDisplay";
 import { ShareButton, slug } from "./Share";
 import { ignoreRepeatTap } from "./repeatTap";
 import "./auctionRoom.css";
