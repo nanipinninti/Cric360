@@ -37,6 +37,7 @@ export function useSubmit(csrf: string) {
         ? { ...input, seen: nowSeen(input.seen, clash.now) }
         : input;
     lock.current = true;
+    const pressed = document.activeElement;
     fail("");
     wait(true);
     const signature = JSON.stringify([path, body]);
@@ -71,6 +72,16 @@ export function useSubmit(csrf: string) {
     } finally {
       lock.current = false;
       wait(false);
+      // A button loses the focus while it is disabled. Give it back, so a
+      // keyboard stays beside the message.
+      requestAnimationFrame(() => {
+        if (
+          document.activeElement === document.body &&
+          pressed instanceof HTMLElement &&
+          pressed.isConnected
+        )
+          pressed.focus();
+      });
     }
   }
   return { submit, busy, error, fail, uncertain, clash: !!clash };

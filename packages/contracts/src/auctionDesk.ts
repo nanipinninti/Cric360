@@ -56,7 +56,9 @@ export const roleName = (room: Room, admin = false) =>
       ? "Team owner"
       : room.manager
         ? "Organizer"
-        : "Watch only";
+        : room.finished
+          ? "Auction ended"
+          : "Watch only";
 export function ownerStatus(room: Room) {
   const { live } = room;
   const owner = teamFor(room, room.ownerTeamId);

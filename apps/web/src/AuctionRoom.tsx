@@ -841,7 +841,7 @@ export function AuctionRoom(props: Props) {
       <div className="lotStage">
         <div className="lotRole">
           <span className="lotLabel">
-            {lot > 0 && <>Lot {lot} · </>}
+            {lot > 0 && !room.finished && <>Lot {lot} · </>}
             {roleName(room, props.admin)}
           </span>
           {status && (

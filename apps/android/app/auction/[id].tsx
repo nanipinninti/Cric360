@@ -236,7 +236,7 @@ function Floor({
           tone="accent"
           style={{ textTransform: "uppercase", letterSpacing: 0.95 }}
         >
-          {lot > 0 && `Lot ${lot} · `}
+          {lot > 0 && !room.finished && `Lot ${lot} · `}
           {roleName(room, session?.user?.admin)}
         </Txt>
         {status && (

@@ -816,6 +816,7 @@ export function MatchView({
             ? setup.teams[0].name + " v " + setup.teams[1].name
             : "Scorecard"
         }
+        tab={setup.teams[0].name + " v " + setup.teams[1].name}
         detail={
           canWrite
             ? undefined

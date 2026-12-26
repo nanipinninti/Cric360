@@ -29,8 +29,10 @@ import "./site.css";
 import "./home.css";
 import "./nav.css";
 import "./popups.css";
+import "./largeText.css";
 import { Footer } from "./identity";
 import { usePageMotion } from "./motion";
+import { usePageTitle } from "./pageTitle";
 import { Skeleton } from "./ui";
 import { startPace } from "./pace";
 import { stopAsking, useGoogleAnswer, useGooglePrompt } from "./google";
@@ -315,6 +317,7 @@ function App() {
     session && !user && browsing && !offline && session.googleClientId,
   );
   usePageMotion(route);
+  usePageTitle(route);
   if (
     route === "showroom" &&
     session?.demo &&

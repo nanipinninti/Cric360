@@ -1,0 +1,81 @@
+/* Larger text takes more lines or fewer columns. Words stay whole as long as
+   one fits, because "break-word", unlike "anywhere", keeps the longest word as
+   the least width of a column. */
+:is(
+  .btn,
+  .rail button,
+  .metrics div,
+  .cup-choice button,
+  .cup-totals dt,
+  .qc-summary h2,
+  .data th,
+  .hm-line > *
+) {
+  overflow-wrap: break-word;
+}
+.initials,
+.avatar,
+.hm-tag {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+/* Letters in a circle of a fixed size. */
+.mast .initials {
+  font-size: min(0.85rem, 17px);
+}
+:is(.cup-who, .finder li, .cats-people label, .lineBtn) > span.avatar {
+  font-size: min(1em, 16px);
+}
+.title h1 {
+  font-size: min(var(--heading), 11.5vw);
+}
+.cup-choice.thirds {
+  display: flex;
+  flex-wrap: wrap;
+}
+.cup-choice.thirds button {
+  flex: 1 1 auto;
+}
+.cup-totals,
+.qc-summary,
+.aw-lead {
+  flex-wrap: wrap;
+}
+.eventCard .castMark {
+  font-size: min(1.45rem, 30px);
+}
+.hm-away > :last-child {
+  overflow-wrap: normal;
+}
+.en-sides > span {
+  grid-template-columns: auto minmax(min-content, 1fr) auto;
+  overflow-wrap: break-word;
+}
+@media (max-width: 760px) {
+  .metrics {
+    grid-template-columns: repeat(auto-fit, minmax(5.2rem, 1fr));
+    row-gap: 14px;
+  }
+}
+@media (max-width: 800px) {
+  .cup-hero .cup-links {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.2rem), 1fr));
+  }
+}
+@media (max-width: 700px) {
+  .rail {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .rail button {
+    flex: 1 1 auto;
+  }
+}
+@media (max-width: 480px) {
+  .hm-actions .btn {
+    flex-basis: auto;
+  }
+  .qc-keys .btn:nth-child(8) {
+    font-size: min(0.94rem, 5.2vw);
+  }
+}

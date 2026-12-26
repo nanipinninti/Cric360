@@ -241,6 +241,8 @@ main:has(.auc-page) {
   }
   .auc-page:has(.lotDesk) .auc-event h1 {
     font: var(--type-card);
+    /* A long word still fits beside the connection state in larger text. */
+    font-size: min(1rem, 5.2vw);
   }
   .auc-page:has(.lotDesk) .kicker {
     font-size: 0.69rem;

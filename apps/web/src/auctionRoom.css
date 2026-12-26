@@ -587,6 +587,7 @@
   scrollbar-width: thin;
 }
 .lotSets table {
+  overflow-wrap: normal;
   width: 100%;
   border-collapse: collapse;
   font: var(--type-stat);
@@ -603,7 +604,7 @@
   padding-left: 8px;
   text-align: left;
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .lotSets tbody th {
   font: inherit;
