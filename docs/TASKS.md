@@ -179,3 +179,5 @@
 | CRIC-89 | CTO-75f11fae-8005-4a5c-b3cc-5d29a3173567 • Automatic checks for every pull request | In progress |
 | CRIC-90 | CTO-01 • Run-outs with completed runs, either batter and crossing | Complete, pull request awaits founder |
 | CRIC-90 | QA-46b01cac-a88b-4423-bb62-db9714ce9484 • Independent review of run-outs | Complete, two defects fixed, two small points accepted |
+| CRIC-91 | CTO-01 • Edits, invitations and follows that no longer overwrite each other | Complete, pull request awaits founder |
+| CRIC-91 | QA-c0a7bf8b-e319-402a-b38a-5bb4dbd1d0cb • Independent review of simultaneous edits | Complete, defects fixed, two small points noted |

@@ -1,3 +1,13 @@
+# Edits, bids and follows that no longer overwrite each other
+
+CRIC-91 • Candidate cee971d on CRIC-90. When two organizers change the same detail, the second one is told what it says now and decides whether to replace it. Changes to different details are both kept. Inviting someone or answering a claim during a sale no longer refuses the next bid. Following a tournament or team before the page has finished loading is no longer lost. The website and the app do the same.
+
+Checks • All 153 server tests, the Redis one included, all website journeys and all app journeys pass. An independent review found defects in how older apps and late answers were handled. They are fixed and have tests.
+
+Gaps • After such a refusal on the website, the keyboard focus returns to the page instead of the message. If the entry was deleted meanwhile, "Replace with mine" closes the form without a reason. An app from before this change does not ask, it still replaces the detail. Tried in browsers only.
+
+Next • Auction sets.
+
 # Run-outs with completed runs, either batter and crossing
 
 CRIC-90 • Candidate ca5e358 on CRIC-87. A run-out keeps the runs completed before it. The scorer says which batter was out and whether the two had crossed on the unfinished run, and sees who is on strike next. This works with wides, no-balls, byes and leg byes, and in corrections, on the website and in the app.
