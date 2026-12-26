@@ -966,6 +966,26 @@ test("the tournament page shows who plays for which team and the organizer renam
   await button(page, "Edit players of Sky").click();
   await expect(dialog).toContainText("Team players");
   await page.keyboard.press("Escape");
+  await button(page, "Set captain of Sky").click();
+  await dialog
+    .getByRole("combobox", { name: "Captain", exact: true })
+    .selectOption("Bela");
+  await dialog
+    .getByRole("combobox", { name: "Wicketkeeper" })
+    .selectOption("Asha");
+  // One player cannot be both.
+  await expect(
+    dialog
+      .getByRole("combobox", { name: "Vice-captain" })
+      .locator("option", { hasText: "Bela" }),
+  ).toBeDisabled();
+  await accessible(page);
+  await button(dialog, "Save").click();
+  await expect(dialog).toHaveCount(0);
+  await expect(list(page, "Sky players")).toHaveText([
+    /BelaCaptain$/,
+    /AshaWicketkeeper$/,
+  ]);
 
   // After one, each player stands with the team that signed them.
   const id = await cup("Auction Cup");
@@ -988,27 +1008,57 @@ test("the tournament page shows who plays for which team and the organizer renam
     version: 1,
     playerId: asha,
     teamId: sky,
-    amount: 0,
+    amount: 300,
   });
   await page.goto("/tournaments/" + id);
-  await expect(list(page, "Sky players")).toHaveText([/Asha$/]);
+  await expect(list(page, "Sky players")).toHaveText([/Asha300 pts$/]);
+  await button(page, "Set captain of Sky").click();
+  await dialog
+    .getByRole("combobox", { name: "Captain", exact: true })
+    .selectOption({ label: "Asha" });
+  await button(dialog, "Save").click();
   await expect(list(page, "Players without a team")).toHaveText([/Bela$/]);
   await button(page, "Rename Asha").click();
   await dialog.getByLabel("Name").fill("Asha Rao");
   await button(dialog, "Save name").click();
-  await expect(list(page, "Sky players")).toHaveText([/Asha Rao$/]);
+  await expect(list(page, "Sky players")).toHaveText([
+    /Asha RaoCaptain300 pts$/,
+  ]);
   await noOverflow(page);
   await accessible(page);
+  // The button at the top leads to the teams, for a keyboard as well.
+  await page.evaluate(() => scrollTo(0, 0));
+  await button(page, "Teams and players").press("Enter");
+  await expect(page.locator("#teams")).toBeFocused();
+  await expect(page.locator("#teams")).toBeInViewport();
   const fold = page.getByRole("button", { name: /^Sky.*1 player/ });
+  await expect(fold).toContainText("300 pts spent");
   await fold.click();
   await expect(fold).toHaveAttribute("aria-expanded", "false");
+  await expect(fold).toContainText("Captain Asha Rao");
   await expect(list(page, "Sky players")).toHaveCount(0);
 
   // Everyone reads it. Only an organizer can change it.
   const other = await browser.newContext();
   const guest = await other.newPage();
   await guest.goto(new URL("/tournaments/" + id, page.url()).href);
-  await expect(list(guest, "Sky players")).toHaveText([/Asha Rao$/]);
-  await expect(guest.getByRole("button", { name: /Rename/ })).toHaveCount(0);
+  await expect(list(guest, "Sky players")).toHaveText([
+    /Asha RaoCaptain300 pts$/,
+  ]);
+  await expect(
+    guest.getByRole("button", { name: /Rename|captain/ }),
+  ).toHaveCount(0);
+  if (process.env.SHOTS)
+    for (const width of [390, 1366])
+      for (const [who, tab] of [
+        ["guest", guest],
+        ["organizer", page],
+      ] as const) {
+        await tab.setViewportSize({ width, height: 900 });
+        await tab.screenshot({
+          path: `${process.env.SHOTS}/${who}-${width}.png`,
+          fullPage: true,
+        });
+      }
   await other.close();
 });

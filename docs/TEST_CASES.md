@@ -298,3 +298,5 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 - Website: The scorer chooses the openers and who comes in after a wicket
 - Website: A correction of the runs leaves the batters as they were recorded
 - Server rules: Chosen openers and new batters, refused choices, old matches, corrections, retirement and Super Over
+- Android app in a browser: A team gets a captain, a vice-captain and a wicketkeeper
+- Server: Captains only from the team's own players, before and after an auction, and prices of signed players

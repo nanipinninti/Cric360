@@ -2,14 +2,18 @@ import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { message, request } from "./api";
 import { Task, useSave, type DeskProps } from "./deskParts";
-import { Field } from "./forms";
+import { Choice, Field } from "./forms";
 import { Names } from "./MatchTools";
 import { Roster, rosterNames, type Row } from "./Roster";
 import {
   addProblem,
+  leaderNames,
+  leadersOf,
   removable,
   rosterErrors,
+  squadList,
   type Entry,
+  type Leaders,
   type Person,
   type Tournament,
 } from "./shared";
@@ -330,6 +334,64 @@ export function TeamPlayers({
         }}
       />
       <Roster rows={rows} locked={busy} change={change} />
+    </Task>
+  );
+}
+
+const roles = Object.keys(leaderNames) as (keyof Leaders)[];
+export function TeamLeaders({
+  t,
+  team,
+  refresh,
+  close,
+}: DeskProps & { team: Tournament["teams"][number]; close: () => void }) {
+  const { submit, error, busy, fail } = useSave();
+  const [leaders, set] = useState(leadersOf(team));
+  const squad = squadList(t, team).sort((a, b) => a.name.localeCompare(b.name));
+  return (
+    <Task
+      title="Captain and roles"
+      about={team.name}
+      error={error}
+      yes="Save"
+      busy={busy}
+      close={close}
+      onYes={() =>
+        void submit(
+          "/tournaments/" + t.id + "/entries/" + team.id + "/leaders",
+          leaders,
+          () => {
+            close();
+            void refresh();
+          },
+          refresh,
+        )
+      }
+    >
+      <Txt kind="note" tone="dim">
+        Everyone sees these next to the players of the team.
+      </Txt>
+      {roles.map((role) => (
+        <Choice
+          key={role}
+          label={leaderNames[role]}
+          value={leaders[role] ?? ""}
+          change={(key) => {
+            fail("");
+            set({ ...leaders, [role]: key || null });
+          }}
+          options={[
+            ["", "Not chosen"] as const,
+            ...squad
+              .filter(
+                (p) =>
+                  !(role === "captain" && leaders.viceCaptain === p.key) &&
+                  !(role === "viceCaptain" && leaders.captain === p.key),
+              )
+              .map((p) => [p.key, p.name] as const),
+          ]}
+        />
+      ))}
     </Task>
   );
 }

@@ -640,4 +640,10 @@ BEGIN
     INSERT INTO schema_migrations(version) VALUES (15);
   END IF;
 END $$;
+
+-- Captain, vice-captain and wicketkeeper of a team: an entry's ID after an
+-- auction, or a name from the team's own list.
+ALTER TABLE tournament_entries ADD COLUMN IF NOT EXISTS leaders jsonb NOT NULL DEFAULT '{}'
+  CONSTRAINT entries_leaders CHECK (jsonb_typeof(leaders)='object' AND (kind='team' OR leaders='{}'));
+INSERT INTO schema_migrations(version) VALUES (16) ON CONFLICT DO NOTHING;
 COMMIT;

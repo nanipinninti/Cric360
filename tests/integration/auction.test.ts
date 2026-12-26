@@ -1119,8 +1119,8 @@ test("everyone sees who plays for which team, before and after the auction", asy
     [],
   );
   expect(after.players).toEqual([
-    { id: P, name: "P", photoUrl: null, teamId: null },
-    { id: Q, name: "Q", photoUrl: null, teamId: X },
+    { id: P, name: "P", photoUrl: null, teamId: null, price: null },
+    { id: Q, name: "Q", photoUrl: null, teamId: X, price: null },
   ]);
 });
 

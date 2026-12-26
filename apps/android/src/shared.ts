@@ -36,8 +36,11 @@ export {
   description,
   formats,
   labels,
+  leaderNames,
+  leadersOf,
   length,
   plainName,
+  squadList,
 } from "../../../packages/contracts/src/tournament.ts";
 export * from "../../../packages/contracts/src/auctionDesk.ts";
 export type {
@@ -73,8 +76,10 @@ export type {
   Acquisition,
   Entry,
   Fixture,
+  Leaders,
   Lineups,
   Person,
+  SquadPlayer,
   Summary,
   Tournament,
 } from "../../../packages/contracts/src/tournament.ts";

@@ -81,6 +81,67 @@ export type Acquisition = {
   name: string;
   retained: boolean;
 };
+// A player of the team: the entry's ID after an auction, or else the name.
+export type Leaders = {
+  captain: string | null;
+  viceCaptain: string | null;
+  keeper: string | null;
+};
+export const leaderNames: { [role in keyof Leaders]: string } = {
+  captain: "Captain",
+  viceCaptain: "Vice-captain",
+  keeper: "Wicketkeeper",
+};
+// The squad of one team as everybody sees it, its leaders first.
+export type SquadPlayer = {
+  key: string;
+  // An individual entry, which has a photo and can be renamed.
+  id: string | null;
+  name: string;
+  photoUrl: string | null;
+  price: number | null;
+  roles: string[];
+};
+// A page saved on a phone before teams had leaders has none.
+const nobody: Leaders = { captain: null, viceCaptain: null, keeper: null };
+export const leadersOf = (team: { leaders?: Leaders }): Leaders =>
+  team.leaders ?? nobody;
+export function squadList(
+  t: Pick<Tournament, "players">,
+  team: Tournament["teams"][number],
+): SquadPlayer[] {
+  const leaders = leadersOf(team);
+  const signed = t.players.filter((p) => p.teamId === team.id);
+  const keys = Object.keys(leaderNames) as (keyof Leaders)[];
+  const list = (
+    signed.length
+      ? signed.map((p) => ({ ...p, key: p.id as string, id: p.id as string }))
+      : team.players.map((name) => ({
+          key: name,
+          id: null,
+          name,
+          photoUrl: null,
+          price: null,
+        }))
+  ).map((p) => ({
+    key: p.key,
+    id: p.id,
+    name: p.name,
+    photoUrl: p.photoUrl,
+    price: p.price ?? null,
+    roles: keys
+      .filter((role) => leaders[role] === p.key)
+      .map((role) => leaderNames[role]),
+  }));
+  const rank = (p: SquadPlayer) => {
+    const first = keys.findIndex((role) => leaders[role] === p.key);
+    return first < 0 ? keys.length : first;
+  };
+  return list
+    .map((p, i) => ({ p, i }))
+    .sort((a, b) => rank(a.p) - rank(b.p) || a.i - b.i)
+    .map(({ p }) => p);
+}
 export type Lineups = { home: string[]; away: string[] };
 export type Tournament = Summary & {
   // The creator, while still an organizer, or an administrator.
@@ -102,6 +163,7 @@ export type Tournament = Summary & {
     name: string;
     logoUrl: string | null;
     players: string[];
+    leaders: Leaders;
   }[];
   // `teamId` is the team that signed the player in the auction.
   players: {
@@ -109,6 +171,8 @@ export type Tournament = Summary & {
     name: string;
     photoUrl: string | null;
     teamId: string | null;
+    // What the team paid. Null when it signed the player without points.
+    price: number | null;
   }[];
   fixtures: Fixture[];
   standings: Standing[];

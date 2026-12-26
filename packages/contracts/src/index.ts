@@ -2369,6 +2369,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tournaments/{id}/entries/{entryId}/leaders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": string;
+                };
+                path: {
+                    id: string;
+                    entryId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        captain: string | null;
+                        viceCaptain: string | null;
+                        keeper: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tournaments/{id}/open": {
         parameters: {
             query?: never;
@@ -3539,6 +3601,11 @@ export interface components {
                 name: string;
                 logoUrl: string | null;
                 players: string[];
+                leaders: {
+                    captain: string | null;
+                    viceCaptain: string | null;
+                    keeper: string | null;
+                };
             }[];
             players: {
                 /** Format: uuid */
@@ -3546,6 +3613,7 @@ export interface components {
                 name: string;
                 photoUrl: string | null;
                 teamId: string | null;
+                price: number | null;
             }[];
             fixtures: components["schemas"]["Fixture"][];
             standings: components["schemas"]["Standing"][];

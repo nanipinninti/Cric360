@@ -1,9 +1,9 @@
 import { router, useLocalSearchParams, type Href } from "expo-router";
-import { useState } from "react";
-import { View } from "react-native";
+import { useRef, useState } from "react";
+import { View, type ScrollViewInstance } from "react-native";
 import { Desk } from "../../src/Desk";
 import { useDesk, type DeskProps } from "../../src/deskParts";
-import { Rename, TeamPlayers } from "../../src/Entries";
+import { Rename, TeamLeaders, TeamPlayers } from "../../src/Entries";
 import { Follow } from "../../src/Follow";
 import { Ask } from "../../src/forms";
 import { RefreshCw } from "../../src/icons";
@@ -12,8 +12,12 @@ import { useRemote } from "../../src/remote";
 import {
   decidedFinal,
   description,
+  leadersOf,
   length,
   outdated,
+  pts,
+  squadList,
+  type SquadPlayer,
   type Tournament,
 } from "../../src/shared";
 import { ShareChampions, ShareStandings } from "../../src/ShareCard";
@@ -45,8 +49,10 @@ export default function TournamentPage() {
     15_000,
   );
   const desk = useDesk(cup);
+  const page = useRef<ScrollViewInstance>(null);
+  const squads = useRef(0);
   return (
-    <Screen remote={cup}>
+    <Screen remote={cup} scroller={page}>
       <Crumbs to="/tournaments" label="Tournaments">
         <TextLink icon={RefreshCw} onPress={() => void cup.reload()}>
           Refresh
@@ -57,7 +63,13 @@ export default function TournamentPage() {
           const props = { t, desk, refresh: cup.reload };
           return (
             <>
-              <Heading t={t} reload={() => void cup.reload()} />
+              <Heading
+                t={t}
+                reload={() => void cup.reload()}
+                showTeams={() =>
+                  page.current?.scrollTo({ y: squads.current + 20 })
+                }
+              />
               {desk ? (
                 <Desk t={t} refresh={cup.reload} />
               ) : (
@@ -73,8 +85,10 @@ export default function TournamentPage() {
               )}
               <Champions t={t} />
               <Fixtures {...props} />
+              <View onLayout={(e) => (squads.current = e.nativeEvent.layout.y)}>
+                <Teams {...props} />
+              </View>
               {t.format !== "knockout" && <Standings t={t} />}
-              <Teams {...props} />
             </>
           );
         }}
@@ -83,7 +97,15 @@ export default function TournamentPage() {
   );
 }
 
-function Heading({ t, reload }: { t: Tournament; reload: () => void }) {
+function Heading({
+  t,
+  reload,
+  showTeams,
+}: {
+  t: Tournament;
+  reload: () => void;
+  showTeams: () => void;
+}) {
   const half = { flexGrow: 1, flexBasis: 140 };
   return (
     <Panel>
@@ -144,6 +166,11 @@ function Heading({ t, reload }: { t: Tournament; reload: () => void }) {
             onPress={() => router.push(`/auction/${t.id}`)}
           >
             {t.auction ? "Auction room" : "Set up auction"}
+          </Button>
+        )}
+        {t.teams.length > 0 && (
+          <Button tone="board" style={half} onPress={showTeams}>
+            Teams and players
           </Button>
         )}
         <Follow board kind="event" id={t.id} name={t.name} style={half} />
@@ -458,20 +485,19 @@ function Standings({ t }: { t: Tournament }) {
   );
 }
 
-type Face = { id: string; name: string; photoUrl: string | null };
-function People({ list, desk }: { list: Face[]; desk?: DeskProps }) {
+function People({ list, desk }: { list: SquadPlayer[]; desk?: DeskProps }) {
   const [open, edit] = useState("");
   return list.map((p) =>
-    desk && open === p.id ? (
+    desk && p.id && open === p.id ? (
       <Rename
-        key={p.id}
+        key={p.key}
         {...desk}
-        entry={{ ...p, kind: "player" }}
+        entry={{ id: p.id, name: p.name, kind: "player" }}
         close={() => edit("")}
       />
     ) : (
       <View
-        key={p.id}
+        key={p.key}
         style={{
           flexDirection: "row",
           alignItems: "center",
@@ -480,9 +506,21 @@ function People({ list, desk }: { list: Face[]; desk?: DeskProps }) {
         }}
       >
         <Avatar name={p.name} photo={p.photoUrl} />
-        <Txt style={{ flex: 1 }}>{p.name}</Txt>
-        {desk && (
-          <TextLink label={"Rename " + p.name} onPress={() => edit(p.id)}>
+        <View style={{ flex: 1 }}>
+          <Txt>{p.name}</Txt>
+          {p.roles.length > 0 && (
+            <Txt kind="helper" weight="bold" tone="accent">
+              {p.roles.join(" · ")}
+            </Txt>
+          )}
+        </View>
+        {p.price !== null && (
+          <Txt kind="helper" tone="dim">
+            {pts(p.price)}
+          </Txt>
+        )}
+        {desk && p.id && (
+          <TextLink label={"Rename " + p.name} onPress={() => edit(p.id!)}>
             Rename
           </TextLink>
         )}
@@ -496,21 +534,42 @@ function TeamTools({
   ...props
 }: DeskProps & { team: Tournament["teams"][number] }) {
   const { t } = props;
-  const [job, open] = useState<"name" | "players">();
+  const [job, open] = useState<"name" | "players" | "leaders">();
+  const led = squadList(t, team).length > 0;
   const entry = t.entries.find((e) => e.id === team.id);
   const close = () => open(undefined);
   if (job === "name")
     return (
       <Rename {...props} entry={{ ...team, kind: "team" }} close={close} />
     );
+  if (job === "leaders")
+    return <TeamLeaders {...props} team={team} close={close} />;
   if (job === "players" && entry)
     return <TeamPlayers {...props} entry={entry} close={close} />;
   const edit = team.players.length ? "Edit players" : "Add players";
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 22 }}>
-      <TextLink label={"Rename team " + team.name} onPress={() => open("name")}>
-        Rename team
-      </TextLink>
+      {led && (
+        <TextLink
+          label={
+            (leadersOf(team).captain
+              ? "Change captain of "
+              : "Set captain of ") + team.name
+          }
+          onPress={() => open("leaders")}
+        >
+          {leadersOf(team).captain ? "Change captain" : "Set captain"}
+        </TextLink>
+      )}
+      {/* Everyone sees the names while the auction runs, so they wait. */}
+      {!t.auctionRuns && (
+        <TextLink
+          label={"Rename team " + team.name}
+          onPress={() => open("name")}
+        >
+          Rename team
+        </TextLink>
+      )}
       {t.auctionFinished ? (
         <TextLink
           label={"Add or move players of " + team.name}
@@ -535,7 +594,9 @@ function TeamTools({
 function Teams({ t, desk, refresh }: Managed) {
   // Everyone sees the names while the auction runs, so they wait.
   const tools = desk && !t.auctionRuns ? { t, refresh } : undefined;
-  const free = t.auction ? t.players.filter((p) => !p.teamId) : t.players;
+  const free = (t.auction ? t.players.filter((p) => !p.teamId) : t.players).map(
+    (p) => ({ ...p, key: p.id, price: null, roles: [] }),
+  );
   return (
     <>
       <Section title="Teams">
@@ -550,11 +611,12 @@ function Teams({ t, desk, refresh }: Managed) {
           </Txt>
         )}
         {t.teams.map((team, index) => {
-          const signed = t.players.filter((p) => p.teamId === team.id);
-          const list: Face[] = signed.length
-            ? signed
-            : team.players.map((name) => ({ id: name, name, photoUrl: null }));
-          const count = plural(list.length, "player");
+          const list = squadList(t, team);
+          const spent = list.reduce((sum, p) => sum + (p.price ?? 0), 0);
+          const count =
+            plural(list.length, "player") +
+            (spent ? " · " + pts(spent) + " spent" : "");
+          const captain = list.find((p) => p.key === leadersOf(team).captain);
           return (
             <Fold
               key={team.id}
@@ -573,12 +635,17 @@ function Teams({ t, desk, refresh }: Managed) {
                     <Txt kind="helper" tone="dim">
                       {count}
                     </Txt>
+                    {captain && t.teams.length > 4 && (
+                      <Txt kind="helper" tone="dim">
+                        Captain {captain.name}
+                      </Txt>
+                    )}
                   </View>
                 </>
               }
             >
               {list.length ? (
-                <People list={list} desk={signed.length ? tools : undefined} />
+                <People list={list} desk={tools} />
               ) : (
                 <Txt kind="note" tone="dim">
                   No players yet.
@@ -590,7 +657,7 @@ function Teams({ t, desk, refresh }: Managed) {
                 name={team.name}
                 style={{ alignSelf: "flex-start", marginTop: 10 }}
               />
-              {tools && <TeamTools {...tools} team={team} />}
+              {desk && <TeamTools {...{ t, refresh }} team={team} />}
             </Fold>
           );
         })}

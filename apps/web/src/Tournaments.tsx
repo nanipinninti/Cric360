@@ -1263,6 +1263,11 @@ function Competition(props: DeskProps) {
             />
           )}
         </section>
+      </div>
+      <div className="cup-column cup-squads">
+        <TeamSheets {...props} />
+      </div>
+      <div className="cup-column">
         {t.format !== "knockout" && (
           <section>
             <h2>Standings</h2>
@@ -1313,9 +1318,6 @@ function Competition(props: DeskProps) {
             )}
           </section>
         )}
-      </div>
-      <div className="cup-column">
-        <TeamSheets {...props} />
       </div>
     </div>
   );
@@ -1388,6 +1390,17 @@ function EventView(props: DeskProps) {
               <Action to={"auction/" + t.id}>
                 {t.auction ? "Auction room" : "Set up auction"}
               </Action>
+            )}
+            {t.teams.length > 0 && (
+              <Button
+                onClick={() => {
+                  const teams = document.getElementById("teams");
+                  teams?.scrollIntoView();
+                  teams?.focus({ preventScroll: true });
+                }}
+              >
+                Teams and players
+              </Button>
             )}
             <FollowButton kind="event" id={t.id} name={t.name} />
             {t.mine

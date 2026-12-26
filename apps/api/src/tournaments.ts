@@ -9,6 +9,7 @@ import {
   type Acquisition,
   type Entry,
   type Game,
+  type Leaders,
   type Lineups,
   type Person,
   type Summary,
@@ -102,6 +103,20 @@ async function canCreate({ db, user }: Context) {
     !!user &&
     (user.admin || !!(await db.query('SELECT 1 FROM users WHERE id=$1 AND organizer', [user.id])).rowCount)
   )
+}
+
+// Who can lead a team: the players it signed, or else the names on its list.
+const squadKeys = (signed: { id: string; teamId: string | null }[], team: { id: string; players: string[] }) => {
+  const ids = signed.filter((p) => p.teamId === team.id).map((p) => p.id)
+  return new Set(ids.length ? ids : team.players)
+}
+const present = (l: Partial<Leaders>, squad: Set<string>): Leaders => {
+  const kept = (key?: string | null) => (key && squad.has(key) ? key : null)
+  return {
+    captain: kept(l.captain),
+    viceCaptain: kept(l.viceCaptain),
+    keeper: kept(l.keeper),
+  }
 }
 
 export function registerTournaments(api: Router, services: Services) {
@@ -337,20 +352,23 @@ export function registerTournaments(api: Router, services: Services) {
       const teams = (
         await db.query<Tournament['teams'][number]>(
           `SELECT id,name,${logoUrl('event_id', 'tournament_entries.id')} AS "logoUrl",
-         CASE WHEN $2 THEN '[]'::jsonb ELSE to_jsonb(players) END AS players
+         CASE WHEN $2 THEN '[]'::jsonb ELSE to_jsonb(players) END AS players,leaders
        FROM tournament_entries WHERE event_id=$1 AND kind='team' AND status='approved' ORDER BY name,id`,
           [id, event.auction],
         )
       ).rows
       const players = (
         await db.query<Tournament['players'][number]>(
-          `SELECT e.id,g.name,${playerPhoto},s.team_id AS "teamId"
+          `SELECT e.id,g.name,${playerPhoto},s.team_id AS "teamId",
+         CASE WHEN s.amount>0 THEN s.amount END AS price
        FROM tournament_entries e JOIN guests g ON g.id=e.guest_id AND g.event_id=e.event_id
        LEFT JOIN auction_sales s ON s.event_id=e.event_id AND s.player_id=e.id
        WHERE e.event_id=$1 AND e.kind='player' AND e.status='approved' ORDER BY g.name,g.id`,
           [id],
         )
       ).rows
+      // Whoever left the team since then no longer leads it.
+      for (const team of teams) team.leaders = present(team.leaders, squadKeys(players, team))
       const games = (
         await db.query<Game>(
           `SELECT f.quick_id AS "quickId",f.home,f.away,f.starts_at AS "startsAt",f.stage,f.knockout,CASE WHEN $2 THEN f.lineups END AS lineups,m.setup,
@@ -854,12 +872,76 @@ export function registerTournaments(api: Router, services: Services) {
       const id = uuid.parse(req.params.entryId)
       const { players } = z.strictObject({ players: roster }).parse(req.body)
       await settled(db, event.id)
-      const saved = await db.query(
-        `UPDATE tournament_entries SET players=$1 WHERE id=$2 AND event_id=$3 AND kind='team' AND status<>'rejected'`,
-        [JSON.stringify(players), id, event.id],
+      const old = (
+        await db.query<{ players: string[]; leaders: Partial<Leaders> }>(
+          `SELECT players,leaders FROM tournament_entries
+         WHERE id=$1 AND event_id=$2 AND kind='team' AND status<>'rejected' FOR UPDATE`,
+          [id, event.id],
+        )
+      ).rows[0]
+      check(old, 404, 'Team not found')
+      // One corrected name is the same person, who stays captain.
+      const gone = old.players.filter((name) => !players.includes(name))
+      const added = players.filter((name) => !old.players.includes(name))
+      const renamed = gone.length === 1 && added.length === 1 && players.length === old.players.length
+      const leaders = Object.fromEntries(
+        Object.entries(old.leaders).map(([role, key]) => [role, renamed && key === gone[0] ? added[0] : key]),
       )
-      check(saved.rowCount, 404, 'Team not found')
+      await db.query('UPDATE tournament_entries SET players=$1,leaders=$2 WHERE id=$3', [
+        JSON.stringify(players),
+        JSON.stringify(leaders),
+        id,
+      ])
       await audit(db, user, 'Team players changed', id, { eventId: event.id })
+      return { id }
+    }),
+  )
+
+  // Allowed during an auction too: a retained captain is already in the team.
+  api.post(
+    path + '/entries/:entryId/leaders',
+    auth(async (ctx) => {
+      const { db, req, user } = ctx
+      const event = await lock(ctx, true)
+      const id = uuid.parse(req.params.entryId)
+      const key = label(50).nullable()
+      const leaders = z.strictObject({ captain: key, viceCaptain: key, keeper: key }).parse(req.body)
+      const team = (
+        await db.query<{
+          id: string
+          players: string[]
+          leaders: Partial<Leaders>
+        }>(
+          `SELECT id,players,leaders FROM tournament_entries
+         WHERE id=$1 AND event_id=$2 AND kind='team' AND status='approved' FOR UPDATE`,
+          [id, event.id],
+        )
+      ).rows[0]
+      check(team, 404, 'Team not found')
+      const signed = (
+        await db.query<{ id: string; teamId: string }>(
+          'SELECT player_id AS id,team_id AS "teamId" FROM auction_sales WHERE event_id=$1 AND team_id=$2',
+          [event.id, id],
+        )
+      ).rows
+      if ((await db.query('SELECT 1 FROM auctions WHERE event_id=$1', [event.id])).rowCount) team.players = []
+      const squad = squadKeys(signed, team)
+      check(
+        Object.values(leaders).every((p) => p === null || squad.has(p)),
+        409,
+        'This player is not in the team any more. Close this and try again.',
+      )
+      check(
+        !leaders.captain || leaders.captain !== leaders.viceCaptain,
+        400,
+        'The captain and the vice-captain must be different players.',
+      )
+      await db.query('UPDATE tournament_entries SET leaders=$1 WHERE id=$2', [JSON.stringify(leaders), id])
+      await audit(db, user, 'Team captain changed', id, {
+        eventId: event.id,
+        before: present(team.leaders, squad),
+        after: leaders,
+      })
       return { id }
     }),
   )

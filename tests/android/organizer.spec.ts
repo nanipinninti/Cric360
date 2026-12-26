@@ -320,6 +320,51 @@ test("an organizer goes from a new tournament to a scheduled match", async ({
   await page.close();
 });
 
+test("a team gets a captain, a vice-captain and a wicketkeeper", async ({
+  browser,
+  baseURL,
+}) => {
+  const page = await person(browser, baseURL, "other");
+  const { id, ids } = await cup(page, "Captain Cup " + tag(), [
+    "Kites",
+    "Larks",
+  ]);
+  await page.goto("/tournaments/" + id);
+  await press(page, "Teams and players");
+  await expect(open(page, "button", /^Kites, 4 players/)).toBeInViewport();
+  await press(page, "Set captain of Kites");
+  const choice = (label: string, name: string) =>
+    page
+      .getByRole("radiogroup", { name: label, exact: true })
+      .getByRole("radio", { name, exact: true });
+  await choice("Captain", "Cole Kites").click();
+  await expect(choice("Vice-captain", "Cole Kites")).toHaveCount(0);
+  await choice("Vice-captain", "Ari Kites").click();
+  await choice("Wicketkeeper", "Cole Kites").click();
+  await accessible(page);
+  await shot(page, "captain-form");
+  await press(page, "Save");
+  await expect(text(page, "Captain · Wicketkeeper")).toBeVisible();
+  await expect(text(page, "Vice-captain")).toBeVisible();
+  await expect(open(page, "button", "Change captain of Kites")).toBeVisible();
+  const team = (await read(page, "/tournaments/" + id)).teams.find(
+    (t: { id: string }) => t.id === ids.Kites,
+  );
+  expect(team.leaders).toEqual({
+    captain: "Cole Kites",
+    viceCaptain: "Ari Kites",
+    keeper: "Cole Kites",
+  });
+  await shot(page, "captain");
+  // Everybody sees it. Only an organizer changes it.
+  const visitor = await person(browser, baseURL, "player");
+  await visitor.goto("/tournaments/" + id);
+  await expect(text(visitor, "Captain · Wicketkeeper")).toBeVisible();
+  await expect(open(visitor, "button", /captain of/)).toHaveCount(0);
+  await visitor.close();
+  await page.close();
+});
+
 test("a request is approved in the app, and two organizers change the same things", async ({
   browser,
   baseURL,

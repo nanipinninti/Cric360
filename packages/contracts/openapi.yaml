@@ -2052,6 +2052,74 @@ paths:
               required:
                 - players
               additionalProperties: false
+  /tournaments/{id}/entries/{entryId}/leaders:
+    post:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: path
+          name: entryId
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                required:
+                  - id
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                captain:
+                  anyOf:
+                    - type: string
+                    - type: "null"
+                viceCaptain:
+                  anyOf:
+                    - type: string
+                    - type: "null"
+                keeper:
+                  anyOf:
+                    - type: string
+                    - type: "null"
+              required:
+                - captain
+                - viceCaptain
+                - keeper
+              additionalProperties: false
   /tournaments/{id}/open:
     post:
       parameters:
@@ -3846,11 +3914,31 @@ components:
                 type: array
                 items:
                   type: string
+              leaders:
+                type: object
+                properties:
+                  captain:
+                    anyOf:
+                      - type: string
+                      - type: "null"
+                  viceCaptain:
+                    anyOf:
+                      - type: string
+                      - type: "null"
+                  keeper:
+                    anyOf:
+                      - type: string
+                      - type: "null"
+                required:
+                  - captain
+                  - viceCaptain
+                  - keeper
             required:
               - id
               - name
               - logoUrl
               - players
+              - leaders
         players:
           type: array
           items:
@@ -3870,11 +3958,17 @@ components:
                   - type: string
                     format: uuid
                   - type: "null"
+              price:
+                anyOf:
+                  - type: integer
+                    minimum: 0
+                  - type: "null"
             required:
               - id
               - name
               - photoUrl
               - teamId
+              - price
         fixtures:
           type: array
           items:

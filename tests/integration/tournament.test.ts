@@ -436,7 +436,13 @@ test("an organizer picks existing players, who are told and can leave, and renam
     const view = await guest.read(url);
     // Their own name, never one the organizer typed.
     expect(view.players).toEqual([
-      { id, name: tag, photoUrl: "/v1/photos/" + photo, teamId: null },
+      {
+        id,
+        name: tag,
+        photoUrl: "/v1/photos/" + photo,
+        teamId: null,
+        price: null,
+      },
     ]);
     expect((await found())[0].added).toBe(true);
     const row = async () =>
@@ -971,4 +977,111 @@ test("revocation removes fixture write access even for the tournament creator", 
     delivery.change,
   ]);
   expect((await guest.read(url)).standings).toEqual([]);
+});
+
+test("an organizer names a captain, who leads only while in the team", async () => {
+  const { manager, guest, url, entries, accept } = await competition();
+  const kites = await accept({
+    ...team("Kites"),
+    players: ["Ada", "Bea", "Cal"],
+  });
+  const path = entries + "/" + kites;
+  const nobody = { captain: null, viceCaptain: null, keeper: null };
+  const leaders = async () =>
+    (await guest.read(url)).teams.find((t) => t.id === kites)!.leaders;
+  expect(await leaders()).toEqual(nobody);
+  const chosen = { captain: "Bea", viceCaptain: "Ada", keeper: "Bea" };
+  await guest.post(path + "/leaders", chosen).expect(401);
+  await manager.post(path + "/leaders", chosen).expect(200);
+  expect(await leaders()).toEqual(chosen);
+  // Nobody else's player, nobody twice, and nothing left out.
+  for (const [body, status] of [
+    [{ ...chosen, captain: "Zed" }, 409],
+    [{ ...chosen, viceCaptain: "Bea" }, 400],
+    [{ captain: "Bea" }, 400],
+  ] as const)
+    await manager.post(path + "/leaders", body).expect(status);
+  const rival = await competition("admin");
+  await manager
+    .post(rival.entries + "/" + kites + "/leaders", chosen)
+    .expect(403);
+  // One corrected name is the same person. One who left leads no more.
+  await manager
+    .post(path + "/players", { players: ["Ada", "Beatrix", "Cal"] })
+    .expect(200);
+  expect(await leaders()).toEqual({
+    captain: "Beatrix",
+    viceCaptain: "Ada",
+    keeper: "Beatrix",
+  });
+  await manager
+    .post(path + "/players", { players: ["Beatrix", "Cal"] })
+    .expect(200);
+  expect(await leaders()).toEqual({
+    captain: "Beatrix",
+    viceCaptain: null,
+    keeper: "Beatrix",
+  });
+  await manager.post(path + "/leaders", nobody).expect(200);
+  expect(await leaders()).toEqual(nobody);
+});
+
+test("after an auction the squad has prices, and only a signed player can be captain", async () => {
+  const { manager, guest, url, entries, accept } = await competition();
+  const sky = await accept(team("Sky"));
+  const hill = await accept(team("Hill"));
+  const asha = await accept({ ...player(), name: "Asha" });
+  const bela = await accept({ ...player(), name: "Bela" });
+  const lead = (id: string, captain: string) =>
+    manager.post(entries + "/" + id + "/leaders", {
+      captain,
+      viceCaptain: null,
+      keeper: null,
+    });
+  await lead(sky, "Sky One").expect(200);
+  const room = "/v1/auctions/" + url.split("/").at(-1);
+  const act = (data: object) => manager.create(room, data);
+  await act({
+    action: "setup",
+    mode: "hybrid",
+    budget: 1000,
+    base: 100,
+    retention: false,
+    bands: [{ from: 0, step: 50 }],
+    categories: [],
+  }).expect(200);
+  // The names a team registered with are not its squad any more.
+  const read = async () => guest.read(url);
+  expect((await read()).teams.map((t) => t.leaders.captain)).toEqual([
+    null,
+    null,
+  ]);
+  await lead(sky, "Sky One").expect(409);
+  await act({
+    action: "assign",
+    version: 1,
+    playerId: asha,
+    teamId: sky,
+    amount: 300,
+  }).expect(200);
+  await lead(sky, bela).expect(409);
+  await lead(hill, asha).expect(409);
+  await lead(sky, asha).expect(200);
+  const { players, teams } = await read();
+  expect(players.map((p) => [p.name, p.teamId, p.price])).toEqual([
+    ["Asha", sky, 300],
+    ["Bela", null, null],
+  ]);
+  expect(teams.find((t) => t.id === sky)!.leaders.captain).toBe(asha);
+  // Moved to another team, Asha leads neither.
+  await act({
+    action: "assign",
+    version: 2,
+    playerId: asha,
+    teamId: hill,
+    amount: 0,
+  }).expect(200);
+  const moved = await read();
+  expect(moved.teams.map((t) => t.leaders.captain)).toEqual([null, null]);
+  expect(moved.players[0].price).toBeNull();
 });

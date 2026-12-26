@@ -310,7 +310,7 @@ html {
   font-weight: 600;
 }
 .cup-stage {
-  padding: 6px 18px 4px;
+  padding: 6px 18px 16px;
   margin-bottom: 14px;
   border: var(--rule);
   border-radius: var(--panel);
@@ -495,6 +495,7 @@ body:has(main) #root {
   .cup-hero .cup-links {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    align-items: stretch;
   }
   .cup-hero .statusMark {
     grid-column: 1/-1;
@@ -570,6 +571,11 @@ main .auc-directory > .btn {
 .cup-stack:only-child {
   max-width: none;
   grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+}
+.cup-stack:only-child > .cup-squads {
+  grid-column: 2;
+  grid-row: 1/3;
 }
 .cup-side-name {
   min-width: 0;
@@ -582,6 +588,11 @@ main .auc-directory > .btn {
 @media (max-width: 800px) {
   .cup-stack:only-child {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+  }
+  .cup-stack:only-child > .cup-squads {
+    grid-column: auto;
+    grid-row: auto;
   }
 }
 /* Forms and lists on the shared surface */

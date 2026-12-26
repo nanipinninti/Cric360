@@ -209,6 +209,11 @@ const rules = (
       `${e}/entries/${entry}/players`,
       { players: ["Changed", "Names"] },
     ],
+    "post /tournaments/:id/entries/:entryId/leaders": [
+      "owner",
+      `${e}/entries/${entry}/leaders`,
+      { captain: null, viceCaptain: null, keeper: null },
+    ],
     "post /tournaments/:id/fixtures": [
       "owner",
       e + "/fixtures",

@@ -473,11 +473,23 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.sheet-players small {
+  display: block;
+  color: var(--accent);
+  font-weight: 600;
+}
+.sheet-price {
+  color: var(--dim);
+  font: var(--type-helper);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .sheet-players .btn {
   min-width: 44px;
   padding-inline: 0;
 }
 .sheet-tools {
+  margin-left: -16px;
   display: flex;
   flex-wrap: wrap;
   gap: 4px 16px;

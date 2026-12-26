@@ -335,6 +335,11 @@ schemas.Standing = obj({
   points: nonnegative,
   nrr: nullable({ type: "number" }),
 });
+const leaders = {
+  captain: nullable(str),
+  viceCaptain: nullable(str),
+  keeper: nullable(str),
+};
 schemas.TournamentDetail = obj({
   ...summary,
   canDelete: bool,
@@ -353,10 +358,22 @@ schemas.TournamentDetail = obj({
     }),
   ),
   teams: list(
-    obj({ id, name: str, logoUrl: nullable(str), players: list(str) }),
+    obj({
+      id,
+      name: str,
+      logoUrl: nullable(str),
+      players: list(str),
+      leaders: obj(leaders),
+    }),
   ),
   players: list(
-    obj({ id, name: str, photoUrl: nullable(str), teamId: nullable(id) }),
+    obj({
+      id,
+      name: str,
+      photoUrl: nullable(str),
+      teamId: nullable(id),
+      price: nullable(nonnegative),
+    }),
   ),
   fixtures: list(ref("Fixture")),
   standings: list(ref("Standing")),
@@ -417,6 +434,7 @@ route(
   obj({ id }),
   exact({ players: submission.players }),
 );
+route("post", cup + "/entries/{entryId}/leaders", obj({ id }), exact(leaders));
 route("post", cup + "/open", obj({ id }), exact({ open: bool }));
 const names = { ...list(displayName), minItems: 2, maxItems: 15 };
 const side = { ...list(id), minItems: 2, maxItems: 15, uniqueItems: true };
