@@ -165,3 +165,4 @@
 | CRIC-75 | CTO-01 • Android app, part 1: follow scores, tournaments and auctions | Pull request, founder review pending |
 | CRIC-76 | CTO-01 • Make the Android app look like the current website | Pull request, founder review pending |
 | CRIC-77 | CTO-01 • Build a signed APK and fix what Android showed | Pull request, founder review pending |
+| CRIC-78 | CTO-01 • Google sign-in, profile, following and updates in the Android app | Pull request, founder review pending |

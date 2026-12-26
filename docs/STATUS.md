@@ -1,3 +1,13 @@
+# Sign in with Google inside the Android app • Version 0.2.0
+
+CRIC-78 • Candidate b31507c on main after CRIC-77. The app signs people in with their Google account and keeps the server's normal session. New in the app: sign-in, settings, the player profile with unsaved-change protection, profile privacy, public player pages, following tournaments, teams and players, the Following list on Home, and updates with their choices. The top bar shows unread updates and the account. The choices for playing styles moved to `packages/contracts`, so both read the same ones. No change to the API, the database or what the website shows.
+
+Checks • Five app journeys in a phone-sized browser against a throwaway database, two of them new. On a virtual phone with Android 14 and a demonstration account: signing in, following, staying signed in after the app was closed, the keyboard, leaving with unsaved changes and signing out. That run found that the keyboard covered the open field and that discarding changes did not leave the page, and both are fixed. The website's profile tests, lint and Expo's own check passed.
+
+Gaps • Nobody has signed in with a real Google account in the app yet. The virtual phone has no Google Play services, and the Google Cloud project first needs an Android client. Renewing the session through Google after twelve hours is untested for the same reason. A private player photo shows as an initial in the app. TalkBack, low-end speed and updating over version 0.1.0 are untested. This change had no independent review.
+
+Next • The founder adds the Android client in Google Cloud, installs version 0.2.0 over the old one and signs in. Registration with a photo follows.
+
 # The Android app can be installed • First signed APK, tried on a virtual phone
 
 CRIC-77 • Candidate 599f492 on main after CRIC-76. `pnpm apk` builds one signed file for sharing without a store, for 64-bit and 32-bit phones with Android 7 or later. It asks for internet access only and refuses to finish with the wrong signature or an address other than the live site. The signing key stays in the private folder. Running on Android showed faults that the browser could not: the auction page closed the app, the tails of large letters were cut, and the phone's own buttons did not follow the theme. All are fixed. No change to the website, API or database.
