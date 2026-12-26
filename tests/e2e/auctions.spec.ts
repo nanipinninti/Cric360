@@ -1555,6 +1555,8 @@ test("an organizer arranges sets before and during the auction, and a second one
     await field(page, "New set").fill(name);
     await page.keyboard.press("Enter");
     await expect(page.getByText(name + " is added.")).toBeVisible();
+    // Empty again, and not marked as a mistake.
+    await expect(page.locator("input:user-invalid")).toHaveCount(0);
   }
   const listed = page.locator(".cats > li > strong");
   await expect(listed).toHaveText(["Marquee", "Set 1", "Set 2"]);

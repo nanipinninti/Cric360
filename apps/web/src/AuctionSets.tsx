@@ -51,6 +51,10 @@ export function AuctionSets({ desk, csrf, refresh }: Props) {
     move.current = false;
     input.current?.focus();
   }, [said, open]);
+  // Emptied after adding, the field would otherwise look like a mistake.
+  useEffect(() => {
+    if (!name) input.current?.form?.reset();
+  }, [name]);
   const add = (label: string) => {
     const { path, body } = desk.add(label);
     void submit(path, body, () => {
