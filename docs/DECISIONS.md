@@ -76,5 +76,5 @@
 - CRIC-78 • Player photos, career statistics and the organizer request still open the website. They come with registration, statistics and the organizer pages.
 - CRIC-79 • The app opens Android's own photo picker and sees only the chosen photo, so it needs no camera or storage permission. It cuts the photo to a square and makes it smaller before sending.
 - CRIC-79 • Entries carry email addresses that only organizers may see. The app never keeps them on the phone, so an organizer needs a connection to read them.
-- CRIC-80 • The rules for sending balls, spotting a conflict and stopping safely are one shared file for the website and the app. The app saves a ball on the phone before sending it, and sends nothing the phone could not save.
+- CRIC-80 • The rules for sending balls, spotting a conflict and stopping safely are one shared file for the website and the app. The app saves a ball on the phone before sending it. When the phone cannot save, it removes copies of other pages and tries again, and still sends the ball, because the server accepts each ball only once. This replaces the first version, which stopped sending.
 - CRIC-80 • Signing out removes saved matches, except balls that never reached the server. Only the same account can open those again.
