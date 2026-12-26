@@ -281,3 +281,9 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 - Android app in a browser: An owner who is outbid after a custom bid can bid at once
 - Android app in a browser: Outsiders and a revoked owner cannot bid
 - Android app in a browser: A floor-only room, and starting the setup again
+- Android app in a browser: Match analysis shows known deliveries, follows a new ball and keeps working offline
+- Android app in a browser: The owner chooses player of the match once, and a spectator cannot
+- Android app in a browser: A linked private player sees career figures that nobody else can
+- Android app in a browser: Tournament leaders, awards and pictures from known deliveries
+- Android app in a browser: The award follows the last ball and a correction at once, and two organizers cannot overwrite each other
+- Android app in a browser: Linking players stays open through a lost connection, and rows are not disabled
