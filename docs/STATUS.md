@@ -1,3 +1,13 @@
+# Seeing failures and what changed
+
+CRIC-94 • Candidate 4d4d93d on CRIC-97. A page that crashes says so and can be tried again, instead of an empty screen, on the website and in the app. Deliveries that wait on the device are never touched. `/v1/health` says whether the server, its database and the live connection work, without reasons or addresses. The administration page shows emails that did not leave, with Send again. The activity log shows old and new values in words.
+
+Checks • Server tests including eight new ones. New website and app journeys cover crashes, a missing page file, stuck emails and unsent deliveries. The complete runs are on the pull request.
+
+Gaps • Send again was tried with a stand-in mail server only. Player sets, awards and logos have no old and new values yet. The app's error page was not tried on a phone.
+
+Next • The auction set manager.
+
 # Named pages and whole words in large text
 
 CRIC-97 • Candidate 1082adc on CRIC-93. The browser tab, the history and screen readers now get the name of each page, for example "Comets v Ravens · Cric360". Before, every page was called "Cric360". With text at twice its size on a phone, words are no longer cut in two. "Matches" stands once above the list, also in the app. An ended auction says "Auction ended" instead of "Lot 8 · Watch only". After a refused change the keyboard stays on the button beside the message.
