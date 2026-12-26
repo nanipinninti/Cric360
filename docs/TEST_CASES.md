@@ -348,3 +348,4 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 - Server: A final that has begun can lose the mark and stays a knockout match
 - Server: A match from before the bowling rules can end without a result
 - Server: Followers no longer read that a match ended once it has a new time
+- Server: A whole event with 100 players and 15 matches, from the auction to the champion, agrees with a second scorer and shows spectators nothing private
