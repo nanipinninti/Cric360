@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { router } from "expo-router";
 import { Pressable, View } from "react-native";
 import { Pencil } from "./icons";
@@ -103,10 +104,23 @@ export function Innings({
     if (index >= inn.start && index < end)
       versions.set(index, [...(versions.get(index) ?? []), ball]);
   const corrected = [...versions].filter(([, list]) => list.length > 1);
-  const linked = useRemote<MatchPlayer[]>(
+  const links = useRemote<MatchPlayer[]>(
     "/quick/" + match.id + "/players",
     60_000,
-  ).data;
+  );
+  // A place in a changed lineup can belong to somebody else.
+  const lineups = JSON.stringify(setup.teams.map((t) => t.players));
+  const [known, know] = useState(lineups);
+  const { reload } = links;
+  useEffect(() => {
+    if (known === lineups) return;
+    let on = true;
+    void reload().then(() => on && know(lineups));
+    return () => {
+      on = false;
+    };
+  }, [known, lineups, reload]);
+  const linked = links.stale || known !== lineups ? undefined : links.data;
   // A registered player's row opens their public page.
   const profile = (side: number, slot: number) => {
     const id = linked?.find(

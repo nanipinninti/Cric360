@@ -52,6 +52,7 @@ function Choose({
   title,
   groups,
   current,
+  opened,
   recommended,
   busy,
   error,
@@ -61,6 +62,8 @@ function Choose({
   title: string;
   groups: Group[];
   current: string;
+  // The choice this decision replaces.
+  opened: string;
   recommended: string | null;
   busy: boolean;
   error: string;
@@ -102,7 +105,8 @@ function Choose({
       {!!error && <Notice>{error}</Notice>}
       <Button
         tone="primary"
-        busy={busy || value === current}
+        busy={busy}
+        disabled={value === opened}
         onPress={() => submit(value || null)}
       >
         {busy ? "Saving…" : "Save award"}
@@ -110,6 +114,29 @@ function Choose({
       <Button onPress={close}>Cancel</Button>
     </Dialog>
   );
+}
+
+// The award as it was when somebody began to change it. Reading it again in the
+// background must not hide that another organizer decided meanwhile. Only the
+// server's refusal, which says so, moves on to the newest.
+function useOpened(award?: { version: number; chosen: unknown }) {
+  const [seen, set] = useState<{ version: number; chosen: unknown }>();
+  const refused = useRef(false);
+  useEffect(() => {
+    if (!refused.current || !award || award.version === seen?.version) return;
+    refused.current = false;
+    set(award);
+  });
+  return {
+    seen,
+    begin: (from: { version: number; chosen: unknown }) => {
+      refused.current = false;
+      set(from);
+    },
+    refuse: () => {
+      refused.current = true;
+    },
+  };
 }
 
 // Player of the match, once there is a result. The server decides from its own
@@ -125,6 +152,8 @@ export function MatchAwardCard({
 }) {
   return score.result ? <MatchBest match={match} live={live} /> : null;
 }
+const placeKey = (p?: { side: number; slot: number } | null) =>
+  p ? p.side + ":" + p.slot : "";
 function MatchBest({ match, live }: { match: Match; live: boolean }) {
   const { colors } = useTheme();
   const url = "/quick/" + match.id + "/award";
@@ -135,14 +164,19 @@ function MatchBest({ match, live }: { match: Match; live: boolean }) {
   const { busy, error, fail, save } = useSave();
   // A corrected score can change the award.
   const revision = match.changes.length;
-  const read = useRef(revision);
+  // The score the shown award belongs to. The server knows it once it is live.
+  const [known, know] = useState(live ? revision : -1);
   useEffect(() => {
-    if (read.current === revision) return;
-    read.current = revision;
-    void reload();
-  }, [revision, reload]);
+    if (!live || known === revision) return;
+    let on = true;
+    void reload().then(() => on && know(revision));
+    return () => {
+      on = false;
+    };
+  }, [live, known, revision, reload]);
+  const { seen, begin, refuse } = useOpened(award);
   // An open choice stays open through a lost connection.
-  if (!live && !open) return null;
+  if ((!live || known !== revision) && !open) return null;
   if (remote.error && !open)
     return (
       <View style={{ marginTop: 16, alignItems: "flex-start" }}>
@@ -217,6 +251,7 @@ function MatchBest({ match, live }: { match: Match; live: boolean }) {
             label="Change player of the match"
             onPress={() => {
               fail("");
+              begin(award);
               show(true);
             }}
           >
@@ -230,9 +265,8 @@ function MatchBest({ match, live }: { match: Match; live: boolean }) {
           busy={busy}
           error={error}
           close={() => show(false)}
-          current={
-            award.chosen ? award.chosen.side + ":" + award.chosen.slot : ""
-          }
+          current={placeKey(award.chosen)}
+          opened={placeKey(seen!.chosen as typeof award.chosen)}
           recommended={award.recommended && named(award.recommended)}
           groups={teams.map((t, side) => ({
             title: t.name,
@@ -246,12 +280,15 @@ function MatchBest({ match, live }: { match: Match; live: boolean }) {
             void save<MatchAward>(
               url,
               "POST",
-              { version: award.version, player: key ? { side, slot } : null },
+              { version: seen!.version, player: key ? { side, slot } : null },
               (next) => {
                 put(next);
                 show(false);
               },
-              () => void reload(),
+              () => {
+                refuse();
+                void reload();
+              },
             );
           }}
         />
@@ -261,13 +298,13 @@ function MatchBest({ match, live }: { match: Match; live: boolean }) {
 }
 
 // For who runs the match: which lineup places belong to registered players.
-export function LinkPlayers({ match }: { match: Match }) {
+export function LinkPlayers({ match, live }: { match: Match; live: boolean }) {
   const { owner, session } = useAccount();
   return owner && (match.owner || session?.user?.admin) ? (
-    <Links key={owner.id} match={match} />
+    <Links key={owner.id} match={match} live={live} />
   ) : null;
 }
-function Links({ match }: { match: Match }) {
+function Links({ match, live }: { match: Match; live: boolean }) {
   const { setup } = match;
   const url = "/quick/" + match.id + "/players";
   const remote = useRemote<MatchPlayer[]>(url, 60_000);
@@ -278,7 +315,7 @@ function Links({ match }: { match: Match }) {
   const [code, type] = useState("");
   const [sure, ask] = useState("");
   const started = match.changes.length > 0;
-  if (!list || (!open && (remote.stale || (started && !list.length))))
+  if (!list || (!open && (!live || remote.stale || (started && !list.length))))
     return null;
   const key = (p: { side: number; slot: number }) => p.side + ":" + p.slot;
   const remove = (p: MatchPlayer, name: string) =>
@@ -613,6 +650,7 @@ function Awards({
     stats.players.find((p) => p.key === key);
   const editing = stats.awards.find((a) => a.kind === open);
   const teams = [...new Set(stats.players.map((p) => p.team))];
+  const { seen, begin, refuse } = useOpened(editing);
   return (
     <Section title="Awards">
       <Txt tone="dim" style={{ marginBottom: 12 }}>
@@ -638,6 +676,7 @@ function Awards({
             label={"Change " + awardNames[a.kind]}
             onPress={() => {
               fail("");
+              begin(a);
               show(a.kind);
             }}
           >
@@ -701,6 +740,7 @@ function Awards({
           error={error}
           close={() => show(undefined)}
           current={editing.chosen ?? ""}
+          opened={(seen!.chosen as string | null) ?? ""}
           recommended={find(editing.recommended?.key)?.name ?? null}
           groups={teams.map((title) => ({
             title,
@@ -710,12 +750,15 @@ function Awards({
             void save<TournamentStats>(
               "/tournaments/" + stats.id + "/awards",
               "POST",
-              { kind: editing.kind, version: editing.version, player },
+              { kind: editing.kind, version: seen!.version, player },
               (next) => {
                 update(next);
                 show(undefined);
               },
-              reload,
+              () => {
+                refuse();
+                reload();
+              },
             )
           }
         />
@@ -1116,8 +1159,8 @@ export function Career({ id }: { id: string }) {
     </>
   );
 }
-// Copies behind the other filters still count the removed match.
-async function forget(path: string) {
+// Every copy of a page on this phone, also behind its filters.
+export async function forget(path: string) {
   const keys = await AsyncStorage.getAllKeys().catch(() => []);
   await AsyncStorage.multiRemove(
     keys.filter((k) => k.startsWith(prefix + path)),

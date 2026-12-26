@@ -257,7 +257,7 @@ function Scoring({ actor, id }: { actor: string; id: string }) {
             {match.canScore ? "Scorer access" : "Join as scorer"}
           </TextLink>
         )}
-        {synced && <LinkPlayers match={match} />}
+        {!gone && <LinkPlayers match={match} live={synced} />}
       </View>
       {!waitingForToss && (
         <Insights match={match} score={score} live={synced}>

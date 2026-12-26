@@ -21,6 +21,7 @@ import {
   TextInput,
   useWindowDimensions,
   View,
+  type ViewProps,
   type ScrollViewInstance,
   type TextProps,
   type TextStyle,
@@ -1202,6 +1203,14 @@ export function Avatar({
 }
 
 // Numbers in columns of a fixed width. The first column takes what is left.
+// A row without a page is only text. A disabled button would be read out as such.
+function Row({ open, ...props }: ViewProps & { open?: () => void }) {
+  return open ? (
+    <Pressable accessibilityRole="link" onPress={open} {...props} />
+  ) : (
+    <View accessible {...props} />
+  );
+}
 export function Table({
   caption,
   columns,
@@ -1274,12 +1283,9 @@ export function Table({
         ))}
       </View>
       {rows.map((row) => (
-        <Pressable
+        <Row
           key={row.key}
-          accessible
-          accessibilityRole={row.open ? "link" : undefined}
-          disabled={!row.open}
-          onPress={row.open}
+          open={row.open}
           accessibilityLabel={
             row.name +
             ", " +
@@ -1302,7 +1308,7 @@ export function Table({
               {v}
             </Txt>
           ))}
-        </Pressable>
+        </Row>
       ))}
     </View>
   );

@@ -455,3 +455,72 @@ test("tournament leaders, awards and pictures from known deliveries", async ({
   await shot(guest, "cup");
   await guest.context().close();
 });
+
+test("the award follows the last ball and a correction at once, and two organizers cannot overwrite each other", async ({
+  page,
+}) => {
+  test.slow();
+  await signIn(page, "Player");
+  const { id } = await send(page, "/quick", setup(1));
+  const over = [...dots(5), { runs: 6 }];
+  await record(page, id, [...over, { runs: 4 }, ...dots(4)]);
+  await page.goto("/quick/" + id);
+  await expect(open(page, "button", "Link players")).toHaveCount(0);
+  const choice = page.getByText(/recommended with/);
+  await open(page, "button", "0").click();
+  // Nobody waits for the next minute's reading.
+  await expect(choice).toBeVisible({ timeout: 9000 });
+
+  await press(page, "Change player of the match");
+  await page.getByRole("radio", { name: "Cole" }).click();
+  // Somebody else decides, and this phone happens to read that.
+  const award = "/v1/quick/" + id + "/award";
+  const before = await (await page.request.get(award)).json();
+  const theirs = { side: 1, slot: 0 };
+  await send(page, "/quick/" + id + "/award", {
+    version: before.version,
+    player: theirs,
+  });
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", {
+      value: "hidden",
+      configurable: true,
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+    Object.defineProperty(document, "visibilityState", {
+      value: "visible",
+      configurable: true,
+    });
+    const read = document.dispatchEvent(new Event("visibilitychange"));
+    return read;
+  });
+  await page.waitForTimeout(1500);
+  await press(page, "Save award");
+  await expect(page.getByText(/^Award changed\./)).toBeVisible();
+  expect((await (await page.request.get(award)).json()).chosen).toMatchObject(
+    theirs,
+  );
+  // After reading that, the choice is free again.
+  await press(page, "Save award");
+  await expect(page.getByText(/chosen by the organizer/)).toBeVisible();
+  expect(
+    (await (await page.request.get(award)).json()).chosen,
+  ).not.toMatchObject(theirs);
+});
+
+test("linking players stays open through a lost connection, and rows are not disabled", async ({
+  page,
+}) => {
+  await signIn(page, "Player");
+  const { id } = await send(page, "/quick", setup(1));
+  await page.goto("/quick/" + id);
+  await press(page, "Link players");
+  await page.getByLabel("Player code").fill("NOTACODE22");
+  await page.route("**/v1/**", (r) => r.abort());
+  await page.waitForTimeout(6500);
+  await expect(page.getByLabel("Player code")).toHaveValue("NOTACODE22");
+  await page.unroute("**/v1/**");
+  await page.goto("/card/" + id);
+  await expect(page.getByLabel(/^Ari, /)).toBeVisible();
+  await expect(page.locator('[aria-disabled="true"]')).toHaveCount(0);
+});

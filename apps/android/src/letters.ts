@@ -16,13 +16,17 @@ const text = [
   65, 59, 40, 38, 40, 50, 56, 45, 58, 63, 56, 63, 58, 39, 63, 60, 26, 26, 56,
   26, 93, 60, 61, 63, 63, 42, 50, 40, 60, 55, 80, 53, 55, 50, 40, 29, 40, 58,
 ];
-// Other scripts count as full squares, so their text turns out smaller but
-// never too wide.
+// Letters of other scripts count as full squares and their vowel signs as less,
+// so their text can turn out smaller but never too wide.
 export const measure: Measure = (value, px, family) => {
   const widths = family === "figure" ? figure : text;
   let sum = 0;
-  for (const letter of value.normalize("NFD"))
-    if (!/[\u0300-\u036f]/.test(letter))
-      sum += widths[letter.codePointAt(0)! - 32] ?? 100;
+  for (const letter of value.normalize("NFC"))
+    sum += /\p{Mn}/u.test(letter)
+      ? 0
+      : /\p{M}/u.test(letter)
+        ? 60
+        : // An accent does not make a letter wider.
+          (widths[letter.normalize("NFD").codePointAt(0)! - 32] ?? 100);
   return (sum * px) / 100;
 };

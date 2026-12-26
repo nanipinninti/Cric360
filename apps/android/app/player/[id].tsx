@@ -1,9 +1,10 @@
 import { router, useLocalSearchParams } from "expo-router";
+import { useEffect } from "react";
 import { useAccount } from "../../src/account";
 import { Follow } from "../../src/Follow";
 import { useRemote } from "../../src/remote";
 import { publicLine, type PublicProfile } from "../../src/shared";
-import { Career } from "../../src/Stats";
+import { Career, forget } from "../../src/Stats";
 import { board } from "../../src/theme";
 import {
   Avatar,
@@ -24,6 +25,11 @@ export default function Player() {
     60_000,
   );
   const own = owner?.id === id;
+  // Nothing about somebody who went private stays on this phone.
+  const closed = found.gone && !own;
+  useEffect(() => {
+    if (closed) void forget((owner?.id ?? "") + "/players/" + id);
+  }, [closed, owner?.id, id]);
   // A private profile stays readable to its owner.
   const mine = own && found.gone ? me?.profile : undefined;
   return (
