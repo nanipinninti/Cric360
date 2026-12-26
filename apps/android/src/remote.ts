@@ -25,6 +25,8 @@ const kept = (data: unknown) =>
   JSON.stringify(data, (name, value) =>
     name === "entries" ? [] : name === "access" ? undefined : value,
   );
+// Accounts, and photos that nobody else may see yet, are not kept at all.
+const never = (path: string) => /^\/(admin|events)(\/|$)/.test(path);
 async function save(key: string, text: string) {
   try {
     await AsyncStorage.setItem(prefix + key, text);
@@ -94,7 +96,7 @@ export function useRemote<T>(
       }));
       if (saved.current !== key + text) {
         saved.current = key + text;
-        void save(key, kept(data));
+        if (!never(path)) void save(key, kept(data));
       }
     } catch (error) {
       if (reading.current !== mine) return;

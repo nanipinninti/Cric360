@@ -594,7 +594,7 @@ test("register a player and a team, once each, with and without an account", asy
   // No email address of an entry stays on the organizer's phone.
   const desk = o;
   await desk.goto("/tournaments/" + id);
-  await expect(open(desk, "button", "Add players and teams")).toBeVisible();
+  await expect(open(desk, "button", "Players and teams")).toBeVisible();
   await expect
     .poll(() =>
       desk.evaluate(
@@ -607,7 +607,8 @@ test("register a player and a team, once each, with and without an account", asy
     )
     .toEqual([false]);
   // The organizer adds somebody at once.
-  await open(desk, "button", "Add players and teams").click();
+  await open(desk, "button", "Players and teams").click();
+  await open(desk, "button", "Add myself").click();
   await desk.getByLabel(/^Display name/).fill("Added Here");
   await open(desk, "button", "Add player").click();
   await expect(desk.getByText("Added Here is added.")).toBeVisible();

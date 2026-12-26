@@ -3,12 +3,12 @@ import { ownPhoto } from "./api";
 import type { Profile } from "./shared";
 import { Avatar } from "./ui";
 
-// The person's own photo, also while nobody else may see it.
+// A photo that only its owner, or the organizer of a guest, may see for now.
 export function OwnPhoto({
   profile,
   size,
 }: {
-  profile: Profile;
+  profile: Pick<Profile, "name" | "photoUrl">;
   size: number;
 }) {
   const { photoUrl, name } = profile;

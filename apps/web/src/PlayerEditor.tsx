@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import type { Team } from "../../../packages/contracts/src/quick";
 import {
+  addProblem,
   rosterErrors,
   rosterLimit as limit,
 } from "../../../packages/contracts/src/roster";
@@ -92,11 +93,9 @@ export const PlayerEditor = forwardRef<PlayerEditorHandle, Props>(
         return (optional ? named : rows).map((row) => row.name.trim());
       },
       add(name) {
-        const same = (s: string) => s.trim().normalize().toLowerCase();
-        if (rows.some((row) => same(row.name) === same(name)))
-          return name + " is already in this team.";
+        const problem = addProblem(rows, name);
+        if (problem) return problem;
         const empty = rows.find((row) => !row.name.trim());
-        if (!empty && atLimit) return "A team can have 15 players.";
         // Undo would go past the limit.
         if (!empty && rows.length === limit - 1) setRemoved(null);
         change(

@@ -33,7 +33,10 @@ export {
 export {
   decidedFinal,
   description,
+  formats,
+  labels,
   length,
+  plainName,
 } from "../../../packages/contracts/src/tournament.ts";
 export * from "../../../packages/contracts/src/auctionDesk.ts";
 export type {
@@ -66,13 +69,28 @@ export {
   type TournamentStats,
 } from "../../../packages/contracts/src/stats.ts";
 export type {
+  Acquisition,
+  Entry,
+  Fixture,
+  Lineups,
+  Person,
   Summary,
   Tournament,
 } from "../../../packages/contracts/src/tournament.ts";
 export * from "../../../packages/contracts/src/roster.ts";
+export * from "../../../packages/contracts/src/desk.ts";
 export { publicLine, styles } from "../../../packages/contracts/src/profile.ts";
 import type { components } from "../../../packages/contracts/src/index.ts";
 export type Session = components["schemas"]["Session"];
 export type Me = components["schemas"]["Me"];
 export type Profile = components["schemas"]["Profile"];
+export type Admin = components["schemas"]["Admin"];
+export type Guest = components["schemas"]["Guest"];
 export type PublicProfile = components["schemas"]["PublicProfile"];
+// The events someone may add guests to.
+export const managedEvents = (me: Me, admin: boolean) =>
+  me.events.filter(
+    (e) =>
+      admin ||
+      me.roles.some((r) => r.eventId === e.id && r.role === "organizer"),
+  );

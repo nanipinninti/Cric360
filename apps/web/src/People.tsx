@@ -10,6 +10,10 @@ import { Mark } from "./identity";
 import { Avatar } from "./photo";
 import { api, ApiError } from "./model";
 import { message, useSubmit } from "./submit";
+import {
+  removable,
+  usualCategories,
+} from "../../../packages/contracts/src/desk";
 import { pts, teamFor } from "../../../packages/contracts/src/auctionDisplay";
 import { LineupNotice, SquadDialog, SquadList, useSquads } from "./Squads";
 import {
@@ -100,15 +104,11 @@ export function EntryRow({
               Rename<span className="sr"> {entry.name}</span>
             </Button>
           )}
-          {/* A waiting entry has Reject instead. */}
-          {status !== "pending" &&
-            !kept &&
-            !t.auctionRuns &&
-            !(status === "rejected" && !entry.email) && (
-              <Button tone="quiet" onClick={() => remove(true)}>
-                Remove<span className="sr"> {entry.name}</span>
-              </Button>
-            )}
+          {!kept && removable(t, { ...entry, status }) && (
+            <Button tone="quiet" onClick={() => remove(true)}>
+              Remove<span className="sr"> {entry.name}</span>
+            </Button>
+          )}
         </div>
         {renaming && (
           <Rename
@@ -511,7 +511,6 @@ function Finder({
   );
 }
 
-const usual = ["Batter", "Bowler", "All-rounder", "Wicketkeeper"];
 type Category = Tournament["categories"][number];
 function Categories({ t, csrf, refresh }: DeskProps) {
   const { submit, busy, error, fail } = useSubmit(csrf);
@@ -586,7 +585,7 @@ function Categories({ t, csrf, refresh }: DeskProps) {
           />
         </Field>
         <div className="cats-usual">
-          {usual
+          {usualCategories
             .filter((label) => !has(label))
             .map((label) => (
               <Button

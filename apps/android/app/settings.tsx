@@ -1,4 +1,4 @@
-import { router } from "expo-router";
+import { router, type Href } from "expo-router";
 import { View } from "react-native";
 import { useAccount } from "../src/account";
 import { Mine, SignOut } from "../src/forms";
@@ -7,8 +7,10 @@ import {
   Camera,
   ChartNoAxesColumn,
   ChevronRight,
+  LayoutDashboard,
   LockKeyhole,
   ShieldCheck,
+  Users,
 } from "../src/icons";
 import {
   Button,
@@ -16,7 +18,6 @@ import {
   Crumbs,
   LinkRow,
   Notice,
-  openSite,
   Screen,
   Section,
   Title,
@@ -81,11 +82,8 @@ export default function Settings() {
             <LinkRow
               icon={ShieldCheck}
               title="Organizer access"
-              detail={
-                (me.application?.status || "Apply or check status") +
-                " · Opens the website"
-              }
-              onPress={() => openSite("/organizer")}
+              detail={me.application?.status || "Apply or check status"}
+              onPress={() => router.navigate("/organizer" as Href)}
             />
             <LinkRow
               icon={Bell}
@@ -93,6 +91,20 @@ export default function Settings() {
               detail="Following, notifications and email"
               onPress={() => router.navigate("/updates")}
             />
+            {(user?.admin || me.roles.some((r) => r.role === "organizer")) && (
+              <LinkRow
+                icon={Users}
+                title="Guest participants"
+                onPress={() => router.navigate("/guests" as Href)}
+              />
+            )}
+            {user?.admin && (
+              <LinkRow
+                icon={LayoutDashboard}
+                title="Super Admin dashboard"
+                onPress={() => router.navigate("/admin" as Href)}
+              />
+            )}
             <Section title="Sign-in and roles">
               <Card style={{ padding: 16, gap: 10 }}>
                 <Txt>

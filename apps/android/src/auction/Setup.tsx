@@ -178,7 +178,7 @@ export function Setup({ room, locked, pending, send }: Desk) {
             </Txt>
             <LinkRow
               title="Manage categories"
-              onPress={() => go("people/" + room.id + "/categories")}
+              onPress={() => go("people/" + room.id + "?tab=categories")}
             />
           </View>
         )}

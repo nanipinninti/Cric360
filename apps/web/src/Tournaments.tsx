@@ -1,7 +1,14 @@
 import { FixtureLineup } from "./FixtureLineup";
 import { MatchLineups } from "./MatchLineups";
 import { DeleteMatch, MatchEdit, UnevenNote } from "./MatchEdit";
-import { outdated } from "./Squads";
+import {
+  firstLineup,
+  lineupNames,
+  outdated,
+  playable,
+  sides,
+  squadOf,
+} from "../../../packages/contracts/src/desk";
 import { TeamSheets } from "./TeamSheets";
 import { PlayerEditor, type PlayerEditorHandle } from "./PlayerEditor";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -889,22 +896,11 @@ function Schedule({ t, csrf, refresh }: DeskProps) {
     reviewedNames: Lineups;
   }>();
   const formRef = useRef<HTMLFormElement>(null);
-  const sides = ["home", "away"] as const;
   const teamName = (id: string) => t.teams.find((team) => team.id === id)?.name;
-  const members = (id: string) =>
-    t.auctionSquads.filter((p) => p.teamId === id);
+  const members = (id: string) => squadOf(t, id);
   const valid = sides.every((side) => {
-    const names = orders[side].map((id) =>
-      members(teams[side])
-        .find((p) => p.id === id)
-        ?.name.normalize()
-        .toLowerCase(),
-    );
-    return (
-      names.length >= 2 &&
-      !names.includes(undefined) &&
-      new Set(names).size === names.length
-    );
+    const names = lineupNames(t, teams[side], orders[side]);
+    return names.length === orders[side].length && playable(names);
   });
   function save(payload: object) {
     void submit(
@@ -979,9 +975,7 @@ function Schedule({ t, csrf, refresh }: DeskProps) {
               if (!valid)
                 return fail("Choose 2–15 different players per team.");
               const names = (side: keyof Lineups) =>
-                orders[side].map(
-                  (id) => members(teams[side]).find((p) => p.id === id)!.name,
-                );
+                lineupNames(t, teams[side], orders[side]);
               setReview({
                 ...payload,
                 lineups: orders,
@@ -1002,9 +996,7 @@ function Schedule({ t, csrf, refresh }: DeskProps) {
                   if (t.auction)
                     order({
                       ...orders,
-                      [name]: members(id)
-                        .slice(0, 15)
-                        .map((p) => p.id),
+                      [name]: firstLineup(t, id),
                     });
                 }}
               >

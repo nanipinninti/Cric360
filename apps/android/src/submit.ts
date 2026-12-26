@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { send, useAccount } from "./account";
 import { ApiError } from "./api";
 
@@ -9,7 +9,9 @@ export const uuid = () =>
 
 // One submission at a time. Trying the same again after a lost connection uses
 // the same key, so the server never saves it twice.
-export function useSubmit() {
+export function useSubmit(
+  lost = "Connection lost. Your entry is still here. Try again.",
+) {
   const { owner } = useAccount();
   const [busy, wait] = useState(false);
   const [error, fail] = useState("");
@@ -17,30 +19,39 @@ export function useSubmit() {
   const [uncertain, remember] = useState<object>();
   const lock = useRef(false);
   const keys = useRef(new Map<string, string>());
-  async function submit<T>(
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+  async function submit<T = { id: string }>(
     path: string,
     body: object,
     done: (answer: T) => void,
+    // Reads again what the page shows, when the answer says it is out of date
+    // or no answer came.
+    reread?: () => unknown,
+    method = "POST",
   ) {
     if (lock.current) return;
     lock.current = true;
     fail("");
     wait(true);
-    const signature = JSON.stringify([owner?.id, path, body]);
+    const signature = JSON.stringify([owner?.id, method, path, body]);
     const key = keys.current.get(signature) ?? uuid();
     keys.current.set(signature, key);
     try {
-      const answer = await send<T>(path, "POST", body, key);
+      const answer = await send<T>(path, method, body, key);
       remember(undefined);
       keys.current.delete(signature);
-      done(answer);
+      if (alive.current) done(answer);
     } catch (e) {
-      remember(e instanceof ApiError && e.status < 500 ? undefined : body);
-      fail(
-        e instanceof ApiError
-          ? e.message
-          : "Connection lost. Your entry is still here. Try again.",
-      );
+      const refused = e instanceof ApiError && e.status < 500;
+      remember(refused ? undefined : body);
+      fail(e instanceof ApiError ? e.message : lost);
+      if (!refused || [403, 404, 409].includes(e.status)) await reread?.();
     } finally {
       lock.current = false;
       wait(false);

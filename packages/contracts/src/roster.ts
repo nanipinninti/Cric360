@@ -20,3 +20,10 @@ export function rosterErrors(
     return "";
   });
 }
+// Why a name cannot be added to a team, or an empty text.
+export const addProblem = (rows: { name: string }[], name: string) =>
+  rows.some((row) => same(row.name) === same(name))
+    ? name + " is already in this team."
+    : rows.length >= rosterLimit && rows.every((row) => row.name.trim())
+      ? "A team can have 15 players."
+      : "";

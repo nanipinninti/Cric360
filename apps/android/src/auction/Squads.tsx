@@ -26,7 +26,7 @@ export function Squads(props: Desk) {
       {props.room.finished ? (
         <LinkRow
           title="Edit squads and players"
-          onPress={() => go("people/" + props.room.id + "/teams")}
+          onPress={() => go("people/" + props.room.id + "?tab=teams")}
         />
       ) : (
         <>

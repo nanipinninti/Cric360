@@ -1,14 +1,19 @@
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams, type Href } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
+import { Desk } from "../../src/Desk";
+import { useDesk, type DeskProps } from "../../src/deskParts";
+import { Rename, TeamPlayers } from "../../src/Entries";
 import { Follow } from "../../src/Follow";
 import { Ask } from "../../src/forms";
 import { RefreshCw } from "../../src/icons";
+import { MatchTools } from "../../src/MatchTools";
 import { useRemote } from "../../src/remote";
 import {
   decidedFinal,
   description,
   length,
+  outdated,
   type Tournament,
 } from "../../src/shared";
 import { ShareChampions, ShareStandings } from "../../src/ShareCard";
@@ -23,6 +28,8 @@ import {
   Kicker,
   Loaded,
   Mark,
+  Notice,
+  openSite,
   Panel,
   Screen,
   Section,
@@ -38,6 +45,7 @@ export default function TournamentPage() {
     "/tournaments/" + encodeURIComponent(id),
     15_000,
   );
+  const desk = useDesk(cup);
   return (
     <Screen remote={cup}>
       <Crumbs to="/tournaments" label="Tournaments">
@@ -46,15 +54,31 @@ export default function TournamentPage() {
         </TextLink>
       </Crumbs>
       <Loaded remote={cup} what="tournament">
-        {(t) => (
-          <>
-            <Heading t={t} reload={() => void cup.reload()} />
-            <Champions t={t} />
-            <Fixtures t={t} />
-            {t.format !== "knockout" && <Standings t={t} />}
-            <Teams t={t} />
-          </>
-        )}
+        {(t) => {
+          const props = { t, desk, refresh: cup.reload };
+          return (
+            <>
+              <Heading t={t} reload={() => void cup.reload()} />
+              {desk ? (
+                <Desk t={t} refresh={cup.reload} />
+              ) : (
+                t.manager && (
+                  <Section title="Organizer desk">
+                    <Txt tone="dim">
+                      {cup.error
+                        ? "Managing needs a connection. Names and emails of entrants are not kept on this phone."
+                        : "Loading the desk…"}
+                    </Txt>
+                  </Section>
+                )
+              )}
+              <Champions t={t} />
+              <Fixtures {...props} />
+              {t.format !== "knockout" && <Standings t={t} />}
+              <Teams {...props} />
+            </>
+          );
+        }}
       </Loaded>
     </Screen>
   );
@@ -176,7 +200,8 @@ function Entry({
       {label}
     </Button>
   );
-  if (t.manager) return register("Add players and teams", "board");
+  // An organizer has "Players and teams" in the desk.
+  if (t.manager) return null;
   if (!t.mine.length) return t.open ? register("Register", "gold") : null;
   const added = t.mine.find((e) => e.added);
   return (
@@ -278,9 +303,17 @@ function Champions({ t }: { t: Tournament }) {
   );
 }
 
-function Fixtures({ t }: { t: Tournament }) {
+type Managed = DeskProps & { desk: boolean };
+function Fixtures({ t, desk, refresh }: Managed) {
+  const [deleted, told] = useState(false);
+  const old = desk ? outdated(t).map((f) => f.quickId) : [];
   return (
     <Section title="Fixtures">
+      {deleted && (
+        <View style={{ marginBottom: 12 }}>
+          <Notice>Match deleted</Notice>
+        </View>
+      )}
       {!t.fixtures.length && (
         <Txt kind="note" tone="dim">
           The organizer hasn’t scheduled a match yet.
@@ -328,14 +361,19 @@ function Fixtures({ t }: { t: Tournament }) {
             >
               Scorecard
             </Button>
-            {t.manager && (
-              <Button
-                tone="primary"
-                hint={names}
-                onPress={() => router.push(`/quick/${f.quickId}`)}
-              >
-                {f.result ? "Correct score" : "Score match"}
-              </Button>
+            {old.includes(f.quickId) && (
+              <Notice>
+                A player in this lineup left the team. Change the lineups before
+                the match.
+              </Notice>
+            )}
+            {desk && (
+              <MatchTools
+                t={t}
+                f={f}
+                refresh={refresh}
+                gone={() => told(true)}
+              />
             )}
           </Card>
         );
@@ -421,27 +459,91 @@ function Standings({ t }: { t: Tournament }) {
 }
 
 type Face = { id: string; name: string; photoUrl: string | null };
-function People({ list }: { list: Face[] }) {
-  return list.map((p) => (
-    <View
-      key={p.id}
-      style={{
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 10,
-        minHeight: 48,
-      }}
-    >
-      <Avatar name={p.name} photo={p.photoUrl} />
-      <Txt style={{ flex: 1 }}>{p.name}</Txt>
-    </View>
-  ));
+function People({ list, desk }: { list: Face[]; desk?: DeskProps }) {
+  const [open, edit] = useState("");
+  return list.map((p) =>
+    desk && open === p.id ? (
+      <Rename
+        key={p.id}
+        {...desk}
+        entry={{ ...p, kind: "player" }}
+        close={() => edit("")}
+      />
+    ) : (
+      <View
+        key={p.id}
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 10,
+          minHeight: 48,
+        }}
+      >
+        <Avatar name={p.name} photo={p.photoUrl} />
+        <Txt style={{ flex: 1 }}>{p.name}</Txt>
+        {desk && (
+          <TextLink label={"Rename " + p.name} onPress={() => edit(p.id)}>
+            Rename
+          </TextLink>
+        )}
+      </View>
+    ),
+  );
 }
-function Teams({ t }: { t: Tournament }) {
+// An organizer's changes to one team, under its players.
+function TeamTools({
+  team,
+  ...props
+}: DeskProps & { team: Tournament["teams"][number] }) {
+  const { t } = props;
+  const [job, open] = useState<"name" | "players">();
+  const entry = t.entries.find((e) => e.id === team.id);
+  const close = () => open(undefined);
+  if (job === "name")
+    return (
+      <Rename {...props} entry={{ ...team, kind: "team" }} close={close} />
+    );
+  if (job === "players" && entry)
+    return <TeamPlayers {...props} entry={entry} close={close} />;
+  const edit = team.players.length ? "Edit players" : "Add players";
+  return (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 22 }}>
+      <TextLink label={"Rename team " + team.name} onPress={() => open("name")}>
+        Rename team
+      </TextLink>
+      {t.auctionFinished ? (
+        <TextLink
+          label={"Add or move players of " + team.name}
+          onPress={() => router.push(`/people/${t.id}` as Href)}
+        >
+          Add or move players
+        </TextLink>
+      ) : (
+        !t.auction &&
+        entry && (
+          <TextLink
+            label={edit + " of " + team.name}
+            onPress={() => open("players")}
+          >
+            {edit}
+          </TextLink>
+        )
+      )}
+    </View>
+  );
+}
+function Teams({ t, desk, refresh }: Managed) {
+  // Everyone sees the names while the auction runs, so they wait.
+  const tools = desk && !t.auctionRuns ? { t, refresh } : undefined;
   const free = t.auction ? t.players.filter((p) => !p.teamId) : t.players;
   return (
     <>
       <Section title="Teams">
+        {desk && t.auctionRuns && (
+          <Txt kind="note" tone="dim">
+            Names can change here when the auction has ended.
+          </Txt>
+        )}
         {!t.teams.length && (
           <Txt kind="note" tone="dim">
             No approved teams yet.
@@ -476,12 +578,13 @@ function Teams({ t }: { t: Tournament }) {
               }
             >
               {list.length ? (
-                <People list={list} />
+                <People list={list} desk={signed.length ? tools : undefined} />
               ) : (
                 <Txt kind="note" tone="dim">
                   No players yet.
                 </Txt>
               )}
+              {tools && <TeamTools {...tools} team={team} />}
             </Fold>
           );
         })}
@@ -489,7 +592,7 @@ function Teams({ t }: { t: Tournament }) {
       {(!t.auction || free.length > 0) && (
         <Section title={t.auction ? "Players without a team" : "Players"}>
           {free.length ? (
-            <People list={free} />
+            <People list={free} desk={tools} />
           ) : (
             <Txt kind="note" tone="dim">
               No approved players yet.

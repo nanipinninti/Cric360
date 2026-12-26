@@ -22,7 +22,7 @@ export const image = (path: string | null | undefined) =>
 // Only these answers depend on who is asking. Every other request goes out
 // without the account.
 const personal = (path: string) =>
-  /^\/(session|feed|me|auth|quick|quick-squads|tournaments|auctions\/[^/]+|players\/[^/]+\/career)([/?]|$)/.test(
+  /^\/(session|feed|me|auth|quick|quick-squads|tournaments|auctions|admin|events|players\/[^/]+\/career)([/?]|$)/.test(
     path,
   );
 

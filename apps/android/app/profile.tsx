@@ -18,6 +18,7 @@ import {
   Title,
   Txt,
 } from "../src/ui";
+import { slashes } from "../src/words";
 
 export default function ProfilePage() {
   const { owner } = useAccount();
@@ -65,14 +66,6 @@ function birthday(text: string): string | undefined {
     ? dob
     : undefined;
 }
-const slashes = (text: string) =>
-  [/^\d{1,2}/, /^\d{2}(\d{1,2})/, /^\d{4}(\d{1,4})/]
-    .map((part) => {
-      const found = text.replace(/\D/g, "").match(part);
-      return found?.[1] ?? found?.[0];
-    })
-    .filter(Boolean)
-    .join("/");
 
 function Editor({ profile, name }: { profile: Profile | null; name: string }) {
   const [saved, keep] = useState(() => draftOf(profile, name));

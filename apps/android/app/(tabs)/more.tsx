@@ -1,5 +1,5 @@
 import Constants from "expo-constants";
-import { router } from "expo-router";
+import { router, type Href } from "expo-router";
 import { View } from "react-native";
 import { useAccount } from "../../src/account";
 import {
@@ -7,9 +7,11 @@ import {
   CirclePlay,
   Flag,
   Globe,
+  LayoutDashboard,
   LockKeyhole,
   Search,
   Settings,
+  ShieldCheck,
   UserRound,
   Users,
 } from "../../src/icons";
@@ -33,7 +35,7 @@ const choices = [
 
 export default function More() {
   const { choice, choose } = useTheme();
-  const { owner, me } = useAccount();
+  const { owner, me, session } = useAccount();
   return (
     <Screen>
       <Title
@@ -72,6 +74,18 @@ export default function More() {
             title="Profile privacy"
             onPress={() => router.navigate("/privacy")}
           />
+          <LinkRow
+            icon={ShieldCheck}
+            title="Organizer verification"
+            onPress={() => router.navigate("/organizer" as Href)}
+          />
+          {session?.user?.admin && (
+            <LinkRow
+              icon={LayoutDashboard}
+              title="Super Admin dashboard"
+              onPress={() => router.navigate("/admin" as Href)}
+            />
+          )}
         </>
       ) : (
         <LinkRow
