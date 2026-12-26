@@ -80,3 +80,5 @@
 - CRIC-80 • Signing out removes saved matches, except balls that never reached the server. Only the same account can open those again.
 - CRIC-81 • The checks and wording for bids, corrections, setup and squad places are one shared file for the website and the app. Every bid in the app is reviewed before it is sent, and "leading" appears only after the server says so.
 - CRIC-83 • The website and the app draw the same share pictures from one shared layout. An open award choice keeps the version it started from, so the server refuses it when another organizer decided meanwhile.
+- CRIC-82 • Organizers manage tournaments in the app with the website's rules. Email addresses of entrants, the administration pages and guest photos are never saved on the phone.
+- CRIC-82 • Changing a guest's name no longer needs the photo permission in the request. Without it, the permission stays as it is, so a new name cannot publish a photo again.

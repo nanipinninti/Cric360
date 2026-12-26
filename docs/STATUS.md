@@ -1,3 +1,13 @@
+# Organizer pages in the Android app
+
+CRIC-82 • Candidate 1080841 on CRIC-83. Organizers create and run a tournament in the app: entries, teams, players, categories, guest photos, logos, fixtures, lineups, squads after the auction, and deleting. Administrators review requests and manage accounts. One change to the API: a guest's name can change without repeating the photo permission. The app is version 0.4.0.
+
+Checks • All 35 app journeys pass on the complete app, seven of them new for organizers. All 129 server tests that can run without Redis pass, one is skipped. Every website journey file passes on the complete code. An independent reviewer found four important and nine small problems. All but one are fixed. On an Android 14 virtual phone: created a tournament, uploaded a logo with the phone's photo picker, scheduled a match at the right time, scored a wicket, and opened the award window and the auctioneer desk. The app did not crash.
+
+Gaps • Tried on a virtual phone only, not a real one. Android can close the app while the photo picker is open, and then the photo has to be chosen again. When two organizers edit the same player list, the last one wins, now with a warning. Suspending an account was opened but not confirmed. TalkBack is untested.
+
+Next • The founder tests the APK, then merges in order.
+
 # Statistics, analysis and sharing in the Android app
 
 CRIC-83 • Candidate 174adf2 on CRIC-81. The app shows tournament statistics, careers and match analysis, lets organizers choose awards and link players, and shares pictures of results, awards, standings, champions and auction sales. No change to the API or the database. The app gains one library, `expo-sharing`.
