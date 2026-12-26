@@ -146,3 +146,5 @@
 | CRIC-64 | QA-8d1f6a34-92be-4c07-a5e8-1b7c3f90d462 • Independent review of photos and own entries | Complete, eight points, seven fixed and one accepted |
 | CRIC-65 | CTO-01 • Players and teams page with a finder for existing players | Pull request, founder review pending |
 | CRIC-65 | QA-c27e5b18-4a90-4f3d-b6d1-92e8f0a7314c • Independent review of picking players | Complete, one blocking and nine smaller points fixed, four accepted |
+| CRIC-66 | CTO-01 • Player categories made once and assigned to players | Pull request, founder review pending |
+| CRIC-66 | QA-5b90d7e2-1c46-4e8a-93f7-d08a6be4f521 • Independent review of player categories | Complete, seven points fixed |
