@@ -19,6 +19,9 @@ export type Remote<T> = State<T> & {
   refreshing: boolean;
 };
 
+// Organizers receive people's email addresses. Those never stay on the phone.
+const kept = (data: unknown) =>
+  JSON.stringify(data, (name, value) => (name === "entries" ? [] : value));
 async function save(key: string, text: string) {
   try {
     await AsyncStorage.setItem(prefix + key, text);
@@ -81,7 +84,7 @@ export function useRemote<T>(
       }));
       if (saved.current !== key + text) {
         saved.current = key + text;
-        void save(key, text);
+        void save(key, kept(data));
       }
     } catch (error) {
       if (reading.current !== mine) return;

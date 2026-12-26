@@ -264,3 +264,5 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 - Android app in a browser: An auction moves by itself, with and without the live line
 - Android app in a browser: Sign in, profile, privacy, following and updates
 - Android app in a browser: A session that ended signs out, and a new account starts empty
+- Android app in a browser: Register a player and a team, once each, with and without an account
+- Android app in a browser: A player photo, private and public, and leaving a tournament

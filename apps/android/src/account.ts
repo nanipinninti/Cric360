@@ -160,16 +160,17 @@ export const signOut = () =>
     await forget();
   });
 
-// Saves something for the signed-in account. When the session has ended or
+// Saves something, usually for the signed-in account. When the session has ended or
 // changed in the meantime, it is renewed once for the same person.
 export async function send<T>(
   path: string,
   method: string,
   data: object,
+  key?: string,
 ): Promise<T> {
   const id = state.owner?.id;
   const attempt = () =>
-    request<T>(path, { method, data, csrf: state.session?.csrf });
+    request<T>(path, { method, data, key, csrf: state.session?.csrf });
   if (!state.session) await check();
   try {
     if (id !== state.owner?.id) throw new ApiError("Sign in to continue", 401);
@@ -180,12 +181,16 @@ export async function send<T>(
       (error.status === 401 || error.message.startsWith("Session changed"));
     if (!ended) throw error;
     await check();
-    if (!id || state.owner?.id !== id) throw error;
+    if (state.owner?.id !== id || (!id && error.status === 401)) throw error;
     return attempt();
   }
 }
 export async function saveProfile(data: object) {
   await send("/profile", "PUT", data);
+  await pull().catch(() => {});
+}
+export async function savePhoto(photo: FormData | null) {
+  await send("/profile/photo", photo ? "POST" : "DELETE", photo ?? {});
   await pull().catch(() => {});
 }
 // Answers can arrive out of order. Take only the item each one is about.
