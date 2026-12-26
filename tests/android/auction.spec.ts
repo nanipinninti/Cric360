@@ -364,6 +364,10 @@ test("a whole auction in the app, from setup to finish", async ({
 
   // Asha gets no bid, is offered again, and is placed by the organizer.
   const present = async (who: string, again = false) => {
+    if (again) {
+      await desk.waitForTimeout(600);
+      await press(desk, /^Re-auction unsold/);
+    }
     await choose(desk, "Player", new RegExp("^" + who));
     await press(desk, again ? "Re-auction player" : "Present player");
     await expect(
@@ -730,4 +734,147 @@ test("a floor-only room, and starting the setup again", async ({
   await expect(button(desk, "Close lot")).toBeVisible();
   await accessible(desk);
   await shot(desk, "floor-dark");
+});
+
+test("the chosen set stays through lots and restarts, and unsold players wait for a re-auction", async ({
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(150_000);
+  const desk = await person(browser, baseURL, "admin");
+  const guest = await person(browser, baseURL);
+  const long = "Set 10 Emerging wicketkeepers and all-rounders U19";
+  const groups = {
+    "Set 1": ["Asha", "Bala", "Chan"],
+    "Set 2": ["Dev", "Eli"],
+    [long]: ["Fay"],
+  };
+  const { id, ids } = await cup(
+    desk,
+    ["Sky", "Hill"],
+    Object.values(groups).flat(),
+  );
+  const setup = {
+    ...rules,
+    mode: "physical",
+    categories: Object.entries(groups).flatMap(([category, names]) =>
+      names.map((n) => ({ playerId: ids[n], category })),
+    ),
+  };
+  await send(desk, "/auctions/" + id, setup);
+  await desk.goto("/auction/" + id);
+  await guest.goto("/auction/" + id);
+  const both = async (name: string) => {
+    if (!process.env.SHOTS) return;
+    for (const colorScheme of ["light", "dark"] as const) {
+      await desk.emulateMedia({ colorScheme });
+      for (const [width, height] of [
+        [360, 1500],
+        [768, 1300],
+        [1366, 1300],
+      ]) {
+        await desk.setViewportSize({ width, height });
+        await desk.waitForTimeout(300);
+        await shot(desk, `app-${name}-${width}-${colorScheme}`);
+      }
+    }
+    await desk.emulateMedia({ colorScheme: "light" });
+    await desk.setViewportSize(phone.viewport);
+  };
+  const chosen = (set: string) =>
+    expect(button(desk, "Category, " + set)).toBeEnabled();
+  const up = (who: string) =>
+    expect(button(desk, "Player, " + who)).toBeVisible();
+  const counts = (text: string) =>
+    expect(desk.getByLabel(text, { exact: true })).toBeVisible();
+  const lot = async (sold: boolean, action = "Present player") => {
+    await desk.waitForTimeout(600);
+    await press(desk, action);
+    if (sold) await press(desk, /^Hill, (?!\d+ in)/);
+    if (sold)
+      await expect(desk.getByLabel(/^Leading bid.* Hill/)).toBeVisible();
+    await desk.waitForTimeout(600);
+    await press(desk, "Close lot");
+    await confirm(desk, sold ? "Confirm sale" : "Mark unsold");
+    await expect(button(desk, /^Category, /)).toBeVisible();
+  };
+  await chosen("All categories");
+  await choose(desk, "Category", /^Set 1$/);
+  await lot(true);
+  await chosen("Set 1");
+  await up("Bala");
+  await desk.waitForTimeout(600);
+  await press(desk, "Present player");
+  await expect(button(desk, "Close lot")).toBeVisible();
+  await desk.reload();
+  await counts("Set 1, 1 waiting · 1 sold · 0 unsold, current");
+  // A visitor sees the same number.
+  await expect(guest.getByLabel(/Bala, Set 1 · 1 waiting/)).toBeVisible();
+  await both("live");
+  await press(desk, "Close lot");
+  await confirm(desk, "Mark unsold");
+  await chosen("Set 1");
+  await desk.reload();
+  await chosen("Set 1");
+  await up("Chan");
+  await expect(button(desk, "Draw random")).toBeDisabled();
+  await both("first-pass");
+  await lot(false);
+  await chosen("Set 1");
+  await expect(
+    desk.getByText("Set 1 finished. 2 players unsold."),
+  ).toBeVisible();
+  await expect(button(desk, "Present player")).toBeDisabled();
+  await noOverflow(desk);
+  await accessible(desk);
+  await both("finished-set");
+  await desk.waitForTimeout(600);
+  await press(desk, "Re-auction unsold (2)");
+  await expect(desk.getByText("Re-auction", { exact: true })).toBeVisible();
+  await up("Bala · Unsold");
+  await both("re-auction");
+  await accessible(desk);
+  await lot(false, "Re-auction player");
+  await desk.reload();
+  await up("Chan · Unsold");
+  await desk.waitForTimeout(600);
+  await press(desk, "Stop re-auction");
+  await up("No players left");
+  await desk.waitForTimeout(600);
+  await press(desk, "Go to Set 2");
+  await chosen("Set 2");
+  await up("Dev");
+  await lot(true);
+  await lot(true);
+  await desk.waitForTimeout(600);
+  await press(desk, "Go to " + long);
+  await chosen(long);
+  await noOverflow(desk);
+  await both("long-name");
+
+  // Another auction does not inherit it, and neither does a new setup.
+  const second = await cup(desk, ["Sky", "Hill"], ["Asha", "Dev"]);
+  const again = {
+    ...rules,
+    categories: [
+      { playerId: second.ids.Asha, category: "Set 1" },
+      { playerId: second.ids.Dev, category: "Set 2" },
+    ],
+  };
+  await send(desk, "/auctions/" + second.id, again);
+  await desk.goto("/auction/" + second.id);
+  await chosen("All categories");
+  await choose(desk, "Category", /^Set 2$/);
+  await desk.reload();
+  await chosen("Set 2");
+  await desk.goto("/auctions");
+  const { csrf } = await (await desk.request.get("/v1/session")).json();
+  const reset = await desk.request.delete("/v1/auctions/" + second.id, {
+    headers: { "X-CSRF-Token": csrf, "Idempotency-Key": randomUUID() },
+    data: { version: (await state(desk, second.id)).version },
+  });
+  expect(reset.ok()).toBeTruthy();
+  await send(desk, "/auctions/" + second.id, again);
+  await desk.goto("/auction/" + second.id);
+  await chosen("All categories");
 });

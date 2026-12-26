@@ -1,4 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { Gavel, Pencil, Shuffle, Undo2 } from "lucide-react";
 import type {
   AuctionCommand,
@@ -16,13 +22,22 @@ import {
   canFinish,
   correctedNote,
   correctionError,
+  currentSet,
+  draw,
+  firstRun,
   floorError,
+  followRun,
   nextUp,
   ownerError,
   ownerStatus,
+  recallRun,
   reviewOf,
   roleName,
+  runKey,
+  setCounts,
+  setText,
   type Decision,
+  type Run,
 } from "../../../packages/contracts/src/auctionDesk";
 import { ShareButton, slug } from "./Share";
 import { ignoreRepeatTap } from "./repeatTap";
@@ -40,35 +55,78 @@ type Props = {
 };
 type Team = Room["teams"][number];
 
+// Remembered on this device, so a closed lot or a reload changes nothing.
+function useRun(room: Room) {
+  const key = runKey(room.id);
+  const [run, set] = useState(() => {
+    try {
+      return recallRun(room, localStorage.getItem(key));
+    } catch {
+      return firstRun;
+    }
+  });
+  const keep = useCallback(
+    (next: Run) => {
+      set(next);
+      try {
+        if (next.set || next.again)
+          localStorage.setItem(key, JSON.stringify(next));
+        else localStorage.removeItem(key);
+      } catch {
+        // Without storage the choice lasts until the page is closed.
+      }
+    },
+    [key],
+  );
+  useEffect(() => {
+    if (!room.conductor) return;
+    const next = followRun(room, run);
+    if (next !== run) keep(next);
+  }, [room, run, keep]);
+  return [run, keep] as const;
+}
+
 function Present({
   room,
+  run,
+  choose,
   disabled,
   send,
 }: {
   room: Room;
+  run: Run;
+  choose: (run: Run) => void;
   disabled: boolean;
   send: Props["send"];
 }) {
-  const [category, setCategory] = useState("");
   const [selection, setSelection] = useState("");
-  const { pool, eligible, pick } = nextUp(room, category, selection);
-  if (!pool.length) return <Notice>All players have been assigned.</Notice>;
+  const sets = useRef<HTMLSelectElement>(null);
+  const { left, unsold, again, eligible, pick, following, text, note } = nextUp(
+    room,
+    run,
+    selection,
+  );
+  // A player who joins meanwhile does not replace the one on the screen.
+  useEffect(() => {
+    if (pick) setSelection(pick.id);
+  }, [pick?.id]);
+  if (!left) return <Notice>All players have been assigned.</Notice>;
+  const { version } = room;
   return (
     <section className="lotControls">
       <h2>
-        Next player <small>{eligible.length} eligible</small>
+        {again ? "Re-auction" : "Next player"}{" "}
+        <small>{eligible.length} eligible</small>
       </h2>
       <div className="lotFields">
         <Field label="Category">
           <select
-            value={category}
-            onChange={(e) => {
-              setCategory(e.target.value);
-              setSelection("");
-            }}
+            ref={sets}
+            value={run.set}
+            onChange={(e) => choose({ set: e.target.value, again: 0, version })}
           >
             <option value="">All categories</option>
-            {[...new Set(pool.map((p) => p.category))].map((name) => (
+            {setCounts(room).map(({ name }) => (
               <option key={name}>{name}</option>
             ))}
           </select>
@@ -82,7 +140,7 @@ function Present({
             {eligible.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
-                {p.status === "unsold" ? " · Unsold" : ""}
+                {again ? " · Unsold" : ""}
               </option>
             ))}
           </select>
@@ -90,21 +148,12 @@ function Present({
       </div>
       <div className="lotDraw">
         <span className="lotPick" role="status">
-          {pick
-            ? pick.name +
-              " · " +
-              pick.category +
-              (pick.status === "unsold" ? " · Unsold" : "")
-            : "Select another category."}
+          {text}
         </span>
         <Actions>
           <Button
             disabled={disabled || eligible.length < 2}
-            onClick={() =>
-              setSelection(
-                eligible[Math.floor(Math.random() * eligible.length)].id,
-              )
-            }
+            onClick={() => setSelection(draw(eligible))}
           >
             <Shuffle size={16} aria-hidden />
             Draw random
@@ -113,18 +162,75 @@ function Present({
             tone="primary"
             disabled={disabled || !pick}
             onClick={() =>
-              send({
-                action: "present",
-                version: room.version,
-                playerId: pick.id,
-              })
+              send({ action: "present", version, playerId: pick.id })
             }
           >
-            {pick?.status === "unsold" ? "Re-auction player" : "Present player"}
+            {again ? "Re-auction player" : "Present player"}
           </Button>
         </Actions>
       </div>
+      {(following || unsold > 0) && (
+        <div className="lotDraw lotTurn">
+          <span role="status">{note}</span>
+          <Actions>
+            {following && (
+              <Button
+                tone="primary"
+                onClick={() => {
+                  ignoreRepeatTap();
+                  choose({ set: following, again: 0, version });
+                  // This button is gone now.
+                  sets.current?.focus();
+                }}
+              >
+                Go to {following}
+              </Button>
+            )}
+            {unsold > 0 && (
+              <Button
+                onClick={() => {
+                  ignoreRepeatTap();
+                  choose({ ...run, again: again ? 0 : version, version });
+                }}
+              >
+                {again ? "Stop re-auction" : `Re-auction unsold (${unsold})`}
+              </Button>
+            )}
+          </Actions>
+        </div>
+      )}
     </section>
+  );
+}
+
+function Sets({ room, run }: { room: Room; run: Run }) {
+  const { set } = currentSet(room, run);
+  return (
+    <div className="lotSets" role="group" aria-label="Categories" tabIndex={0}>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Category</th>
+            <th scope="col">Waiting</th>
+            <th scope="col">Sold</th>
+            <th scope="col">Unsold</th>
+          </tr>
+        </thead>
+        <tbody>
+          {setCounts(room).map((s) => (
+            <tr key={s.name} aria-current={s.name === set || undefined}>
+              <th scope="row">
+                {s.name}
+                {s.retained > 0 && <small>{s.retained} retained</small>}
+              </th>
+              <td>{s.waiting}</td>
+              <td>{s.sold}</td>
+              <td>{s.unsold}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -684,6 +790,7 @@ export function AuctionRoom(props: Props) {
   const { live, conductor, finished, version } = room;
   const owner = teamFor(room, room.ownerTeamId);
   const disabled = locked || pending;
+  const [run, choose] = useRun(room);
   const [decision, setDecision] = useState<Decision | null>(null);
   // Keep the warning for the lot it interrupted, not the next one.
   const [interrupted, setChanged] = useState<{ lot: number; note: string }>();
@@ -717,6 +824,7 @@ export function AuctionRoom(props: Props) {
   const mode = room.settings!.mode;
   const status = ownerStatus(room);
   const corrected = correctedNote(room);
+  const active = conductor && !finished && currentSet(room, run);
   return (
     <div
       className="lotDesk"
@@ -750,6 +858,12 @@ export function AuctionRoom(props: Props) {
               Available<b>{pts(owner.remaining)}</b>
             </span>
           </div>
+        )}
+        {active && (
+          <p className="lotNow">
+            <strong title={active.name}>{active.name}</strong>
+            <span>{setText(active)}</span>
+          </p>
         )}
         {finished ? (
           <Recap room={room} />
@@ -815,7 +929,13 @@ export function AuctionRoom(props: Props) {
           !live &&
           (conductor ? (
             <>
-              <Present room={room} disabled={disabled} send={send} />
+              <Present
+                room={room}
+                run={run}
+                choose={choose}
+                disabled={disabled}
+                send={send}
+              />
               {canFinish(room) && (
                 <div className="lotClose">
                   <span>All lots resolved</span>
@@ -838,6 +958,7 @@ export function AuctionRoom(props: Props) {
           ))}
       </div>
       <div className="lotRail">
+        {active && <Sets room={room} run={run} />}
         {!conductor && !owner && props.tools}
         <Ledger room={room} />
         {(conductor || owner) && props.tools}

@@ -17,18 +17,20 @@ import Svg, {
 import { useAccount } from "../../src/account";
 import { image } from "../../src/api";
 import { Access } from "../../src/auction/Access";
-import { Bidding } from "../../src/auction/Bidding";
+import { Bidding, SetTable } from "../../src/auction/Bidding";
 import { Act, Crest } from "../../src/auction/parts";
-import { useRoom, type Desk } from "../../src/auction/room";
+import { useRoom, useRun, type Desk } from "../../src/auction/room";
 import { Invitation, Reset, Setup } from "../../src/auction/Setup";
 import { Squads } from "../../src/auction/Squads";
 import { ArrowLeft, Monitor, Trophy } from "../../src/icons";
 import {
+  currentSet,
   display,
   number,
   ownerStatus,
   pts,
   roleName,
+  setText,
   slug,
   stage,
   teamFor,
@@ -176,7 +178,7 @@ function Venue({ id }: { id: string }) {
         {(room) => {
           const props = { room, locked, pending, send };
           return room.settings ? (
-            <Floor {...props} refresh={desk.refresh} />
+            <Floor {...props} fresh={desk.fresh} refresh={desk.refresh} />
           ) : room.manager ? (
             <Setup {...props} />
           ) : (
@@ -191,7 +193,11 @@ function Venue({ id }: { id: string }) {
   );
 }
 
-function Floor({ refresh, ...desk }: Desk & { refresh: () => Promise<void> }) {
+function Floor({
+  fresh,
+  refresh,
+  ...desk
+}: Desk & { fresh: boolean; refresh: () => Promise<void> }) {
   const { room, locked, pending } = desk;
   const { colors } = useTheme();
   const { session } = useAccount();
@@ -199,6 +205,8 @@ function Floor({ refresh, ...desk }: Desk & { refresh: () => Promise<void> }) {
   const { conductor, manager, finished } = room;
   const owner = teamFor(room, room.ownerTeamId);
   const status = ownerStatus(room);
+  const sets = useRun(room, fresh);
+  const active = conductor && !finished && currentSet(room, sets.run);
   const ledger = <Ledger key="ledger" room={room} />;
   const tools = (
     <Fragment key="tools">
@@ -264,6 +272,26 @@ function Floor({ refresh, ...desk }: Desk & { refresh: () => Promise<void> }) {
           </View>
         </View>
       )}
+      {active && (
+        <View
+          accessible
+          style={{
+            flexDirection: "row",
+            flexWrap: "wrap",
+            alignItems: "baseline",
+            columnGap: 12,
+            marginBottom: 10,
+          }}
+        >
+          {/* Blank until the phone knows what was chosen. */}
+          <Txt kind="card" numberOfLines={1}>
+            {sets.ready ? active.name : " "}
+          </Txt>
+          <Txt kind="helper" tone="dim">
+            {sets.ready ? setText(active) : " "}
+          </Txt>
+        </View>
+      )}
       {finished ? (
         <Recap room={room} />
       ) : (
@@ -274,7 +302,8 @@ function Floor({ refresh, ...desk }: Desk & { refresh: () => Promise<void> }) {
           brief={!!owner && !conductor}
         />
       )}
-      <Bidding {...desk} />
+      <Bidding {...desk} sets={sets} />
+      {active && <SetTable room={room} sets={sets} />}
       {/* Keys keep what is open when a claimed role changes the order. */}
       {conductor || owner ? [ledger, tools] : [tools, ledger]}
     </>
@@ -357,7 +386,9 @@ function Lot({
       accessibilityLiveRegion="polite"
       accessibilityLabel={[
         now.eyebrow,
-        player && player.name + ", " + player.category,
+        // Not repeated aloud with every bid.
+        player &&
+          player.name + ", " + (state === "bid" ? player.category : now.set),
         price != null && price + " points",
         now.leader,
         now.sub + " " + now.next,
@@ -423,7 +454,7 @@ function Lot({
             color="#a1ecff"
             style={{ textTransform: "uppercase" }}
           >
-            {player?.category ?? "Player auction"}
+            {now.set}
           </Txt>
           <Txt
             weight="bold"

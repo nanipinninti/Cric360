@@ -1,15 +1,19 @@
 import { useEffect, useRef, useState } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, useWindowDimensions, View } from "react-native";
 import {
   canFinish,
   correctedNote,
   correctionError,
+  currentSet,
   display,
+  draw,
   floorError,
   nextUp,
   ownerError,
   pts,
   reviewOf,
+  setCounts,
+  setText,
   teamFor,
   type AuctionCommand,
   type Decision,
@@ -29,7 +33,9 @@ import {
   settle,
   Popup,
 } from "./parts";
-import type { Desk } from "./room";
+import type { Desk, useRun } from "./room";
+
+type Sets = ReturnType<typeof useRun>;
 
 const row = {
   flexDirection: "row",
@@ -41,7 +47,7 @@ const row = {
 const half = { flexGrow: 1, flexBasis: 130 } as const;
 
 // Below the stage: what this person can do about the lot.
-export function Bidding({ room, locked, send }: Desk) {
+export function Bidding({ room, locked, send, sets }: Desk & { sets: Sets }) {
   const { colors } = useTheme();
   const { live, conductor, version } = room;
   const owner = teamFor(room, room.ownerTeamId);
@@ -136,7 +142,7 @@ export function Bidding({ room, locked, send }: Desk) {
           {changed && (owner || conductor) && <Notice>{changed}</Notice>}
           {conductor ? (
             <>
-              <Present room={room} locked={locked} send={send} />
+              <Present room={room} locked={locked} send={send} sets={sets} />
               {canFinish(room) && (
                 <View style={row}>
                   <Txt kind="helper" tone="dim">
@@ -176,16 +182,30 @@ export function Bidding({ room, locked, send }: Desk) {
   );
 }
 
-function Present({ room, locked, send }: Omit<Desk, "pending">) {
-  const [category, narrow] = useState("");
+function Present({
+  room,
+  locked,
+  send,
+  sets,
+}: Omit<Desk, "pending"> & { sets: Sets }) {
+  const { run, choose } = sets;
   const [selection, select] = useState("");
-  const { pool, eligible, pick } = nextUp(room, category, selection);
-  if (!pool.length) return <Notice>All players have been assigned.</Notice>;
-  const unsold = pick?.status === "unsold";
+  const { left, unsold, again, eligible, pick, following, text, note } = nextUp(
+    room,
+    run,
+    selection,
+  );
+  // A player who joins meanwhile does not replace the one on the screen.
+  useEffect(() => {
+    if (pick) select(pick.id);
+  }, [pick?.id]);
+  if (!left) return <Notice>All players have been assigned.</Notice>;
+  const { version } = room;
+  const still = locked || !sets.ready;
   return (
     <View>
       <View style={[row, { marginBottom: 12, justifyContent: "flex-start" }]}>
-        <Txt kind="section">Next player</Txt>
+        <Txt kind="section">{again ? "Re-auction" : "Next player"}</Txt>
         <Txt kind="helper" tone="dim">
           {eligible.length} eligible
         </Txt>
@@ -195,57 +215,149 @@ function Present({ room, locked, send }: Omit<Desk, "pending">) {
         empty="All categories"
         options={[
           { value: "", label: "All categories" },
-          ...[...new Set(pool.map((p) => p.category))].map((name) => ({
-            value: name,
-            label: name,
-          })),
+          ...setCounts(room).map(({ name }) => ({ value: name, label: name })),
         ]}
-        value={category}
-        change={(name) => {
-          narrow(name);
-          select("");
-        }}
+        value={run.set}
+        disabled={!sets.ready}
+        change={(set) => choose({ set, again: 0, version })}
       />
       <Select
         label="Player"
         empty="No players left"
         options={eligible.map((p) => ({
           value: p.id,
-          label: p.name + (p.status === "unsold" ? " · Unsold" : ""),
+          label: p.name + (again ? " · Unsold" : ""),
         }))}
         value={pick?.id ?? ""}
         change={select}
       />
       <Txt kind="helper" tone="dim" accessibilityLiveRegion="polite">
-        {pick
-          ? pick.name + " · " + pick.category + (unsold ? " · Unsold" : "")
-          : "Select another category."}
+        {text}
       </Txt>
       <View style={[row, { marginTop: 10 }]}>
         <Act
           style={half}
-          disabled={locked || eligible.length < 2}
-          onPress={() =>
-            select(eligible[Math.floor(Math.random() * eligible.length)].id)
-          }
+          disabled={still || eligible.length < 2}
+          onPress={() => select(draw(eligible))}
         >
           Draw random
         </Act>
         <Act
           tone="primary"
           style={half}
-          disabled={locked || !pick}
+          disabled={still || !pick}
           onPress={() =>
-            void send({
-              action: "present",
-              version: room.version,
-              playerId: pick.id,
-            })
+            void send({ action: "present", version, playerId: pick.id })
           }
         >
-          {unsold ? "Re-auction player" : "Present player"}
+          {again ? "Re-auction player" : "Present player"}
         </Act>
       </View>
+      {!!note && (
+        <Txt
+          kind="helper"
+          tone="accent"
+          accessibilityLiveRegion="polite"
+          style={{ marginTop: 10 }}
+        >
+          {note}
+        </Txt>
+      )}
+      {(!!following || unsold > 0) && (
+        <View style={[row, { marginTop: 10 }]}>
+          {!!following && (
+            <Act
+              tone="primary"
+              style={{ flexGrow: 1 }}
+              disabled={!sets.ready}
+              onPress={() => {
+                settle();
+                choose({ set: following, again: 0, version });
+              }}
+            >
+              {"Go to " + following}
+            </Act>
+          )}
+          {unsold > 0 && (
+            <Act
+              style={{ flexGrow: 1 }}
+              disabled={!sets.ready}
+              onPress={() => {
+                settle();
+                choose({ ...run, again: again ? 0 : version, version });
+              }}
+            >
+              {again ? "Stop re-auction" : `Re-auction unsold (${unsold})`}
+            </Act>
+          )}
+        </View>
+      )}
+    </View>
+  );
+}
+
+const widths = [54, 42, 50];
+// Every category with its counts, like the website's table.
+export function SetTable({ room, sets }: { room: Room; sets: Sets }) {
+  const { colors } = useTheme();
+  const { set } = currentSet(room, sets.run);
+  // Wide enough for the words above the numbers, also in large letters.
+  const scale = useWindowDimensions().fontScale;
+  const cell = (width: number) =>
+    ({ width: width * scale, textAlign: "right" }) as const;
+  return (
+    <View style={{ marginTop: 20 }}>
+      <View
+        aria-hidden
+        importantForAccessibility="no-hide-descendants"
+        style={{ flexDirection: "row", paddingRight: 8, paddingBottom: 6 }}
+      >
+        <Txt kind="caption" tone="dim" style={{ flex: 1, paddingLeft: 11 }}>
+          Category
+        </Txt>
+        {["Waiting", "Sold", "Unsold"].map((name, i) => (
+          <Txt key={name} kind="caption" tone="dim" style={cell(widths[i])}>
+            {name}
+          </Txt>
+        ))}
+      </View>
+      {setCounts(room).map((s) => {
+        const on = sets.ready && s.name === set;
+        return (
+          <View
+            key={s.name}
+            accessible
+            accessibilityLabel={
+              s.name + ", " + setText(s) + (on ? ", current" : "")
+            }
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              paddingVertical: 8,
+              paddingRight: 8,
+              borderLeftWidth: 3,
+              borderLeftColor: on ? colors.accent : "transparent",
+              borderBottomWidth: 1,
+              borderBottomColor: colors.line,
+              backgroundColor: on ? colors.soft : undefined,
+            }}
+          >
+            <View style={{ flex: 1, paddingLeft: 8 }}>
+              <Txt weight={on ? "bold" : undefined}>{s.name}</Txt>
+              {s.retained > 0 && (
+                <Txt kind="helper" tone="dim">
+                  {s.retained} retained
+                </Txt>
+              )}
+            </View>
+            {[s.waiting, s.sold, s.unsold].map((n, i) => (
+              <Txt key={i} style={cell(widths[i])}>
+                {n}
+              </Txt>
+            ))}
+          </View>
+        );
+      })}
     </View>
   );
 }

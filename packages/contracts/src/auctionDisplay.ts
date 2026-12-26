@@ -111,8 +111,15 @@ export function stage(room: Room, stale = false) {
           : state === "unsold"
             ? "Back in the pool"
             : "Players in the pool";
+  const inSet = room.players.filter(
+    (p) => p.category === now.player?.category && p.status === "available",
+  ).length;
   return {
     ...now,
+    // The auctioneer has all the counts beside it.
+    set: !now.player
+      ? "Player auction"
+      : now.player.category + (room.conductor ? "" : ` · ${inSet} waiting`),
     eyebrow:
       (stale ? "Last confirmed · " : "") +
       (recalled ? "Re-auction · " : "") +
