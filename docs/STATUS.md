@@ -1,3 +1,13 @@
+# The player's face leads the auction screen • Smaller name, shorter shade
+
+CRIC-71 • Candidate 6e92055 on main after CRIC-70. The player's name on the projector and in the auction room is smaller, and the dark shade reaches only as high as the name needs instead of covering half the photo. On a phone the projector photo is taller. Styles only.
+
+Checks • Lint, build and 124 server cases passed and the Redis one was skipped. All 14 Chrome files passed, 121 cases, and the auction file passed in Firefox, 14 cases. A check keeps a long name out of the upper 72 percent of the projector photo. The screens were checked by eye with short and long names at projector, laptop and phone size.
+
+Gaps • Checked with a drawn portrait, not real photos. A photo taken from very close can still have its chin behind the name.
+
+Next • CRIC-72, editing and deleting a tournament and resetting an auction that has not started.
+
 # Matches can be corrected • Edit and delete at any stage
 
 CRIC-70 • Candidate e01cf82 on main after CRIC-69. An organizer changes the time and stage of a match at any moment, and its teams, lineups, knockout setting and overs until the first ball. New teams clear the toss and have their lineups checked again. A match can be deleted, also with a score, after an extra confirmation that names the score that was seen. Standings and statistics follow. The creator of a quick match can delete it. No database change.

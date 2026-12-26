@@ -632,6 +632,17 @@ test("projector animates a bid only once and revalidates consent after interrupt
   const portrait = stage.locator(".castPortrait img:not(.castArt)");
   await expect(portrait).toBeVisible();
   await expect(portrait).toHaveAttribute("src", player.photoUrl);
+  // Even a long name leaves the face free.
+  expect(
+    await stage.evaluate((el) => {
+      const box = (part: string) =>
+        el.querySelector(part)!.getBoundingClientRect();
+      return (
+        (box(".castPortrait").bottom - box(".castCaption").top) /
+        box(".castPortrait").height
+      );
+    }),
+  ).toBeLessThan(0.28);
   expect((await stage.innerText()).match(/500/g)).toHaveLength(1);
   await page.evaluate(() => {
     document.addEventListener("animationstart", (event) => {

@@ -217,7 +217,7 @@
   letter-spacing: 0.02em;
 }
 .lotDesk .castCaption h2 {
-  font-size: clamp(1.18rem, 4.4cqw, 2.1rem);
+  font-size: clamp(1.06rem, 3cqw, 1.5rem);
 }
 .lotDesk .castLeader {
   font-size: clamp(1rem, 3.2cqw, 1.6rem);
@@ -321,7 +321,7 @@
     min-height: 152px;
   }
   .lotDesk .castCaption {
-    width: 85%;
+    padding-right: 12%;
   }
   .lotDesk .castCaption h2 {
     font-size: 1.06rem;
