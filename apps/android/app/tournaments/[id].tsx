@@ -115,13 +115,13 @@ function Heading({ t, reload }: { t: Tournament; reload: () => void }) {
             Statistics and awards
           </Button>
         )}
-        {t.auction && (
+        {(t.auction || t.manager) && (
           <Button
             tone="board"
             style={half}
             onPress={() => router.push(`/auction/${t.id}`)}
           >
-            Auction room
+            {t.auction ? "Auction room" : "Set up auction"}
           </Button>
         )}
         <Follow board kind="event" id={t.id} name={t.name} style={half} />

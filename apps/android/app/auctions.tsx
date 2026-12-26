@@ -17,14 +17,23 @@ export default function Auctions() {
       />
       <Loaded remote={cups} what="auctions">
         {({ items }) => {
-          const rooms = items.filter((t) => t.auction);
+          const rooms = items
+            .filter((t) => t.auction || t.manager)
+            .sort((a, b) => Number(b.auction) - Number(a.auction));
           return rooms.length ? (
             <EventCards
               items={rooms}
               noun="auctions"
-              filters={[{ label: "All", test: () => true }]}
+              filters={[
+                { label: "All", test: () => true },
+                { label: "Rooms", test: (t) => t.auction },
+                { label: "Ready to set up", test: (t) => !t.auction },
+              ]}
               describe={(t) => length(t.overs) + " per side"}
-              state={() => ({ text: "View auction", tone: "action" })}
+              state={(t) => ({
+                text: t.auction ? "View auction" : "Set up auction",
+                tone: "action",
+              })}
               to={(id) => `/auction/${id}`}
             />
           ) : (

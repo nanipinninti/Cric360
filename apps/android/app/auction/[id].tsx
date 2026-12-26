@@ -1,6 +1,11 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { useCallback, useId, useRef, useState } from "react";
-import { Pressable, useWindowDimensions, View } from "react-native";
+import { Fragment, useEffect, useId, useRef, useState } from "react";
+import {
+  Pressable,
+  type ScrollViewInstance,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import Svg, {
   Defs,
   LinearGradient,
@@ -9,13 +14,20 @@ import Svg, {
   Rect,
   Stop,
 } from "react-native-svg";
+import { useAccount } from "../../src/account";
 import { image } from "../../src/api";
-import { ArrowLeft, Trophy } from "../../src/icons";
-import { watchRoom } from "../../src/live";
-import { useRemote } from "../../src/remote";
+import { Access } from "../../src/auction/Access";
+import { Bidding } from "../../src/auction/Bidding";
+import { Act, Crest } from "../../src/auction/parts";
+import { useRoom, type Desk } from "../../src/auction/room";
+import { Invitation, Reset, Setup } from "../../src/auction/Setup";
+import { Squads } from "../../src/auction/Squads";
+import { ArrowLeft, Monitor, Trophy } from "../../src/icons";
 import {
   display,
+  ownerStatus,
   pts,
+  roleName,
   stage,
   teamFor,
   totals,
@@ -28,6 +40,8 @@ import {
   Kicker,
   Loaded,
   Mark,
+  Notice,
+  openSite,
   Screen,
   Section,
   Txt,
@@ -36,28 +50,24 @@ import {
 
 export default function Auction() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { owner } = useAccount();
+  // Nothing typed or unconfirmed passes from one account to another.
+  return <Venue key={id + owner?.id} id={id} />;
+}
+function Venue({ id }: { id: string }) {
   const { colors } = useTheme();
-  const socket = useRef<ReturnType<typeof watchRoom>>(undefined);
-  const watch = useCallback(
-    (changed: () => void) => {
-      const mine = (socket.current = watchRoom(id, changed));
-      return () => {
-        mine.stop();
-        if (socket.current === mine) socket.current = undefined;
-      };
-    },
-    [id],
-  );
-  const room = useRemote<Room>(
-    "/auctions/" + encodeURIComponent(id),
-    // The live line brings the news. Without it, ask often.
-    () => (socket.current?.live() ? 30_000 : 2500),
-    watch,
-  );
-  const mode = room.data?.settings?.mode;
-  const fresh = !!room.data && !room.stale;
+  const desk = useRoom(id);
+  const { remote, unknown, problem, pending, locked, send, code } = desk;
+  const room = remote.data;
+  const mode = room?.settings?.mode;
+  // The warning is at the top, and the button that caused it can be far below.
+  const scroller = useRef<ScrollViewInstance>(null);
+  const warned = !!unknown || !!problem;
+  useEffect(() => {
+    if (warned) scroller.current?.scrollTo({ y: 0 });
+  }, [warned]);
   return (
-    <Screen remote={room}>
+    <Screen remote={remote} scroller={scroller}>
       <View
         style={{
           flexDirection: "row",
@@ -87,13 +97,17 @@ export default function Auction() {
             tone="accent"
             style={{ textTransform: "uppercase", letterSpacing: 1.1 }}
           >
-            {mode ? mode + " auction" : "Auction"}
+            {mode
+              ? mode + " auction"
+              : room?.manager
+                ? "Auction setup"
+                : "Auction"}
           </Txt>
           <Txt kind="card" accessibilityRole="header">
-            {room.data?.name ?? " "}
+            {room?.name ?? " "}
           </Txt>
         </View>
-        {room.data && (
+        {room && (
           <View
             accessible
             style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
@@ -103,58 +117,163 @@ export default function Auction() {
                 width: 8,
                 height: 8,
                 borderRadius: 4,
-                backgroundColor: fresh ? colors.accent : colors.danger,
+                backgroundColor: remote.stale ? colors.danger : colors.accent,
               }}
             />
             <Txt kind="caption" tone="dim">
-              {fresh ? "Connected" : "Reconnecting"}
+              {remote.stale ? "Reconnecting" : "Connected"}
             </Txt>
           </View>
         )}
+        {mode && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Projector"
+            accessibilityHint="Opens the website"
+            onPress={() => openSite("/projector/" + id)}
+            style={{
+              width: 48,
+              height: 48,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Monitor size={19} color={colors.ink} />
+          </Pressable>
+        )}
       </View>
-      <Loaded remote={room} what="auction">
-        {(data) =>
-          data.settings ? (
-            <Floor room={data} stale={room.stale} />
+      {warned && (
+        <View style={{ gap: 10, marginTop: 14 }}>
+          <Notice>
+            {unknown
+              ? `Unconfirmed ${unknown.command.action}. Check the room before retrying.`
+              : problem}
+          </Notice>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+            {unknown && (
+              <Act
+                style={{ flexGrow: 1 }}
+                disabled={!desk.fresh || pending}
+                onPress={desk.retry}
+              >
+                Retry same request
+              </Act>
+            )}
+            <Act
+              style={{ flexGrow: 1 }}
+              disabled={pending}
+              onPress={desk.dismiss}
+            >
+              Dismiss
+            </Act>
+          </View>
+        </View>
+      )}
+      <Loaded remote={remote} what="auction">
+        {(room) => {
+          const props = { room, locked, pending, send };
+          return room.settings ? (
+            <Floor {...props} refresh={desk.refresh} />
+          ) : room.manager ? (
+            <Setup {...props} />
           ) : (
-            <Empty title="The auction is being prepared." />
-          )
-        }
+            <Empty title="This tournament has no auction yet." />
+          );
+        }}
       </Loaded>
+      {room?.manager && !!code && (
+        <Invitation room={room} code={code} close={desk.closeCode} />
+      )}
     </Screen>
   );
 }
 
-function Floor({ room, stale }: { room: Room; stale: boolean }) {
+function Floor({ refresh, ...desk }: Desk & { refresh: () => Promise<void> }) {
+  const { room, locked, pending } = desk;
+  const { colors } = useTheme();
+  const { session } = useAccount();
   const { lot } = display(room);
-  const latest = room.history[0]?.action;
+  const { conductor, manager, finished } = room;
+  const owner = teamFor(room, room.ownerTeamId);
+  const status = ownerStatus(room);
+  const ledger = <Ledger key="ledger" room={room} />;
+  const tools = (
+    <Fragment key="tools">
+      {!finished && (manager || (!conductor && !owner)) && <Access {...desk} />}
+      {manager && (
+        <>
+          <Squads {...desk} />
+          <Reset room={room} locked={locked} refresh={refresh} />
+        </>
+      )}
+    </Fragment>
+  );
   return (
     <>
-      <Txt
-        kind="caption"
-        weight="strong"
-        tone="accent"
+      <View
         style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          justifyContent: "space-between",
+          gap: 10,
           marginVertical: 12,
-          textTransform: "uppercase",
-          letterSpacing: 0.95,
         }}
       >
-        {lot > 0 && `Lot ${lot} · `}Watch only
-      </Txt>
-      {room.finished ? (
+        <Txt
+          kind="caption"
+          weight="strong"
+          tone="accent"
+          style={{ textTransform: "uppercase", letterSpacing: 0.95 }}
+        >
+          {lot > 0 && `Lot ${lot} · `}
+          {roleName(room, session?.user?.admin)}
+        </Txt>
+        {status && (
+          <Txt
+            kind="helper"
+            weight="bold"
+            color={status === "Outbid" ? colors.danger : colors.accent}
+            accessibilityLiveRegion="polite"
+          >
+            {status}
+          </Txt>
+        )}
+      </View>
+      {owner && (
+        <View
+          accessible
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 10,
+            marginBottom: 12,
+          }}
+        >
+          <Crest room={room} id={owner.id} />
+          <Txt kind="card" style={{ flex: 1 }}>
+            {owner.name}
+          </Txt>
+          <View style={{ alignItems: "flex-end" }}>
+            <Txt kind="caption" tone="dim">
+              Available
+            </Txt>
+            <Txt kind="card">{pts(owner.remaining)}</Txt>
+          </View>
+        </View>
+      )}
+      {finished ? (
         <Recap room={room} />
       ) : (
-        <Lot room={room} stale={stale} />
+        // The owner reads the next price on the button.
+        <Lot
+          room={room}
+          stale={locked && !pending}
+          brief={!!owner && !conductor}
+        />
       )}
-      {room.live && (latest === "undo" || latest === "correct") && (
-        <Txt kind="note" tone="dim" style={{ marginTop: 12 }}>
-          {latest === "undo"
-            ? "The auctioneer took back the last bid."
-            : "The auctioneer corrected the last bid."}
-        </Txt>
-      )}
-      <Ledger room={room} />
+      <Bidding {...desk} />
+      {/* Keys keep what is open when a claimed role changes the order. */}
+      {conductor || owner ? [ledger, tools] : [tools, ledger]}
     </>
   );
 }
@@ -171,7 +290,15 @@ const drawing = (category = "") =>
       ? drawings.bowler
       : drawings.batter;
 
-function Lot({ room, stale }: { room: Room; stale: boolean }) {
+function Lot({
+  room,
+  stale,
+  brief,
+}: {
+  room: Room;
+  stale: boolean;
+  brief: boolean;
+}) {
   const { dark } = useTheme();
   const id = useId();
   const [box, measure] = useState({ width: 0, height: 0 });
@@ -382,24 +509,26 @@ function Lot({ room, stale }: { room: Room; stale: boolean }) {
             </Txt>
           )}
         </View>
-        <View
-          style={{
-            flexDirection: "row",
-            flexWrap: "wrap",
-            columnGap: 6,
-            marginTop: 3,
-            paddingTop: 5,
-            borderTopWidth: 1,
-            borderTopColor: c.accent,
-          }}
-        >
-          <Txt size={12.5} color={c.dim}>
-            {now.sub}
-          </Txt>
-          <Txt size={12.5} weight="bold" color={c.ink}>
-            {now.next}
-          </Txt>
-        </View>
+        {!brief && (
+          <View
+            style={{
+              flexDirection: "row",
+              flexWrap: "wrap",
+              columnGap: 6,
+              marginTop: 3,
+              paddingTop: 5,
+              borderTopWidth: 1,
+              borderTopColor: c.accent,
+            }}
+          >
+            <Txt size={12.5} color={c.dim}>
+              {now.sub}
+            </Txt>
+            <Txt size={12.5} weight="bold" color={c.ink}>
+              {now.next}
+            </Txt>
+          </View>
+        )}
       </View>
     </View>
   );

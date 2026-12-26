@@ -18,6 +18,7 @@ export {
 } from "../../../packages/contracts/src/scorecard.ts";
 export {
   display,
+  type Franchise,
   pts,
   stage,
   teamFor,
@@ -33,7 +34,13 @@ export {
   description,
   length,
 } from "../../../packages/contracts/src/tournament.ts";
-export type { Room } from "../../../packages/contracts/src/auction.ts";
+export * from "../../../packages/contracts/src/auctionDesk.ts";
+export type {
+  AuctionCommand,
+  AuctionReceipt,
+  Mode,
+  Room,
+} from "../../../packages/contracts/src/auction.ts";
 export type {
   Feed,
   FeedMatch,
