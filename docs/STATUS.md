@@ -1,3 +1,15 @@
+# Tournament entries • Less typing
+
+CRIC-62 • Candidate 7c19510 on main after CRIC-61. An organizer adds players and teams by name, without an email or a second approval, also while registration is closed. Someone signed in registers with the account's own email, and signing in from a registration link returns to it. Team players are optional and can be edited later. A match still needs two on each side. Someone whose entry was rejected can enter again. The database moves to version 12.
+
+Checks • Lint, build and 109 server cases passed and the Redis one was skipped. All 14 Chrome files ran before the review fixes. 113 cases passed, and one failed because it expected the old email field. It is updated. After the fixes the tournament, journey, auction and statistics files passed, 27 cases. In Firefox the tournament and journey files passed, 10 cases. Forty entries from version 11 came through the upgrade unchanged. An independent review found eight points. Six are fixed.
+
+Accepted • If an organizer's role changes while the form is open, the message after adding can be wrong. If a login expires while the form is open, the person must sign in and type again.
+
+Gaps • An added player cannot be removed. Real phones are untested.
+
+Next • Founder checks adding players on the live site.
+
 # Database • Backup, restore and copy
 
 CRIC-61 • Candidate 6f80824 on main after CRIC-60. Three commands save the database to a file, load a file, and copy one database into another. The link is asked for without showing it. A database with data is replaced only after its name is typed, and is saved first. Loading is one transaction that counts every row.
