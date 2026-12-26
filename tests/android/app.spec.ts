@@ -58,6 +58,13 @@ const open = (
     .getByRole(role, { name, exact: true })
     .and(p.locator(":not([inert] *)"))
     .last();
+// Until these have arrived a tap on Follow only loads them again.
+const accountLoaded = (p: Page) =>
+  Promise.all(
+    ["/me", "/me/follows", "/me/notifications"].map(async (path) =>
+      (await p.waitForResponse("**/v1" + path)).finished(),
+    ),
+  );
 const link = (p: Page, name: RegExp) => open(p, "link", name);
 const tab = (p: Page, name: string) => open(p, "tab", name);
 // Pictures for the reviewer, only when asked for.
@@ -324,8 +331,10 @@ test("sign in, profile, privacy, following and updates", async ({
   await expect(page).toHaveURL("/signin");
   await accessible(page);
   await shot(page, "signin");
+  const account = accountLoaded(page);
   await press("Player");
   await expect(page).toHaveURL("/tournaments/" + id);
+  await account;
   await press("Follow " + name);
   await expect(open(page, "button", "Following " + name)).toBeVisible();
   await noOverflow(page);
@@ -475,7 +484,9 @@ test("a session that ended signs out, and a new account starts empty", async ({
     await expect(open(page, "button", /^Open account for/)).toBeVisible();
   };
   await enter("Player");
+  const account = accountLoaded(page);
   await page.goto("/tournaments/" + id);
+  await account;
   await open(page, "button", "Follow " + name).click();
   await expect(open(page, "button", "Following " + name)).toBeVisible();
   // The server no longer knows this session.

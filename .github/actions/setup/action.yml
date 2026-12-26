@@ -1,0 +1,36 @@
+name: Set up
+description: Installs Node, pnpm and the exact packages from the lockfiles
+inputs:
+  android:
+    description: Also install the Android app's packages
+    default: "false"
+  browser:
+    description: Also install the browser that this Playwright version expects
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version-file: .nvmrc
+        package-manager-cache: false
+    - id: pnpm
+      shell: bash
+      # Corepack comes with Node and reads the pnpm version from package.json.
+      run: |
+        corepack enable
+        echo "store=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.pnpm.outputs.store }}
+        key: pnpm-${{ runner.os }}-android-${{ inputs.android }}-${{ hashFiles('pnpm-lock.yaml', 'apps/android/pnpm-lock.yaml') }}
+        restore-keys: pnpm-${{ runner.os }}-android-${{ inputs.android }}-
+    - shell: bash
+      run: pnpm install --frozen-lockfile
+    - if: inputs.android == 'true'
+      shell: bash
+      working-directory: apps/android
+      run: pnpm install --frozen-lockfile
+    - if: inputs.browser == 'true'
+      shell: bash
+      run: pnpm exec playwright install --with-deps --only-shell chromium

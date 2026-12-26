@@ -1,13 +1,11 @@
-import { skipToss, tap } from "./helpers";
+import { csrfFor, skipToss, tap } from "./helpers";
 import type { Room } from "../../packages/contracts/src/auction";
 import { test, expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 const button = (p: Page, name: string) =>
   p.getByRole("button", { name, exact: true });
 async function client(page: Page, identity?: string) {
-  const session = async () =>
-    (await (await page.request.get("/v1/session")).json()).csrf;
-  let csrf = await session();
+  let csrf = await csrfFor(page);
   async function post(path: string, data: object) {
     const res = await page.request.post("/v1" + path, {
       data,
@@ -18,7 +16,7 @@ async function client(page: Page, identity?: string) {
   }
   if (identity) {
     await post("/auth/demo", { identity });
-    csrf = await session();
+    csrf = await csrfFor(page);
   }
   return post;
 }
@@ -917,13 +915,11 @@ test("a rival bid announced while my own bid is being confirmed is not missed", 
 test("one tap records a team's bid, mistakes are put right, and the organizer completes squads at any time", async ({
   page,
 }) => {
-  const session = async () =>
-    (await (await page.request.get("/v1/session")).json()).csrf;
   const send = async (path: string, data: object) => {
     const response = await page.request.post("/v1" + path, {
       data,
       headers: {
-        "X-CSRF-Token": await session(),
+        "X-CSRF-Token": await csrfFor(page),
         "Idempotency-Key": randomUUID(),
       },
     });

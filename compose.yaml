@@ -1,12 +1,12 @@
 name: cric360_m1
 services:
   db:
-    image: postgres:16-alpine
+    image: postgres:${CRIC_DB_VERSION:-16}-alpine
     environment:
       POSTGRES_USER: cric
       POSTGRES_PASSWORD: ${CRIC_DB_PASSWORD:?Use the project startup scripts}
     ports:
-      - "127.0.0.1:55436:5432"
+      - "127.0.0.1:${CRIC_DB_PORT:-55436}:5432"
     volumes:
       - data:/var/lib/postgresql/data
     healthcheck:

@@ -18,7 +18,7 @@ esac
 if [[ "$(psql_in -Atc "select 1 from pg_database where datname='$db'")" != 1 ]]; then
   psql_in -c "create database $db"
 fi
-export DATABASE_URL="postgresql://cric:${CRIC_DB_PASSWORD}@127.0.0.1:55436/$db"
+export DATABASE_URL="postgresql://cric:${CRIC_DB_PASSWORD}@127.0.0.1:${CRIC_DB_PORT:-55436}/$db"
 migrate() {
   psql_in -q -d "$db" < packages/db/up.sql
   if [[ "$db" != cric_local ]]; then

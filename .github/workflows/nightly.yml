@@ -1,0 +1,25 @@
+# Runs the same checks every night, because browsers, images and known security
+# problems change without a pull request.
+name: Nightly
+on:
+  schedule:
+    # 02:30 in India
+    - cron: "0 21 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml
+  android-packages:
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    env:
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Known security problems in the app's packages, for information
+        run: node tooling/audit.mjs apps/android --inform

@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
+# Runs every journey file, or only the named ones: pnpm browser home rules
 set -euo pipefail
+if (($# == 0)); then
+  for spec in tests/e2e/*.spec.ts; do set -- "$@" "$(basename "$spec" .spec.ts)"; done
+fi
 pnpm exec vite build --config apps/web/vite.config.ts
 export NODE_ENV=test CRIC_DEMO=1
 unset GOOGLE_CLIENT_ID CRIC_ADMIN_SUB CRIC_S3_BUCKET REDIS_URL
@@ -12,8 +16,7 @@ run_fixture() (
   pnpm exec playwright test "/$1.spec.ts" --output "test-results/$1"
 )
 failed=()
-for spec in tests/e2e/*.spec.ts; do
-  name=$(basename "$spec" .spec.ts)
+for name in "$@"; do
   # Testing the call directly would switch off -e inside it.
   set +e
   run_fixture "$name"

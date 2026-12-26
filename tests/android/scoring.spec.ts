@@ -88,8 +88,12 @@ test("a quick match from its teams to a corrected score", async ({ page }) => {
   await key(page, "Create match").dblclick();
   await expect(page).toHaveURL(/\/quick\/[\w-]{36}$/);
   const id = page.url().split("/").at(-1)!;
+  // This player also has matches from other journeys.
+  const mine: { setup: { teams: { name: string }[] } }[] = await (
+    await page.request.get("/v1/quick")
+  ).json();
   expect(
-    await (await page.request.get("/v1/quick")).json(),
+    mine.filter((m) => m.setup.teams[0].name === "Night Owls"),
     "a double tap creates one match",
   ).toHaveLength(1);
   expect((await score(page, id)).setup.teams[0].captain).toBe(1);
