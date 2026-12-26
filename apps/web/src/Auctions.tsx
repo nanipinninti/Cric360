@@ -12,7 +12,7 @@ import { api, ApiError, type Session } from "./model";
 import { Action, Button, Dialog, Field, Notice, Skeleton, Title } from "./ui";
 import { AuctionRoom } from "./AuctionRoom";
 import { AuctionRoster } from "./AuctionRoster";
-import { Access, AuctionSetup } from "./AuctionSetup";
+import { Access, AuctionSetup, ResetAuction } from "./AuctionSetup";
 import "./auctions.css";
 
 function Directory() {
@@ -363,7 +363,15 @@ function Venue({
                     <Access {...props} signedIn={!!session.user} />
                   )}
                 {room.manager && (
-                  <AuctionRoster {...props} csrf={session.csrf} />
+                  <>
+                    <AuctionRoster {...props} csrf={session.csrf} />
+                    <ResetAuction
+                      room={room}
+                      locked={locked}
+                      csrf={session.csrf}
+                      again={() => void refresh()}
+                    />
+                  </>
                 )}
               </>
             }

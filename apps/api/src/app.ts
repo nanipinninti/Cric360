@@ -472,13 +472,15 @@ export function createApp(
             : 'DELETE FROM roles WHERE user_id=$1 AND event_id=$2 AND role=$3',
           [id, input.eventId, input.role],
         )
-        if (!result.rowCount) return
+        // Deleting a tournament takes its roles, so someone can be an organizer
+        // without one. Revoking still ends that.
+        if (!result.rowCount && (input.grant || input.role !== 'organizer')) return
         if (input.role === 'organizer')
           await db.query(
             "UPDATE users SET organizer=EXISTS(SELECT 1 FROM roles WHERE user_id=$1 AND role='organizer') WHERE id=$1",
             [id],
           )
-        if (!input.grant && input.role === 'organizer') await organizerRemoved(db, input.eventId, id)
+        if (result.rowCount && !input.grant && input.role === 'organizer') await organizerRemoved(db, input.eventId, id)
         await audit(db, user, input.grant ? 'Role granted' : 'Role revoked', id, input)
       }
     }, true),
@@ -601,7 +603,7 @@ export function createApp(
     if (err instanceof Problem) res.status(err.status).json({ error: err.message })
     else if (err instanceof z.ZodError || err.status === 400 || err.status === 413)
       res.status(400).json({ error: 'Check the submitted fields' })
-    else if (['23505', '40001', '40P01'].includes(err.code))
+    else if (['23503', '23505', '40001', '40P01', '55P03'].includes(err.code))
       res.status(409).json({ error: 'Conflicting update. Refresh and try again.' })
     else {
       // Say where it failed, never the message, which can repeat personal data.

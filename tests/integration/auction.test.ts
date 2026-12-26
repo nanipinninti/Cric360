@@ -69,6 +69,8 @@ async function actor(
     reconnect,
     patch: (url: string, data: object) =>
       client.patch(url).set("X-CSRF-Token", csrf).send(data),
+    put: (url: string, data: object) =>
+      client.put(url).set("X-CSRF-Token", csrf).send(data),
     del: (url: string, data: object) =>
       client.delete(url).set("X-CSRF-Token", csrf).send(data),
     get: async (url: string) => (await client.get(url).expect(200)).body,
@@ -1089,6 +1091,286 @@ test("a match keeps its players, links and followers right through edits and del
     .expect(404);
 });
 
+test("an auction can be set up again until the first player is presented", async () => {
+  const f = await fixture();
+  const { manager, desk, x, guest, url, X, P, Q, run, read } = f;
+  await run(manager, f.setup).expect(200);
+  await f.grant(desk, null);
+  const v = async () => (await read()).version;
+  await run(manager, {
+    action: "retain",
+    version: await v(),
+    playerId: Q,
+    teamId: X,
+    amount: 40,
+  }).expect(200);
+  await run(manager, {
+    action: "assign",
+    version: await v(),
+    playerId: P,
+    teamId: X,
+    amount: 0,
+  }).expect(200);
+  const version = await v();
+  const signed = () =>
+    pool.query("SELECT 1 FROM notifications WHERE starts_with(key,$1)", [
+      "sale:" + f.id,
+    ]);
+  await pool.query(
+    "INSERT INTO notifications(user_id,key,kind,title,body,path) VALUES($1,$2,'auction','Signed','Signed','auction')",
+    [x.id, `sale:${f.id}:${Q}`],
+  );
+  await guest.del(url, { version }).expect(401);
+  await x.del(url, { version }).expect(403);
+  await desk.del(url, { version }).expect(403);
+  await manager.del(url, { version: version - 1 }).expect(409);
+  await manager.del(url, { version }).expect(200);
+  await manager.del(url, { version }).expect(200);
+  expect((await signed()).rowCount).toBe(0);
+  const cup = await manager.read("/v1/tournaments/" + f.id);
+  expect([cup.auction, cup.teams.length, cup.players.length]).toEqual([
+    false,
+    3,
+    2,
+  ]);
+  // A late team joins, the purse is another one, and nobody kept a role.
+  await f.register("W", "team");
+  const again = await run(manager, { ...f.setup, budget: 500 }).expect(200);
+  const room = await read(desk);
+  // A late request from before the reset fits nothing in the new auction.
+  expect([again.body.version, room.version]).toEqual([
+    version + 1,
+    version + 1,
+  ]);
+  await manager.del(url, { version }).expect(409);
+  await manager.del(url, { version: 1 }).expect(409);
+  expect(room.conductor).toBe(false);
+  expect(room.teams.map((t) => t.remaining)).toEqual([500, 500, 500, 500]);
+  expect(room.players.every((p) => !p.teamId)).toBe(true);
+  await f.grant(desk, null);
+  await run(desk, {
+    action: "present",
+    playerId: P,
+    version: await v(),
+  }).expect(200);
+  await manager.del(url, { version: await v() }).expect(409);
+  expect((await read()).live?.playerId).toBe(P);
+});
+
+test("a tournament is edited by its organizers and deleted by its creator with everything in it", async () => {
+  const f = await fixture();
+  const { manager, desk, x, y, guest, X, Y, run } = f;
+  const cup = "/v1/tournaments/" + f.id;
+  const other = await fixture();
+  const { name } = await manager.read(cup);
+  await guest.post(cup, { name: "New" }).expect(401);
+  await x.post(cup, { name: "New" }).expect(403);
+  await manager.post(cup, { name: " " }).expect(400);
+  await manager.post(cup, { overs: 0 }).expect(400);
+  await manager.post(cup, { open: false }).expect(400);
+  const match = async (startsAt: string, knockout: boolean) =>
+    (
+      await manager
+        .post(cup + "/fixtures", {
+          home: X,
+          away: Y,
+          startsAt,
+          stage: "One",
+          knockout,
+        })
+        .expect(200)
+    ).body.id as string;
+  const league = await match("2035-01-01T09:00:00.000Z", false);
+  await manager.post(cup, { format: "knockout" }).expect(409);
+  await manager.post(cup, { format: "custom", overs: 7 }).expect(200);
+  const knock = await match("2035-01-02T09:00:00.000Z", true);
+  await manager.post(cup, { format: "round-robin" }).expect(409);
+  await manager.post(cup, { name: "New name" }).expect(200);
+  await manager.post(cup, { name: "New name" }).expect(200);
+  const view = await manager.read(cup);
+  expect([view.name, view.format, view.overs, view.canDelete]).toEqual([
+    "New name",
+    "custom",
+    7,
+    true,
+  ]);
+  expect(view.fixtures.map((g: { overs: number }) => g.overs)).toEqual([2, 7]);
+
+  // Fill every table that belongs to it.
+  await manager
+    .post(`/v1/quick/${league}/changes`, {
+      revision: 0,
+      change: {
+        id: randomUUID(),
+        index: 0,
+        ball: { runs: 1, extra: "none", wicket: "none", bowler: 0 },
+      },
+    })
+    .expect(200);
+  await manager.post(`/v1/quick/${knock}/code`, {}).expect(200);
+  await manager.post(cup + "/categories", { name: "Pace" }).expect(200);
+  await pool.query(
+    "INSERT INTO quick_scorers(match_id,user_id) VALUES($1,$2)",
+    [league, x.id],
+  );
+  await pool.query(
+    "INSERT INTO match_players(match_id,side,slot,user_id) VALUES($1,0,0,$2)",
+    [league, x.id],
+  );
+  await pool.query(
+    "INSERT INTO match_awards(match_id,version,side,slot,actor_id) VALUES($1,1,0,0,$2)",
+    [league, manager.id],
+  );
+  await pool.query(
+    "INSERT INTO tournament_awards(event_id,kind,version,actor_id) VALUES($1,'player',1,$2)",
+    [f.id, manager.id],
+  );
+  await pool.query(
+    "INSERT INTO logos(event_id,team_id) VALUES($1,NULL),($1,$2)",
+    [f.id, X],
+  );
+  await pool.query(
+    "INSERT INTO follows(user_id,kind,target_id) VALUES($1,'event',$2),($3,'team',$4)",
+    [x.id, f.id, y.id, X],
+  );
+  await pool.query(
+    "INSERT INTO notifications(user_id,key,kind,title,body,path) VALUES($1,'old:'||$2,'match','Old','Old','card/'||$2)",
+    [x.id, league],
+  );
+  await f.open();
+  await run(desk, f.close((await f.read()).version)).expect(200);
+  // Another organizer may edit it, but not delete it.
+  await pool.query("UPDATE users SET organizer=true WHERE id=$1", [y.id]);
+  await pool.query(
+    "INSERT INTO roles(event_id,user_id,role) VALUES($1,$2,'organizer')",
+    [f.id, y.id],
+  );
+  await y.post(cup, { overs: 5 }).expect(200);
+  expect((await y.read(cup)).canDelete).toBe(false);
+  await y.del(cup, { name: "New name" }).expect(403);
+  await x.del(cup, { name: "New name" }).expect(403);
+  await guest.del(cup, { name: "New name" }).expect(401);
+  await manager.del(cup, { name }).expect(409);
+  await manager.del(cup, {}).expect(400);
+  expect((await manager.read(cup)).fixtures).toHaveLength(2);
+  await manager.del(cup, { name: " new NAME " }).expect(200);
+  await manager.del(cup, { name: "New name" }).expect(200);
+  await request(app).get(cup).expect(404);
+  await request(app).get(f.url).expect(404);
+  await request(app)
+    .get("/v1/quick/" + league)
+    .expect(404);
+
+  // Nothing is left in any table that points to a tournament or its matches.
+  const { rows } = await pool.query(
+    "SELECT table_name AS t,column_name AS c FROM information_schema.columns WHERE table_schema='public' AND column_name IN ('event_id','match_id','quick_id')",
+  );
+  for (const { t, c } of rows)
+    expect(
+      (
+        await pool.query(`SELECT 1 FROM ${t} WHERE ${c}=ANY($1::uuid[])`, [
+          [f.id, league, knock],
+        ])
+      ).rowCount,
+      t,
+    ).toBe(0);
+  for (const who of [x, y])
+    expect(
+      (
+        await pool.query(
+          "SELECT title,path FROM notifications WHERE user_id=$1",
+          [who.id],
+        )
+      ).rows,
+    ).toEqual([{ title: "New name was deleted", path: "tournaments" }]);
+  expect(
+    (
+      await pool.query(
+        "SELECT 1 FROM events WHERE id=$1 UNION ALL SELECT 1 FROM follows WHERE target_id IN ($1,$2)",
+        [f.id, X],
+      )
+    ).rowCount,
+  ).toBe(0);
+  // Organizer access outlives the tournament, and can still be taken away.
+  const organizes = async () =>
+    (await pool.query("SELECT organizer FROM users WHERE id=$1", [y.id]))
+      .rows[0].organizer;
+  expect(await organizes()).toBe(true);
+  const admin = await actor("admin");
+  await admin
+    .put("/v1/admin/users/" + y.id, {
+      eventId: other.id,
+      role: "organizer",
+      grant: false,
+    })
+    .expect(200);
+  expect(await organizes()).toBe(false);
+  // The neighbour is untouched.
+  expect(
+    (await other.manager.read("/v1/tournaments/" + other.id)).teams,
+  ).toHaveLength(3);
+});
+
+test("a reset or a deletion at the same moment as other work leaves one clear outcome", async () => {
+  for (let n = 0; n < 6; n++) {
+    const f = await fixture();
+    const { manager, desk, x, X, Y, P, url, run, read } = f;
+    const cup = "/v1/tournaments/" + f.id;
+    await run(manager, f.setup).expect(200);
+    await f.grant(desk, null);
+    const { version } = await read();
+    const [reset, present] = await Promise.all([
+      manager.del(url, { version }),
+      run(desk, { action: "present", playerId: P, version }),
+    ]);
+    // A reset ends the auctioneer's role, so the loser may also hear 403.
+    expect([
+      [200, 403],
+      [200, 409],
+      [409, 200],
+    ]).toContainEqual([reset.status, present.status]);
+    expect(!!(await read()).live).toBe(present.status === 200);
+
+    const { name } = await manager.read(cup);
+    const { body: match } = await manager
+      .post(cup + "/fixtures", {
+        home: X,
+        away: Y,
+        startsAt: "2035-01-01T09:00:00.000Z",
+        stage: "One",
+        knockout: false,
+      })
+      .expect(200);
+    const answers = await Promise.all([
+      manager.del(cup, { name }),
+      manager.del(cup, { name }),
+      manager.post(`/v1/quick/${match.id}/changes`, {
+        revision: 0,
+        change: {
+          id: randomUUID(),
+          index: 0,
+          ball: { runs: 1, extra: "none", wicket: "none", bowler: 0 },
+        },
+      }),
+      manager.post(cup + "/entries", {
+        kind: "team",
+        name: "Late",
+        players: [],
+      }),
+      manager.post(`/v1/events/${f.id}/guests`, { name: "Late guest" }),
+    ]);
+    const states = answers.map((a) => a.status);
+    expect(states.slice(0, 2)).toEqual([200, 200]);
+    for (const state of states.slice(2)) expect(state).toBeLessThan(500);
+    await x.del(cup, { name }).expect(200);
+    await request(app).get(cup).expect(404);
+    expect(
+      (await pool.query("SELECT 1 FROM guests WHERE event_id=$1", [f.id]))
+        .rowCount,
+    ).toBe(0);
+  }
+});
+
 test("a first ball and a deletion at the same moment never leave half a match", async () => {
   const f = await fixture();
   const { manager } = f;
@@ -1550,7 +1832,7 @@ test("a guest rename racing lineup confirmation requires review and cannot rewri
     await lineupFixture();
   await complete();
   const admin = await actor("admin");
-  const review = await manager.get(event);
+  const review = await manager.read(event);
   const player = review.entries.find((e: { id: string }) => e.id === P);
   const rename = (name: string) =>
     admin
@@ -1590,7 +1872,7 @@ test("a guest rename racing lineup confirmation requires review and cannot rewri
     lock.release();
   }
   expect((await stale).status).toBe(409);
-  const refreshed = await manager.get(event);
+  const refreshed = await manager.read(event);
   expect(refreshed.fixtures).toEqual([]);
   expect(refreshed.auctionSquads).toContainEqual(
     expect.objectContaining({ id: P, name: "Updated player" }),
@@ -1623,5 +1905,5 @@ test("a guest rename racing lineup confirmation requires review and cannot rewri
     .get("/v1/quick/" + original.body.id)
     .expect(200);
   expect(card.body.setup.teams[0].players).toEqual(["Q", "Updated player"]);
-  expect((await manager.get(event)).fixtures).toHaveLength(1);
+  expect((await manager.read(event)).fixtures).toHaveLength(1);
 });

@@ -226,6 +226,9 @@ const rules = (
       `${e}/fixtures/${match}/overs`,
       { overs: 3 },
     ],
+    "post /tournaments/:id": ["owner", e, { name: "Changed" }],
+    "delete /tournaments/:id": ["owner", e, { name: "Changed" }],
+    "delete /auctions/:id": ["owner", "/auctions/" + event, { version: 1 }],
     "post /tournaments/:id/fixtures/:matchId": [
       "owner",
       `${e}/fixtures/${match}`,

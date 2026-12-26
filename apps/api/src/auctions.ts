@@ -4,7 +4,7 @@ import type { RequestHandler, Router } from 'express'
 import type { PoolClient } from 'pg'
 import { z } from 'zod'
 import type { AuctionCommand, AuctionReceipt, Settings } from '../../../packages/contracts/src/auction.ts'
-import { auctionFinished, playerSold } from './notify.js'
+import { auctionFinished, playerSold, signingsUndone } from './notify.js'
 import type { Handler, PrivateHandler, audit, check } from './app.js'
 import { lockAuction, openLot, snapshot, nextPrice, type Session } from './auctionState.js'
 
@@ -133,7 +133,8 @@ async function setup(
     'Choose only one category per player.',
   )
   await db.query(
-    'INSERT INTO auctions(event_id,mode,budget,base,bands,retention) VALUES($1,$2,$3,$4,$5,$6)',
+    `INSERT INTO auctions(event_id,mode,budget,base,bands,retention,version)
+ SELECT event_id,$2,$3,$4,$5,$6,auction_version+1 FROM tournaments WHERE event_id=$1`,
     [id, c.mode, c.budget, c.base, JSON.stringify(c.bands), c.retention],
   )
   const teams = await db.query(
@@ -406,6 +407,14 @@ async function access(
   return grantId
 }
 
+// Everything an auction added. The tournament keeps its teams and players.
+// The caller holds the tournament lock.
+export async function removeAuction(db: PoolClient, id: string) {
+  for (const table of ['changes', 'sales', 'bids', 'lots', 'grants', 'receipts', 'players', 'teams'])
+    await db.query(`DELETE FROM auction_${table} WHERE event_id=$1`, [id])
+  await db.query('DELETE FROM auctions WHERE event_id=$1', [id])
+}
+
 export function registerAuctions(api: Router, services: Services) {
   const { route, auth, audit } = services
   const check: Services['check'] = services.check
@@ -415,6 +424,27 @@ export function registerAuctions(api: Router, services: Services) {
     route(async (ctx) => {
       const state = await lockAuction(ctx, uuid.parse(ctx.req.params.id), false, check)
       return snapshot(ctx.db, state)
+    }),
+  )
+  // A wrong purse or a missing team can be put right until the first player.
+  api.delete(
+    path,
+    auth(async (ctx) => {
+      const { db, user } = ctx
+      const { id, manager, auction } = await lockAuction(ctx, uuid.parse(ctx.req.params.id), true, check)
+      check(manager)
+      const seen = z.strictObject({ version }).parse(ctx.req.body)
+      // Already reset, so a repeated request has nothing to add.
+      if (!auction) return { id }
+      const begun = await db.query('SELECT 1 FROM auction_lots WHERE event_id=$1 LIMIT 1', [id])
+      check(!auction.finished && !begun.rowCount, 409, 'The auction has started, so its setup cannot be reset.')
+      check(seen.version === auction.version, 409, 'The auction changed. Check it again before resetting.')
+      await removeAuction(db, id)
+      await db.query('UPDATE tournaments SET auction_version=$2 WHERE event_id=$1', [id, auction.version])
+      await signingsUndone(db, id)
+      ctx.announce(id)
+      await audit(db, user, 'auction.reset', id)
+      return { id }
     }),
   )
   api.post(
@@ -454,10 +484,11 @@ export function registerAuctions(api: Router, services: Services) {
       }
       let grantId: string | undefined
       // A larger pool changes no price, so it must not refuse the next bid.
-      const version = (auction?.version ?? 0) + (c.action === 'add' ? 0 : 1)
+      let version = (auction?.version ?? 0) + (c.action === 'add' ? 0 : 1)
       if (c.action === 'setup') {
         check(!auction, 409, 'This tournament already has an auction.')
         await setup(db, id, c, check)
+        version = (await db.query('SELECT version FROM auctions WHERE event_id=$1', [id])).rows[0].version
       } else {
         check(auction, 409, 'Set up the auction first.')
         // A squad can still be put right after the auction.

@@ -331,3 +331,44 @@ export function organizerRemoved(db: PoolClient, event: string, user: string) {
     'entries:' + event,
   ])
 }
+async function forget(db: PoolClient, which: string, value: unknown) {
+  await db.query(
+    `DELETE FROM email_outbox WHERE notification_id IN (SELECT id FROM notifications WHERE ${which})`,
+    [value],
+  )
+  await db.query(`DELETE FROM notifications WHERE ${which}`, [value])
+}
+// Players placed in a team before the auction was reset are in none now.
+export const signingsUndone = (db: PoolClient, event: string) =>
+  forget(db, 'starts_with(key,$1)', 'sale:' + event + ':')
+
+// Followers and everyone who took part hear about it. Older messages about it
+// would open nothing, so they go.
+export async function tournamentRemoved(
+  db: PoolClient,
+  actor: string,
+  event: string,
+  name: string,
+  matches: string[],
+) {
+  const paths = ['tournaments/' + event, 'auction/' + event, ...matches.map((id) => 'card/' + id)]
+  await forget(db, 'path=ANY($1::text[])', paths)
+  await notify(
+    db,
+    actor,
+    {
+      key: 'gone:' + event,
+      kind: 'account',
+      title: name + ' was deleted',
+      body: 'Its matches and results are no longer available.',
+      path: 'tournaments',
+    },
+    `SELECT user_id FROM follows WHERE (kind='event' AND target_id=$7)
+       OR (kind='team' AND target_id IN (SELECT id FROM tournament_entries WHERE event_id=$7))
+     UNION SELECT account_id FROM tournament_entries WHERE event_id=$7 AND status<>'rejected' AND account_id IS NOT NULL
+     UNION SELECT user_id FROM roles WHERE event_id=$7
+     UNION SELECT user_id FROM auction_grants WHERE event_id=$7 AND user_id IS NOT NULL AND NOT revoked
+     UNION SELECT p.user_id FROM match_players p JOIN tournament_fixtures f ON f.quick_id=p.match_id WHERE f.event_id=$7`,
+    [event],
+  )
+}
