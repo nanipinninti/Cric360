@@ -1,17 +1,24 @@
 // The website's own rules, wording and types. Both read the same files.
 export * from "../../../packages/contracts/src/quick.ts";
 export * from "../../../packages/contracts/src/chase.ts";
+export * from "../../../packages/contracts/src/journal.ts";
 export {
   boardKicker,
   boardText,
   describe,
+  dial,
+  extras,
   inningsDetail,
+  legal,
   overs,
   rate,
+  shotNames,
   token,
+  wickets,
 } from "../../../packages/contracts/src/scorecard.ts";
 export {
   display,
+  type Franchise,
   pts,
   stage,
   teamFor,
@@ -27,7 +34,13 @@ export {
   description,
   length,
 } from "../../../packages/contracts/src/tournament.ts";
-export type { Room } from "../../../packages/contracts/src/auction.ts";
+export * from "../../../packages/contracts/src/auctionDesk.ts";
+export type {
+  AuctionCommand,
+  AuctionReceipt,
+  Mode,
+  Room,
+} from "../../../packages/contracts/src/auction.ts";
 export type {
   Feed,
   FeedMatch,
@@ -42,6 +55,7 @@ export type {
   Summary,
   Tournament,
 } from "../../../packages/contracts/src/tournament.ts";
+export * from "../../../packages/contracts/src/roster.ts";
 export { publicLine, styles } from "../../../packages/contracts/src/profile.ts";
 import type { components } from "../../../packages/contracts/src/index.ts";
 export type Session = components["schemas"]["Session"];

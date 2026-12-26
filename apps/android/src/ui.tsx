@@ -8,6 +8,7 @@ import {
   type ComponentType,
   type ReactElement,
   type ReactNode,
+  type Ref,
 } from "react";
 import {
   ActivityIndicator,
@@ -20,6 +21,7 @@ import {
   TextInput,
   useWindowDimensions,
   View,
+  type ScrollViewInstance,
   type TextProps,
   type TextStyle,
   type ViewStyle,
@@ -376,8 +378,11 @@ function Entry() {
 export function Screen({
   remote,
   lead,
+  scroller,
   children,
 }: {
+  // For a page that has to show something at its top.
+  scroller?: Ref<ScrollViewInstance>;
   remote?: Pick<Remote<unknown>, "reload" | "refreshing">;
   lead?: ReactElement;
   children: ReactNode;
@@ -395,6 +400,7 @@ export function Screen({
       {/* The page ends above the keyboard, so the open field stays in view. */}
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView
+          ref={scroller}
           contentContainerStyle={{
             paddingTop: lead ? 0 : bar + 4,
             paddingBottom: insets.bottom + barHeight + 34,
@@ -598,13 +604,13 @@ export function Title({
 }: {
   label: string;
   title: string;
-  detail: string;
+  detail?: string;
 }) {
   return (
     <View style={{ gap: 6, marginBottom: 18 }}>
       <Kicker>{label}</Kicker>
       <Txt kind="title">{title}</Txt>
-      <Txt tone="dim">{detail}</Txt>
+      {!!detail && <Txt tone="dim">{detail}</Txt>}
     </View>
   );
 }
@@ -724,9 +730,11 @@ export function Button({
   style,
   hint,
   busy = false,
+  disabled = false,
   label,
 }: {
   busy?: boolean;
+  disabled?: boolean;
   label?: string;
   children: string;
   onPress: () => void;
@@ -741,8 +749,8 @@ export function Button({
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={hint}
-      accessibilityState={{ disabled: busy, busy }}
-      disabled={busy}
+      accessibilityState={{ disabled: busy || disabled, busy }}
+      disabled={busy || disabled}
       onPress={onPress}
       style={({ pressed }) => [
         {
@@ -755,7 +763,7 @@ export function Button({
           borderWidth: 1,
           borderColor,
           backgroundColor,
-          opacity: pressed || busy ? 0.7 : 1,
+          opacity: disabled ? 0.55 : pressed || busy ? 0.7 : 1,
         },
         style,
       ]}

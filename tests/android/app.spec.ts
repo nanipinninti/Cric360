@@ -486,3 +486,218 @@ test("a session that ended signs out, and a new account starts empty", async ({
   await page.goto("/tournaments/" + id);
   await expect(open(page, "button", "Follow " + name)).toBeVisible();
 });
+
+test("register a player and a team, once each, with and without an account", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const failures: string[] = [];
+  page.on("pageerror", (e) => failures.push(String(e)));
+  const press = (name: string | RegExp) => open(page, "button", name).click();
+  const o = await organizer(browser, baseURL);
+  const name = "Entry Cup " + randomUUID().slice(0, 4);
+  const { id } = await cup(o, name, [], []);
+  type Sent = { id: string; name: string; players: string[]; email: string };
+  const entries = async (): Promise<Sent[]> =>
+    (await (await o.request.get("/v1/tournaments/" + id)).json()).entries;
+
+  // A visitor. What is missing is named, and nothing is sent.
+  await page.goto("/tournaments/" + id);
+  await press("Register");
+  await expect(page).toHaveURL("/register/" + id);
+  await press("Register player");
+  await expect(page.getByText("Enter a name.")).toBeVisible();
+  await expect(page.getByText(/^Enter an email address/)).toBeVisible();
+  await noOverflow(page);
+  await accessible(page);
+  await shot(page, "register");
+  expect(await entries()).toEqual([]);
+  await page.getByLabel(/^Display name/).fill("Guest Star");
+  const email = randomUUID() + "@example.invalid";
+  await page.getByLabel(/^Email/).fill(email);
+
+  // The answer is lost after the server saved it. Trying again adds nobody.
+  let lost = 0;
+  await page.route("**/entries", async (r) => {
+    if (lost++) return r.continue();
+    await r.fetch();
+    await r.abort();
+  });
+  await press("Register player");
+  await expect(page.getByText(/^Connection lost/)).toBeVisible();
+  await expect(page.getByLabel(/^Display name/)).toHaveValue("Guest Star");
+  await press("Register player");
+  await expect(page.getByText("Entry submitted")).toBeVisible();
+  expect(lost).toBe(2);
+  expect((await entries()).map((e) => [e.name, e.email])).toEqual([
+    ["Guest Star", email],
+  ]);
+  await page.unroute("**/entries");
+
+  // Someone with an account enters a team and then as a player.
+  await page.goto("/signin");
+  await press("Player");
+  await expect(open(page, "button", /^Open account for/)).toBeVisible();
+  await page.goto("/register/" + id);
+  await page.getByRole("radio", { name: "Team entry" }).click();
+  await page.getByLabel(/^Team name/).fill("Night Owls");
+  const player = (n: number) =>
+    page.getByRole("textbox", { name: new RegExp("^Player " + n + "(\\.|$)") });
+  await player(1).fill("Ina");
+  await player(1).press("Enter");
+  await expect(player(2)).toBeFocused();
+  await player(2).fill("ina");
+  await expect(page.getByText("Already listed as player 1.")).toBeVisible();
+  await press("Register team");
+  await expect(page.getByText(/^Check the fields/)).toBeVisible();
+  await player(2).fill("Omi");
+  await player(2).press("Enter");
+  await expect(player(3)).toBeFocused();
+  await player(3).fill("Uma");
+  await press("Actions for Player 3");
+  await press("Move up");
+  await expect(player(2)).toHaveValue("Uma");
+  await press("Remove");
+  await expect(player(2)).toHaveValue("Omi");
+  await press("Undo: Uma removed");
+  await expect(player(2)).toHaveValue("Uma");
+  await noOverflow(page);
+  await accessible(page);
+  await shot(page, "register-team");
+  await press("Register team");
+  await expect(page.getByText("Entry submitted")).toBeVisible();
+  expect((await entries()).find((e) => e.name === "Night Owls")).toMatchObject({
+    players: ["Ina", "Uma", "Omi"],
+  });
+  await press("View tournament");
+  await expect(
+    page.getByText("Your entry is waiting for approval"),
+  ).toBeVisible();
+  await noOverflow(page);
+  await shot(page, "cup-entered");
+  await press("Enter as a player too");
+  await page.getByRole("radio", { name: "Team entry" }).click();
+  await expect(
+    page.getByText(/^Your team Night Owls is registered\. It is waiting/),
+  ).toBeVisible();
+
+  // Closing registration keeps what was typed and stops new entries.
+  await page.getByRole("radio", { name: "Player entry" }).click();
+  await page.getByLabel(/^Display name/).fill("Late Entry");
+  await send(o, `/tournaments/${id}/open`, { open: false });
+  await press("Register player");
+  await expect(page.getByText("Registration is closed.")).toBeVisible();
+  await page.goto("/register/" + id);
+  await expect(page.getByText("Registration closed")).toBeVisible();
+  await expect(open(page, "button", "Register player")).toHaveCount(0);
+  // No email address of an entry stays on the organizer's phone.
+  const desk = o;
+  await desk.goto("/tournaments/" + id);
+  await expect(open(desk, "button", "Add players and teams")).toBeVisible();
+  await expect
+    .poll(() =>
+      desk.evaluate(
+        (id) =>
+          Object.entries(localStorage)
+            .filter(([k]) => k.includes("/tournaments/" + id))
+            .map(([, v]) => v.includes("@example.invalid")),
+        id,
+      ),
+    )
+    .toEqual([false]);
+  // The organizer adds somebody at once.
+  await open(desk, "button", "Add players and teams").click();
+  await desk.getByLabel(/^Display name/).fill("Added Here");
+  await open(desk, "button", "Add player").click();
+  await expect(desk.getByText("Added Here is added.")).toBeVisible();
+  expect((await entries()).map((e) => e.name)).toContain("Added Here");
+  expect(failures).toEqual([]);
+  await o.close();
+});
+
+test("a player photo, private and public, and leaving a tournament", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const press = (name: string | RegExp) => open(page, "button", name).click();
+  await page.goto("/signin");
+  await press("Organizer");
+  await expect(open(page, "button", /^Open account for/)).toBeVisible();
+  const { user, csrf } = await (await page.request.get("/v1/session")).json();
+  const profile = {
+    name: "Photo Person",
+    visible: true,
+    photoPublic: false,
+  };
+  const saved = await page.request.put("/v1/profile", {
+    headers: { "X-CSRF-Token": csrf },
+    data: profile,
+  });
+  expect(saved.ok()).toBe(true);
+  await page.goto("/photo");
+  await expect(page.getByText("Initials only")).toBeVisible();
+  // A drawn picture, wider than high.
+  const drawn = await page.evaluate(() => {
+    const c = document.createElement("canvas");
+    c.width = 1600;
+    c.height = 1000;
+    const d = c.getContext("2d")!;
+    d.fillStyle = "#0754b3";
+    d.fillRect(0, 0, 1600, 1000);
+    d.fillStyle = "#ffce59";
+    d.beginPath();
+    d.arc(800, 500, 300, 0, 7);
+    d.fill();
+    return c.toDataURL("image/png").split(",")[1];
+  });
+  const chooser = page.waitForEvent("filechooser");
+  await press("Choose photo");
+  await (
+    await chooser
+  ).setFiles({
+    name: "drawn.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(drawn, "base64"),
+  });
+  await expect(page.getByText("Not saved yet")).toBeVisible();
+  await accessible(page);
+  await shot(page, "photo");
+  await press("Upload photo");
+  await expect(page.getByText("Photograph saved.")).toBeVisible();
+  const me = async () =>
+    (await (await page.request.get("/v1/me")).json()).profile;
+  const { photoUrl } = await me();
+  expect(photoUrl).toMatch(/^\/v1\/photos\//);
+  // It is a square, and only its owner can read it.
+  const size = await page.evaluate(async (url) => {
+    const image = await createImageBitmap(await (await fetch(url)).blob());
+    return [image.width, image.height];
+  }, photoUrl);
+  expect(size).toEqual([768, 768]);
+  const guest = await browser.newContext({ baseURL });
+  expect((await guest.request.get(photoUrl)).status()).toBe(404);
+  await guest.close();
+  await press("Remove");
+  await page.getByRole("button", { name: "Remove photo" }).click();
+  await expect(page.getByText("Photograph removed.")).toBeVisible();
+  expect((await me()).photoUrl).toBeNull();
+
+  // Another organizer adds this public player, who then leaves.
+  const o = await organizer(browser, baseURL);
+  const name = "Leave Cup " + randomUUID().slice(0, 4);
+  const { id } = await cup(o, name, [], []);
+  await send(o, "/tournaments/" + id + "/entries", {
+    kind: "player",
+    name: "x",
+    players: [],
+    person: user.id,
+  });
+  await page.goto("/tournaments/" + id);
+  await expect(page.getByText("You are registered")).toBeVisible();
+  await press("Leave tournament");
+  await page.getByRole("button", { name: "Leave", exact: true }).click();
+  await expect(open(page, "button", "Register")).toBeVisible();
+  await o.close();
+});

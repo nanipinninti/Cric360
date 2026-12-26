@@ -1,6 +1,8 @@
 import { router, useLocalSearchParams } from "expo-router";
+import { useState } from "react";
 import { View } from "react-native";
 import { Follow } from "../../src/Follow";
+import { Ask } from "../../src/forms";
 import { RefreshCw } from "../../src/icons";
 import { useRemote } from "../../src/remote";
 import {
@@ -9,6 +11,7 @@ import {
   length,
   type Tournament,
 } from "../../src/shared";
+import { useSubmit } from "../../src/submit";
 import { board, useTheme } from "../../src/theme";
 import {
   Avatar,
@@ -45,7 +48,7 @@ export default function TournamentPage() {
       <Loaded remote={cup} what="tournament">
         {(t) => (
           <>
-            <Heading t={t} />
+            <Heading t={t} reload={() => void cup.reload()} />
             <Champions t={t} />
             <Fixtures t={t} />
             {t.format !== "knockout" && <Standings t={t} />}
@@ -57,7 +60,7 @@ export default function TournamentPage() {
   );
 }
 
-function Heading({ t }: { t: Tournament }) {
+function Heading({ t, reload }: { t: Tournament; reload: () => void }) {
   const half = { flexGrow: 1, flexBasis: 140 };
   return (
     <Panel>
@@ -112,26 +115,17 @@ function Heading({ t }: { t: Tournament }) {
             Statistics and awards
           </Button>
         )}
-        {t.auction && (
+        {(t.auction || t.manager) && (
           <Button
             tone="board"
             style={half}
             onPress={() => router.push(`/auction/${t.id}`)}
           >
-            Auction room
-          </Button>
-        )}
-        {t.open && (
-          <Button
-            tone="gold"
-            style={half}
-            hint="Opens the website"
-            onPress={() => openSite("/register/" + t.id)}
-          >
-            Register
+            {t.auction ? "Auction room" : "Set up auction"}
           </Button>
         )}
         <Follow board kind="event" id={t.id} name={t.name} style={half} />
+        <Entry t={t} style={half} reload={reload} />
       </View>
       <View
         style={{
@@ -159,6 +153,85 @@ function Heading({ t }: { t: Tournament }) {
         ))}
       </View>
     </Panel>
+  );
+}
+
+// Registering, or what became of the person's own entry.
+function Entry({
+  t,
+  style,
+  reload,
+}: {
+  t: Tournament;
+  style: { flexGrow: number; flexBasis: number };
+  reload: () => void;
+}) {
+  const { submit, busy, error, fail } = useSubmit();
+  const [asking, ask] = useState(false);
+  const register = (label: string, tone: "gold" | "board") => (
+    <Button
+      tone={tone}
+      style={style}
+      onPress={() => router.push(`/register/${t.id}`)}
+    >
+      {label}
+    </Button>
+  );
+  if (t.manager) return register("Add players and teams", "board");
+  if (!t.mine.length) return t.open ? register("Register", "gold") : null;
+  const added = t.mine.find((e) => e.added);
+  return (
+    <>
+      {t.open &&
+        t.mine.length === 1 &&
+        register(
+          t.mine[0].kind === "team"
+            ? "Enter as a player too"
+            : "Enter a team too",
+          "board",
+        )}
+      {added && (
+        <Button
+          tone="board"
+          style={style}
+          busy={busy}
+          onPress={() => {
+            fail("");
+            ask(true);
+          }}
+        >
+          {busy ? "Leaving…" : "Leave tournament"}
+        </Button>
+      )}
+      <Txt
+        weight="strong"
+        color={board.ink}
+        accessibilityLiveRegion="polite"
+        style={{ width: "100%" }}
+      >
+        {error ||
+          (t.mine.some((e) => e.status === "pending")
+            ? "Your entry is waiting for approval"
+            : "You are registered")}
+      </Txt>
+      {asking && added && (
+        <Ask
+          title="Leave tournament?"
+          detail="The organizer added you. After you leave, they cannot add you again, but you can register yourself."
+          no="Cancel"
+          yes="Leave"
+          onNo={() => ask(false)}
+          onYes={() => {
+            ask(false);
+            void submit(
+              `/tournaments/${t.id}/entries/${added.id}/leave`,
+              {},
+              reload,
+            );
+          }}
+        />
+      )}
+    </>
   );
 }
 
@@ -255,6 +328,15 @@ function Fixtures({ t }: { t: Tournament }) {
             >
               Scorecard
             </Button>
+            {t.manager && (
+              <Button
+                tone="primary"
+                hint={names}
+                onPress={() => router.push(`/quick/${f.quickId}`)}
+              >
+                {f.result ? "Correct score" : "Score match"}
+              </Button>
+            )}
           </Card>
         );
       })}

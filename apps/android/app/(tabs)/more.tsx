@@ -4,6 +4,7 @@ import { View } from "react-native";
 import { useAccount } from "../../src/account";
 import {
   Bell,
+  CirclePlay,
   Flag,
   Globe,
   LockKeyhole,
@@ -46,6 +47,11 @@ export default function More() {
       />
       {owner ? (
         <>
+          <LinkRow
+            icon={CirclePlay}
+            title="Score a match"
+            onPress={() => router.navigate("/quick")}
+          />
           <LinkRow
             icon={Bell}
             title="Updates"
@@ -92,7 +98,7 @@ export default function More() {
       <LinkRow
         icon={Globe}
         title="Open the website"
-        detail="To score, bid, register or organize"
+        detail="The same pages in a browser"
         onPress={() => openSite("/")}
       />
       <Section title="Appearance">

@@ -1,5 +1,13 @@
 import { Crest } from "./AuctionCast";
 import { pts } from "../../../packages/contracts/src/auctionDisplay";
+import {
+  canReset,
+  canRetain,
+  grantText,
+  modes,
+  setupProblem,
+  type Retention,
+} from "../../../packages/contracts/src/auctionDesk";
 import { ignoreRepeatTap } from "./repeatTap";
 import { useSubmit } from "./submit";
 import { useState } from "react";
@@ -24,11 +32,6 @@ const points = {
   max: 100000000,
   inputMode: "numeric",
 } as const;
-const modes = {
-  hybrid: "Owners bid online and the auctioneer can record floor bids.",
-  online: "Only assigned owners can bid.",
-  physical: "Only the auctioneer can record bids.",
-};
 // Only before the first player. Afterwards bids and squads depend on it.
 export function ResetAuction({
   room,
@@ -44,8 +47,7 @@ export function ResetAuction({
   const { submit, busy, error } = useSubmit(csrf);
   const [asking, ask] = useState(false);
   const placed = room.players.filter((p) => p.teamId).length;
-  if (room.finished || room.history.some((h) => h.action === "present"))
-    return null;
+  if (!canReset(room)) return null;
   return (
     <section>
       <h2>Auction setup</h2>
@@ -108,14 +110,14 @@ export function AuctionSetup({ room, locked, pending, send }: Props) {
   const [mode, setMode] = useState<Mode>("hybrid"),
     [budget, setBudget] = useState("10000"),
     [bands, count] = useState(1),
-    [error, warn] = useState(""),
-    [badBand, flag] = useState(0);
-  const opening = error.startsWith("Opening");
+    [problem, warn] = useState<ReturnType<typeof setupProblem>>();
+  const error = problem?.text;
+  const opening = !!problem && problem.band === undefined;
   const ready = room.teams.length >= 2 && room.players.length > 0;
   return (
     <form
       className="auc-grid"
-      onChange={() => warn("")}
+      onChange={() => warn(undefined)}
       onSubmit={(e) => {
         e.preventDefault();
         const data = new FormData(e.currentTarget);
@@ -124,16 +126,9 @@ export function AuctionSetup({ room, locked, pending, send }: Props) {
           step: Number(data.get("step" + i)),
         }));
         const base = Number(data.get("base"));
-        if (base > Number(budget))
-          return warn("Opening price must fit within the team purse.");
-        const unordered = increments.findIndex(
-          (v, i) => i > 0 && v.from <= increments[i - 1].from,
-        );
-        if (unordered > 0) {
-          flag(unordered);
-          return warn("Increase each threshold above the previous one.");
-        }
-        warn("");
+        const wrong = setupProblem(Number(budget), base, increments);
+        warn(wrong);
+        if (wrong) return;
         void send({
           action: "setup",
           mode,
@@ -194,9 +189,11 @@ export function AuctionSetup({ room, locked, pending, send }: Props) {
                 readOnly={!i}
                 min={i ? 1 : 0}
                 name={"from" + i}
-                aria-invalid={!!error && !opening && i === badBand}
+                aria-invalid={!!error && !opening && i === problem?.band}
                 aria-describedby={
-                  error && !opening && i === badBand ? "bandWarning" : undefined
+                  error && !opening && i === problem?.band
+                    ? "bandWarning"
+                    : undefined
                 }
                 defaultValue={i ? undefined : 0}
               />
@@ -298,9 +295,8 @@ export function AuctionSetup({ room, locked, pending, send }: Props) {
 function Retain({ room, locked, send }: Props) {
   const [team, choose] = useState(room.teams[0].id),
     [amount, price] = useState(String(room.settings!.base));
-  type Draft = Extract<AuctionCommand, { action: "retain" }>;
-  const [draft, setDraft] = useState<Draft>();
-  function confirm(next?: Draft) {
+  const [draft, setDraft] = useState<Retention>();
+  function confirm(next?: Retention) {
     ignoreRepeatTap();
     setDraft(next);
   }
@@ -430,15 +426,9 @@ export function Access(props: Props & { signedIn: boolean }) {
                     {t.name}
                   </strong>
                   <p>
-                    {grant?.name ||
-                      (grant?.expiresAt
-                        ? Date.parse(grant.expiresAt) > Date.now()
-                          ? "Expires " +
-                            new Date(grant.expiresAt).toLocaleString()
-                          : "Expired"
-                        : t.id
-                          ? "No owner"
-                          : "Unassigned")}
+                    {grantText(grant, !!t.id, (date) =>
+                      new Date(date).toLocaleString(),
+                    )}
                   </p>
                 </div>
                 <div>
@@ -514,12 +504,7 @@ export function Access(props: Props & { signedIn: boolean }) {
           )}
         </details>
       )}
-      {room.manager &&
-        room.settings?.retention &&
-        !room.history.some((h) => h.action === "present") &&
-        room.players.some((p) => p.status === "available") && (
-          <Retain {...props} />
-        )}
+      {canRetain(room) && <Retain {...props} />}
       {!signedIn ? (
         <Action to={"auction/" + room.id + "/join"}>Sign in to join</Action>
       ) : (
