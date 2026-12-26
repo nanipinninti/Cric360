@@ -1,5 +1,5 @@
 import { isValidBid } from "../../../packages/contracts/src/auction.ts";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Gavel, Pencil, Shuffle, Undo2 } from "lucide-react";
 import type {
   AuctionCommand,
@@ -295,11 +295,17 @@ function Floor({
   // An amount typed for one bid says nothing about the next.
   // Someone still typing starts over, so half an amount never joins the new one.
   const field = useRef<HTMLInputElement>(null);
-  useEffect(() => {
+  const moved = useRef(false);
+  useLayoutEffect(() => {
     setCustom(undefined);
-    if (document.activeElement === field.current)
-      requestAnimationFrame(() => field.current?.select());
+    moved.current = true;
   }, [live.next, live.teamId]);
+  // Only when the new price is in the field, or the next digits join it.
+  useLayoutEffect(() => {
+    if (!moved.current || custom !== undefined) return;
+    moved.current = false;
+    if (document.activeElement === field.current) field.current?.select();
+  }, [custom, live.next, live.teamId]);
   const leader = teamFor(room, live.teamId);
   // Without a bid there is nothing to correct, also not after the next one.
   useEffect(() => {

@@ -859,3 +859,70 @@ test("a quick match can be deleted by its creator", async ({ page }) => {
   expect((await page.request.get("/v1/quick/" + id)).status()).toBe(404);
   await expect(page.getByText("Oak v Elm")).toHaveCount(0);
 });
+
+test("an organizer edits the tournament, resets its auction and deletes it by name", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await send(page, "/auth/demo", { identity: "admin" });
+  const { id } = await send(page, "/tournaments", {
+    name: "First Cup",
+    format: "league",
+    overs: 5,
+  });
+  for (const [kind, name] of [
+    ["team", "Sky"],
+    ["team", "Hill"],
+    ["player", "Asha"],
+  ])
+    await send(page, `/tournaments/${id}/entries`, { kind, name, players: [] });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/tournaments/" + id);
+  const fold = page.locator("details", { hasText: "Tournament settings" });
+  await fold.locator("summary").click();
+  await fold.getByLabel("Tournament name").fill("Second Cup");
+  await fold.getByLabel("Format").selectOption("knockout");
+  await fold.getByLabel("Default overs").fill("8");
+  await button(page, "Save settings").click();
+  await expect(page.getByText("Settings saved")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Second Cup",
+  );
+  await expect(page.getByText("Knockout · 8 overs per side")).toBeVisible();
+
+  // A wrong purse is noticed before the first player.
+  await page.goto("/auction/" + id);
+  await page
+    .getByLabel(/purse|budget/i)
+    .first()
+    .fill("700");
+  await page.getByLabel("Opening price · pts").fill("50");
+  await page
+    .getByRole("button", { name: /Create auction|Set up|Start/ })
+    .click();
+  await expect(page.getByText(/700 pts per team/)).toBeVisible();
+  await button(page, "Reset setup").click();
+  const dialog = page.getByRole("dialog");
+  await button(dialog, "Reset setup").click();
+  await expect(page.getByText("Auction setup").first()).toBeVisible();
+  await expect(page.getByLabel("Opening price · pts")).toBeVisible();
+
+  await page.goto("/tournaments/" + id);
+  await fold.locator("summary").click();
+  await button(page, "Delete tournament").click();
+  await expect(dialog).toContainText("2 teams, 1 player and 0 matches");
+  const confirm = button(dialog, "Delete tournament");
+  // Someone else renames it meanwhile. The dialog then asks for the new name.
+  await send(page, "/tournaments/" + id, { name: "Final  Founder's Cup" });
+  await dialog.getByRole("textbox").fill("Second Cup");
+  await confirm.click();
+  await expect(dialog.getByText(/Type the current name/)).toBeVisible();
+  await expect(dialog).toContainText("Final Founder's Cup");
+  await dialog.getByRole("textbox").fill("First Cup");
+  await expect(confirm).toBeDisabled();
+  await dialog.getByRole("textbox").fill("final founder’s cup ");
+  await confirm.click();
+  await expect(page).toHaveURL(/\/tournaments$/);
+  await expect(page.getByText("Founder's Cup")).toHaveCount(0);
+  expect((await page.request.get("/v1/tournaments/" + id)).status()).toBe(404);
+});

@@ -13,12 +13,14 @@ import {
   type Person,
   type Summary,
   type Tournament,
+  plainName,
 } from '../../../packages/contracts/src/tournament.ts'
-import { entriesReviewed, entryReceived, fixtureMoved, fixtureRemoved, fixtureScheduled, playerAdded } from './notify.js'
+import { entriesReviewed, entryReceived, fixtureMoved, fixtureRemoved, fixtureScheduled, playerAdded, tournamentRemoved } from './notify.js'
 import { logoUrl } from './logos.js'
 import type { Handler, PrivateHandler, audit, check } from './app.js'
 import { auctionRunning, playerPhoto } from './auctionState.js'
 import { deletion, removeMatch, unchanged } from './quick.js'
+import { removeAuction } from './auctions.js'
 
 type Context = Parameters<Handler>[0]
 type User = Parameters<PrivateHandler>[0]['user']
@@ -310,6 +312,10 @@ export function registerTournaments(api: Router, services: Services) {
             )
           ).rows
         : []
+      const canDelete =
+        event.manager &&
+        (!!user?.admin ||
+          !!(await db.query('SELECT 1 FROM tournaments WHERE event_id=$1 AND creator_id=$2', [id, user?.id])).rowCount)
       const categories = event.manager
         ? (
             await db.query<Tournament['categories'][number]>(
@@ -356,6 +362,7 @@ export function registerTournaments(api: Router, services: Services) {
       ).rows
       return {
         ...event,
+        canDelete,
         auctionFinished,
         auctionRuns,
         auctionSquads: auctionFinished && event.manager ? await acquisitions(db, id) : [],
@@ -366,6 +373,92 @@ export function registerTournaments(api: Router, services: Services) {
         players,
         ...summarize(games.map((g) => ({ ...g, startsAt: new Date(g.startsAt).toISOString() }))),
       }
+    }),
+  )
+
+  // Only what changes is sent. Matches already scheduled keep their overs.
+  api.post(
+    path,
+    auth(async (ctx) => {
+      const { db, user } = ctx
+      const event = await lock(ctx, true)
+      const input = creation.partial().parse(ctx.req.body)
+      const { name: old } = (await db.query('SELECT name FROM events WHERE id=$1', [event.id])).rows[0]
+      const { name = old, format = event.format, overs = event.overs } = input
+      if (name === old && format === event.format && overs === event.overs) return { id: event.id }
+      if (format !== event.format && !['groups', 'custom'].includes(format)) {
+        const wrong = await db.query('SELECT 1 FROM tournament_fixtures WHERE event_id=$1 AND knockout<>$2 LIMIT 1', [
+          event.id,
+          format === 'knockout',
+        ])
+        check(
+          !wrong.rowCount,
+          409,
+          format === 'knockout'
+            ? 'A match here counts for standings, which a knockout tournament does not have. Change or delete it first, or choose Custom.'
+            : 'A knockout match is scheduled, which this format does not have. Change or delete it first, or choose Custom.',
+        )
+      }
+      await db.query('UPDATE events SET name=$1 WHERE id=$2', [name, event.id])
+      await db.query('UPDATE tournaments SET format=$1,overs=$2 WHERE event_id=$3', [format, overs, event.id])
+      await audit(db, user, 'Tournament edited', event.id, input)
+      if (name !== old) ctx.announce(event.id)
+      return { id: event.id }
+    }),
+  )
+  // It takes every match and result along, so one organizer among several
+  // cannot do it, and the request names what is deleted.
+  api.delete(
+    path,
+    auth(async (ctx) => {
+      const { db, user } = ctx
+      const id = uuid.parse(ctx.req.params.id)
+      const { name } = z.strictObject({ name: z.string().max(200) }).parse(ctx.req.body)
+      // Already gone, perhaps while this waited, so there is nothing to add.
+      if (!(await db.query('SELECT 1 FROM tournaments WHERE event_id=$1 FOR UPDATE', [id])).rowCount) return { id }
+      const event = await lock(ctx, true)
+      check(user.admin || event.creator_id === user.id, 403, 'Only the creator or an administrator can delete it.')
+      const { name: current } = (await db.query('SELECT name FROM events WHERE id=$1', [id])).rows[0]
+      check(plainName(name) === plainName(current), 409, 'Type the current name of the tournament to delete it.')
+      // Scoring holds these one at a time, so taking them in order is
+      // safe. It takes the match before the role, and so must this.
+      const matches = (
+        await db.query<{ id: string }>(
+          `SELECT m.id FROM quick_matches m JOIN tournament_fixtures f ON f.quick_id=m.id
+           WHERE f.event_id=$1 ORDER BY m.id FOR UPDATE OF m`,
+          [id],
+        )
+      ).rows.map((m) => m.id)
+      // An upload keeps its organizer's role for as long as it takes. Give up
+      // soon instead of holding up every page of the tournament.
+      await db.query("SET LOCAL lock_timeout='3s'")
+      await db.query('SELECT 1 FROM roles WHERE event_id=$1 ORDER BY user_id,role FOR UPDATE', [id])
+      // After the roles, as everything that adds to an event does.
+      await db.query('SELECT 1 FROM events WHERE id=$1 FOR UPDATE', [id])
+      await db.query('SET LOCAL lock_timeout TO DEFAULT')
+      await tournamentRemoved(db, user.id, id, current, matches)
+      await db.query('DELETE FROM tournament_fixtures WHERE event_id=$1', [id])
+      for (const match of matches) await removeMatch(db, match)
+      await removeAuction(db, id)
+      await db.query(
+        `DELETE FROM follows WHERE (kind='event' AND target_id=$1)
+           OR (kind='team' AND target_id IN (SELECT id FROM tournament_entries WHERE event_id=$1))`,
+        [id],
+      )
+      for (const table of [
+        'logos',
+        'tournament_awards',
+        'tournament_entries',
+        'tournament_categories',
+        'guests',
+        'roles',
+        'tournaments',
+      ])
+        await db.query(`DELETE FROM ${table} WHERE event_id=$1`, [id])
+      await db.query('DELETE FROM events WHERE id=$1', [id])
+      ctx.announce(id)
+      await audit(db, user, 'Tournament deleted', id, { name: current, matches: matches.length })
+      return { id }
     }),
   )
 

@@ -925,7 +925,7 @@ test("an organizer gives one match its own overs until it starts", async ({
   await page.getByLabel("Stage").fill("Final");
   await overs.fill(String(usual + 5));
   await expect(warning).toBeVisible();
-  await page.getByLabel(/Knockout/).check();
+  await page.getByRole("checkbox", { name: /Knockout/ }).check();
   await expect(warning).toHaveCount(0);
   await button(page, "Add fixture").click();
   await expect(page.getByText("Fixture scheduled")).toBeVisible();

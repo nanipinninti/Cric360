@@ -332,6 +332,7 @@ schemas.Standing = obj({
 });
 schemas.TournamentDetail = obj({
   ...summary,
+  canDelete: bool,
   auctionFinished: bool,
   auctionRuns: bool,
   auctionSquads: list(obj({ id, teamId: id, name: str, retained: bool })),
@@ -358,6 +359,8 @@ route(
 );
 route("post", competition, obj({ id }), exact(settings));
 route("get", cup, ref("TournamentDetail"));
+route("post", cup, obj({ id }), exact({}, settings));
+route("delete", cup, obj({ id }), exact({ name: str }));
 route("post", cup + "/entries", obj({ id }), exact(submission, account));
 route(
   "post",
@@ -557,6 +560,7 @@ schemas.AuctionCommand = {
 };
 schemas.AuctionReceipt = exact(versioned, { code: str });
 route("get", auctionPath, ref("AuctionRoom"));
+route("delete", auctionPath, obj({ id }), exact(versioned));
 route("post", auctionPath, ref("AuctionReceipt"), ref("AuctionCommand"));
 const sideIndex = { type: "integer", enum: [0, 1] };
 const place = { side: sideIndex, slot: bounded(0, 14) };

@@ -14,12 +14,14 @@ import {
   Image as ImageIcon,
   Plus,
   RefreshCw,
+  Settings as SettingsIcon,
   Trophy,
   UserRound,
   Users,
 } from "lucide-react";
 import {
   formats,
+  plainName,
   type Entry,
   type Lineups,
   type Summary,
@@ -551,6 +553,7 @@ function Manager(props: DeskProps) {
       {error && <Notice tone="error">{error}</Notice>}
       <Schedule {...props} />
       <Logos {...props} />
+      <Settings {...props} />
       <details
         open={
           initiallyPending.current ||
@@ -572,6 +575,197 @@ function Manager(props: DeskProps) {
         )}
       </details>
     </section>
+  );
+}
+
+function Settings({ t, csrf, refresh }: DeskProps) {
+  const { submit, busy, error, fail } = useSubmit(csrf);
+  const [saved, mark] = useState(false);
+  const [deleting, ask] = useState(false);
+  const now = { name: t.name, format: t.format, overs: String(t.overs) };
+  type Values = typeof now;
+  // Only what was typed here. Another organizer's change shows in the rest.
+  const [typed, edit] = useState<Partial<Values>>({});
+  const shown = { ...now, ...typed };
+  useEffect(() => {
+    edit((old) => {
+      const left = Object.entries(old).filter(
+        ([key, v]) => v !== now[key as keyof Values],
+      );
+      return left.length === Object.keys(old).length
+        ? old
+        : Object.fromEntries(left);
+    });
+  }, [t.name, t.format, t.overs]);
+  const set = (change: Partial<Values>) => {
+    mark(false);
+    fail("");
+    edit((old) => ({ ...old, ...change }));
+  };
+  return (
+    <details className="cup-fold">
+      <summary>
+        <SettingsIcon size={17} />
+        Tournament settings
+        <ChevronDown size={16} />
+      </summary>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          const name = shown.name.trim();
+          const changed = {
+            ...(name !== now.name && { name }),
+            ...(shown.format !== now.format && { format: shown.format }),
+            ...(shown.overs !== now.overs && { overs: Number(shown.overs) }),
+          };
+          if (!Object.keys(changed).length) return mark(true);
+          void submit(
+            "/tournaments/" + t.id,
+            changed,
+            () => {
+              edit((old) => ({ ...old, ...(old.name && { name }) }));
+              mark(true);
+              refresh();
+            },
+            refresh,
+          );
+        }}
+      >
+        <Field label="Tournament name">
+          <input
+            name="name"
+            maxLength={80}
+            required
+            pattern=".*\S.*"
+            value={shown.name}
+            readOnly={busy}
+            onChange={(e) => set({ name: e.target.value })}
+          />
+        </Field>
+        <Field label="Format">
+          <select
+            name="format"
+            value={shown.format}
+            disabled={busy}
+            onChange={(e) =>
+              set({ format: e.target.value as Summary["format"] })
+            }
+          >
+            {formats.map((f) => (
+              <option value={f} key={f}>
+                {labels[f]}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Default overs">
+          <input
+            name="overs"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={50}
+            required
+            value={shown.overs}
+            readOnly={busy}
+            onChange={(e) => set({ overs: e.target.value })}
+          />
+        </Field>
+        <small>
+          New matches use this number. Matches already scheduled keep theirs.
+        </small>
+        {error && <Notice tone="error">{error}</Notice>}
+        <Button tone="primary" disabled={busy}>
+          {busy ? "Saving…" : "Save settings"}
+        </Button>
+      </form>
+      {saved && <Notice tone="success">Settings saved</Notice>}
+      {t.canDelete && (
+        <Button tone="quiet" onClick={() => ask(true)}>
+          Delete tournament
+        </Button>
+      )}
+      {deleting && (
+        <DeleteTournament
+          t={t}
+          csrf={csrf}
+          refresh={refresh}
+          close={() => ask(false)}
+        />
+      )}
+    </details>
+  );
+}
+function DeleteTournament({
+  t,
+  csrf,
+  refresh,
+  close,
+}: {
+  t: Tournament;
+  csrf: string;
+  refresh: () => void;
+  close: () => void;
+}) {
+  const { submit, busy, error, fail } = useSubmit(csrf);
+  const [name, type] = useState("");
+  const played = t.fixtures.filter((f) => f.started).length;
+  const count = (n: number, one: string, many: string) =>
+    n + " " + (n === 1 ? one : many);
+  return (
+    <Dialog
+      title="Delete tournament?"
+      eyebrow={t.name}
+      onClose={() => {
+        if (!busy) close();
+      }}
+    >
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (plainName(name) === plainName(t.name))
+            void submit(
+              "/tournaments/" + t.id,
+              { name },
+              () => goTo("tournaments"),
+              refresh,
+              "DELETE",
+            );
+        }}
+      >
+        <Notice tone="error">
+          This removes {count(t.teams.length, "team", "teams")},{" "}
+          {count(t.players.length, "player", "players")} and{" "}
+          {count(t.fixtures.length, "match", "matches")}
+          {played > 0 && ", " + played + " with a score"}
+          {t.auction && ", and the auction"}. Players lose these matches from
+          their statistics. It cannot be undone.
+        </Notice>
+        <Field label={"Type “" + t.name + "” to confirm"}>
+          <input
+            autoComplete="off"
+            value={name}
+            readOnly={busy}
+            onChange={(e) => {
+              type(e.target.value);
+              fail("");
+            }}
+          />
+        </Field>
+        {error && <Notice tone="error">{error}</Notice>}
+        <Actions>
+          <Button type="button" disabled={busy} onClick={close}>
+            Keep tournament
+          </Button>
+          <Button
+            tone="danger"
+            disabled={busy || plainName(name) !== plainName(t.name)}
+          >
+            {busy ? "Deleting…" : "Delete tournament"}
+          </Button>
+        </Actions>
+      </form>
+    </Dialog>
   );
 }
 

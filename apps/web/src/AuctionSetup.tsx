@@ -1,6 +1,7 @@
 import { Crest } from "./AuctionCast";
 import { pts } from "./auctionDisplay";
 import { ignoreRepeatTap } from "./repeatTap";
+import { useSubmit } from "./submit";
 import { useState } from "react";
 import { Plus, X, KeyRound } from "lucide-react";
 import type {
@@ -28,6 +29,81 @@ const modes = {
   online: "Only assigned owners can bid.",
   physical: "Only the auctioneer can record bids.",
 };
+// Only before the first player. Afterwards bids and squads depend on it.
+export function ResetAuction({
+  room,
+  locked,
+  csrf,
+  again,
+}: {
+  room: Room;
+  locked: boolean;
+  csrf: string;
+  again: () => void;
+}) {
+  const { submit, busy, error } = useSubmit(csrf);
+  const [asking, ask] = useState(false);
+  const placed = room.players.filter((p) => p.teamId).length;
+  if (room.finished || room.history.some((h) => h.action === "present"))
+    return null;
+  return (
+    <section>
+      <h2>Auction setup</h2>
+      <p>
+        {pts(room.settings!.budget)} per team, opening at{" "}
+        {pts(room.settings!.base)}. You can start over until the first player is
+        presented.
+      </p>
+      <Button disabled={locked} onClick={() => ask(true)}>
+        Reset setup
+      </Button>
+      {asking && (
+        <Dialog
+          title="Reset auction setup?"
+          eyebrow={room.name}
+          onClose={() => {
+            if (!busy) ask(false);
+          }}
+        >
+          <p>
+            You choose purses, prices and teams again. The tournament keeps its
+            teams and players.
+          </p>
+          <p>
+            Invitations and roles in the room end
+            {placed > 0 &&
+              ", and " +
+                placed +
+                (placed === 1 ? " player leaves" : " players leave") +
+                " their team"}
+            .
+          </p>
+          {error && <Notice tone="error">{error}</Notice>}
+          <Actions>
+            <Button disabled={busy} onClick={() => ask(false)}>
+              Cancel
+            </Button>
+            <Button
+              tone="danger"
+              disabled={busy || locked}
+              onClick={() =>
+                void submit(
+                  "/auctions/" + room.id,
+                  { version: room.version },
+                  again,
+                  again,
+                  "DELETE",
+                )
+              }
+            >
+              {busy ? "Resetting…" : "Reset setup"}
+            </Button>
+          </Actions>
+        </Dialog>
+      )}
+    </section>
+  );
+}
 export function AuctionSetup({ room, locked, pending, send }: Props) {
   const [mode, setMode] = useState<Mode>("hybrid"),
     [budget, setBudget] = useState("10000"),

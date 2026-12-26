@@ -6,6 +6,15 @@ export const formats = [
   "knockout",
   "custom",
 ] as const;
+// Typed to confirm a deletion. A phone keyboard may add spaces or curly quotes.
+export const plainName = (name: string) =>
+  name
+    .normalize()
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201c\u201d]/g, '"')
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
 export type Summary = {
   id: string;
   name: string;
@@ -74,6 +83,8 @@ export type Acquisition = {
 };
 export type Lineups = { home: string[]; away: string[] };
 export type Tournament = Summary & {
+  // The creator, while still an organizer, or an administrator.
+  canDelete: boolean;
   auctionFinished: boolean;
   // From the first player presented until the end. Entries are locked then.
   auctionRuns: boolean;

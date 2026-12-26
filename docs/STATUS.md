@@ -1,3 +1,15 @@
+# Tournaments can be corrected • Edit, delete and set the auction up again
+
+CRIC-72 • Candidate d47991a on main after CRIC-71. Organizers change the name, format and default overs. The creator, while still an organizer, or an administrator deletes a tournament with everything in it after typing its name. An auction can be set up again until its first player is presented. One added column, no data change.
+
+Checks • Lint, build and 127 server cases passed and the Redis one was skipped. They include a reset beside a presented player, and a deletion beside a second deletion, a ball, a registration and a new guest. A full Chrome run passed 120 of 122 cases. The two failures were fixed, and the auction, tournament, journey and complete files passed again. Firefox passed 14 auction and 13 tournament cases. An independent review by reading found ten points, all handled.
+
+Fixed on the way • In the auction room a price that changed while the auctioneer typed could join the new digits to the old price.
+
+Gaps • Real phones, real email and photo removal from the live bucket are untested.
+
+Next • CRIC-73, the scorer picks each bowler and nobody bowls two overs in a row.
+
 # The player's face leads the auction screen • Smaller name, shorter shade
 
 CRIC-71 • Candidate 6e92055 on main after CRIC-70. The player's name on the projector and in the auction room is smaller, and the dark shade reaches only as high as the name needs instead of covering half the photo. On a phone the projector photo is taller. Styles only.

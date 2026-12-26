@@ -401,6 +401,10 @@ ALTER TABLE quick_matches ADD COLUMN IF NOT EXISTS award_rules smallint NOT NULL
   CHECK (award_rules > 0);
 ALTER TABLE tournaments ADD COLUMN IF NOT EXISTS award_rules smallint NOT NULL DEFAULT 1
   CHECK (award_rules > 0);
+-- The last version of an auction that was reset. The next one counts on from
+-- here, so a late command can never fit an auction it was not meant for.
+ALTER TABLE tournaments ADD COLUMN IF NOT EXISTS auction_version integer NOT NULL DEFAULT 0
+  CHECK (auction_version >= 0);
 -- A player shares this code to let a match manager link a lineup place.
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS player_code text UNIQUE
   CHECK (length(player_code)=10);
