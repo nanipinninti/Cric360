@@ -162,3 +162,4 @@
 | CRIC-72 | QA-6b6c5a0b-3600-4183-b0ee-620f32e40e95 • Independent review of tournament deletion and auction reset | Complete, ten points handled |
 | CRIC-73 | CTO-01 • The scorer names every bowler, no two overs in a row | Pull request, founder review pending |
 | CRIC-74 | CTO-01 • Show each team's players and rename them on the tournament page | Pull request, founder review pending |
+| CRIC-75 | CTO-01 • Android app, part 1: follow scores, tournaments and auctions | Pull request, founder review pending |
