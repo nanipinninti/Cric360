@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import type { Room } from "../../packages/contracts/src/auction";
-import { accessible, button, send, setup, signIn } from "./helpers";
+import { accessible, button, send, setup, signIn, skipToss } from "./helpers";
 import { roster } from "./roster";
 
 // One tournament from public registration to a shared champion image. Each
@@ -195,6 +195,7 @@ test("a tournament runs from registration to champions with every figure agreein
       await navigator.serviceWorker.ready;
     });
     await page.context().setOffline(true);
+    await skipToss(page);
     for (const runs of ["4", "0", "0", "0", "0", "0", "6"])
       await button(page, runs).click();
     await expect(page.getByText(/7 pending/)).toBeVisible();
@@ -246,6 +247,7 @@ test("a tournament runs from registration to champions with every figure agreein
       (f: { stage: string }) => f.stage === "Final",
     ).quickId;
     await page.goto("/quick/" + final);
+    await skipToss(page);
     for (const runs of ["6", ...Array(11).fill("0")])
       await button(page, runs).click();
     await expect(page.locator(".qc-board")).toContainText("Falcons won");
@@ -361,6 +363,7 @@ test("saved deliveries sync after a silent network recovery", async ({
   await signIn(page, "Player");
   const { id } = await send(page, "/quick", setup(1));
   await page.goto("/quick/" + id);
+  await skipToss(page);
   await expect(button(page, "4")).toBeVisible();
   // Connected to Wi-Fi, but nothing answers. The browser reports no change.
   await page.route("**/v1/**", (route) => route.abort());

@@ -1,6 +1,9 @@
 export type Team = { name: string; players: string[]; captain?: number };
+export type Toss = { winner: 0 | 1; chose: "bat" | "bowl" };
 export type Setup = {
   teams: [Team, Team];
+  // Absent when nobody recorded it. Then the first team bats first.
+  toss?: Toss;
   oneTip?: boolean;
   powerplay?: number;
   powerplayStart?: number;
@@ -92,6 +95,13 @@ export const canShoot = (b: Pick<Ball, "extra" | "wicket">) =>
 export const canField = (b: Pick<Ball, "wicket">) =>
   ["caught", "oneTip", "runOut", "stumped"].includes(b.wicket);
 
+export const battingFirst = ({ toss }: Pick<Setup, "toss">): 0 | 1 =>
+  !toss || (toss.winner === 0) === (toss.chose === "bat") ? 0 : 1;
+export const tossText = ({ teams, toss }: Pick<Setup, "teams" | "toss">) =>
+  toss
+    ? teams[toss.winner].name + " won the toss and chose to " + toss.chose
+    : "";
+
 // The server and the offline scorer use the same rules. Never accept totals from a client.
 function check(ok: unknown, message: string): asserts ok {
   if (!ok) throw new Error(message);
@@ -145,6 +155,7 @@ export function validateTeam(team: Team) {
 }
 function validate(setup: Setup) {
   exact(setup, "teams overs wide noBall lastMan freeHit maxOvers", [
+    "toss",
     "oneTip",
     "retireAt",
     "powerplay",
@@ -154,6 +165,14 @@ function validate(setup: Setup) {
   const { teams, overs, wide, noBall, maxOvers } = setup;
   check(Array.isArray(teams) && teams.length === 2, "Choose two teams.");
   teams.forEach(validateTeam);
+  if (setup.toss !== undefined) {
+    exact(setup.toss, "winner chose");
+    check(
+      numberIn(setup.toss.winner, 0, 1) &&
+        ["bat", "bowl"].includes(setup.toss.chose),
+      "Choose who won the toss and what they chose.",
+    );
+  }
   check(
     (setup.oneTip === undefined || typeof setup.oneTip === "boolean") &&
       (setup.superOver === undefined || typeof setup.superOver === "boolean"),
@@ -402,7 +421,12 @@ function replay(
   historical: boolean,
   facings?: Facing[],
 ): Score {
-  const state: Score = { innings: [innings(s, 0, 0)], result: "", balls };
+  const opener = battingFirst(s);
+  const state: Score = {
+    innings: [innings(s, opener, 0)],
+    result: "",
+    balls,
+  };
   let opening = true;
   const tieRules = {
     ...s,
@@ -481,7 +505,8 @@ function replay(
       if (!chasing) {
         state.innings.push(innings(s, 1 - i.side, index + 1));
       } else if (i.runs === target - 1 && s.superOver && !tieBreak) {
-        state.innings.push(innings(s, 1, index + 1));
+        // The chasing side bats first in a Super Over.
+        state.innings.push(innings(s, 1 - opener, index + 1));
       } else {
         const margin = target - 1 - i.runs;
         state.result = margin

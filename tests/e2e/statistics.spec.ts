@@ -11,6 +11,7 @@ import {
   send,
   setup,
   signIn,
+  skipToss,
 } from "./helpers";
 
 test("a scorer adds a shot direction and fielder without slowing a basic ball", async ({
@@ -22,6 +23,7 @@ test("a scorer adds a shot direction and fielder without slowing a basic ball", 
   const latest = async () =>
     (await (await page.request.get("/v1/quick/" + id)).json()).changes;
   await page.goto("/quick/" + id);
+  await skipToss(page);
   // One tap still records a ball, with no direction attached.
   await button(page, "1").click();
   await expect.poll(latest).toHaveLength(1);

@@ -1,3 +1,4 @@
+import { skipToss } from "./helpers";
 import type { Room } from "../../packages/contracts/src/auction";
 import { test, expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
@@ -291,6 +292,7 @@ test("a completed auction supplies confirmed batting order through scoring and p
       2,
     );
     await page.getByRole("link", { name: "Score match" }).last().click();
+    await skipToss(page);
     for (const runs of ["4", "0", "0", "0", "0", "0", "6"])
       await button(page, runs).click();
     await expect(page.getByText("Synced", { exact: true })).toBeVisible();

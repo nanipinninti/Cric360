@@ -46,7 +46,7 @@ function replay({ setup }: Row, changes: Change[]): Omit<View, 'revision'> {
   const { innings, result } = readScore(setup, changes)
   const sides = [0, 1].map((n) => {
     const own = innings.slice(0, 2).find((i) => i.side === n)
-    return own && changes.length && (n === 0 || innings.length > 1)
+    return own && changes.length
       ? { runs: own.runs, wickets: own.wickets, overs: overs(own.legal) }
       : { runs: null, wickets: 0, overs: '' }
   })

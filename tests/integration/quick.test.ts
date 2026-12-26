@@ -4,6 +4,8 @@ import request from "supertest";
 import { afterAll, expect, test } from "vitest";
 import { createApp } from "../../apps/api/src/app.js";
 import {
+  battingFirst,
+  readScore,
   score,
   type Setup,
   type Change,
@@ -297,4 +299,86 @@ test("saved squads belong to their creator, while public matches freeze the chos
     captain: 1,
   });
   expect(publicCard.text).not.toContain("Reserve");
+});
+
+test("the toss decides who bats first, from the first ball to the Super Over", () => {
+  const first = (winner: 0 | 1, chose: "bat" | "bowl") =>
+    battingFirst({ toss: { winner, chose } });
+  expect([
+    first(0, "bat"),
+    first(0, "bowl"),
+    first(1, "bat"),
+    first(1, "bowl"),
+    battingFirst({}),
+  ]).toEqual([0, 1, 1, 0, 0]);
+  const tossed: Setup = {
+    ...setup,
+    superOver: true,
+    toss: { winner: 0, chose: "bowl" },
+  };
+  // Owls make 6, Kites level it. Then Kites bat first in the Super Over.
+  const over = (n: number, runs: number) =>
+    Array.from({ length: 6 }, (_, i) => ball(n + i, i ? 0 : runs));
+  const level = [...over(0, 6), ...over(6, 6)];
+  expect(score(tossed, level).innings.map((i) => i.side)).toEqual([1, 0, 0]);
+  const done = readScore(tossed, [...level, ...over(12, 4), ...over(18, 2)]);
+  expect(done.innings.map((i) => i.side)).toEqual([1, 0, 0, 1]);
+  expect(done.result).toBe("Kites won by 2 runs (Super Over)");
+  for (const toss of [
+    { winner: 2, chose: "bat" },
+    { winner: 0, chose: "field" },
+    { winner: 0 },
+  ])
+    expect(() => score({ ...setup, toss } as Setup, [])).toThrow();
+});
+
+test("only a scorer records the toss, only before the first ball, and never moves a ball to the other team", async () => {
+  const owner = await actor("other"),
+    stranger = await actor("admin").then(() => actor());
+  const key = randomUUID();
+  const { id } = (await owner.create(key).expect(200)).body as Match;
+  const path = base + "/" + id;
+  const toss = (winner: number, chose: string, who = owner) =>
+    who.post(path + "/toss", { winner, chose });
+  expect((await toss(1, "bat", stranger)).status).toBe(401);
+  await toss(2, "bat").expect(400);
+  await toss(1, "field").expect(400);
+  await toss(0, "bat").expect(200);
+  // The mistake is put right, and a lost reply is repeated.
+  const saved = (await toss(1, "bat").expect(200)).body as Match;
+  await toss(1, "bat").expect(200);
+  expect(saved.setup).toEqual({ ...setup, toss: { winner: 1, chose: "bat" } });
+  expect((await request(app).get(path).expect(200)).body.setup.toss).toEqual({
+    winner: 1,
+    chose: "bat",
+  });
+  // Creating the match again under its key still finds it.
+  expect((await owner.create(key).expect(200)).body.id).toBe(id);
+  // A ball recorded elsewhere as if the first team batted is refused.
+  const opening = ball(0, 4);
+  await owner.post(path + "/changes", delivery(0, opening)).expect(409);
+  await owner
+    .post(path + "/changes", { ...delivery(0, opening), first: 1 })
+    .expect(200);
+  // Its repeat is still recognised, and later balls need no side.
+  await owner.post(path + "/changes", delivery(0, opening)).expect(200);
+  await owner.post(path + "/changes", delivery(1, ball(1, 1))).expect(200);
+  await toss(0, "bat").expect(409);
+  await toss(1, "bat").expect(200);
+  const match = (await request(app).get(path).expect(200)).body as Match;
+  const [innings] = score(match.setup, match.changes).innings;
+  expect([innings.side, innings.runs]).toEqual([1, 5]);
+});
+
+test("a toss and a first ball at the same moment never disagree", async () => {
+  const owner = await actor("other");
+  for (let n = 0; n < 4; n++) {
+    const { id } = (await owner.create().expect(200)).body as Match;
+    const path = base + "/" + id;
+    const [toss, first] = await Promise.all([
+      owner.post(path + "/toss", { winner: 1, chose: "bat" }),
+      owner.post(path + "/changes", delivery(0, ball(0, 4))),
+    ]);
+    expect([toss.status, first.status].sort()).toEqual([200, 409]);
+  }
 });

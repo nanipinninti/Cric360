@@ -1,3 +1,11 @@
+import {
+  accessible,
+  noOverflow,
+  send,
+  setup,
+  signIn,
+  skipToss,
+} from "./helpers";
 import { roster } from "./roster";
 import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
@@ -32,6 +40,7 @@ test("reuse a private squad, select the XI, retire a batter and share a one-tip 
   await page.getByText("One-tip-one-hand catches", { exact: true }).click();
   await button("Create match").click();
   await expect(page.locator(".qc-board")).toContainText("Powerplay");
+  await skipToss(page);
   await button("4").click();
   await expect(page.getByText("Retired", { exact: true })).toBeVisible();
   await button("Wicket").click();
@@ -214,6 +223,7 @@ test("reordering, renaming and undo preserve captain and bench, later squad edit
   await a.act(3, "Return to play");
   await button("Create match").click();
   await expect(page.locator(".qc-board")).toContainText(team);
+  await skipToss(page);
   const cardURL = page.url().replace("/quick/", "/card/");
   await button("1").click();
   await expect(page.getByText("Synced", { exact: true })).toBeVisible();
@@ -243,4 +253,123 @@ test("reordering, renaming and undo preserve captain and bench, later squad edit
   } finally {
     await reader.close();
   }
+});
+
+test("the toss puts the other team in first, on every screen", async ({
+  page,
+  browser,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, "Player");
+  const { id } = await send(page, "/quick", {
+    ...setup(1),
+    teams: [
+      { name: "Comets", players: ["Ari", "Bex"] },
+      { name: "Ravens", players: ["Finn", "Gio"] },
+    ],
+  });
+  const press = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await page.goto("/quick/" + id);
+  const board = page.locator(".qc-board");
+  await expect(board).toContainText("Waiting for the toss");
+  // Nothing can be scored for the wrong team by accident.
+  await expect(page.getByRole("button", { name: "4" })).toHaveCount(0);
+  const reader = await browser.newPage();
+  await reader.goto("/card/" + id);
+  await expect(reader.locator(".qc-board")).toContainText(
+    "Waiting for the toss",
+  );
+  await expect(reader.getByText("Who won the toss?")).toHaveCount(0);
+  await expect(
+    reader.getByRole("list", { name: "Ravens players" }),
+  ).toContainText("Finn");
+  await expect(page.getByRole("button", { name: "Save toss" })).toBeDisabled();
+  await press("Ravens");
+  await press("Bowl first");
+  await expect(
+    page.getByRole("button", { name: "Save · Comets bat first" }),
+  ).toBeVisible();
+  await accessible(page);
+  await noOverflow(page);
+  await press("Save · Comets bat first");
+  await expect(page.getByLabel("Bowler")).toBeFocused();
+  await page.getByLabel("Bowler").selectOption({ label: "Gio" });
+  // It was heard wrong, so it is put right before the first ball.
+  await press("Change toss");
+  await press("Comets");
+  await press("Save · Ravens bat first");
+  const line = "Comets won the toss and chose to bowl.";
+  await expect(page.getByText(line)).toBeVisible();
+  await expect(board.locator(".qc-score")).toContainText("Ravens");
+  await expect(page.locator(".qc-bats")).toContainText("Finn *");
+  await expect(page.getByLabel("Bowler").locator("option")).toHaveText([
+    "Ari",
+    "Bex",
+  ]);
+  // The bowler chosen from the other team is forgotten.
+  await expect(page.getByLabel("Bowler")).toHaveValue("0");
+  await press("4");
+  await expect(page.getByRole("button", { name: "Change toss" })).toHaveCount(
+    0,
+  );
+  for (let i = 0; i < 5; i++) await press("0");
+  await expect(board.locator(".qc-score")).toContainText("Comets");
+  await expect(board).toContainText("Need 5 from 6");
+  await press("6");
+  await expect(board).toContainText("Comets won by 1 wicket");
+  await expect(page.getByText("Synced", { exact: true })).toBeVisible();
+  await reader.reload();
+  await expect(reader.getByText(line)).toBeVisible();
+  await expect(reader.locator(".qc-board")).toContainText(
+    "Comets won by 1 wicket",
+  );
+  await reader.close();
+});
+
+test("a ball scored offline is not moved when another scorer records the toss", async ({
+  page,
+}) => {
+  await signIn(page, "Player");
+  const { id } = await send(page, "/quick", setup(1));
+  await page.goto("/quick/" + id);
+  await expect(page.getByText("Synced", { exact: true })).toBeVisible();
+  // Only this page loses its connection.
+  await page.route("**/v1/quick/**", (route) => route.abort());
+  await skipToss(page);
+  await page.getByRole("button", { name: "4", exact: true }).click();
+  await expect(page.getByText(/1 pending/).first()).toBeVisible();
+  await send(page, "/quick/" + id + "/toss", { winner: 1, chose: "bat" });
+  await page.unroute("**/v1/quick/**");
+  await expect(page.getByText(/changed who bats first/)).toBeVisible({
+    timeout: 15000,
+  });
+  const match = async () => (await page.request.get("/v1/quick/" + id)).json();
+  expect((await match()).changes).toEqual([]);
+  await page.getByRole("button", { name: "Use server score" }).click();
+  await page.getByRole("button", { name: "Discard draft" }).click();
+  await expect(page.locator(".qc-score")).toContainText("Ravens");
+  await page.getByRole("button", { name: "4", exact: true }).click();
+  await expect.poll(async () => (await match()).changes.length).toBe(1);
+});
+
+test("a wicket form left open does not count for the other team after a toss", async ({
+  page,
+}) => {
+  await signIn(page, "Player");
+  const { id } = await send(page, "/quick", setup(1));
+  await page.goto("/quick/" + id);
+  await skipToss(page);
+  await page.getByRole("button", { name: "Wicket", exact: true }).click();
+  await send(page, "/quick/" + id + "/toss", { winner: 1, chose: "bat" });
+  await expect(page.locator(".qc-score")).toContainText("Ravens", {
+    timeout: 12000,
+  });
+  const save = page.getByRole("dialog").getByRole("button", {
+    name: "Record ball",
+  });
+  if (await save.isEnabled()) await save.click();
+  const match = await (await page.request.get("/v1/quick/" + id)).json();
+  expect(match.changes).toEqual([]);
+  await expect(page.getByRole("dialog")).toBeVisible();
 });

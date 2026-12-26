@@ -981,10 +981,52 @@ paths:
                   minimum: 0
                 change:
                   $ref: "#/components/schemas/QuickChange"
+                first:
+                  type: integer
+                  minimum: 0
+                  maximum: 1
               required:
                 - revision
                 - change
               additionalProperties: false
+  /quick/{id}/toss:
+    post:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuickMatch"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuickToss"
   /quick/{id}/code:
     post:
       parameters:
@@ -2572,6 +2614,8 @@ components:
           maximum: 999
         superOver:
           type: boolean
+        toss:
+          $ref: "#/components/schemas/QuickToss"
       required:
         - teams
         - overs
@@ -2580,6 +2624,22 @@ components:
         - lastMan
         - freeHit
         - maxOvers
+      additionalProperties: false
+    QuickToss:
+      type: object
+      properties:
+        winner:
+          type: integer
+          minimum: 0
+          maximum: 1
+        chose:
+          type: string
+          enum:
+            - bat
+            - bowl
+      required:
+        - winner
+        - chose
       additionalProperties: false
     QuickBall:
       type: object

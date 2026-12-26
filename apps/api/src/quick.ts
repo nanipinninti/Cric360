@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import type { RequestHandler, Router } from 'express'
 import { z } from 'zod'
-import { validateTeam, readScore, score, type Change, type Match, type Setup } from '../../../packages/contracts/src/quick.ts'
+import { battingFirst, validateTeam, readScore, score, type Change, type Match, type Setup } from '../../../packages/contracts/src/quick.ts'
 import type { Handler, PrivateHandler, audit, check } from './app.js'
 import { logoUrl } from './logos.js'
 import { matchMoved } from './notify.js'
@@ -136,7 +136,10 @@ export function registerQuick(api: Router, services: Services) {
         'SELECT id,setup FROM quick_matches WHERE creator_id=$1 AND request_key=$2',
         [user.id, key],
       )
-      check(isDeepStrictEqual(prior.rows[0].setup, setup), 409, 'Request key already used')
+      // The toss may have followed since the first attempt.
+      const { toss: _, ...original } = prior.rows[0].setup as Setup
+      const { toss: __, ...repeated } = setup
+      check(isDeepStrictEqual(original, repeated), 409, 'Request key already used')
       return read(ctx, prior.rows[0].id)
     }),
   )
@@ -148,16 +151,17 @@ export function registerQuick(api: Router, services: Services) {
       const id = await locked(ctx)
       const match = await read(ctx, id)
       check(match.canScore)
-      const { revision, change } = z
+      const { revision, first, change } = z
         .strictObject({
           revision: z.number().int().nonnegative(),
+          first: z.number().int().min(0).max(1).default(0),
           change: z.strictObject({
             id: uuid,
             index: z.number().int().nonnegative(),
             ball: z.record(z.string(), z.unknown()),
           }),
         })
-        .parse(req.body) as { revision: number; change: Change }
+        .parse(req.body) as { revision: number; first: number; change: Change }
       change.id = change.id.toLowerCase()
       const old = match.changes.find((c) => c.id === change.id)
       if (old) {
@@ -168,6 +172,13 @@ export function registerQuick(api: Router, services: Services) {
         revision === match.changes.length,
         409,
         'Score changed. Review the latest scorecard before retrying.',
+      )
+      // Bowlers and batters are positions, so a delivery recorded before the
+      // toss was known would be credited to the wrong team.
+      check(
+        revision > 0 || first === battingFirst(match.setup),
+        409,
+        'The toss changed who bats first. Review the match before scoring.',
       )
       const before = readScore(match.setup, match.changes)
       match.changes.push(change)
@@ -184,6 +195,26 @@ export function registerQuick(api: Router, services: Services) {
         before,
         readScore(match.setup, match.changes),
       )
+      return match
+    }),
+  )
+
+  // It decides whose innings every delivery belongs to, so the first one fixes it.
+  api.post(
+    matchPath + '/toss',
+    auth(async (ctx) => {
+      const id = await locked(ctx)
+      const match = await read(ctx, id)
+      check(match.canScore)
+      const toss = z
+        .strictObject({ winner: z.union([z.literal(0), z.literal(1)]), chose: z.enum(['bat', 'bowl']) })
+        .parse(ctx.req.body)
+      if (isDeepStrictEqual(match.setup.toss, toss)) return match
+      check(!match.changes.length, 409, 'This match has started, so the toss cannot change.')
+      match.setup = { ...match.setup, toss }
+      validate(match.setup, [])
+      await ctx.db.query('UPDATE quick_matches SET setup=$1 WHERE id=$2', [match.setup, id])
+      await audit(ctx.db, ctx.user, `Toss: side ${toss.winner + 1} chose to ${toss.chose}`, id)
       return match
     }),
   )

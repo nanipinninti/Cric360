@@ -1,3 +1,13 @@
+# Toss • It decides who bats first
+
+CRIC-68 • Candidate 3c2a859 on main after CRIC-67. Before the first ball the scorer records who won the toss and whether they bat or bowl. That side's innings comes first in the score, the chase, the Super Over, the points table and the statistics. The toss can be changed until the first ball, or skipped, and then the first team bats first as before. Existing matches are unchanged. No database change.
+
+Checks • Lint, build and 121 server cases passed and the Redis one was skipped. All 14 Chrome files passed, 117 cases. In Firefox the rules, quick match, tournament, journey and auction files gave 37 passes. One case there cannot run, because Firefox ignores simulated paste data. It covers pasting player names, which this does not change. The toss was checked by eye at phone and laptop size. An independent review found one serious case, a wicket form left open while another device changed the toss, and five small points. All are fixed, except that a page left open from before the deployment needs a reload. It also compared 3,000 random matches with the same match played the usual way round, and every result, table and player line agreed.
+
+Gaps • The toss needs a connection. Scoring after it still works offline. Real phones are untested.
+
+Next • Squad editing after the auction, CRIC-69.
+
 # Faster auction desk • One tap per bid, corrections and late players
 
 CRIC-67 • Candidate ffccd40 on main after CRIC-66. In a physical or hybrid auction the auctioneer taps a team to record the next bid at once. The last bid can be undone or corrected to another team or a lower amount. An organizer adds players to a running auction and puts any player into any team at any price, also after the auction. The database moves to version 15.

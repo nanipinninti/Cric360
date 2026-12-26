@@ -150,3 +150,6 @@
 | CRIC-66 | QA-5b90d7e2-1c46-4e8a-93f7-d08a6be4f521 • Independent review of player categories | Complete, seven points fixed |
 | CRIC-67 | CTO-01 • One-tap floor bids, bid corrections, late players and direct team changes | Pull request, founder review pending |
 | CRIC-67 | QA-e4a1b7c9-6f28-4d53-8b0e-71c2d95fa386 • Independent review of the auction desk | Complete, ten of eleven points fixed, one recorded as a gap |
+| CRIC-68 | CTO-01 • Toss before the first ball decides the batting side | Pull request, founder review pending |
+| CRIC-68 | QA-7c3e9a14-2d6b-4f80-a5c1-e98b04d7f362 • Independent review of the toss | Complete, one serious and four small points fixed, one recorded as a risk |
+| CRIC-69 | CTO-01 • Squad editing after the auction, locked while it runs, and lineup changes before the first ball | Next |

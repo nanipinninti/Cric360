@@ -82,3 +82,16 @@ test("chase won without a legal delivery assigns points without inventing a run 
     nrr: null,
   });
 });
+
+test("the table credits runs to the team that made them when the away side bats first", () => {
+  const usual = game([4, 0, 0, 0, 0, 0, 1, -1]);
+  const swapped = structuredClone(usual);
+  swapped.setup.toss = { winner: 0, chose: "bowl" };
+  const row = (g: Game, id: string) =>
+    summarize([g]).standings.find((s) => s.teamId === id)!;
+  expect(row(usual, "a").points).toBe(2);
+  expect(row(swapped, "b").points).toBe(2);
+  expect(row(swapped, "b").nrr).toBeCloseTo(row(usual, "a").nrr!);
+  expect(row(swapped, "a").nrr).toBeCloseTo(row(usual, "b").nrr!);
+  expect(summarize([swapped]).fixtures[0].winner).toBe("b");
+});

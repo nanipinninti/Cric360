@@ -1,3 +1,4 @@
+import { skipToss } from "./helpers";
 import { roster } from "./roster";
 import { randomUUID } from "node:crypto";
 import { expect, test, type Browser, type Page } from "@playwright/test";
@@ -24,6 +25,7 @@ async function openMatch(page: Page) {
   await roster(page, "B").enter(["Dee", "Fern", "Glen"]);
   await button(page, "Create match").click();
   await expect(page).toHaveURL(/\/quick\/[a-f0-9-]+$/);
+  await skipToss(page);
   return team;
 }
 

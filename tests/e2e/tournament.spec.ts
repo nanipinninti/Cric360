@@ -1,3 +1,4 @@
+import { skipToss } from "./helpers";
 import { roster } from "./roster";
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
@@ -209,6 +210,7 @@ test("team applications become an M2 fixture and the public table follows a scor
     await field(page, "Stage").fill("North");
     await button(page, "Add fixture").click();
     await page.getByRole("link", { name: "Score match" }).click();
+    await skipToss(page);
     for (const runs of ["4", "0", "0", "0", "0", "0", "6"])
       await button(page, runs).click();
     await expect(page.getByText("Synced", { exact: true })).toBeVisible();
