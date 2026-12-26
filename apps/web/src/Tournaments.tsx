@@ -1349,7 +1349,7 @@ function TournamentPage({
   session: Session;
   route: string;
 }) {
-  const [kind, id] = route.split("/");
+  const [kind, id, tab] = route.split("/");
   const [data, set] = useState<Directory | Tournament>(),
     [error, fail] = useState(""),
     [pending, wait] = useState(false);
@@ -1424,7 +1424,7 @@ function TournamentPage({
             user={session.user}
           />
         ) : kind === "people" && data.manager ? (
-          <People t={data} csrf={session.csrf} refresh={refresh} />
+          <People t={data} csrf={session.csrf} refresh={refresh} start={tab} />
         ) : (
           <EventView t={data} csrf={session.csrf} refresh={refresh} />
         )

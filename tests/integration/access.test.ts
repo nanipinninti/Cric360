@@ -183,6 +183,25 @@ const rules = (
       `${e}/entries/${entry}/name`,
       { name: "Changed" },
     ],
+    "post /tournaments/:id/categories": [
+      "owner",
+      e + "/categories",
+      { name: "Batter" },
+    ],
+    "post /tournaments/:id/categories/:categoryId/name": [
+      "owner",
+      `${e}/categories/${randomUUID()}/name`,
+      { name: "Bowler" },
+    ],
+    "post /tournaments/:id/categories/:categoryId/players": [
+      "owner",
+      `${e}/categories/${randomUUID()}/players`,
+      { add: [], remove: [] },
+    ],
+    "delete /tournaments/:id/categories/:categoryId": [
+      "owner",
+      `${e}/categories/${randomUUID()}`,
+    ],
     "get /tournaments/:id/people": ["owner", e + "/people?q=as"],
     "post /tournaments/:id/entries/:entryId/players": [
       "owner",
@@ -299,6 +318,7 @@ const record = async (p: Property) =>
         (SELECT count(*) FROM tournament_fixtures WHERE event_id=$1) AS fixtures,
         (SELECT count(*) FROM auctions WHERE event_id=$1) AS auctions,
         (SELECT count(*) FROM logos WHERE event_id=$1) AS logos,
+        (SELECT count(*) FROM tournament_categories WHERE event_id=$1) AS categories,
         (SELECT count(*) FROM quick_changes WHERE match_id=$2) AS changes,
         (SELECT jsonb_agg(to_jsonb(x) ORDER BY x.id) FROM guests x WHERE event_id=$1) AS guests,
         (SELECT suspended FROM users WHERE id=$3) AS suspended`,

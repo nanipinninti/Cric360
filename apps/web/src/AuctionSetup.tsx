@@ -65,12 +65,8 @@ export function AuctionSetup({ room, locked, pending, send }: Props) {
           base,
           retention: data.has("retain"),
           bands: increments,
-          categories: room.players
-            .filter((p) => String(data.get(p.id)).trim())
-            .map((p) => ({
-              playerId: p.id,
-              category: String(data.get(p.id)).trim() || "Open",
-            })),
+          // The server copies the categories saved in the tournament.
+          categories: [],
         });
       }}
     >
@@ -181,20 +177,27 @@ export function AuctionSetup({ room, locked, pending, send }: Props) {
             <b>{pts(Number(budget))}</b>
           </div>
         ))}
-        {room.players.length > 0 && <h3>Player categories</h3>}
+        {room.players.length > 0 && (
+          <>
+            <h3>Player categories</h3>
+            {/* A new tab keeps what is typed here, and this page follows. */}
+            <a
+              className="btn secondary"
+              href={"/people/" + room.id + "/categories"}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Manage categories
+              <span className="sr"> (opens in a new tab)</span>
+            </a>
+          </>
+        )}
         {room.players.map((p) => (
-          <label className="auc-row" key={p.id}>
+          <div className="auc-row" key={p.id}>
             {p.photoUrl && <img src={p.photoUrl} alt="" />}
-            {p.name}
-            <span className="field">
-              <input
-                aria-label={"Category for " + p.name}
-                name={p.id}
-                maxLength={50}
-                placeholder="Open"
-              />
-            </span>
-          </label>
+            <strong>{p.name}</strong>
+            <span>{p.category}</span>
+          </div>
         ))}
         {!ready ? (
           <Notice>

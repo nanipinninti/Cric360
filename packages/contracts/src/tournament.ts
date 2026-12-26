@@ -25,6 +25,7 @@ export type Entry = {
   players: string[];
   status: "pending" | "approved" | "rejected";
   guestId: string | null;
+  categoryId: string | null;
   // The photo spectators see.
   photoUrl: string | null;
 };
@@ -72,6 +73,8 @@ export type Tournament = Summary & {
   auctionFinished: boolean;
   auctionSquads: Acquisition[];
   entries: Entry[];
+  // For organizers only, like the entries.
+  categories: { id: string; name: string }[];
   // What the signed-in person entered here, waiting or approved.
   // An entry an organizer added can be left.
   mine: (Pick<Entry, "id" | "kind" | "name" | "status"> & { added: boolean })[];

@@ -209,9 +209,17 @@ export function registerTournaments(api: Router, services: Services) {
       const entries = event.manager
         ? (
             await db.query<Entry>(
-              `SELECT e.id,e.kind,COALESCE(g.name,e.name) AS name,e.email,e.players,e.status,e.guest_id AS "guestId",${playerPhoto}
+              `SELECT e.id,e.kind,COALESCE(g.name,e.name) AS name,e.email,e.players,e.status,e.guest_id AS "guestId",e.category_id AS "categoryId",${playerPhoto}
        FROM tournament_entries e LEFT JOIN guests g ON g.id=e.guest_id AND g.event_id=e.event_id
        WHERE e.event_id=$1 ORDER BY e.status,3,e.id`,
+              [id],
+            )
+          ).rows
+        : []
+      const categories = event.manager
+        ? (
+            await db.query<Tournament['categories'][number]>(
+              'SELECT id,name FROM tournament_categories WHERE event_id=$1 ORDER BY lower(name)',
               [id],
             )
           ).rows
@@ -257,6 +265,7 @@ export function registerTournaments(api: Router, services: Services) {
         auctionFinished,
         auctionSquads: auctionFinished && event.manager ? await acquisitions(db, id) : [],
         entries,
+        categories,
         mine,
         teams,
         players,
@@ -512,7 +521,7 @@ export function registerTournaments(api: Router, services: Services) {
       if (entry.status === 'rejected') return { id }
       const auction = await db.query('SELECT 1 FROM auction_players WHERE event_id=$1 AND player_id=$2', [event.id, id])
       check(!auction.rowCount, 409, 'You are in the auction. Contact the organizer to leave.')
-      await db.query("UPDATE tournament_entries SET status='rejected',guest_id=NULL WHERE id=$1", [id])
+      await db.query("UPDATE tournament_entries SET status='rejected',guest_id=NULL,category_id=NULL WHERE id=$1", [id])
       await db.query('DELETE FROM guests WHERE id=$1 AND event_id=$2', [entry.guest_id, event.id])
       await audit(db, user, 'Player left tournament', id, { eventId: event.id })
       return { id }
@@ -544,6 +553,102 @@ export function registerTournaments(api: Router, services: Services) {
       await db.query('UPDATE tournament_entries SET name=$1 WHERE id=$2', [name, id])
       if (entry.guest_id) await db.query('UPDATE guests SET name=$1 WHERE id=$2 AND event_id=$3', [name, entry.guest_id, event.id])
       await audit(db, user, 'Tournament entry renamed', id, { eventId: event.id })
+      return { id }
+    }),
+  )
+
+  const category = path + '/categories/:categoryId'
+  // The auction keeps the names it was set up with, so a later change here
+  // would only look like it worked.
+  async function sorting(ctx: Context) {
+    const event = await lock(ctx, true)
+    const auction = await ctx.db.query('SELECT 1 FROM auctions WHERE event_id=$1', [event.id])
+    check(!auction.rowCount, 409, 'The auction is already set up, so its categories are fixed.')
+    return event
+  }
+  async function chosen(ctx: Context, event: string) {
+    const id = uuid.parse(ctx.req.params.categoryId)
+    const found = await ctx.db.query('SELECT 1 FROM tournament_categories WHERE id=$1 AND event_id=$2', [id, event])
+    check(found.rowCount, 404, 'Category not found')
+    return id
+  }
+  api.post(
+    path + '/categories',
+    auth(async (ctx) => {
+      const { db, req, user } = ctx
+      const event = await sorting(ctx)
+      const { name } = z.strictObject({ name: label(50) }).parse(req.body)
+      // Creating it again returns the same one, so a retry is harmless.
+      const same = (
+        await db.query<{ id: string }>(
+          'SELECT id FROM tournament_categories WHERE event_id=$1 AND lower(name)=lower($2)',
+          [event.id, name],
+        )
+      ).rows[0]
+      if (same) return same
+      const { count } = (
+        await db.query('SELECT count(*)::int AS count FROM tournament_categories WHERE event_id=$1', [event.id])
+      ).rows[0]
+      check(count < 30, 409, 'A tournament can have 30 categories.')
+      const { id } = (
+        await db.query<{ id: string }>(
+          'INSERT INTO tournament_categories(event_id,name) VALUES($1,$2) RETURNING id',
+          [event.id, name],
+        )
+      ).rows[0]
+      await audit(db, user, 'Player category added', id, { eventId: event.id })
+      return { id }
+    }),
+  )
+  api.post(
+    category + '/name',
+    auth(async (ctx) => {
+      const event = await sorting(ctx)
+      const { name } = z.strictObject({ name: label(50) }).parse(ctx.req.body)
+      const id = await chosen(ctx, event.id)
+      const taken = await ctx.db.query(
+        'SELECT 1 FROM tournament_categories WHERE event_id=$1 AND lower(name)=lower($2) AND id<>$3',
+        [event.id, name, id],
+      )
+      check(!taken.rowCount, 409, 'A category with this name already exists.')
+      await ctx.db.query('UPDATE tournament_categories SET name=$1 WHERE id=$2', [name, id])
+      await audit(ctx.db, ctx.user, 'Player category renamed', id, { eventId: event.id })
+      return { id }
+    }),
+  )
+  // Only the changes are sent, so a list that was out of date undoes nothing.
+  // One player has one category.
+  api.post(
+    category + '/players',
+    auth(async (ctx) => {
+      const { db, user } = ctx
+      const event = await sorting(ctx)
+      const some = z.array(uuid).max(400)
+      const { add, remove } = z.strictObject({ add: some, remove: some }).parse(ctx.req.body)
+      const id = await chosen(ctx, event.id)
+      const wanted = [...new Set(add)]
+      await db.query('UPDATE tournament_entries SET category_id=NULL WHERE category_id=$1 AND id=ANY($2::uuid[])', [
+        id,
+        remove,
+      ])
+      const saved = await db.query(
+        `UPDATE tournament_entries SET category_id=$1
+         WHERE id=ANY($2::uuid[]) AND event_id=$3 AND kind='player' AND status='approved'`,
+        [id, wanted, event.id],
+      )
+      check(saved.rowCount === wanted.length, 409, 'A player is no longer in this tournament. Check the list and save again.')
+      await audit(db, user, 'Player category filled', id, { eventId: event.id })
+      return { id }
+    }),
+  )
+  // Its players stay, without a category.
+  api.delete(
+    category,
+    auth(async (ctx) => {
+      const event = await sorting(ctx)
+      const id = uuid.parse(ctx.req.params.categoryId)
+      const gone = await ctx.db.query('DELETE FROM tournament_categories WHERE id=$1 AND event_id=$2', [id, event.id])
+      if (gone.rowCount) await audit(ctx.db, ctx.user, 'Player category deleted', id, { eventId: event.id })
       return { id }
     }),
   )

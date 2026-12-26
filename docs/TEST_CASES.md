@@ -92,6 +92,8 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 - Server: An organizer removes a wrong entry with everything it owned, but never one in a match or an auction
 - Server: An organizer picks existing players, who are told and can leave, and renames entries
 - Browser: An organizer finds existing players, creates guests, fills a team and renames, and a picked player can leave
+- Server: Categories are made once, filled with players and copied into the auction
+- Browser: An organizer makes categories once, puts players in them, and the auction uses them
 - Server: The upgrade links an old entry only to the account that surely made it
 - Server: A registered player sees their own entry, and their public photo appears once approved
 - Server: Lost entry responses survive closure, with contact uniqueness scoped to event and kind

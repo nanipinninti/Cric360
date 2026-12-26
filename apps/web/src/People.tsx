@@ -48,7 +48,12 @@ export function EntryRow({
             <Avatar photo={entry} />
           )}
           <span>
-            <small>{entry.kind === "team" ? "Team" : "Player"}</small>
+            <small>
+              {entry.kind === "team"
+                ? "Team"
+                : (t.categories.find((c) => c.id === entry.categoryId)?.name ??
+                  "Player")}
+            </small>
             <strong>{entry.name}</strong>
           </span>
         </div>
@@ -483,9 +488,351 @@ function Finder({
   );
 }
 
-export function People(props: DeskProps) {
+const usual = ["Batter", "Bowler", "All-rounder", "Wicketkeeper"];
+type Category = Tournament["categories"][number];
+function Categories({ t, csrf, refresh }: DeskProps) {
+  const { submit, busy, error, fail } = useSubmit(csrf);
+  const [name, type] = useState("");
+  const [open, choose] = useState<{
+    category: Category;
+    task: "players" | "name" | "delete";
+  }>();
+  const base = "/tournaments/" + t.id + "/categories";
+  const players = t.entries.filter(
+    (e) => e.kind === "player" && e.status === "approved",
+  );
+  const loose = players.filter((p) => !p.categoryId).length;
+  const has = (label: string) =>
+    t.categories.some((c) => c.name.toLowerCase() === label.toLowerCase());
+  const [said, say] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  const move = useRef(false);
+  // The button that was used disappears, so the focus needs a new place.
+  const settle = (text: string) => {
+    say(text);
+    refresh();
+    move.current = true;
+  };
+  useEffect(() => {
+    // An open dialog would refuse to give the focus away.
+    if (!move.current || open) return;
+    move.current = false;
+    input.current?.focus();
+  }, [said, open]);
+  const add = (label: string) =>
+    void submit(base, { name: label }, () => {
+      type("");
+      settle(label + " is added.");
+    });
+  if (t.auction)
+    return (
+      <section className="people-list">
+        <Notice>
+          The auction is already set up, so its categories are fixed.
+        </Notice>
+        <ul className="cats">
+          {t.categories.map((c) => (
+            <li key={c.id}>
+              <strong>{c.name}</strong>
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+  return (
+    <>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (has(name.trim())) return fail("This category already exists.");
+          add(name.trim());
+        }}
+      >
+        <Field label="New category">
+          <input
+            ref={input}
+            value={name}
+            readOnly={busy}
+            maxLength={50}
+            required
+            pattern=".*\S.*"
+            onChange={(e) => {
+              type(e.target.value);
+              fail("");
+            }}
+          />
+        </Field>
+        <div className="cats-usual">
+          {usual
+            .filter((label) => !has(label))
+            .map((label) => (
+              <Button
+                key={label}
+                type="button"
+                disabled={busy}
+                onClick={() => add(label)}
+              >
+                <Plus size={16} />
+                {label}
+              </Button>
+            ))}
+        </div>
+        {error && <Notice tone="error">{error}</Notice>}
+        <span role="status" className={said ? "finder-note" : "sr"}>
+          {said}
+        </span>
+        <Button tone="primary" disabled={busy}>
+          {busy ? "Adding…" : "Add category"}
+        </Button>
+      </form>
+      <section className="people-list">
+        <h2>Categories in this tournament</h2>
+        {!t.categories.length && (
+          <p>No categories yet. Without one, a player is listed as Open.</p>
+        )}
+        <ul className="cats">
+          {t.categories.map((category) => {
+            const members = players.filter((p) => p.categoryId === category.id);
+            return (
+              <li key={category.id}>
+                <strong>{category.name}</strong>
+                <p>
+                  {members.length
+                    ? members.map((p) => p.name).join(", ")
+                    : "No players yet"}
+                </p>
+                <div className="cup-tools">
+                  <Button
+                    tone="quiet"
+                    onClick={() => choose({ category, task: "players" })}
+                  >
+                    Choose players
+                    <span className="sr"> for {category.name}</span>
+                  </Button>
+                  <Button
+                    tone="quiet"
+                    onClick={() => choose({ category, task: "name" })}
+                  >
+                    Rename<span className="sr"> {category.name}</span>
+                  </Button>
+                  <Button
+                    tone="quiet"
+                    onClick={() => choose({ category, task: "delete" })}
+                  >
+                    Delete<span className="sr"> {category.name}</span>
+                  </Button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+        {t.categories.length > 0 && loose > 0 && (
+          <p>
+            {loose === 1 ? "1 player has" : loose + " players have"} no category
+            and will be listed as Open.
+          </p>
+        )}
+      </section>
+      {open && (
+        <CategoryDialog
+          key={open.category.id + open.task}
+          {...{ t, csrf, refresh, players }}
+          {...open}
+          close={() => choose(undefined)}
+          gone={() => settle(open.category.name + " is deleted.")}
+        />
+      )}
+    </>
+  );
+}
+
+function CategoryDialog({
+  t,
+  csrf,
+  refresh,
+  players,
+  category,
+  task,
+  close,
+  gone,
+}: DeskProps & {
+  players: Entry[];
+  category: Category;
+  task: "players" | "name" | "delete";
+  close: () => void;
+  gone: () => void;
+}) {
+  const { submit, busy, error } = useSubmit(csrf);
+  // What was ticked when this opened. Only differences from it are saved.
+  const [before] = useState(
+    () =>
+      new Set(
+        players.filter((p) => p.categoryId === category.id).map((p) => p.id),
+      ),
+  );
+  const [picked, pick] = useState(before);
+  const [q, search] = useState("");
+  const base = "/tournaments/" + t.id + "/categories/" + category.id;
+  const done = () => {
+    close();
+    if (task === "delete") gone();
+    else refresh();
+  };
+  const listed = players
+    .filter((p) => p.name.toLowerCase().includes(q.trim().toLowerCase()))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const all = listed.length > 0 && listed.every((p) => picked.has(p.id));
+  return (
+    <Dialog
+      title={
+        task === "players"
+          ? "Choose players"
+          : task === "name"
+            ? "Rename category"
+            : "Delete category?"
+      }
+      eyebrow={category.name}
+      onClose={() => {
+        if (!busy) close();
+      }}
+    >
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (task === "delete")
+            return void submit(base, {}, done, refresh, "DELETE");
+          if (task === "name")
+            return void submit(
+              base + "/name",
+              {
+                name: String(new FormData(e.currentTarget).get("name")).trim(),
+              },
+              done,
+              refresh,
+            );
+          // Someone removed meanwhile is no longer listed here.
+          const here = new Set(players.map((p) => p.id));
+          void submit(
+            base + "/players",
+            {
+              add: [...picked].filter((id) => !before.has(id) && here.has(id)),
+              remove: [...before].filter((id) => !picked.has(id)),
+            },
+            done,
+            refresh,
+          );
+        }}
+      >
+        {task === "delete" && (
+          <p>Its players stay in the tournament, without a category.</p>
+        )}
+        {task === "name" && (
+          <Field label="Name">
+            <input
+              name="name"
+              defaultValue={category.name}
+              readOnly={busy}
+              maxLength={50}
+              required
+              pattern=".*\S.*"
+            />
+          </Field>
+        )}
+        {task === "players" &&
+          (players.length ? (
+            <>
+              <Field label="Search players">
+                <input
+                  type="search"
+                  autoComplete="off"
+                  value={q}
+                  onChange={(e) => search(e.target.value)}
+                  onKeyDown={(e) => {
+                    // Searching must not save.
+                    if (e.key === "Enter") e.preventDefault();
+                  }}
+                />
+              </Field>
+              <div className="cats-bar">
+                <span role="status">
+                  {players.filter((p) => picked.has(p.id)).length} chosen
+                </span>
+                <Button
+                  type="button"
+                  tone="quiet"
+                  disabled={busy || !listed.length}
+                  onClick={() => {
+                    const next = new Set(picked);
+                    for (const p of listed)
+                      if (all) next.delete(p.id);
+                      else next.add(p.id);
+                    pick(next);
+                  }}
+                >
+                  {all ? "Clear these" : "Choose all"}
+                </Button>
+              </div>
+              <div className="cats-people">
+                {listed.map((p) => {
+                  const now = t.categories.find((c) => c.id === p.categoryId);
+                  return (
+                    <label key={p.id}>
+                      <input
+                        type="checkbox"
+                        disabled={busy}
+                        checked={picked.has(p.id)}
+                        onChange={() => {
+                          const next = new Set(picked);
+                          if (!next.delete(p.id)) next.add(p.id);
+                          pick(next);
+                        }}
+                      />
+                      <Avatar photo={p} />
+                      <span>
+                        {p.name}
+                        {now && now.id !== category.id && (
+                          <small>Now in {now.name}</small>
+                        )}
+                      </span>
+                    </label>
+                  );
+                })}
+                {!listed.length && <p>Nobody has this name.</p>}
+              </div>
+            </>
+          ) : (
+            <p>Add players to the tournament first.</p>
+          ))}
+        {error && <Notice tone="error">{error}</Notice>}
+        <Actions>
+          <Button type="button" disabled={busy} onClick={close}>
+            Cancel
+          </Button>
+          <Button
+            tone={task === "delete" ? "danger" : "primary"}
+            disabled={busy || (task === "players" && !players.length)}
+          >
+            {busy
+              ? "Saving…"
+              : task === "delete"
+                ? "Delete category"
+                : task === "name"
+                  ? "Save name"
+                  : "Save players"}
+          </Button>
+        </Actions>
+      </form>
+    </Dialog>
+  );
+}
+
+const tabs = ["players", "teams", "categories"] as const;
+export function People({ start, ...props }: DeskProps & { start?: string }) {
   const { t, csrf, refresh } = props;
-  const [team, showTeams] = useState(false);
+  const [tab, show] = useState<(typeof tabs)[number]>(
+    tabs.find((name) => name === start) ?? "players",
+  );
+  const team = tab === "teams";
   const [q, search] = useState("");
   const [name, type] = useState("");
   const [added, note] = useState("");
@@ -537,25 +884,29 @@ export function People(props: DeskProps) {
           part of it.
         </Notice>
       )}
-      <div className="cup-choice" role="group" aria-label="Show">
-        {[false, true].map((v) => (
+      <div className="cup-choice thirds" role="group" aria-label="Show">
+        {tabs.map((name) => (
           <button
-            key={String(v)}
+            key={name}
             type="button"
-            aria-pressed={v === team}
+            aria-pressed={name === tab}
             onClick={() => {
-              showTeams(v);
+              show(name);
               search("");
               note("");
             }}
           >
-            {(v ? "Teams · " : "Players · ") +
-              of(v ? "team" : "player").filter((e) => e.status !== "rejected")
-                .length}
+            {name === "categories"
+              ? "Categories · " + t.categories.length
+              : (name === "teams" ? "Teams · " : "Players · ") +
+                of(name === "teams" ? "team" : "player").filter(
+                  (e) => e.status !== "rejected",
+                ).length}
           </button>
         ))}
       </div>
-      {team ? (
+      {tab === "categories" && <Categories {...props} />}
+      {tab === "categories" ? null : team ? (
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -604,24 +955,28 @@ export function People(props: DeskProps) {
           onQuery={search}
         />
       )}
-      <section className="people-list">
-        <h2>{team ? "Teams" : "Players"} in this tournament</h2>
-        {!rows.length && (
-          <p>
-            {q.trim()
-              ? "Nobody here has this name."
-              : team
-                ? "No teams yet."
-                : "No players yet."}
-          </p>
-        )}
-        {rows.map((e) => (
-          <EntryRow {...props} entry={e} key={e.id} />
-        ))}
-      </section>
+      {tab !== "categories" && (
+        <section className="people-list">
+          <h2>{team ? "Teams" : "Players"} in this tournament</h2>
+          {!rows.length && (
+            <p>
+              {q.trim()
+                ? "Nobody here has this name."
+                : team
+                  ? "No teams yet."
+                  : "No players yet."}
+            </p>
+          )}
+          {rows.map((e) => (
+            <EntryRow {...props} entry={e} key={e.id} />
+          ))}
+        </section>
+      )}
       <Actions>
-        {!team && <Action to={"guests/" + t.id}>Change player photos</Action>}
-        {!team && !t.mine.some((e) => e.kind === "player") && (
+        {tab === "players" && (
+          <Action to={"guests/" + t.id}>Change player photos</Action>
+        )}
+        {tab === "players" && !t.mine.some((e) => e.kind === "player") && (
           <Action to={"register/" + t.id}>Add myself</Action>
         )}
         <Action to={"tournaments/" + t.id}>View tournament</Action>

@@ -577,4 +577,17 @@ BEGIN
     INSERT INTO schema_migrations(version) VALUES (13);
   END IF;
 END $$;
+
+-- Player categories belong to the tournament, so they exist before an auction.
+-- Setting up the auction copies the names, and they stay fixed there.
+CREATE TABLE IF NOT EXISTS tournament_categories (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  event_id uuid NOT NULL REFERENCES tournaments,
+  name text NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 50)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS category_names ON tournament_categories(event_id,lower(name));
+ALTER TABLE tournament_entries ADD COLUMN IF NOT EXISTS category_id uuid
+  REFERENCES tournament_categories ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS entries_by_category ON tournament_entries(category_id) WHERE category_id IS NOT NULL;
+INSERT INTO schema_migrations(version) VALUES (14) ON CONFLICT DO NOTHING;
 COMMIT;

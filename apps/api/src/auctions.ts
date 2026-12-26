@@ -124,7 +124,8 @@ async function setup(
   ensure((teams.rowCount ?? 0) >= 2, 409, 'Approve at least two teams first.')
   const players = await db.query(
     `INSERT INTO auction_players(event_id,player_id,category)
- SELECT e.event_id,e.id,COALESCE(c.category,'Open') FROM tournament_entries e
+ SELECT e.event_id,e.id,COALESCE(c.category,k.name,'Open') FROM tournament_entries e
+ LEFT JOIN tournament_categories k ON k.id=e.category_id
  LEFT JOIN jsonb_to_recordset($2::jsonb) c("playerId" uuid,category text) ON c."playerId"=e.id
  WHERE e.event_id=$1 AND e.status='approved' AND e.kind='player' RETURNING player_id`,
     [id, JSON.stringify(c.categories)],
