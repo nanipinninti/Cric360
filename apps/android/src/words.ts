@@ -20,3 +20,15 @@ export const plain = (text: string) =>
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .trim();
+// Android's engine has no words for "ago" of its own.
+export function ago(date: string) {
+  const minutes = Math.round((Date.now() - new Date(date).getTime()) / 60_000);
+  if (minutes < 1) return "now";
+  if (minutes < 60) return plural(minutes, "minute") + " ago";
+  if (minutes < 1440) return plural(Math.round(minutes / 60), "hour") + " ago";
+  if (minutes < 10_080)
+    return minutes < 2160
+      ? "yesterday"
+      : plural(Math.round(minutes / 1440), "day") + " ago";
+  return new Date(date).toLocaleDateString(undefined, { dateStyle: "medium" });
+}

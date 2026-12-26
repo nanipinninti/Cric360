@@ -31,6 +31,10 @@ export type { Room } from "../../../packages/contracts/src/auction.ts";
 export type {
   Feed,
   FeedMatch,
+  Followed,
+  FollowKind,
+  Inbox,
+  NoticeSettings,
   SearchResult,
 } from "../../../packages/contracts/src/engage.ts";
 export type { MatchAward } from "../../../packages/contracts/src/stats.ts";
@@ -38,3 +42,9 @@ export type {
   Summary,
   Tournament,
 } from "../../../packages/contracts/src/tournament.ts";
+export { publicLine, styles } from "../../../packages/contracts/src/profile.ts";
+import type { components } from "../../../packages/contracts/src/index.ts";
+export type Session = components["schemas"]["Session"];
+export type Me = components["schemas"]["Me"];
+export type Profile = components["schemas"]["Profile"];
+export type PublicProfile = components["schemas"]["PublicProfile"];

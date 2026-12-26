@@ -11,6 +11,7 @@ import {
 } from "react";
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Linking,
   Pressable,
   RefreshControl,
@@ -32,9 +33,11 @@ import Svg, {
   Rect,
   Stop,
 } from "react-native-svg";
+import { useAccount } from "./account";
 import { image, site } from "./api";
 import {
   ArrowLeft,
+  Bell,
   CalendarDays,
   ChevronDown,
   ChevronRight,
@@ -280,10 +283,12 @@ const looks = {
 function IconButton({
   label,
   icon: Icon,
+  count = 0,
   onPress,
 }: {
   label: string;
   icon: ComponentType<{ size: number; color: string }>;
+  count?: number;
   onPress: () => void;
 }) {
   const { colors } = useTheme();
@@ -294,13 +299,74 @@ function IconButton({
       onPress={onPress}
       android_ripple={{ color: colors.line, borderless: true, radius: 22 }}
       style={{
-        width: 46,
+        width: 44,
         height: 48,
         alignItems: "center",
         justifyContent: "center",
       }}
     >
       <Icon size={20} color={colors.nav} />
+      {count > 0 && (
+        <View
+          style={{
+            position: "absolute",
+            top: 4,
+            right: 1,
+            minWidth: 18,
+            height: 18,
+            paddingHorizontal: 4,
+            borderRadius: 9,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: board.gold,
+          }}
+        >
+          <Txt
+            weight="bold"
+            size={11}
+            color={board.onGold}
+            allowFontScaling={false}
+          >
+            {count > 9 ? "9+" : count}
+          </Txt>
+        </View>
+      )}
+    </Pressable>
+  );
+}
+// The account on the right of the top bar, or the way in.
+function Entry() {
+  const { dark } = useTheme();
+  const { owner, me } = useAccount();
+  const path = usePathname();
+  const name = me?.profile?.name || owner?.name || "";
+  if (!owner && path === "/signin") return null;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={owner ? "Open account for " + name : "Sign in"}
+      onPress={() => router.navigate(owner ? "/settings" : "/signin")}
+      hitSlop={6}
+      style={({ pressed }) => ({
+        height: 38,
+        minWidth: 38,
+        marginHorizontal: 4,
+        paddingHorizontal: owner ? 0 : 13,
+        borderRadius: 19,
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: dark ? "#ffffff" : "#06203f",
+        opacity: pressed ? 0.75 : 1,
+      })}
+    >
+      <Txt
+        weight="bold"
+        size={14}
+        color={dark ? board.panel : "#ffffff"}
+        maxFontSizeMultiplier={1.15}
+      >
+        {owner ? initials(name) : "Sign in"}
+      </Txt>
     </Pressable>
   );
 }
@@ -322,32 +388,37 @@ export function Screen({
   const [top, atTop] = useState(true);
   const bar = insets.top + 54;
   const [look, Look, next] = looks[choice];
+  const { owner, inbox } = useAccount();
+  const unread = inbox?.unread ?? 0;
   return (
     <View style={{ flex: 1, backgroundColor: colors.page }}>
-      <ScrollView
-        contentContainerStyle={{
-          paddingTop: lead ? 0 : bar + 4,
-          paddingBottom: insets.bottom + barHeight + 34,
-        }}
-        keyboardShouldPersistTaps="handled"
-        scrollEventThrottle={32}
-        onScroll={(e) => atTop(e.nativeEvent.contentOffset.y < 8)}
-        refreshControl={
-          remote && (
-            <RefreshControl
-              refreshing={remote.refreshing}
-              onRefresh={() => void remote.reload()}
-              progressViewOffset={bar}
-              colors={[colors.accent]}
-              tintColor={colors.accent}
-              progressBackgroundColor={colors.surface}
-            />
-          )
-        }
-      >
-        {lead}
-        <Wrap>{children}</Wrap>
-      </ScrollView>
+      {/* The page ends above the keyboard, so the open field stays in view. */}
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+        <ScrollView
+          contentContainerStyle={{
+            paddingTop: lead ? 0 : bar + 4,
+            paddingBottom: insets.bottom + barHeight + 34,
+          }}
+          keyboardShouldPersistTaps="handled"
+          scrollEventThrottle={32}
+          onScroll={(e) => atTop(e.nativeEvent.contentOffset.y < 8)}
+          refreshControl={
+            remote && (
+              <RefreshControl
+                refreshing={remote.refreshing}
+                onRefresh={() => void remote.reload()}
+                progressViewOffset={bar}
+                colors={[colors.accent]}
+                tintColor={colors.accent}
+                progressBackgroundColor={colors.surface}
+              />
+            )
+          }
+        >
+          {lead}
+          <Wrap>{children}</Wrap>
+        </ScrollView>
+      </KeyboardAvoidingView>
       {/* The bar rests on the page until the first scroll. */}
       <View
         style={{
@@ -373,11 +444,20 @@ export function Screen({
           icon={Search}
           onPress={() => router.navigate("/search")}
         />
+        {owner && (
+          <IconButton
+            label={unread ? `Updates, ${unread} unread` : "Updates"}
+            icon={Bell}
+            count={unread}
+            onPress={() => router.navigate("/updates")}
+          />
+        )}
         <IconButton
           label={"Appearance: " + look}
           icon={Look}
           onPress={() => choose(next)}
         />
+        <Entry />
       </View>
       {!inTabs && <BottomBar />}
     </View>
@@ -631,6 +711,8 @@ export function Notice({ children }: { children: ReactNode }) {
 
 const looksOf = (colors: ReturnType<typeof useTheme>["colors"]) => ({
   secondary: [colors.surface, colors.ink, colors.edge],
+  primary: [colors.accent, colors.onAccent, colors.accent],
+  danger: [colors.surface, colors.danger, colors.danger],
   gold: [board.gold, board.onGold, board.gold],
   navy: ["#06203f", "#ffffff", "#06203f"],
   board: ["#ffffff14", "#ffffff", "#ffffff66"],
@@ -641,7 +723,11 @@ export function Button({
   tone = "secondary",
   style,
   hint,
+  busy = false,
+  label,
 }: {
+  busy?: boolean;
+  label?: string;
   children: string;
   onPress: () => void;
   tone?: keyof ReturnType<typeof looksOf>;
@@ -653,7 +739,10 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={label}
       accessibilityHint={hint}
+      accessibilityState={{ disabled: busy, busy }}
+      disabled={busy}
       onPress={onPress}
       style={({ pressed }) => [
         {
@@ -666,7 +755,7 @@ export function Button({
           borderWidth: 1,
           borderColor,
           backgroundColor,
-          opacity: pressed ? 0.75 : 1,
+          opacity: pressed || busy ? 0.7 : 1,
         },
         style,
       ]}
@@ -683,7 +772,10 @@ export function Chips<T extends string>({
   options,
   value,
   change,
+  form = false,
 }: {
+  // One answer in a form, instead of a filter for what is below.
+  form?: boolean;
   label: string;
   options: readonly (readonly [T, string])[];
   value: T;
@@ -692,7 +784,7 @@ export function Chips<T extends string>({
   const { colors } = useTheme();
   return (
     <View
-      accessibilityRole="tablist"
+      accessibilityRole={form ? "radiogroup" : "tablist"}
       accessibilityLabel={label}
       style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}
     >
@@ -701,9 +793,17 @@ export function Chips<T extends string>({
         return (
           <Pressable
             key={key}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: on }}
-            aria-selected={on}
+            {...(form
+              ? {
+                  accessibilityRole: "radio",
+                  accessibilityState: { checked: on },
+                  "aria-checked": on,
+                }
+              : {
+                  accessibilityRole: "tab",
+                  accessibilityState: { selected: on },
+                  "aria-selected": on,
+                })}
             onPress={() => change(key)}
             // The website's 44, and Android's 48 to touch.
             hitSlop={{ top: 2, bottom: 2 }}
@@ -901,41 +1001,53 @@ export function LinkRow({
   icon: Icon,
   title,
   detail,
+  side,
 }: {
   onPress: () => void;
   label?: string;
   icon?: ComponentType<{ size: number; color: string }>;
   title: ReactNode;
   detail?: string;
+  // A button of its own beside the link.
+  side?: ReactNode;
 }) {
   const { colors } = useTheme();
   return (
-    <Pressable
-      accessibilityRole="link"
-      accessibilityLabel={label}
-      onPress={onPress}
-      android_ripple={{ color: colors.soft }}
+    <View
       style={{
         flexDirection: "row",
         alignItems: "center",
-        gap: 14,
-        minHeight: 58,
-        paddingVertical: 10,
         borderBottomWidth: 1,
         borderBottomColor: colors.line,
       }}
     >
-      {Icon && <Icon size={20} color={colors.accent} />}
-      <View style={{ flex: 1 }}>
-        {typeof title === "string" ? <Txt kind="card">{title}</Txt> : title}
-        {!!detail && (
-          <Txt kind="helper" tone="dim">
-            {detail}
-          </Txt>
-        )}
-      </View>
-      <ChevronRight size={17} color={colors.dim} />
-    </Pressable>
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel={label}
+        onPress={onPress}
+        android_ripple={{ color: colors.soft }}
+        style={{
+          flex: 1,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 14,
+          minHeight: 58,
+          paddingVertical: 10,
+        }}
+      >
+        {Icon && <Icon size={20} color={colors.accent} />}
+        <View style={{ flex: 1 }}>
+          {typeof title === "string" ? <Txt kind="card">{title}</Txt> : title}
+          {!!detail && (
+            <Txt kind="helper" tone="dim">
+              {detail}
+            </Txt>
+          )}
+        </View>
+        <ChevronRight size={17} color={colors.dim} />
+      </Pressable>
+      {side}
+    </View>
   );
 }
 
@@ -1036,7 +1148,9 @@ export function Mark({
 export function Avatar({
   name,
   photo,
+  size = 40,
 }: {
+  size?: number;
   name: string;
   photo: string | null;
 }) {
@@ -1044,9 +1158,9 @@ export function Avatar({
   const [bad, fail] = useState<string>();
   const uri = image(photo);
   const round = {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: size,
+    height: size,
+    borderRadius: size / 2,
     backgroundColor: colors.soft,
   };
   if (uri && bad !== uri)
@@ -1067,7 +1181,12 @@ export function Avatar({
       aria-hidden
       style={[round, { alignItems: "center", justifyContent: "center" }]}
     >
-      <Txt weight="bold" tone="accent" allowFontScaling={false}>
+      <Txt
+        weight="bold"
+        tone="accent"
+        size={size * 0.4}
+        allowFontScaling={false}
+      >
         {Array.from(name.trim())[0]?.toUpperCase()}
       </Txt>
     </View>

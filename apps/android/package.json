@@ -1,7 +1,7 @@
 {
   "name": "@cric/android",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "main": "expo-router/entry",
   "scripts": {
     "start": "expo start",
@@ -11,6 +11,7 @@
   "dependencies": {
     "@expo-google-fonts/google-sans-flex": "^0.4.9",
     "@react-native-async-storage/async-storage": "2.2.0",
+    "@react-native-google-signin/google-signin": "17.0.0",
     "expo": "~58.1.5",
     "expo-constants": "~58.0.16",
     "expo-font": "~58.0.12",

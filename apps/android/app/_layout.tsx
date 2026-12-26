@@ -8,7 +8,8 @@ import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { NavigationBar } from "expo-navigation-bar";
 import { StatusBar } from "expo-status-bar";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { restore, useAccountUpdates } from "../src/account";
 import { ThemeProvider, useTheme } from "../src/theme";
 import { Button, Empty, Screen } from "../src/ui";
 
@@ -36,7 +37,10 @@ export default function Layout() {
     GoogleSansFlex_900Black,
     GoogleSansFlexCondensed_700Bold: require("../assets/fonts/GoogleSansFlexCondensed-Bold.ttf"),
   });
-  const shown = ready || !!failed;
+  const [known, know] = useState(false);
+  useEffect(() => void restore().then(() => know(true)), []);
+  const shown = known && (ready || !!failed);
+  useAccountUpdates(known);
   useEffect(() => {
     if (shown) void SplashScreen.hideAsync().catch(() => {});
   }, [shown]);

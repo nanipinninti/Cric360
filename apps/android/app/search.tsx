@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
+import { Follow } from "../src/Follow";
 import { useRemote } from "../src/remote";
 import type { SearchResult } from "../src/shared";
 import {
@@ -8,7 +9,6 @@ import {
   LinkRow,
   Loaded,
   Mark,
-  openSite,
   Screen,
   SearchBox,
   Section,
@@ -53,6 +53,9 @@ export default function Search() {
                 {teams.map((t) => (
                   <LinkRow
                     key={t.id}
+                    side={
+                      <Follow compact kind="team" id={t.id} name={t.name} />
+                    }
                     label={t.name + ", " + t.event}
                     onPress={() => router.push(`/tournaments/${t.eventId}`)}
                     title={
@@ -79,9 +82,12 @@ export default function Search() {
                 {players.map((p) => (
                   <LinkRow
                     key={p.id}
+                    side={
+                      <Follow compact kind="player" id={p.id} name={p.name} />
+                    }
                     title={p.name}
                     detail={p.detail}
-                    onPress={() => openSite("/player/" + p.id)}
+                    onPress={() => router.push(`/player/${p.id}`)}
                   />
                 ))}
               </Section>
@@ -91,6 +97,9 @@ export default function Search() {
                 {tournaments.map((t) => (
                   <LinkRow
                     key={t.id}
+                    side={
+                      <Follow compact kind="event" id={t.id} name={t.name} />
+                    }
                     title={t.name}
                     detail={
                       t.open ? "Registration open" : "Registration closed"

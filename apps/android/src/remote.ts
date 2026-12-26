@@ -2,7 +2,9 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { AppState } from "react-native";
-import { ApiError, get, message } from "./api";
+import { useAccount } from "./account";
+import { ApiError, message, request } from "./api";
+import { prefix } from "./saved";
 
 type State<T> = {
   data?: T;
@@ -17,11 +19,9 @@ export type Remote<T> = State<T> & {
   refreshing: boolean;
 };
 
-// The number changes when saved answers from an older app no longer fit.
-const prefix = "read1:";
-async function save(path: string, text: string) {
+async function save(key: string, text: string) {
   try {
-    await AsyncStorage.setItem(prefix + path, text);
+    await AsyncStorage.setItem(prefix + key, text);
   } catch {
     // Most likely full. These are only copies, so start again.
     const keys = await AsyncStorage.getAllKeys().catch(() => []);
@@ -31,7 +31,7 @@ async function save(path: string, text: string) {
   }
 }
 
-// Reads one public page of data while its screen is open and the app is in
+// Reads one page of data while its screen is open and the app is in
 // front. The last answer is kept on the phone for the next visit or no signal.
 export function useRemote<T>(
   path: string,
@@ -39,8 +39,11 @@ export function useRemote<T>(
   every: number | (() => number),
   watch?: (changed: () => void) => () => void,
 ): Remote<T> {
-  const [state, set] = useState<State<T> & { path: string }>({
-    path,
+  // One account never sees what was saved for another.
+  const { owner } = useAccount();
+  const key = (owner?.id ?? "") + path;
+  const [state, set] = useState<State<T> & { key: string }>({
+    key,
     error: "",
     stale: false,
     gone: false,
@@ -62,31 +65,31 @@ export function useRemote<T>(
     reading.current = mine;
     const timer = setTimeout(mine.stop, 12_000);
     try {
-      const data = await get<T>(path, controller.signal);
+      const data = await request<T>(path, { signal: controller.signal });
       if (reading.current !== mine) return;
       const text = JSON.stringify(data);
       set((old) => ({
-        path,
+        key,
         error: "",
         stale: false,
         gone: false,
         // The same object again means nothing on the screen has to be redrawn.
         data:
-          old.path === path && JSON.stringify(old.data) === text
+          old.key === key && JSON.stringify(old.data) === text
             ? old.data
             : data,
       }));
-      if (saved.current !== path + text) {
-        saved.current = path + text;
-        void save(path, text);
+      if (saved.current !== key + text) {
+        saved.current = key + text;
+        void save(key, text);
       }
     } catch (error) {
       if (reading.current !== mine) return;
       const gone = error instanceof ApiError && error.status === 404;
-      if (gone) void AsyncStorage.removeItem(prefix + path).catch(() => {});
+      if (gone) void AsyncStorage.removeItem(prefix + key).catch(() => {});
       set((old) => {
-        const data = gone || old.path !== path ? undefined : old.data;
-        return { path, data, error: message(error), stale: !!data, gone };
+        const data = gone || old.key !== key ? undefined : old.data;
+        return { key, data, error: message(error), stale: !!data, gone };
       });
     } finally {
       clearTimeout(timer);
@@ -95,7 +98,7 @@ export function useRemote<T>(
         if (mine.again) void load();
       }
     }
-  }, [path]);
+  }, [path, key]);
 
   useFocusEffect(
     useCallback(() => {
@@ -119,16 +122,16 @@ export function useRemote<T>(
         tick();
         unwatch = settings.current.watch?.(() => void load());
       };
-      void AsyncStorage.getItem(prefix + path)
+      void AsyncStorage.getItem(prefix + key)
         .then((saved) => {
           if (open && saved)
             set((old) =>
-              old.path === path && (old.data || old.gone)
+              old.key === key && (old.data || old.gone)
                 ? old
                 : {
-                    path,
+                    key,
                     data: JSON.parse(saved),
-                    error: old.path === path ? old.error : "",
+                    error: old.key === key ? old.error : "",
                     stale: true,
                     gone: false,
                   },
@@ -146,7 +149,7 @@ export function useRemote<T>(
         reading.current?.stop();
         reading.current = null;
       };
-    }, [path, load]),
+    }, [key, load]),
   );
 
   const reload = useCallback(async () => {
@@ -154,7 +157,7 @@ export function useRemote<T>(
     await load();
     spin(false);
   }, [load]);
-  const mine = state.path === path;
+  const mine = state.key === key;
   return {
     data: mine ? state.data : undefined,
     error: mine ? state.error : "",

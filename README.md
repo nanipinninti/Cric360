@@ -106,7 +106,7 @@ Vercel ends each connection after at most five minutes. Browsers reconnect by th
 
 The app lives in `apps/android` and is built with Expo and React Native. It uses the website's scoring rules and types from `packages/contracts`. It installs its own packages, so the website never downloads the mobile tools.
 
-This version is for viewing: live scores, scorecards, fixtures, tables, teams and auctions. Scoring, bidding and accounts still need the website.
+People can follow live scores, scorecards, fixtures, tables, teams and auctions, sign in with Google, edit their player profile, and follow tournaments, teams and players. Registering, scoring, bidding, player photos and statistics still open the website.
 
 - `cd apps/android && pnpm install`, then `pnpm start` runs it for development on a phone or an emulator.
 - It reads the live site. Set `EXPO_PUBLIC_API_URL` when building to use another server.
@@ -115,6 +115,7 @@ This version is for viewing: live scores, scorecards, fixtures, tables, teams an
 - `pnpm android` checks types, builds the Android bundle, and opens every screen in a phone-sized browser against a throwaway database. It does not replace a test on a phone.
 - `pnpm apk` builds the signed file to share, `apps/android/dist/cric360-<version>.apk`. It needs JDK 17 and the Android SDK. Raise `version` and `versionCode` in `app.json` before every new file, or phones refuse the update.
 - The signing key and its password are in `private/android-signing`, outside Git. Keep a backup. Without this key nobody can update an installed app, they must remove it first.
+- Google sign-in in the app needs two OAuth clients in the same Google Cloud project: the website's own, which the app reads from the server, and one of type Android with the package name `app.cric360.mobile` and the SHA-1 that `pnpm apk` prints. The Android one is never written into the code.
 
 ## Verification
 
