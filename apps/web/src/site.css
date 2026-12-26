@@ -325,17 +325,6 @@ html {
   align-items: center;
   gap: 10px;
 }
-.cup-people {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
-  gap: 10px;
-}
-.cup-people .cup-person {
-  padding: 10px 14px;
-  border: var(--rule);
-  border-radius: 12px;
-  background: var(--surface);
-}
 .cup-stack section > p,
 .cup-stack section > .cup-fold {
   color: var(--dim);
@@ -581,9 +570,6 @@ main .auc-directory > .btn {
 .cup-stack:only-child {
   max-width: none;
   grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
-}
-.cup-stack:only-child .cup-column:last-child .cup-people {
-  grid-template-columns: minmax(0, 1fr);
 }
 .cup-side-name {
   min-width: 0;

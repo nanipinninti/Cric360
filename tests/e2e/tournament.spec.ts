@@ -1,4 +1,4 @@
-import { send, skipToss, tap } from "./helpers";
+import { accessible, noOverflow, send, skipToss, tap } from "./helpers";
 import { roster } from "./roster";
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
@@ -147,6 +147,7 @@ test("a mobile player retries a lost response without login, the organizer close
     await button(page, "Approve").click();
     await expect(page.getByText("Approved", { exact: true })).toBeVisible();
     await page.getByRole("link", { name: "Manage guest photos" }).click();
+    await expect(page).toHaveURL(/\/guests\//);
     await page.getByRole("button", { name: /Rowan/ }).click();
     await page.locator("input[type=file]").setInputFiles({
       name: "player.png",
@@ -425,12 +426,12 @@ test("an organizer adds people by name, and someone who signs in registers witho
   await page.getByText(/^Review entries/).click();
   await expect(page.getByText("Approved", { exact: true })).toHaveCount(5);
   await expect(button(page, "Approve")).toHaveCount(0);
-  await button(page, "Add players of Sky").click();
+  await button(page, "Add players of Sky").first().click();
   await roster(page).enter(["Chen", "Dev"]);
   await button(page, "Save players").click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByText("Batting order · 2 players")).toBeVisible();
-  await expect(button(page, "Edit players of Sky")).toBeVisible();
+  await expect(button(page, "Edit players of Sky")).toHaveCount(2);
   await button(page, "Remove Chen").click();
   await button(page, "Cancel").click();
   await button(page, "Remove Chen").click();
@@ -926,4 +927,88 @@ test("an organizer edits the tournament, resets its auction and deletes it by na
   await expect(page).toHaveURL(/\/tournaments$/);
   await expect(page.getByText("Founder's Cup")).toHaveCount(0);
   expect((await page.request.get("/v1/tournaments/" + id)).status()).toBe(404);
+});
+
+test("the tournament page shows who plays for which team and the organizer renames them there", async ({
+  page,
+  browser,
+}) => {
+  await page.goto("/");
+  await send(page, "/auth/demo", { identity: "admin" });
+  const cup = async (name: string) =>
+    (await send(page, "/tournaments", { name, format: "league", overs: 5 })).id;
+  const enter = async (
+    id: string,
+    kind: string,
+    name: string,
+    players: string[] = [],
+  ) =>
+    (await send(page, `/tournaments/${id}/entries`, { kind, name, players }))
+      .id;
+  const list = (tab: Page, name: string) =>
+    tab.getByRole("list", { name, exact: true }).getByRole("listitem");
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  // Without an auction the teams bring their own players.
+  const plain = await cup("Plain Cup");
+  await enter(plain, "team", "Sky", ["Asha", "Bela"]);
+  await enter(plain, "team", "Hill");
+  await enter(plain, "player", "Gest One");
+  await page.goto("/tournaments/" + plain);
+  await expect(list(page, "Sky players")).toHaveText([/Asha$/, /Bela$/]);
+  await expect(page.getByText("No players yet.")).toBeVisible();
+  await button(page, "Rename Gest One").click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Name").fill("Guest One");
+  await button(dialog, "Save name").click();
+  await expect(dialog).toHaveCount(0);
+  await expect(list(page, "Players")).toHaveText([/Guest One$/]);
+  await button(page, "Edit players of Sky").click();
+  await expect(dialog).toContainText("Team players");
+  await page.keyboard.press("Escape");
+
+  // After one, each player stands with the team that signed them.
+  const id = await cup("Auction Cup");
+  const sky = await enter(id, "team", "Sky", ["Old Name", "Older Name"]);
+  await enter(id, "team", "Hill");
+  const asha = await enter(id, "player", "Asha");
+  await enter(id, "player", "Bela");
+  const room = "/auctions/" + id;
+  await send(page, room, {
+    action: "setup",
+    mode: "hybrid",
+    budget: 1000,
+    base: 100,
+    retention: false,
+    bands: [{ from: 0, step: 50 }],
+    categories: [],
+  });
+  await send(page, room, {
+    action: "assign",
+    version: 1,
+    playerId: asha,
+    teamId: sky,
+    amount: 0,
+  });
+  await page.goto("/tournaments/" + id);
+  await expect(list(page, "Sky players")).toHaveText([/Asha$/]);
+  await expect(list(page, "Players without a team")).toHaveText([/Bela$/]);
+  await button(page, "Rename Asha").click();
+  await dialog.getByLabel("Name").fill("Asha Rao");
+  await button(dialog, "Save name").click();
+  await expect(list(page, "Sky players")).toHaveText([/Asha Rao$/]);
+  await noOverflow(page);
+  await accessible(page);
+  const fold = page.getByRole("button", { name: /^Sky.*1 player/ });
+  await fold.click();
+  await expect(fold).toHaveAttribute("aria-expanded", "false");
+  await expect(list(page, "Sky players")).toHaveCount(0);
+
+  // Everyone reads it. Only an organizer can change it.
+  const other = await browser.newContext();
+  const guest = await other.newPage();
+  await guest.goto(new URL("/tournaments/" + id, page.url()).href);
+  await expect(list(guest, "Sky players")).toHaveText([/Asha Rao$/]);
+  await expect(guest.getByRole("button", { name: /Rename/ })).toHaveCount(0);
+  await other.close();
 });

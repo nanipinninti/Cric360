@@ -1091,6 +1091,39 @@ test("a match keeps its players, links and followers right through edits and del
     .expect(404);
 });
 
+test("everyone sees who plays for which team, before and after the auction", async () => {
+  const f = await fixture();
+  const { manager, guest, X, P, Q, run } = f;
+  const cup = "/v1/tournaments/" + f.id;
+  await f.register("Hidden", "team", false);
+  // Without an auction a team is the names it registered.
+  const before = await guest.get(cup);
+  expect(before.teams.map((t: { players: string[] }) => t.players)).toEqual([
+    ["X One", "X Two"],
+    ["Y One", "Y Two"],
+    ["Z One", "Z Two"],
+  ]);
+  expect(JSON.stringify(before)).not.toContain("Hidden");
+  expect(JSON.stringify(before)).not.toContain("@example.invalid");
+  await run(manager, f.setup).expect(200);
+  await run(manager, {
+    action: "assign",
+    version: (await f.read()).version,
+    playerId: Q,
+    teamId: X,
+    amount: 0,
+  }).expect(200);
+  // Afterwards it is who it signed, and never the old list.
+  const after = await guest.get(cup);
+  expect(after.teams.flatMap((t: { players: string[] }) => t.players)).toEqual(
+    [],
+  );
+  expect(after.players).toEqual([
+    { id: P, name: "P", photoUrl: null, teamId: null },
+    { id: Q, name: "Q", photoUrl: null, teamId: X },
+  ]);
+});
+
 test("an auction can be set up again until the first player is presented", async () => {
   const f = await fixture();
   const { manager, desk, x, guest, url, X, P, Q, run, read } = f;

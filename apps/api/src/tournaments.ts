@@ -336,15 +336,17 @@ export function registerTournaments(api: Router, services: Services) {
         : []
       const teams = (
         await db.query<Tournament['teams'][number]>(
-          `SELECT id,name,${logoUrl('event_id', 'tournament_entries.id')} AS "logoUrl"
+          `SELECT id,name,${logoUrl('event_id', 'tournament_entries.id')} AS "logoUrl",
+         CASE WHEN $2 THEN '[]'::jsonb ELSE to_jsonb(players) END AS players
        FROM tournament_entries WHERE event_id=$1 AND kind='team' AND status='approved' ORDER BY name,id`,
-          [id],
+          [id, event.auction],
         )
       ).rows
       const players = (
         await db.query<Tournament['players'][number]>(
-          `SELECT g.name,${playerPhoto}
+          `SELECT e.id,g.name,${playerPhoto},s.team_id AS "teamId"
        FROM tournament_entries e JOIN guests g ON g.id=e.guest_id AND g.event_id=e.event_id
+       LEFT JOIN auction_sales s ON s.event_id=e.event_id AND s.player_id=e.id
        WHERE e.event_id=$1 AND e.kind='player' AND e.status='approved' ORDER BY g.name,g.id`,
           [id],
         )

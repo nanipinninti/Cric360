@@ -95,8 +95,21 @@ export type Tournament = Summary & {
   // What the signed-in person entered here, waiting or approved.
   // An entry an organizer added can be left.
   mine: (Pick<Entry, "id" | "kind" | "name" | "status"> & { added: boolean })[];
-  teams: { id: string; name: string; logoUrl: string | null }[];
-  players: { name: string; photoUrl: string | null }[];
+  // `players` are the names a team registered. Empty once there is an auction,
+  // because the squads come from there.
+  teams: {
+    id: string;
+    name: string;
+    logoUrl: string | null;
+    players: string[];
+  }[];
+  // `teamId` is the team that signed the player in the auction.
+  players: {
+    id: string;
+    name: string;
+    photoUrl: string | null;
+    teamId: string | null;
+  }[];
   fixtures: Fixture[];
   standings: Standing[];
 };

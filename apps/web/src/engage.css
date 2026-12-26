@@ -212,14 +212,6 @@
   font: 700 clamp(1.75rem, 2.5vw, 2.25rem) / 0.96 var(--fig);
   letter-spacing: -0.015em;
 }
-.cup-people .cup-person > span:nth-child(2) {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.cup-people .follow {
-  flex: none;
-  margin-left: auto;
-}
 .en-share {
   margin-top: 16px;
 }

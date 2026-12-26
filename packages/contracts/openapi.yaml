@@ -3832,23 +3832,43 @@ components:
                 format: uuid
               name:
                 type: string
+              logoUrl:
+                anyOf:
+                  - type: string
+                  - type: "null"
+              players:
+                type: array
+                items:
+                  type: string
             required:
               - id
               - name
+              - logoUrl
+              - players
         players:
           type: array
           items:
             type: object
             properties:
+              id:
+                type: string
+                format: uuid
               name:
                 type: string
               photoUrl:
                 anyOf:
                   - type: string
                   - type: "null"
+              teamId:
+                anyOf:
+                  - type: string
+                    format: uuid
+                  - type: "null"
             required:
+              - id
               - name
               - photoUrl
+              - teamId
         fixtures:
           type: array
           items:
