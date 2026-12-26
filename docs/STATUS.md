@@ -1,3 +1,13 @@
+# Tournament entries • Remove a mistake
+
+CRIC-63 • Candidate f96b758 on main after CRIC-62. An organizer can remove an approved or rejected player or team after confirming. The guest record with its photo, or the team logo and its followers, go too. An entry in a scheduled match or an auction stays, and the message says why.
+
+Live site • The founder merged CRIC-61 and CRIC-62. Vercel built both, and the new form is on the live site.
+
+Checks • Lint, build and 110 server cases passed and the Redis one was skipped. In Chrome the tournament and journey files passed, 10 cases. In Firefox the tournament file passed, 7 cases. The other browser files were not repeated. The dialog was checked by eye on a phone-sized screen. One server run reported a cut connection from the hosted test's cleanup. The test now handles it, and four more runs were clean. There was no independent review.
+
+Next • Founder tries an auction with a bid on two phones and makes a first backup.
+
 # Tournament entries • Less typing
 
 CRIC-62 • Candidate 7c19510 on main after CRIC-61. An organizer adds players and teams by name, without an email or a second approval, also while registration is closed. Someone signed in registers with the account's own email, and signing in from a registration link returns to it. Team players are optional and can be edited later. A match still needs two on each side. Someone whose entry was rejected can enter again. The database moves to version 12.

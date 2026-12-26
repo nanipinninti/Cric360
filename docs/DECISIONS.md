@@ -56,3 +56,4 @@
 - CRIC-60 • Vercel builds the main branch by name, because a rule that relied on a project setting skipped two releases without an error.
 - CRIC-61 • Backups are files the founder makes on their own computer, enough while there is little data. Loading refuses a database that has data unless its name is typed, and saves it first.
 - CRIC-62 • The founder asked for entries without needless typing. What an organizer adds is approved at once and stores no email. An account always registers with its own email, never a typed one. Teams may join without players, because an auction supplies them and other teams can add them later. Only scheduling a match needs two on each side.
+- CRIC-63 • Only an entry that is in no match and no auction can be removed, because scores, squads and purses refer to it.
