@@ -305,3 +305,184 @@ test("an auction moves by itself, with and without the live line", async ({
   await plain.close();
   await o.close();
 });
+
+test("sign in, profile, privacy, following and updates", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const failures: string[] = [];
+  page.on("pageerror", (e) => failures.push(String(e)));
+  const press = (name: string | RegExp) => open(page, "button", name).click();
+  const o = await organizer(browser, baseURL);
+  const name = "Follow Cup " + randomUUID().slice(0, 4);
+  const { id, ids } = await cup(o, name, ["Kites", "Owls"], []);
+
+  // Signing in from a page returns to that page.
+  await page.goto("/tournaments/" + id);
+  await press("Sign in to follow");
+  await expect(page).toHaveURL("/signin");
+  await accessible(page);
+  await shot(page, "signin");
+  await press("Player");
+  await expect(page).toHaveURL("/tournaments/" + id);
+  await press("Follow " + name);
+  await expect(open(page, "button", "Following " + name)).toBeVisible();
+  await noOverflow(page);
+  await shot(page, "cup-signed-in");
+
+  // The organizer schedules a match. It is on Home and in the updates.
+  await send(o, `/tournaments/${id}/fixtures`, {
+    home: ids.Kites,
+    away: ids.Owls,
+    stage: "Opening",
+    startsAt: new Date(Date.now() + 86_400_000).toISOString(),
+    knockout: false,
+  });
+  await page.goto("/");
+  await expect(tab(page, "Following")).toHaveAttribute("aria-selected", "true");
+  await expect(link(page, new RegExp("^" + name + ", Opening"))).toBeVisible();
+  await press(/^Updates, \d+ unread$/);
+  await expect(link(page, /Kites.*unread$/).first()).toBeVisible();
+  await noOverflow(page);
+  await accessible(page);
+  await shot(page, "updates");
+  await press("Mark all as read");
+  await expect(open(page, "button", "Mark all as read")).toHaveCount(0);
+  await expect(open(page, "button", "Updates")).toBeVisible();
+  const auctions = page.getByRole("switch", { name: /^Auction signings/ });
+  await expect(auctions).toBeChecked();
+  await auctions.click();
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await expect(auctions).not.toBeChecked();
+  await auctions.click();
+  await expect(auctions).toBeChecked();
+
+  // The profile. Leaving with unsaved changes asks first.
+  await page.goto("/settings");
+  await expect(page.getByText("Sign-in and roles")).toBeVisible();
+  await accessible(page);
+  await shot(page, "settings");
+  await press(/^(Edit profile|Create player profile)$/);
+  const nick = "Swift " + randomUUID().slice(0, 4);
+  await page.getByLabel("Full name").fill(" ");
+  await page.getByLabel("Date of birth (private)").fill("31022000");
+  await expect(page.getByLabel("Date of birth (private)")).toHaveValue(
+    "31/02/2000",
+  );
+  await press(/^(Save changes|Create profile)$/);
+  await expect(page.getByText("Enter your name.")).toBeVisible();
+  await expect(page.getByText(/^Enter the date as/)).toBeVisible();
+  await page.getByLabel(/^Full name/).fill("Mira Rao");
+  await page.getByLabel("Nickname").fill(nick);
+  await page.getByLabel(/^Date of birth/).fill("28/02/2000");
+  await expect(page.getByText(/^Enter (your name|the date)/)).toHaveCount(0);
+  await page.getByRole("textbox", { name: "Jersey number" }).fill("9");
+  await press("Increase jersey number");
+  await page.getByRole("radio", { name: "Bowler" }).click();
+  await noOverflow(page);
+  await accessible(page);
+  await shot(page, "profile");
+  await press(/^Back to /);
+  await expect(page.getByText("Discard profile changes?")).toBeVisible();
+  await page.getByRole("button", { name: "Keep editing" }).click();
+  await press(/^(Save changes|Create profile)$/);
+  await expect(page.getByText("Player profile saved.")).toBeVisible();
+  const { user } = await (await page.request.get("/v1/session")).json();
+  const { profile } = await (await page.request.get("/v1/me")).json();
+  expect(profile).toMatchObject({
+    name: "Mira Rao",
+    nickname: nick,
+    dob: "2000-02-28",
+    jersey: "10",
+    playingRole: "Bowler",
+    visible: true,
+  });
+
+  // Everybody sees a public profile, and nobody a private one.
+  const guest = await (await browser.newContext({ baseURL })).newPage();
+  await guest.goto("/player/" + user.id);
+  await expect(guest.getByText(nick + " · Bowler · #10")).toBeVisible();
+  await expect(guest.getByText("2000")).toHaveCount(0);
+  await accessible(guest);
+  await shot(guest, "player");
+  await page.goto("/settings");
+  await press("Edit profile");
+  await page.getByLabel("Nickname").fill("Not this one");
+  await press(/^Back to /);
+  await page.getByRole("button", { name: "Discard changes" }).click();
+  await expect(page).toHaveURL("/settings");
+  await expect(page.getByText("Discard profile changes?")).toHaveCount(0);
+  await page.goto("/privacy");
+  await page.getByRole("switch", { name: /^Show my public/ }).click();
+  await press("Save visibility");
+  await expect(page.getByText("Your player page is private.")).toBeVisible();
+  await guest.reload();
+  await expect(guest.getByText(/private or unavailable/)).toBeVisible();
+  await guest.context().close();
+  // Its owner still can.
+  await page.goto("/player/" + user.id);
+  await expect(page.getByText(nick + " · Bowler · #10")).toBeVisible();
+  await page.goto("/privacy");
+  await page.getByRole("switch", { name: /^Show my public/ }).click();
+  await press("Save visibility");
+  await expect(page.getByText("Your player page is public.")).toBeVisible();
+
+  // Without a connection the account stays, and nothing pretends to be saved.
+  await page.goto("/tournaments/" + id);
+  await expect(open(page, "button", "Following " + name)).toBeVisible();
+  await page.route("**/v1/**", (r) => r.abort());
+  await press("Following " + name);
+  await expect(page.getByText(/^Not saved\. Check/)).toBeVisible();
+  await page.reload();
+  await expect(open(page, "button", /^Open account for/)).toBeVisible();
+  await page.unroute("**/v1/**");
+
+  // Signing out leaves nothing of the account on the phone.
+  await page.goto("/more");
+  await expect(open(page, "button", "Sign out")).toBeVisible();
+  await shot(page, "more-signed-in");
+  await press("Sign out");
+  await expect(link(page, /^Sign in$/)).toBeVisible();
+  expect(
+    await page.evaluate(
+      (id) =>
+        Object.keys(localStorage).filter(
+          (k) => k === "account" || k.includes(id),
+        ),
+      user.id,
+    ),
+  ).toEqual([]);
+  expect((await page.request.get("/v1/me")).status()).toBe(401);
+  await page.goto("/updates");
+  await expect(page.getByText("Sign in to see this page.")).toBeVisible();
+  expect(failures).toEqual([]);
+  await o.close();
+});
+
+test("a session that ended signs out, and a new account starts empty", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const o = await organizer(browser, baseURL);
+  const name = "Handover Cup " + randomUUID().slice(0, 4);
+  const { id } = await cup(o, name, [], []);
+  await o.close();
+  const enter = async (who: string) => {
+    await page.goto("/signin");
+    await open(page, "button", who).click();
+    await expect(open(page, "button", /^Open account for/)).toBeVisible();
+  };
+  await enter("Player");
+  await page.goto("/tournaments/" + id);
+  await open(page, "button", "Follow " + name).click();
+  await expect(open(page, "button", "Following " + name)).toBeVisible();
+  // The server no longer knows this session.
+  await page.context().clearCookies();
+  await open(page, "button", "Following " + name).click();
+  await expect(open(page, "button", "Sign in to follow")).toBeVisible();
+  await enter("Organizer");
+  await page.goto("/tournaments/" + id);
+  await expect(open(page, "button", "Follow " + name)).toBeVisible();
+});

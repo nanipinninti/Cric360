@@ -1,8 +1,19 @@
 import Constants from "expo-constants";
 import { router } from "expo-router";
 import { View } from "react-native";
-import { Flag, Globe, Search, Users } from "../../src/icons";
+import { useAccount } from "../../src/account";
+import {
+  Bell,
+  Flag,
+  Globe,
+  LockKeyhole,
+  Search,
+  Settings,
+  UserRound,
+  Users,
+} from "../../src/icons";
 import { useTheme, type Choice } from "../../src/theme";
+import { SignOut } from "../../src/forms";
 import {
   Chips,
   LinkRow,
@@ -21,13 +32,48 @@ const choices = [
 
 export default function More() {
   const { choice, choose } = useTheme();
+  const { owner, me } = useAccount();
   return (
     <Screen>
       <Title
-        label="Menu"
-        title="Explore Cric360"
-        detail="Follow scores, tournaments and auctions without an account."
+        label={owner ? "My cricket" : "Menu"}
+        title={owner ? me?.profile?.name || owner.name : "Explore Cric360"}
+        detail={
+          owner
+            ? "Your profile, updates and the teams you follow."
+            : "Follow scores, tournaments and auctions without an account."
+        }
       />
+      {owner ? (
+        <>
+          <LinkRow
+            icon={Bell}
+            title="Updates"
+            onPress={() => router.navigate("/updates")}
+          />
+          <LinkRow
+            icon={UserRound}
+            title="Player profile"
+            onPress={() => router.navigate("/profile")}
+          />
+          <LinkRow
+            icon={Settings}
+            title="Account settings"
+            onPress={() => router.navigate("/settings")}
+          />
+          <LinkRow
+            icon={LockKeyhole}
+            title="Profile privacy"
+            onPress={() => router.navigate("/privacy")}
+          />
+        </>
+      ) : (
+        <LinkRow
+          icon={UserRound}
+          title="Sign in"
+          onPress={() => router.navigate("/signin")}
+        />
+      )}
       <LinkRow
         icon={Search}
         title="Search"
@@ -46,7 +92,7 @@ export default function More() {
       <LinkRow
         icon={Globe}
         title="Open the website"
-        detail="To score, bid, register or edit your profile"
+        detail="To score, bid, register or organize"
         onPress={() => openSite("/")}
       />
       <Section title="Appearance">
@@ -57,6 +103,7 @@ export default function More() {
           change={choose}
         />
       </Section>
+      {owner && <SignOut />}
       <View style={{ marginTop: 28 }}>
         <Txt kind="helper" tone="dim">
           Version {Constants.expoConfig?.version}

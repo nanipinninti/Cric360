@@ -13,6 +13,7 @@ import {
 import { Career } from "./Stats";
 import { FollowButton } from "./Follow";
 import { Avatar, PhotoPicker } from "./photo";
+import { publicLine, styles } from "../../../packages/contracts/src/profile";
 import "./player-interactions.css";
 import { useLayoutEffect, useEffect, useState, useRef, useId } from "react";
 import {
@@ -83,27 +84,6 @@ export function Jersey({ initial }: { initial: string }) {
     </div>
   );
 }
-const styles = [
-  [
-    "playingRole",
-    "Playing role",
-    ["Batter", "Bowler", "All-rounder", "Wicketkeeper"],
-  ],
-  ["batting", "Batting", ["Right-hand bat", "Left-hand bat"]],
-  [
-    "bowling",
-    "Bowling",
-    [
-      "Right-arm pace",
-      "Right-arm medium",
-      "Left-arm pace",
-      "Left-arm medium",
-      "Off spin",
-      "Leg spin",
-      "Left-arm spin",
-    ],
-  ],
-] as const;
 function snapshot(form: HTMLFormElement) {
   const fields = new FormData(form);
   const permission = fields.has("photoPublic");
@@ -480,18 +460,7 @@ export function PublicPlayer({
       <section className="playerHero">
         <Avatar photo={player} />
         <h1>{player.name}</h1>
-        <p>
-          {[
-            player.nickname,
-            player.location,
-            player.playingRole,
-            player.jersey && "#" + player.jersey,
-            player.batting,
-            player.bowling,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        </p>
+        <p>{publicLine(player)}</p>
         {found && <FollowButton kind="player" id={id} name={player.name} />}
       </section>
       <Career id={id} session={session} />

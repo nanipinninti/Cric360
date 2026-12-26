@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
+import { useAccount } from "./account";
 import { ChevronRight } from "./icons";
 import type { Remote } from "./remote";
 import type { Feed, FeedMatch } from "./shared";
@@ -9,12 +10,15 @@ import { Chips, Loaded, Mark, Txt } from "./ui";
 import { when } from "./words";
 
 const tabs = [
+  ["following", "Following"],
   ["live", "Live"],
   ["upcoming", "Upcoming"],
   ["recent", "Results"],
 ] as const;
 type Tab = (typeof tabs)[number][0];
 const empty: Record<Tab, string> = {
+  following:
+    "Nothing here yet. Follow a tournament, team or player to see their matches first.",
   live: "No match is being scored right now.",
   upcoming: "No upcoming fixtures.",
   recent: "No results yet.",
@@ -28,12 +32,16 @@ export function MatchBoard({
   small?: boolean;
 }) {
   const { colors } = useTheme();
-  const [picked, pick] = useState<Tab>();
+  const { owner } = useAccount();
+  const [wanted, pick] = useState<Tab>();
+  const shown = tabs.filter(([t]) => t !== "following" || owner);
+  // Signing out takes the first tab away.
+  const picked = shown.find(([t]) => t === wanted)?.[0];
   return (
     <Loaded remote={feed} what="matches">
       {(data) => {
         const tab =
-          picked ?? tabs.find(([t]) => data[t].length)?.[0] ?? "upcoming";
+          picked ?? shown.find(([t]) => data[t].length)?.[0] ?? "upcoming";
         return (
           <View>
             <Txt
@@ -46,7 +54,7 @@ export function MatchBoard({
             </Txt>
             <Chips
               label="Filter matches"
-              options={tabs.map(([t, name]) => [
+              options={shown.map(([t, name]) => [
                 t,
                 t === "live" && data.live.length
                   ? name + " " + data.live.length

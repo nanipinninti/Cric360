@@ -1,5 +1,6 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { View } from "react-native";
+import { Follow } from "../../src/Follow";
 import { RefreshCw } from "../../src/icons";
 import { useRemote } from "../../src/remote";
 import {
@@ -130,6 +131,7 @@ function Heading({ t }: { t: Tournament }) {
             Register
           </Button>
         )}
+        <Follow board kind="event" id={t.id} name={t.name} style={half} />
       </View>
       <View
         style={{
