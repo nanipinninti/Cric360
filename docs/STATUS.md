@@ -1,3 +1,13 @@
+# Missing pages and private profiles on the website
+
+CRIC-84 • Candidate 3cac6f6 on CRIC-82. An address that does not exist now says so to guests too, instead of asking them to sign in. A private player page has a title and a way on. No change to the API, the database or the app, which already did both.
+
+Checks • The complete, statistics and all other website journey files pass; the others ran before the last change, to the width of two buttons. The journey for unknown pages now covers guests, and checks that every member page still asks a guest to sign in. Before this, all 130 server tests passed with Redis and all 35 app journeys passed on CRIC-82. The app also opened the live site on an Android 14 virtual phone.
+
+Gaps • Google sign-in in the app, an auction on two real phones and a photo upload from the app to the live site need the founder's phone.
+
+Next • The founder tests the APK, then merges in order.
+
 # Organizer pages in the Android app
 
 CRIC-82 • Candidate 1080841 on CRIC-83. Organizers create and run a tournament in the app: entries, teams, players, categories, guest photos, logos, fixtures, lineups, squads after the auction, and deleting. Administrators review requests and manage accounts. One change to the API: a guest's name can change without repeating the photo permission. The app is version 0.4.0.
