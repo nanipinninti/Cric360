@@ -1,3 +1,13 @@
+# A whole event, checked by a second scorer
+
+CRIC-98 • Candidate 62e17ea on CRIC-99. A test plays a complete event through the real server: 100 players in five sets, 8 owners, an auction with a re-auction, 15 matches with corrections, rain and a Super Over, a marked final and the awards. A separately written ledger and scorer checks every purse, ball, table and award. App version is now 0.6.0.
+
+Checks • 47 different random events match in every number. Eight faults put in on purpose were all caught. Complete server tests.
+
+Gaps • Screens, phones and live connections are not part of the rehearsal. Powerplays, bowler limits, retirement and last man standing are not either, because tournament matches do not have them.
+
+Next • The founder merges the pull requests in order, updates the server, then installs app 0.6.0.
+
 # Fixes after an independent review
 
 CRIC-99 • Candidate b2cc8e2 on CRIC-96. An independent reviewer tried to break the changes from CRIC-90 to CRIC-96 and proved five faults. A removed delivery could come back into the other side's innings. "All sets" ignored the organizer's order. A started final could not lose its mark in a league. Some older matches could not end without a result. Followers kept reading that a match ended after it got a new time. All are fixed, each with its own test.
