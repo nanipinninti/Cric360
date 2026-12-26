@@ -676,3 +676,28 @@ test("random innings with run-outs equal a separately written scorer", () => {
   }
   expect(runOuts).toBeGreaterThan(500);
 });
+
+test("the batter left over when a run-out of the partner ends the innings is not out", () => {
+  const rules = { ...setup, overs: 1 };
+  const end = (more: Partial<Ball>) =>
+    score(rules, [
+      ball(0, 0, { batters: [0, 1] }),
+      ...dots(4, 1),
+      run(5, 0, more),
+    ]).innings[0];
+  expect(end({ out: "partner" })).toMatchObject({ striker: 0, partner: -1 });
+  expect(end({})).toMatchObject({ striker: -1, partner: 1 });
+});
+
+test("a correction that makes a later run-out somebody else's asks about it", () => {
+  const changes = [
+    ball(0, 1, { batters: [0, 1] }),
+    run(1, 0, { out: "partner" }),
+  ];
+  const now = trace(five, changes).innings[0];
+  expect(now.batters[0].out).toBe("runOut");
+  expect(assumed(five, changes, ball(0, 2, { batters: [0, 1] }))).toBe(1);
+  expect(
+    assumed(five, changes, ball(0, 3, { batters: [0, 1] })),
+  ).toBeUndefined();
+});

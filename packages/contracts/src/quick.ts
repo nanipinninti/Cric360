@@ -448,7 +448,7 @@ function play(
     if (!over && s.lastMan && i.striker === nobody) {
       i.striker = i.partner;
       i.partner = nobody;
-    } else if (!s.lastMan && i.partner === nobody) i.striker = nobody;
+    }
   }
   if (i.partner !== nobody && i.striker !== nobody) {
     const endOver = !wide && !noBall && i.legal % 6 === 0;
@@ -506,12 +506,20 @@ export function untouched(ball: Ball, shown: Ball, recorded: Ball): Ball {
   const { batters: _, ...rest } = ball;
   return recorded.batters ? { ...rest, batters: recorded.batters } : rest;
 }
-// The later delivery whose new batter is only assumed because of this change.
+// The later delivery to look at again because of this change: its new batter is
+// only assumed now, or its run-out has become somebody else's.
 export function assumed(s: Setup, changes: Change[], next: Change) {
   const before = trace(s, changes).facings;
-  return trace(s, [...changes, next]).facings.find(
-    (f) => f.index > next.index && f.guessed && !before[f.index]?.guessed,
-  )?.index;
+  return trace(s, [...changes, next]).facings.find((f) => {
+    const old = before[f.index];
+    return (
+      f.index > next.index &&
+      ((f.guessed && !old?.guessed) ||
+        (f.ball.wicket === "runOut" &&
+          !!old &&
+          dismissed(f) !== dismissed(old)))
+    );
+  })?.index;
 }
 
 // Older journals may include runs after a winning penalty. Keep the original

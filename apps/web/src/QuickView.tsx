@@ -335,7 +335,9 @@ function Editor({
         )}
         {edit.ask && (
           <Notice>
-            Your correction changed who came in. Check the new batter.
+            {edit.ball.wicket === "runOut"
+              ? "Your correction changed who was at which end. Check who was out."
+              : "Your correction changed who came in. Check the new batter."}
           </Notice>
         )}
         {edit.free &&
