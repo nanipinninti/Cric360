@@ -1,3 +1,13 @@
+# Every squad on the tournament page, with its captain
+
+CRIC-87 • Candidate ee5ec29 on main. The tournament page lists the players of every team right after the fixtures, with the price each was sold for. The organizer names a captain, a vice-captain and a wicketkeeper there, on the website and in the app. Everybody who can see the page sees them.
+
+Checks • All 125 website journeys, all 37 app journeys and all 139 server tests that need no Redis pass. The Redis test was skipped here. One app journey first failed because a loading sign was announced twice to screen readers. That is fixed and its file passes again. New tests cover an outsider, a player of another team, one player in two roles, a renamed player and a player who left.
+
+Gaps • The database gets one more column, version 16, by itself at the next start. App 0.5.0 keeps working and does not show the roles until a newer file is installed. Tried in a browser only so far.
+
+Next • Auction sets, automatic checks for pull requests and complete run-outs, each in its own pull request.
+
 # The scorer chooses every batter
 
 CRIC-85 • Candidate f391034 on main. The scorer names the two openers and everyone who comes in after a wicket or a retirement, on the website and in the app. The lineup is only a list now. The first ball after a change stores who came in, so scoring without a connection and corrections keep working. Matches scored before keep their order and figures.
