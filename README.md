@@ -110,6 +110,8 @@ This version is for viewing: live scores, scorecards, fixtures, tables, teams an
 
 - `cd apps/android && pnpm install`, then `pnpm start` runs it for development on a phone or an emulator.
 - It reads the live site. Set `EXPO_PUBLIC_API_URL` when building to use another server.
+- The app looks like the website at phone size, and the two are kept the same. A change to a page of the website belongs in the app too. Colours and text sizes are in `src/theme.tsx` and `src/ui.tsx`. Wording that both show comes from `packages/contracts`.
+- `node tooling/android-art.mjs <website address>` copies the website's drawings into the app again after they change.
 - `pnpm android` checks types, builds the Android bundle, and opens every screen in a phone-sized browser against a throwaway database. It does not replace a test on a phone.
 
 ## Verification

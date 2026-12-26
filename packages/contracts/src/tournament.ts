@@ -238,3 +238,24 @@ export function summarize(games: Game[]): {
   }
   return { fixtures, standings };
 }
+
+export const labels: Record<Summary["format"], string> = {
+  league: "League",
+  "round-robin": "Round robin",
+  groups: "Groups",
+  knockout: "Knockout",
+  custom: "Custom",
+};
+export const length = (overs: number) =>
+  overs + (overs === 1 ? " over" : " overs");
+export const description = (t: Summary) =>
+  labels[t.format] + " · " + length(t.overs) + " per side";
+
+// Only one decided match named Final makes a champion. A points table does
+// not, because the organizer may still plan a knockout stage.
+export function decidedFinal(t: Pick<Tournament, "fixtures">) {
+  const finals = t.fixtures.filter(
+    (f) => f.knockout && /^(the |grand )?finals?$/i.test(f.stage.trim()),
+  );
+  return finals.length === 1 && finals[0].winner ? finals[0] : undefined;
+}

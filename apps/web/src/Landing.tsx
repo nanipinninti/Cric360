@@ -4,72 +4,22 @@ import type { Summary } from "../../../packages/contracts/src/tournament";
 import { api } from "./model";
 import { Ground, Sky, type Shot } from "./Ground";
 import { measurePace } from "./pace";
+import {
+  chaseStart as start,
+  chaseTarget as target,
+  chaseLimit as limit,
+  chaseKeys as keys,
+  chaseOver as over,
+  count,
+  play,
+  verdict,
+  type Chase,
+  type Hit,
+} from "../../../packages/contracts/src/chase";
 import batter from "./batter.svg";
 import bowler from "./bowler.svg";
 import keeper from "./keeper.svg";
 import "./home.css";
-
-// A self-contained chase for visitors to play. Nothing here is saved.
-type Hit = 0 | 1 | 2 | 3 | 4 | 6 | "W";
-type Batter = { name: string; runs: number; balls: number };
-export type Chase = {
-  runs: number;
-  wickets: number;
-  balls: number;
-  over: Hit[];
-  crease: [Batter, Batter];
-  facing: 0 | 1;
-};
-const target = 105,
-  limit = 60;
-const start: Chase = {
-  runs: 84,
-  wickets: 3,
-  balls: 48,
-  over: [],
-  crease: [
-    { name: "A. Rao", runs: 38, balls: 24 },
-    { name: "S. Khan", runs: 16, balls: 9 },
-  ],
-  facing: 0,
-};
-const over = (s: Chase) =>
-  s.runs >= target || s.balls === limit || s.wickets === 10;
-export function play(s: Chase, hit: Hit): Chase {
-  if (over(s)) return s;
-  const runs = hit === "W" ? 0 : hit;
-  const crease: Chase["crease"] = [{ ...s.crease[0] }, { ...s.crease[1] }];
-  if (hit === "W") {
-    // Nobody follows the tenth wicket.
-    if (s.wickets < 9)
-      crease[s.facing] = { name: "New batter", runs: 0, balls: 0 };
-  } else {
-    crease[s.facing].runs += runs;
-    crease[s.facing].balls++;
-  }
-  const balls = s.balls + 1;
-  const swaps = (runs % 2) + (balls % 6 === 0 ? 1 : 0);
-  return {
-    runs: s.runs + runs,
-    wickets: s.wickets + (hit === "W" ? 1 : 0),
-    balls,
-    over: [...(s.balls % 6 === 0 ? [] : s.over), hit],
-    crease,
-    facing: swaps === 1 ? (s.facing === 0 ? 1 : 0) : s.facing,
-  };
-}
-const count = (n: number, word: string) =>
-  n + " " + word + (n === 1 ? "" : "s");
-function verdict(s: Chase, home: string, away: string) {
-  if (s.runs >= target)
-    return (
-      `${home} win by ${count(10 - s.wickets, "wicket")}` +
-      (s.balls < limit ? ` with ${count(limit - s.balls, "ball")} left` : "")
-    );
-  if (s.runs === target - 1) return "Scores level. It’s a tie";
-  return `${away} win by ${count(target - 1 - s.runs, "run")}`;
-}
-const keys: Hit[] = [0, 1, 2, 3, 4, 6, "W"];
 
 export function Hero({
   tag,

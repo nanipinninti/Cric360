@@ -1,6 +1,9 @@
-// The website's own rules and types. Both apps read the same files.
+// The website's own rules, wording and types. Both read the same files.
 export * from "../../../packages/contracts/src/quick.ts";
+export * from "../../../packages/contracts/src/chase.ts";
 export {
+  boardKicker,
+  boardText,
   describe,
   inningsDetail,
   overs,
@@ -10,14 +13,27 @@ export {
 export {
   display,
   pts,
+  stage,
   teamFor,
   totals,
 } from "../../../packages/contracts/src/auctionDisplay.ts";
+export {
+  crests,
+  hue,
+  initials,
+} from "../../../packages/contracts/src/identity.ts";
+export {
+  decidedFinal,
+  description,
+  length,
+} from "../../../packages/contracts/src/tournament.ts";
 export type { Room } from "../../../packages/contracts/src/auction.ts";
 export type {
   Feed,
   FeedMatch,
+  SearchResult,
 } from "../../../packages/contracts/src/engage.ts";
+export type { MatchAward } from "../../../packages/contracts/src/stats.ts";
 export type {
   Summary,
   Tournament,

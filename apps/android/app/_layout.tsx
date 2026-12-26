@@ -1,6 +1,7 @@
 import { useFonts } from "expo-font";
 import { GoogleSansFlex_400Regular } from "@expo-google-fonts/google-sans-flex/400Regular";
 import { GoogleSansFlex_500Medium } from "@expo-google-fonts/google-sans-flex/500Medium";
+import { GoogleSansFlex_600SemiBold } from "@expo-google-fonts/google-sans-flex/600SemiBold";
 import { GoogleSansFlex_700Bold } from "@expo-google-fonts/google-sans-flex/700Bold";
 import { GoogleSansFlex_900Black } from "@expo-google-fonts/google-sans-flex/900Black";
 import { Stack } from "expo-router";
@@ -14,7 +15,7 @@ import { Button, Empty, Screen } from "../src/ui";
 export function ErrorBoundary({ retry }: { retry: () => Promise<void> }) {
   return (
     <ThemeProvider>
-      <Screen title="Something went wrong" back>
+      <Screen>
         <Empty title="This page could not be shown.">
           <Button onPress={() => void retry()}>Try again</Button>
         </Empty>
@@ -29,8 +30,10 @@ export default function Layout() {
   const [ready, failed] = useFonts({
     GoogleSansFlex_400Regular,
     GoogleSansFlex_500Medium,
+    GoogleSansFlex_600SemiBold,
     GoogleSansFlex_700Bold,
     GoogleSansFlex_900Black,
+    GoogleSansFlexCondensed_700Bold: require("../assets/fonts/GoogleSansFlexCondensed-Bold.ttf"),
   });
   const shown = ready || !!failed;
   useEffect(() => {

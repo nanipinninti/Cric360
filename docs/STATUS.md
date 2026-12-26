@@ -1,3 +1,13 @@
+# The Android app looks like the website • Both change together from now on
+
+CRIC-76 • Candidate 656a18e on main after CRIC-75. Every screen of the app was drawn again after the current website at phone size, in light and dark: the ground and the practice chase on Home, the match list, tournament cards, tournament page, scorecard and auction stage. It has the website's top bar, floating bottom bar, letters, colours and team shields. Search, a list of auctions and the player of the match are new in the app. The website looks and works as before. Its practice chase, team shields and the wording of the scoreboard and auction stage moved to `packages/contracts`, so the app reads the same ones. No change to the API or database.
+
+Checks • The pages were compared with the website side by side at 390 px. The app's 3 journeys passed in a phone-sized browser against a throwaway database, with contrast and names for screen readers. The Android bundle builds, 2.9 MB, and Expo's own check passed 20 of 20. Lint, build and 129 server cases passed and the Redis one was skipped. The full Chrome run passed 123 of 124 cases. The other, about a ball scored offline on an old lineup, failed once while eight suites shared the machine, and its file then passed, 14 cases.
+
+Gaps • The app has not run on Android, so a real phone, TalkBack, enlarged text, the Back button and low-end speed are untested. Sign-in, follow, notifications, registration, scoring, bidding, match analysis, statistics and sharing as a picture are only on the website. This change had no independent review and Firefox was not run again.
+
+Next • Founder approval to install the Android tools, then an APK on a real phone. Sign-in follows.
+
 # The Android app begins with everything a spectator needs
 
 CRIC-75 • Candidate a3bbdf7 on main after CRIC-74. `apps/android` holds a native app built with Expo and React Native. It shows live scores, scorecards, fixtures, tables, teams and auctions in the approved V7 look, in light and dark. Auctions move at once over the live line, and by asking the server when that line is unavailable. The last answer stays on the phone, is shown without a connection and is never called live. Scorecard and auction calculations moved from the website to `packages/contracts`, so both use the same ones. No change to the API or database.

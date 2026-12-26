@@ -1,11 +1,22 @@
 // One file each. The package's main entry loads thousands.
 export { default as ArrowLeft } from "lucide-react-native/icons/arrow-left";
+export { default as Award } from "lucide-react-native/icons/award";
 export { default as CalendarDays } from "lucide-react-native/icons/calendar-days";
+export { default as Check } from "lucide-react-native/icons/check";
 export { default as ChevronDown } from "lucide-react-native/icons/chevron-down";
 export { default as ChevronRight } from "lucide-react-native/icons/chevron-right";
 export { default as ChevronUp } from "lucide-react-native/icons/chevron-up";
 export { default as CircleAlert } from "lucide-react-native/icons/circle-alert";
+export { default as Flag } from "lucide-react-native/icons/flag";
+export { default as Globe } from "lucide-react-native/icons/globe";
 export { default as House } from "lucide-react-native/icons/house";
+export { default as Link2 } from "lucide-react-native/icons/link-2";
+export { default as Menu } from "lucide-react-native/icons/menu";
+export { default as Monitor } from "lucide-react-native/icons/monitor";
+export { default as Moon } from "lucide-react-native/icons/moon";
+export { default as RefreshCw } from "lucide-react-native/icons/refresh-cw";
 export { default as Search } from "lucide-react-native/icons/search";
+export { default as Sun } from "lucide-react-native/icons/sun";
 export { default as Trophy } from "lucide-react-native/icons/trophy";
-export { default as User } from "lucide-react-native/icons/user";
+export { default as Undo2 } from "lucide-react-native/icons/undo-2";
+export { default as Users } from "lucide-react-native/icons/users";

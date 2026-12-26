@@ -21,7 +21,8 @@ import {
   MatchesFailed,
   useFeed,
 } from "./Feed";
-import { AuctionBand, Hero, OpenEvents, type Chase } from "./Landing";
+import { AuctionBand, Hero, OpenEvents } from "./Landing";
+import type { Chase } from "../../../packages/contracts/src/chase";
 import "./cricket.css";
 
 type Props = { session: Session; me?: Me; route?: string };

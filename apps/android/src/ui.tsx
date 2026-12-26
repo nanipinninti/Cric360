@@ -1,13 +1,22 @@
-import { Image } from "expo-image";
-import { router } from "expo-router";
-import { ArrowLeft, ChevronRight, CircleAlert } from "./icons";
-import { useState, type ReactNode } from "react";
+import { Image, type ImageProps } from "expo-image";
+import { router, usePathname, type Href } from "expo-router";
+import {
+  createContext,
+  useContext,
+  useId,
+  useState,
+  type ComponentType,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import {
   ActivityIndicator,
+  Linking,
   Pressable,
   RefreshControl,
   ScrollView,
   Text,
+  TextInput,
   useWindowDimensions,
   View,
   type TextProps,
@@ -15,23 +24,54 @@ import {
   type ViewStyle,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { image } from "./api";
+import Svg, {
+  Defs,
+  LinearGradient,
+  Polygon,
+  RadialGradient,
+  Rect,
+  Stop,
+} from "react-native-svg";
+import { image, site } from "./api";
+import {
+  ArrowLeft,
+  CalendarDays,
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
+  CircleAlert,
+  House,
+  Menu,
+  Monitor,
+  Moon,
+  Search,
+  Sun,
+  Trophy,
+} from "./icons";
 import type { Remote } from "./remote";
-import { useTheme } from "./theme";
+import { crests, initials } from "./shared";
+import { board, useTheme } from "./theme";
 
 const weights = {
   regular: "GoogleSansFlex_400Regular",
   medium: "GoogleSansFlex_500Medium",
+  strong: "GoogleSansFlex_600SemiBold",
   bold: "GoogleSansFlex_700Bold",
   black: "GoogleSansFlex_900Black",
+  // The narrow headline and score letters.
+  figure: "GoogleSansFlexCondensed_700Bold",
 };
+// Size, line height, weight and letter spacing on the website at phone width.
 const sizes = {
-  title: [26, 32, "bold"],
-  heading: [20, 26, "bold"],
-  strong: [16, 22, "bold"],
-  body: [16, 23, "regular"],
-  label: [15, 21, "medium"],
-  small: [13.5, 19, "regular"],
+  title: [24, 27, "bold", -0.96],
+  section: [20.8, 26, "bold", -0.7],
+  card: [16, 21, "strong", -0.2],
+  body: [16, 24, "regular", 0],
+  nav: [14.8, 19, "medium", 0],
+  button: [15, 19, "strong", -0.18],
+  note: [14.4, 21.6, "regular", 0],
+  helper: [14, 20, "regular", 0],
+  caption: [13, 18, "medium", 0],
 } as const;
 
 export function Txt({
@@ -50,17 +90,20 @@ export function Txt({
   size?: number;
 }) {
   const { colors } = useTheme();
-  const [fontSize, lineHeight, usual] = sizes[kind];
+  const [fontSize, lineHeight, usual, letterSpacing] = sizes[kind];
   const text: TextStyle = {
     fontFamily: weights[weight ?? usual],
     fontSize: size ?? fontSize,
-    lineHeight: size ? Math.round(size * 1.15) : lineHeight,
+    lineHeight: size
+      ? Math.round(size * (weight === "figure" ? 1 : 1.2))
+      : lineHeight,
+    letterSpacing: size ? 0 : letterSpacing,
     color: color ?? colors[tone],
   };
   return (
     <Text
       accessibilityRole={
-        kind === "title" || kind === "heading" ? "header" : undefined
+        kind === "title" || kind === "section" ? "header" : undefined
       }
       {...rest}
       style={[text, style]}
@@ -70,20 +113,20 @@ export function Txt({
 
 export function Brand({ color }: { color?: string }) {
   const { colors } = useTheme();
-  const ink = color ?? colors.ink;
+  const ink = color ?? colors.nav;
   return (
     <View
       accessible
       accessibilityRole="image"
       accessibilityLabel="Cric360"
-      style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
+      style={{ flexDirection: "row", alignItems: "center", gap: 7 }}
     >
       <View
         style={{
-          width: 26,
-          height: 26,
-          borderRadius: 13,
-          borderWidth: 6.4,
+          width: 22.4,
+          height: 22.4,
+          borderRadius: 11.2,
+          borderWidth: 5.3,
           borderColor: ink,
           borderRightColor: "transparent",
           transform: [{ rotate: "-8deg" }],
@@ -92,20 +135,20 @@ export function Brand({ color }: { color?: string }) {
         <View
           style={{
             position: "absolute",
-            top: 2.2,
-            left: 9,
-            width: 9.4,
-            height: 9.4,
-            borderRadius: 5,
+            top: 2,
+            left: 8,
+            width: 7.8,
+            height: 7.8,
+            borderRadius: 4,
             backgroundColor: "#27baff",
           }}
         />
       </View>
       <Txt
         weight="black"
-        size={24}
+        size={20}
         color={ink}
-        style={{ fontStyle: "italic", letterSpacing: -1.1, paddingRight: 4 }}
+        style={{ fontStyle: "italic", letterSpacing: -1, paddingRight: 4 }}
       >
         Cric360
       </Txt>
@@ -113,80 +156,164 @@ export function Brand({ color }: { color?: string }) {
   );
 }
 
-// One scrolling page. `remote` adds pull to refresh.
-export function Screen({
-  title,
-  back = false,
-  remote,
-  children,
-}: {
-  title?: string;
-  back?: boolean;
-  remote?: Pick<Remote<unknown>, "reload" | "refreshing">;
-  children: ReactNode;
-}) {
-  const { colors } = useTheme();
+export const openSite = (path: string) => void Linking.openURL(site + path);
+
+const tabs = [
+  ["/", "Home", House],
+  ["/matches", "Matches", CalendarDays],
+  ["/tournaments", "Tournaments", Trophy],
+  ["/more", "More", Menu],
+] as const;
+export const barHeight = 57;
+// The four tabs share one bar. Every other page draws its own.
+export const InTabs = createContext(false);
+// The same four places on every page, also on a match or a tournament.
+export function BottomBar() {
+  const { colors, dark } = useTheme();
   const insets = useSafeAreaInsets();
+  const path = usePathname();
+  const here =
+    tabs.find(([to]) =>
+      to === "/" ? path === "/" : (path + "/").startsWith(to + "/"),
+    ) ?? tabs[3];
+  const on = dark ? board.gold : colors.nav;
   return (
-    <View style={{ flex: 1, backgroundColor: colors.page }}>
-      <View
-        style={{
-          paddingTop: insets.top + 6,
-          paddingBottom: 6,
-          paddingLeft: insets.left + (back ? 6 : 18),
-          paddingRight: insets.right + 18,
-          minHeight: insets.top + 58,
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 4,
-          borderBottomWidth: 1,
-          borderBottomColor: colors.line,
-        }}
-      >
-        {back && (
+    <View
+      accessibilityRole="tablist"
+      style={{
+        position: "absolute",
+        left: insets.left + 8,
+        right: insets.right + 8,
+        bottom: insets.bottom + 6,
+        height: barHeight,
+        flexDirection: "row",
+        justifyContent: "space-around",
+        borderRadius: 18,
+        borderWidth: 1,
+        borderColor: colors.glassEdge,
+        backgroundColor: colors.glass,
+        boxShadow: dark ? "0 12px 34px #0009" : "0 10px 30px #06203f29",
+      }}
+    >
+      {tabs.map(([to, name, Icon]) => {
+        const active = to === here[0];
+        const color = active ? on : colors.nav;
+        return (
           <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Back"
-            onPress={() =>
-              router.canGoBack() ? router.back() : router.replace("/")
-            }
-            android_ripple={{ color: colors.soft, borderless: true }}
+            key={to}
+            accessibilityRole="tab"
+            accessibilityLabel={name}
+            accessibilityState={{ selected: active }}
+            aria-selected={active}
+            onPress={() => {
+              if (to === path) return;
+              // From a match or tournament, go back to the tabs underneath.
+              if (tabs.some(([t]) => t === path)) router.navigate(to);
+              else router.dismissTo(to);
+            }}
             style={{
-              width: 48,
-              height: 48,
+              minWidth: 72,
+              flexShrink: 1,
+              paddingTop: 9,
               alignItems: "center",
-              justifyContent: "center",
+              gap: 3,
             }}
           >
-            <ArrowLeft size={24} color={colors.ink} />
+            {active && (
+              <View
+                style={{
+                  position: "absolute",
+                  top: -1,
+                  width: 34,
+                  height: 4,
+                  backgroundColor: on,
+                  transform: [{ skewX: "-19deg" }],
+                }}
+              />
+            )}
+            <Icon size={20} color={color} />
+            <Txt
+              weight={active ? "bold" : "strong"}
+              size={13}
+              color={color}
+              numberOfLines={1}
+              maxFontSizeMultiplier={1.15}
+            >
+              {name}
+            </Txt>
           </Pressable>
-        )}
-        {title ? (
-          <Txt kind="heading" numberOfLines={1} style={{ flex: 1 }}>
-            {title}
-          </Txt>
-        ) : (
-          <Brand />
-        )}
-      </View>
+        );
+      })}
+    </View>
+  );
+}
+
+const looks = {
+  system: ["Same as phone", Monitor, "light"],
+  light: ["Light", Sun, "dark"],
+  dark: ["Dark", Moon, "system"],
+} as const;
+function IconButton({
+  label,
+  icon: Icon,
+  onPress,
+}: {
+  label: string;
+  icon: ComponentType<{ size: number; color: string }>;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      android_ripple={{ color: colors.line, borderless: true, radius: 22 }}
+      style={{
+        width: 46,
+        height: 48,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <Icon size={20} color={colors.nav} />
+    </Pressable>
+  );
+}
+
+// One scrolling page under the website's top bar. `remote` adds pull to
+// refresh, `lead` runs edge to edge behind the bar.
+export function Screen({
+  remote,
+  lead,
+  children,
+}: {
+  remote?: Pick<Remote<unknown>, "reload" | "refreshing">;
+  lead?: ReactElement;
+  children: ReactNode;
+}) {
+  const { colors, dark, choice, choose } = useTheme();
+  const insets = useSafeAreaInsets();
+  const inTabs = useContext(InTabs);
+  const [top, atTop] = useState(true);
+  const bar = insets.top + 54;
+  const [look, Look, next] = looks[choice];
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.page }}>
       <ScrollView
         contentContainerStyle={{
-          padding: 18,
-          paddingLeft: insets.left + 18,
-          paddingRight: insets.right + 18,
-          // Tabs already stand above the system bar.
-          paddingBottom: (back ? insets.bottom : 0) + 28,
-          gap: 22,
-          width: "100%",
-          maxWidth: 760,
-          alignSelf: "center",
+          paddingTop: lead ? 0 : bar + 4,
+          paddingBottom: insets.bottom + barHeight + 34,
         }}
         keyboardShouldPersistTaps="handled"
+        scrollEventThrottle={32}
+        onScroll={(e) => atTop(e.nativeEvent.contentOffset.y < 8)}
         refreshControl={
           remote && (
             <RefreshControl
               refreshing={remote.refreshing}
               onRefresh={() => void remote.reload()}
+              progressViewOffset={bar}
               colors={[colors.accent]}
               tintColor={colors.accent}
               progressBackgroundColor={colors.surface}
@@ -194,8 +321,202 @@ export function Screen({
           )
         }
       >
-        {children}
+        {lead}
+        <Wrap>{children}</Wrap>
       </ScrollView>
+      {/* The bar rests on the page until the first scroll. */}
+      <View
+        style={{
+          position: "absolute",
+          top: 0,
+          left: 0,
+          right: 0,
+          paddingTop: insets.top,
+          paddingLeft: insets.left + 16,
+          paddingRight: insets.right + 6,
+          height: bar,
+          flexDirection: "row",
+          alignItems: "center",
+          borderBottomWidth: 1,
+          borderBottomColor: top ? "transparent" : colors.glassEdge,
+          backgroundColor: top ? "transparent" : colors.glass,
+        }}
+      >
+        <Brand />
+        <View style={{ flex: 1 }} />
+        <IconButton
+          label="Search"
+          icon={Search}
+          onPress={() => router.navigate("/search")}
+        />
+        <IconButton
+          label={"Appearance: " + look}
+          icon={Look}
+          onPress={() => choose(next)}
+        />
+      </View>
+      {!inTabs && <BottomBar />}
+    </View>
+  );
+}
+// The website's page edges.
+export function Wrap({ children }: { children: ReactNode }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View
+      style={{
+        width: "100%",
+        maxWidth: 780,
+        alignSelf: "center",
+        paddingLeft: insets.left + 16,
+        paddingRight: insets.right + 16,
+      }}
+    >
+      {children}
+    </View>
+  );
+}
+
+// Back on the left, something about the page on the right.
+export function Crumbs({
+  to,
+  label,
+  children,
+}: {
+  to: Href;
+  label: string;
+  children?: ReactNode;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+        minHeight: 50,
+        gap: 12,
+      }}
+    >
+      <TextLink
+        icon={ArrowLeft}
+        label={"Back to " + label}
+        onPress={() =>
+          router.canGoBack() ? router.back() : router.replace(to)
+        }
+      >
+        {label}
+      </TextLink>
+      {typeof children === "string" ? (
+        <Txt kind="nav" color={colors.good}>
+          {children}
+        </Txt>
+      ) : (
+        children
+      )}
+    </View>
+  );
+}
+export function TextLink({
+  icon: Icon,
+  label,
+  onPress,
+  children,
+}: {
+  icon?: ComponentType<{ size: number; color: string }>;
+  label?: string;
+  onPress: () => void;
+  children: string;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 9,
+        minHeight: 48,
+        opacity: pressed ? 0.6 : 1,
+      })}
+    >
+      {Icon && <Icon size={16} color={colors.accent} />}
+      <Txt kind="nav" tone="accent">
+        {children}
+      </Txt>
+    </Pressable>
+  );
+}
+
+// The two slanted strokes before a small label.
+export function Kicker({
+  children,
+  color,
+  spacing = 1.3,
+}: {
+  children: string;
+  color?: string;
+  spacing?: number;
+}) {
+  const { colors } = useTheme();
+  const ink = color ?? colors.accent;
+  const stroke = {
+    width: 4,
+    height: 11.5,
+    backgroundColor: ink,
+    transform: [{ skewX: "-19deg" }],
+  };
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center" }}>
+      <View style={[stroke, { marginLeft: 2, marginRight: 2.5 }]} />
+      <View style={[stroke, { marginRight: 9 }]} />
+      <Txt
+        kind="caption"
+        weight="bold"
+        color={ink}
+        style={{
+          textTransform: "uppercase",
+          letterSpacing: spacing,
+          flexShrink: 1,
+        }}
+      >
+        {children}
+      </Txt>
+    </View>
+  );
+}
+export function Title({
+  label,
+  title,
+  detail,
+}: {
+  label: string;
+  title: string;
+  detail: string;
+}) {
+  return (
+    <View style={{ gap: 6, marginBottom: 18 }}>
+      <Kicker>{label}</Kicker>
+      <Txt kind="title">{title}</Txt>
+      <Txt tone="dim">{detail}</Txt>
+    </View>
+  );
+}
+export function Section({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <View style={{ marginTop: 32 }}>
+      <Txt kind="section" style={{ marginBottom: 12 }}>
+        {title}
+      </Txt>
+      {children}
     </View>
   );
 }
@@ -275,50 +596,63 @@ export function Notice({ children }: { children: ReactNode }) {
       }}
     >
       <CircleAlert size={20} color={colors.accent} />
-      <Txt kind="small" accessibilityLiveRegion="polite" style={{ flex: 1 }}>
+      <Txt kind="helper" accessibilityLiveRegion="polite" style={{ flex: 1 }}>
         {children}
       </Txt>
     </View>
   );
 }
 
+const looksOf = (colors: ReturnType<typeof useTheme>["colors"]) => ({
+  secondary: [colors.surface, colors.ink, colors.edge],
+  gold: [board.gold, board.onGold, board.gold],
+  navy: ["#06203f", "#ffffff", "#06203f"],
+  board: ["#ffffff14", "#ffffff", "#ffffff66"],
+});
 export function Button({
   children,
   onPress,
-  primary = false,
+  tone = "secondary",
+  style,
+  hint,
 }: {
   children: string;
   onPress: () => void;
-  primary?: boolean;
+  tone?: keyof ReturnType<typeof looksOf>;
+  style?: ViewStyle;
+  hint?: string;
 }) {
   const { colors } = useTheme();
+  const [backgroundColor, color, borderColor] = looksOf(colors)[tone];
   return (
-    <View style={{ borderRadius: 12, overflow: "hidden" }}>
-      <Pressable
-        accessibilityRole="button"
-        onPress={onPress}
-        android_ripple={{ color: colors.line }}
-        style={({ pressed }) => ({
+    <Pressable
+      accessibilityRole="button"
+      accessibilityHint={hint}
+      onPress={onPress}
+      style={({ pressed }) => [
+        {
           minHeight: 48,
-          paddingHorizontal: 20,
+          paddingHorizontal: 16,
+          paddingVertical: 10,
           alignItems: "center",
           justifyContent: "center",
-          borderRadius: 12,
+          borderRadius: 11,
           borderWidth: 1,
-          opacity: pressed ? 0.85 : 1,
-          borderColor: primary ? colors.accent : colors.line,
-          backgroundColor: primary ? colors.accent : colors.surface,
-        })}
-      >
-        <Txt kind="label" color={primary ? colors.onAccent : colors.accent}>
-          {children}
-        </Txt>
-      </Pressable>
-    </View>
+          borderColor,
+          backgroundColor,
+          opacity: pressed ? 0.75 : 1,
+        },
+        style,
+      ]}
+    >
+      <Txt kind="button" color={color} style={{ textAlign: "center" }}>
+        {children}
+      </Txt>
+    </Pressable>
   );
 }
 
-export function Segments<T extends string>({
+export function Chips<T extends string>({
   label,
   options,
   value,
@@ -334,12 +668,7 @@ export function Segments<T extends string>({
     <View
       accessibilityRole="tablist"
       accessibilityLabel={label}
-      style={{
-        flexDirection: "row",
-        padding: 4,
-        borderRadius: 14,
-        backgroundColor: colors.soft,
-      }}
+      style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}
     >
       {options.map(([key, name]) => {
         const on = key === value;
@@ -350,27 +679,71 @@ export function Segments<T extends string>({
             accessibilityState={{ selected: on }}
             aria-selected={on}
             onPress={() => change(key)}
+            // The website's 44, and Android's 48 to touch.
+            hitSlop={{ top: 2, bottom: 2 }}
             style={{
-              flex: 1,
               minHeight: 44,
-              paddingHorizontal: 6,
-              borderRadius: 11,
+              paddingHorizontal: 16,
+              borderRadius: 22,
+              borderWidth: 1,
               alignItems: "center",
               justifyContent: "center",
-              backgroundColor: on ? colors.surface : "transparent",
+              borderColor: on ? colors.accent : colors.line,
+              backgroundColor: on ? colors.accent : colors.surface,
             }}
           >
-            <Txt
-              kind="label"
-              weight={on ? "bold" : "medium"}
-              tone={on ? "ink" : "dim"}
-              style={{ textAlign: "center" }}
-            >
+            <Txt kind="nav" color={on ? colors.onAccent : colors.dim}>
               {name}
             </Txt>
           </Pressable>
         );
       })}
+    </View>
+  );
+}
+export function SearchBox({
+  label,
+  value,
+  change,
+}: {
+  label: string;
+  value: string;
+  change: (value: string) => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 12,
+        minHeight: 48,
+        paddingHorizontal: 15,
+        borderRadius: 11,
+        borderWidth: 1,
+        borderColor: colors.dim,
+        backgroundColor: colors.surface,
+      }}
+    >
+      <Search size={18} color={colors.dim} />
+      <TextInput
+        accessibilityLabel={label}
+        placeholder={label}
+        placeholderTextColor={colors.dim}
+        value={value}
+        onChangeText={change}
+        maxLength={80}
+        autoCorrect={false}
+        returnKeyType="search"
+        style={{
+          flex: 1,
+          minWidth: 0,
+          paddingVertical: 11,
+          fontFamily: weights.regular,
+          fontSize: 16,
+          color: colors.ink,
+        }}
+      />
     </View>
   );
 }
@@ -389,9 +762,9 @@ export function Card({
         {
           borderWidth: 1,
           borderColor: colors.line,
-          borderRadius: 16,
+          borderRadius: 14,
           backgroundColor: colors.surface,
-          overflow: "hidden",
+          boxShadow: "0 6px 20px #10254608",
         },
         style,
       ]}
@@ -400,15 +773,114 @@ export function Card({
     </View>
   );
 }
+// The dark blue panel behind scores and a tournament's name.
+export function Panel({
+  children,
+  style,
+}: {
+  children: ReactNode;
+  style?: ViewStyle;
+}) {
+  const id = useId();
+  const [box, measure] = useState({ width: 0, height: 0 });
+  return (
+    <View
+      onLayout={(e) => measure(e.nativeEvent.layout)}
+      style={{
+        borderRadius: 20,
+        overflow: "hidden",
+        backgroundColor: "#07162f",
+      }}
+    >
+      <Svg
+        width={box.width}
+        height={box.height}
+        style={{ position: "absolute" }}
+        aria-hidden
+      >
+        <Defs>
+          <LinearGradient id={id + "a"} x1="0" y1="0.2" x2="1" y2="0.8">
+            <Stop offset="0" stopColor="#07162f" />
+            <Stop offset="1" stopColor="#0b2c5a" />
+          </LinearGradient>
+          <RadialGradient id={id + "b"} cx="92%" cy="0%" rx="82%" ry="88%">
+            <Stop offset="0" stopColor="#1a5fae" />
+            <Stop offset="1" stopColor="#1a5fae" stopOpacity="0" />
+          </RadialGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill={`url(#${id}a)`} />
+        <Rect width="100%" height="100%" fill={`url(#${id}b)`} />
+        {/* The website's slanted light. */}
+        <Polygon
+          points={`${box.width * 0.73},0 ${box.width},0 ${box.width},${box.height} ${box.width * 0.67},${box.height}`}
+          fill="#ffffff"
+          fillOpacity={0.05}
+        />
+      </Svg>
+      <View style={[{ padding: 20 }, style]}>{children}</View>
+    </View>
+  );
+}
+
+// A line that opens and closes what belongs to it.
+export function Fold({
+  head,
+  label,
+  open: first = false,
+  children,
+}: {
+  head: ReactNode;
+  label: string;
+  open?: boolean;
+  children: ReactNode;
+}) {
+  const { colors } = useTheme();
+  const [open, toggle] = useState(first);
+  const Icon = open ? ChevronUp : ChevronDown;
+  return (
+    <View style={{ borderTopWidth: 1, borderTopColor: colors.line }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ expanded: open }}
+        aria-expanded={open}
+        onPress={() => toggle(!open)}
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 8,
+          minHeight: 58,
+          paddingVertical: 10,
+        }}
+      >
+        <View
+          style={{
+            flex: 1,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 10,
+          }}
+        >
+          {head}
+        </View>
+        <Icon size={18} color={colors.ink} />
+      </Pressable>
+      {open && <View style={{ paddingBottom: 14 }}>{children}</View>}
+    </View>
+  );
+}
 export function LinkRow({
   onPress,
   label,
-  children,
+  icon: Icon,
+  title,
+  detail,
 }: {
   onPress: () => void;
-  // Read out instead of the separate texts.
-  label: string;
-  children: ReactNode;
+  label?: string;
+  icon?: ComponentType<{ size: number; color: string }>;
+  title: ReactNode;
+  detail?: string;
 }) {
   const { colors } = useTheme();
   return (
@@ -420,95 +892,157 @@ export function LinkRow({
       style={{
         flexDirection: "row",
         alignItems: "center",
-        gap: 12,
-        padding: 14,
-        minHeight: 60,
+        gap: 14,
+        minHeight: 58,
+        paddingVertical: 10,
+        borderBottomWidth: 1,
+        borderBottomColor: colors.line,
       }}
     >
-      <View style={{ flex: 1, gap: 3 }}>{children}</View>
-      <ChevronRight size={20} color={colors.dim} />
+      {Icon && <Icon size={20} color={colors.accent} />}
+      <View style={{ flex: 1 }}>
+        {typeof title === "string" ? <Txt kind="card">{title}</Txt> : title}
+        {!!detail && (
+          <Txt kind="helper" tone="dim">
+            {detail}
+          </Txt>
+        )}
+      </View>
+      <ChevronRight size={17} color={colors.dim} />
     </Pressable>
   );
 }
 
-const crests = [
-  "#72dbff",
-  "#ffbd63",
-  "#9ce5b6",
-  "#b8abff",
-  "#ffaea4",
-  "#8bb9ff",
-  "#f5db72",
-  "#ffade2",
-  "#77e2d7",
-  "#ccd5ff",
-  "#f4ba95",
-  "#c6e07a",
-];
-const initials = (name: string) =>
-  name
-    .split(/[\s·]+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((word) => word.match(/^\d{1,2}/)?.[0] ?? Array.from(word)[0])
-    .join("")
-    .toUpperCase() || "•";
+// Decorative, so a screen reader passes over it.
+export function Picture({
+  style,
+  ...rest
+}: Omit<ImageProps, "style"> & { style: ViewStyle }) {
+  return (
+    <View
+      importantForAccessibility="no-hide-descendants"
+      aria-hidden
+      style={[{ overflow: "hidden" }, style]}
+    >
+      <Image {...rest} style={{ width: "100%", height: "100%" }} />
+    </View>
+  );
+}
 
-// Decorative. The name always stands beside it.
+const shield = [
+  [0.5, 0],
+  [0.99, 0.1],
+  [0.93, 0.72],
+  [0.5, 1],
+  [0.07, 0.72],
+  [0.01, 0.1],
+];
+// Decorative. The name always stands beside it. Use the team's place in its
+// event for the colour. Without an event, leave it neutral.
 export function Mark({
   name,
-  index = -1,
+  index,
   logo,
-  size = 32,
-  round = false,
+  size = 26,
 }: {
   name: string;
   index?: number;
   logo?: string | null;
   size?: number;
-  round?: boolean;
+}) {
+  const [bad, fail] = useState<string>();
+  const uri = image(logo);
+  const height = size * 1.11;
+  if (uri && bad !== uri)
+    return (
+      <Picture
+        source={{ uri }}
+
+        contentFit="contain"
+        transition={120}
+        onError={() => fail(uri)}
+        style={{
+          width: height,
+          height,
+          borderRadius: height * 0.22,
+          backgroundColor: "#ffffff",
+        }}
+      />
+    );
+  const points = (from: number) =>
+    shield
+      .map(([x, y]) => [Math.max(x, from) * size, y * height].join())
+      .join(" ");
+  return (
+    <View
+      importantForAccessibility="no-hide-descendants"
+      aria-hidden
+      style={{
+        width: size,
+        height,
+        alignItems: "center",
+        justifyContent: "center",
+        paddingBottom: size * 0.09,
+      }}
+    >
+      <Svg width={size} height={height} style={{ position: "absolute" }}>
+        <Polygon
+          points={points(0)}
+          fill={
+            index === undefined || index < 0
+              ? "#d5e4f7"
+              : crests[index % crests.length]
+          }
+        />
+        <Polygon points={points(0.5)} fill="#0e2342" fillOpacity={0.1} />
+      </Svg>
+      <Txt
+        weight="figure"
+        size={size * 0.57}
+        color="#08172f"
+        allowFontScaling={false}
+      >
+        {initials(name)}
+      </Txt>
+    </View>
+  );
+}
+export function Avatar({
+  name,
+  photo,
+}: {
+  name: string;
+  photo: string | null;
 }) {
   const { colors } = useTheme();
   const [bad, fail] = useState<string>();
-  const uri = image(logo);
-  const shape = {
-    width: size,
-    height: size,
-    borderRadius: round ? size / 2 : size * 0.26,
+  const uri = image(photo);
+  const round = {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.soft,
   };
   if (uri && bad !== uri)
     return (
-      <Image
+      <Picture
         source={{ uri }}
-        accessible={false}
-        contentFit={round ? "cover" : "contain"}
+
+        contentFit="cover"
         contentPosition="top"
         transition={120}
         onError={() => fail(uri)}
-        style={[shape, { backgroundColor: round ? colors.soft : "#ffffff" }]}
+        style={round}
       />
     );
   return (
     <View
       importantForAccessibility="no-hide-descendants"
       aria-hidden
-      style={[
-        shape,
-        {
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor:
-            index >= 0 ? crests[index % crests.length] : "#d5e4f7",
-        },
-      ]}
+      style={[round, { alignItems: "center", justifyContent: "center" }]}
     >
-      <Txt
-        weight="bold"
-        size={size * 0.4}
-        color="#08203f"
-        allowFontScaling={false}
-      >
-        {initials(name)}
+      <Txt weight="bold" tone="accent" allowFontScaling={false}>
+        {Array.from(name.trim())[0]?.toUpperCase()}
       </Txt>
     </View>
   );
@@ -519,13 +1053,16 @@ export function Table({
   caption,
   columns,
   rows,
-  strong = 0,
+  strong = -1,
+  shaded = false,
 }: {
   caption: string;
   columns: readonly (readonly [name: string, width: number])[];
   rows: { key: string; title: ReactNode; name: string; cells: string[] }[];
   // The column that matters most.
   strong?: number;
+  // A tinted heading, as on scorecards.
+  shaded?: boolean;
 }) {
   const { colors } = useTheme();
   // Names grow with the phone's text size. Numbers grow a little, or they
@@ -535,26 +1072,43 @@ export function Table({
   const line = {
     flexDirection: "row" as const,
     alignItems: "center" as const,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
+    paddingHorizontal: 4,
+    paddingVertical: 10,
   };
   const cell = (i: number) => ({
     maxFontSizeMultiplier: most,
     numberOfLines: 1,
-    style: { width: columns[i][1] * scale, textAlign: "right" as const },
+    style: {
+      width: columns[i][1] * scale,
+      textAlign: "right" as const,
+      fontVariant: ["tabular-nums" as const],
+    },
   });
   return (
-    <Card>
+    <View>
       <View
         importantForAccessibility="no-hide-descendants"
         aria-hidden
-        style={[line, { backgroundColor: colors.soft }]}
+        style={[
+          line,
+          {
+            backgroundColor: shaded ? colors.soft : undefined,
+            borderBottomWidth: 1,
+            borderBottomColor: colors.line,
+          },
+        ]}
       >
-        <Txt kind="small" tone="dim" style={{ flex: 1 }}>
+        <Txt kind="caption" weight="strong" tone="dim" style={{ flex: 1 }}>
           {caption}
         </Txt>
         {columns.map(([name], i) => (
-          <Txt key={name} kind="small" tone="dim" {...cell(i)}>
+          <Txt
+            key={name}
+            kind="caption"
+            weight="strong"
+            tone="dim"
+            {...cell(i)}
+          >
             {name}
           </Txt>
         ))}
@@ -568,13 +1122,17 @@ export function Table({
             ", " +
             row.cells.map((v, i) => columns[i][0] + " " + v).join(", ")
           }
-          style={[line, { borderTopWidth: 1, borderTopColor: colors.line }]}
+          style={[
+            line,
+            { borderBottomWidth: 1, borderBottomColor: colors.line },
+          ]}
         >
           <View style={{ flex: 1, paddingRight: 8 }}>{row.title}</View>
           {row.cells.map((v, i) => (
             <Txt
               key={i}
-              kind="label"
+              kind="caption"
+              tone={i === strong ? "accent" : "ink"}
               weight={i === strong ? "bold" : "regular"}
               {...cell(i)}
             >
@@ -583,6 +1141,6 @@ export function Table({
           ))}
         </View>
       ))}
-    </Card>
+    </View>
   );
 }

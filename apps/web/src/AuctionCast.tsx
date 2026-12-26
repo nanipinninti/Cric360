@@ -11,6 +11,7 @@ import {
   display,
   number,
   pts,
+  stage,
   totals,
   teamFor,
 } from "../../../packages/contracts/src/auctionDisplay";
@@ -67,39 +68,8 @@ export function Stage({
   room: Room;
   stale?: boolean;
 }) {
-  const { team, price, state, bids, player, recalled, key, step } =
-    display(room);
-  const label = {
-    opening: "Opening bid",
-    bid: "Leading bid",
-    retained: "Retained by",
-    sold: "Sold to",
-    unsold: "Lot closed",
-    waiting: "Auction ready",
-    live: "Live",
-    available: "Available",
-    finished: "Auction complete",
-  }[state];
-  const sold = state === "sold" || state === "retained";
-  const waiting = state === "waiting";
-  const capped =
-    room.live &&
-    !room.teams.some(
-      (t) => t.id !== team?.id && t.remaining >= room.live!.next,
-    );
-  const sub = capped
-    ? team
-      ? "No higher bid possible"
-      : "No team can afford the opening bid"
-    : state === "bid"
-      ? "Next bid"
-      : state === "opening"
-        ? "Bid increment"
-        : sold
-          ? "Remaining purse"
-          : state === "unsold"
-            ? "Back in the pool"
-            : "Players in the pool";
+  const { team, player, state, price, key, eyebrow, leader, sub, next, note } =
+    stage(room, stale);
   return (
     <section
       className="lotSpot"
@@ -109,30 +79,22 @@ export function Stage({
     >
       <Portrait player={player} />
       <div className="lotQuote">
-        <div className="castEyebrow">
-          {stale ? "Last confirmed · " : ""}
-          {recalled ? "Re-auction · " : ""}
-          {label}
-        </div>
+        <div className="castEyebrow">{eyebrow}</div>
         <div className="castLeader" data-long={(team?.name.length ?? 0) > 22}>
           {team ? (
             <>
               <Crest room={room} team={team} />
               <strong>{team.name}</strong>
             </>
-          ) : waiting ? (
-            "Waiting for the auctioneer"
-          ) : state === "unsold" ? (
-            "No bids received"
           ) : (
-            "Awaiting first bid"
+            leader
           )}
         </div>
         <div
           className="lotValue"
           key={key}
           data-size={
-            waiting || price == null
+            state === "waiting" || price == null
               ? "text"
               : price >= 10000000
                 ? "xl"
@@ -143,7 +105,7 @@ export function Stage({
                     : "sm"
           }
         >
-          {waiting ? (
+          {state === "waiting" ? (
             room.teams.length + " teams"
           ) : price == null ? (
             "Unsold"
@@ -156,25 +118,8 @@ export function Stage({
         </div>
         <div className="castNext">
           <span>{sub}</span>
-          <b>
-            {capped
-              ? null
-              : room.live
-                ? state === "opening"
-                  ? "+" + pts(step)
-                  : pts(room.live.next)
-                : team
-                  ? pts(team.remaining)
-                  : waiting
-                    ? room.players.length
-                    : ""}
-          </b>
-          {state === "bid" && (
-            <em>
-              {bids.length} {bids.length === 1 ? "bid" : "bids"}
-            </em>
-          )}
-          {sold && <em>{state === "sold" ? "Sold" : "Retained"}</em>}
+          <b>{next}</b>
+          {note && <em>{note}</em>}
         </div>
       </div>
     </section>

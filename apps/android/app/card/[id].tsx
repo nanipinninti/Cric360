@@ -1,27 +1,30 @@
 import { useLocalSearchParams } from "expo-router";
-import { useState } from "react";
-import { View } from "react-native";
-import { Balls, ScoreBoard } from "../../src/Board";
+import { Share, View } from "react-native";
+import { site } from "../../src/api";
+import { ScoreBoard } from "../../src/Board";
+import { Award, Link2 } from "../../src/icons";
 import { useRemote } from "../../src/remote";
-import { scoreline } from "../../src/scoreline";
 import {
   describe,
   inningsDetail,
   overs,
   rate,
   readScore,
+  token,
   tossText,
   type Match,
+  type MatchAward,
   type Score,
 } from "../../src/shared";
-import { board } from "../../src/theme";
+import { useTheme } from "../../src/theme";
 import {
   Card,
-  Empty,
+  Crumbs,
   Loaded,
   Screen,
-  Segments,
   Table,
+  TextLink,
+  Title,
   Txt,
 } from "../../src/ui";
 import { plural } from "../../src/words";
@@ -29,86 +32,146 @@ import { plural } from "../../src/words";
 export default function Scorecard() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const match = useRemote<Match>("/quick/" + encodeURIComponent(id), 5000);
+  const score = match.data && readScore(match.data.setup, match.data.changes);
   return (
-    <Screen title="Scorecard" back remote={match}>
+    <Screen remote={match}>
+      <Crumbs to="/" label="Back">
+        {score &&
+          (match.stale
+            ? "Last known score"
+            : score.result
+              ? "Final"
+              : "Live updates")}
+      </Crumbs>
       <Loaded remote={match} what="scorecard">
-        {(data) => <Sheet match={data} stale={match.stale} />}
+        {(data) => <Sheet match={data} score={score!} id={id} />}
       </Loaded>
     </Screen>
   );
 }
 
-function Sheet({ match, stale }: { match: Match; stale: boolean }) {
+function Sheet({
+  match,
+  score,
+  id,
+}: {
+  match: Match;
+  score: Score;
+  id: string;
+}) {
+  const { colors } = useTheme();
   const { setup } = match;
-  const score = readScore(setup, match.changes);
-  const line = scoreline(match, score);
-  const [picked, pick] = useState<string>();
-  const shown = picked ?? String(line.idx);
   const toss = tossText(setup);
+  const now = score.innings[score.innings.length - 1];
+  const batting = setup.teams[now.side];
   return (
     <>
-      <ScoreBoard
-        line={line}
-        logos={match.logos}
-        heading={plural(setup.overs, "over") + " a side"}
-        live={line.started && !line.ended && !stale}
+      <TextLink
+        icon={Link2}
+        onPress={() =>
+          void Share.share({ message: site + "/card/" + id }).catch(() => {})
+        }
       >
-        {line.started && (
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 20 }}>
-            {line.rates.map(([name, value]) => (
-              <Txt key={name} kind="small" color={board.dim}>
-                {name}{" "}
-                <Txt kind="small" weight="bold" color={board.ink}>
-                  {value}
-                </Txt>
-              </Txt>
-            ))}
-          </View>
-        )}
-      </ScoreBoard>
-      {!!toss && line.started && (
-        <Txt kind="small" tone="dim">
+        Share link
+      </TextLink>
+      <Title
+        label={score.result ? "Result" : "Quick cricket"}
+        title="Scorecard"
+        detail={setup.teams[0].name + " v " + setup.teams[1].name}
+      />
+      <ScoreBoard match={match} score={score} />
+      {!!toss && (
+        <Txt kind="note" tone="dim" style={{ marginTop: 12 }}>
           {toss}.
         </Txt>
       )}
-      {line.started ? (
-        <>
-          {score.innings.length > 1 && (
-            <Segments
-              label="Choose an innings"
-              value={shown}
-              change={pick}
-              options={score.innings.map(
-                (inn, i) =>
-                  [
-                    String(i),
-                    setup.teams[inn.side].name + (i > 1 ? ", Super Over" : ""),
-                  ] as const,
-              )}
-            />
-          )}
-          <Innings
-            match={match}
-            score={score}
-            idx={Math.min(+shown, line.idx)}
-          />
-        </>
-      ) : (
-        setup.teams.map((team) => (
-          <View key={team.name} style={{ gap: 8 }}>
-            <Txt kind="heading">{team.name}</Txt>
-            <Card style={{ padding: 14, gap: 6 }}>
-              {team.players.map((name, i) => (
-                <Txt key={name}>
-                  {name}
-                  {team.captain === i ? " (c)" : ""}
-                </Txt>
-              ))}
-            </Card>
-          </View>
-        ))
+      {!score.result && (match.changes.length > 0 || !!setup.toss) && (
+        <View style={{ marginTop: 8 }}>
+          {[now.striker, now.partner]
+            .filter((i) => i >= 0)
+            .map((i) => {
+              const on = i === now.striker;
+              return (
+                <View
+                  key={i}
+                  accessible
+                  accessibilityLabel={`${batting.players[i]}${on ? ", on strike" : ""}, ${now.batters[i].runs} from ${now.batters[i].balls}`}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    minHeight: 46,
+                    borderBottomWidth: 1,
+                    borderBottomColor: colors.line,
+                  }}
+                >
+                  <Txt
+                    kind="nav"
+                    tone={on ? "accent" : "ink"}
+                    style={{ flex: 1 }}
+                  >
+                    {batting.players[i]}
+                    {on ? " *" : ""}
+                  </Txt>
+                  <Txt kind="nav" weight="bold" tone={on ? "accent" : "ink"}>
+                    {now.batters[i].runs}{" "}
+                    <Txt kind="helper" tone="dim">
+                      ({now.batters[i].balls})
+                    </Txt>
+                  </Txt>
+                </View>
+              );
+            })}
+        </View>
       )}
+      {!!score.result && <Best match={match} id={id} />}
+      {score.innings
+        .map((_, idx) => (
+          <Innings key={idx} match={match} score={score} idx={idx} />
+        ))
+        .reverse()}
     </>
+  );
+}
+
+function Best({ match, id }: { match: Match; id: string }) {
+  const { colors } = useTheme();
+  const { data } = useRemote<MatchAward>(
+    "/quick/" + encodeURIComponent(id) + "/award",
+    60_000,
+  );
+  const place = data?.finished ? (data.chosen ?? data.recommended) : null;
+  if (!data || !place) return null;
+  const team = match.setup.teams[place.side];
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 14,
+        marginTop: 16,
+        paddingVertical: 12,
+        borderTopWidth: 1,
+        borderBottomWidth: 1,
+        borderColor: colors.line,
+      }}
+    >
+      <Award size={26} color={colors.gold} />
+      <View accessible style={{ flex: 1 }}>
+        <Txt kind="helper" tone="dim">
+          Player of the match
+        </Txt>
+        <Txt weight="bold" size={18}>
+          {team.players[place.slot]}
+        </Txt>
+        <Txt kind="helper" tone="dim">
+          {team.name},{" "}
+          {data.chosen
+            ? "chosen by the organizer"
+            : "recommended with " +
+              plural(data.recommended!.points, "award point")}
+        </Txt>
+      </View>
+    </View>
   );
 }
 
@@ -121,150 +184,204 @@ function Innings({
   score: Score;
   idx: number;
 }) {
+  const { colors } = useTheme();
   const { setup } = match;
   const inn = score.innings[idx];
   const team = setup.teams[inn.side],
     field = setup.teams[1 - inn.side];
   const { groups, dismissal } = inningsDetail(match, score, idx);
-  // Only the innings being played has someone on strike.
-  const open = idx === score.innings.length - 1 && !score.result;
-  const waiting: string[] = [];
-  const batting = inn.batters.flatMap((bat, i) => {
-    const name = team.players[i] + (team.captain === i ? " (c)" : "");
-    const there = i === inn.striker || i === inn.partner;
-    if (!bat.retired && bat.out === "none" && !there) {
-      waiting.push(name);
-      return [];
-    }
-    const state = bat.retired
-      ? "Retired"
-      : bat.out !== "none"
-        ? dismissal(i, bat.out)
-        : open && i === inn.striker
-          ? "On strike"
-          : "Not out";
-    return [
-      {
-        key: String(i),
-        name: name + ", " + state,
-        title: (
-          <>
-            <Txt kind="label" weight="bold">
-              {name}
-            </Txt>
-            <Txt kind="small" tone="dim">
-              {state}
-            </Txt>
-          </>
-        ),
-        cells: [
-          bat.runs,
-          bat.balls,
-          bat.fours,
-          bat.sixes,
-          rate(bat.runs, bat.balls, 100),
-        ].map(String),
-      },
-    ];
-  });
-  const bowling = inn.bowlers.flatMap((b, i) =>
-    groups.some((g) => g.bowler === i)
-      ? [
-          {
-            key: String(i),
-            name: field.players[i],
-            title: <Txt kind="label">{field.players[i]}</Txt>,
-            cells: [
-              overs(b.balls),
-              b.runs,
-              b.wickets,
-              rate(b.runs, b.balls),
-            ].map(String),
-          },
-        ]
-      : [],
+  const person = (name: string, note?: string) => (
+    <>
+      <Txt kind="caption" weight="strong">
+        {name}
+      </Txt>
+      {!!note && (
+        <Txt size={12.2} tone="dim">
+          {note}
+        </Txt>
+      )}
+    </>
   );
   return (
-    <>
-      <View style={{ gap: 4 }}>
-        <Txt kind="heading">
-          {team.name} {inn.runs}/{inn.wickets}
-        </Txt>
-        <Txt kind="small" tone="dim">
-          {overs(inn.legal)} overs, {plural(inn.extras, "extra")}
-        </Txt>
+    <Card style={{ marginTop: 32, padding: 14, paddingTop: 16 }}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 10,
+          marginBottom: 18,
+        }}
+      >
+        <View style={{ flex: 1 }}>
+          <Txt kind="helper" tone="dim">
+            {idx >= 2
+              ? "Super Over · innings " + (idx - 1)
+              : "Innings " + (idx + 1)}
+          </Txt>
+          <Txt accessibilityRole="header" weight="bold" size={18}>
+            {team.name}
+          </Txt>
+        </View>
+        <View style={{ alignItems: "flex-end" }}>
+          <Txt weight="bold" size={20}>
+            {inn.runs}/{inn.wickets}
+          </Txt>
+          <Txt kind="helper" tone="dim">
+            {overs(inn.legal)} ov · {inn.extras} extras
+          </Txt>
+        </View>
       </View>
       <Table
+        shaded
         caption="Batting"
         columns={[
-          ["R", 30],
-          ["B", 30],
-          ["4s", 28],
-          ["6s", 26],
-          ["SR", 62],
+          ["R", 29],
+          ["B", 29],
+          ["4s", 29],
+          ["6s", 27],
+          ["SR", 58],
         ]}
-        rows={batting}
+        rows={inn.batters.map((bat, i) => {
+          const name = team.players[i] + (team.captain === i ? " (c)" : "");
+          const note = bat.retired
+            ? "Retired"
+            : bat.out !== "none"
+              ? dismissal(i, bat.out)
+              : i === inn.striker || i === inn.partner
+                ? "Not out"
+                : "Did not bat";
+          return {
+            key: String(i),
+            name: name + ", " + note,
+            title: person(name, note),
+            cells: [
+              bat.runs,
+              bat.balls,
+              bat.fours,
+              bat.sixes,
+              rate(bat.runs, bat.balls, 100),
+            ].map(String),
+          };
+        })}
       />
-      {waiting.length > 0 && (
-        <Txt kind="small" tone="dim">
-          {open ? "Yet to bat" : "Did not bat"}: {waiting.join(", ")}
-        </Txt>
-      )}
-      {bowling.length > 0 && (
-        <Table
-          caption="Bowling"
-          columns={[
-            ["O", 36],
-            ["R", 34],
-            ["W", 30],
-            ["Econ", 52],
-          ]}
-          strong={2}
-          rows={bowling}
-        />
-      )}
-      <View style={{ gap: 12 }}>
-        <Txt kind="heading">Over by over</Txt>
-        {groups.length ? (
-          <Card>
-            {groups
-              .map((g, over) => {
-                const balls = g.indexes.map((i) => score.balls[i]);
-                const title =
-                  "Over " + (over + 1) + ", " + field.players[g.bowler];
-                return (
-                  <View
-                    key={over}
-                    accessible
-                    accessibilityLabel={
-                      title +
-                      ", " +
-                      plural(g.runs, "run") +
-                      ". " +
-                      balls
-                        .map((b) => describe(b, setup, true, field.players))
-                        .join(". ")
-                    }
-                    style={{ padding: 14, gap: 9 }}
-                  >
-                    <View style={{ flexDirection: "row", gap: 10 }}>
-                      <Txt kind="label" style={{ flex: 1 }}>
-                        {title}
-                      </Txt>
-                      <Txt kind="label" weight="bold">
-                        {plural(g.runs, "run")}
+      <View style={{ height: 20 }} />
+      <Table
+        shaded
+        caption="Bowling"
+        columns={[
+          ["O", 38],
+          ["R", 36],
+          ["W", 34],
+          ["Econ", 62],
+        ]}
+        rows={inn.bowlers.flatMap((b, i) =>
+          groups.some((g) => g.bowler === i)
+            ? [
+                {
+                  key: String(i),
+                  name: field.players[i],
+                  title: person(field.players[i]),
+                  cells: [
+                    overs(b.balls),
+                    b.runs,
+                    b.wickets,
+                    rate(b.runs, b.balls),
+                  ].map(String),
+                },
+              ]
+            : [],
+        )}
+      />
+      <Txt kind="card" style={{ marginTop: 30, marginBottom: 4 }}>
+        Over by over
+      </Txt>
+      <Txt kind="helper" tone="dim">
+        {groups.length
+          ? "Wd · Wide, Nb · No-ball, W · Wicket"
+          : "Waiting for the first delivery."}
+      </Txt>
+      {groups
+        .map(({ indexes, runs, bowler }, over) => {
+          const power =
+            idx < 2 &&
+            over + 1 >= (setup.powerplayStart ?? 1) &&
+            over < (setup.powerplay ?? 0);
+          const title =
+            "Over " +
+            (over + 1) +
+            " · " +
+            field.players[bowler] +
+            (power ? " · Powerplay" : "");
+          const balls = indexes.map((i) => score.balls[i]);
+          return (
+            <View
+              key={over}
+              accessible
+              accessibilityLabel={
+                title +
+                ", " +
+                plural(runs, "run") +
+                ". " +
+                balls
+                  .map((b) => describe(b, setup, true, field.players))
+                  .join(". ")
+              }
+              style={{
+                paddingVertical: 12,
+                borderBottomWidth: 1,
+                borderBottomColor: colors.line,
+              }}
+            >
+              <View style={{ flexDirection: "row", gap: 10 }}>
+                <Txt kind="helper" style={{ flex: 1 }}>
+                  {title}
+                </Txt>
+                <Txt kind="helper" weight="bold">
+                  {plural(runs, "run")}
+                </Txt>
+              </View>
+              <View
+                style={{
+                  flexDirection: "row",
+                  flexWrap: "wrap",
+                  gap: 12,
+                  marginTop: 11,
+                  marginLeft: 5,
+                }}
+              >
+                {balls.map((b, i) => {
+                  const [back, ink] =
+                    b.wicket !== "none"
+                      ? [colors.danger + "1a", colors.danger]
+                      : b.extra !== "none"
+                        ? [colors.good + "1a", colors.good]
+                        : !b.kind && (b.runs === 4 || b.runs === 6)
+                          ? [colors.accent, colors.onAccent]
+                          : [colors.soft, colors.ink];
+                  return (
+                    <View
+                      key={i}
+                      style={{
+                        minWidth: 34,
+                        minHeight: 34,
+                        paddingHorizontal: 5,
+                        borderRadius: 9,
+                        alignItems: "center",
+                        justifyContent: "center",
+                        backgroundColor: back,
+                      }}
+                    >
+                      <Txt kind="button" color={ink}>
+                        {token(b)}
                       </Txt>
                     </View>
-                    <Balls list={balls} />
-                  </View>
-                );
-              })
-              .reverse()}
-          </Card>
-        ) : (
-          <Empty title="Waiting for the first ball." />
-        )}
-      </View>
-    </>
+                  );
+                })}
+              </View>
+            </View>
+          );
+        })
+        .reverse()}
+    </Card>
   );
 }
