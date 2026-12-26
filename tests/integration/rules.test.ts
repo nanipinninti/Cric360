@@ -1,8 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "vitest";
 import {
+  arrival,
+  assumed,
+  untouched,
+  batted,
   score,
   readScore,
+  trace,
   type Setup,
   type Change,
   type Ball,
@@ -227,4 +232,174 @@ test("nobody bowls two overs in a row unless the limit leaves nobody else", () =
       .bowlers[count - 1].balls,
   ).toBe(7);
   expect(() => score(capped, [...nearly, ball(end)])).toThrow("over limit");
+});
+
+const four: Setup = {
+  ...setup,
+  overs: 2,
+  teams: [
+    { name: "Kites", players: ["Ada", "Bea", "Cal", "Dot", "Eve"] },
+    setup.teams[1],
+  ],
+};
+const seats = (changes: Change[], rules = four) =>
+  trace(rules, changes).facings.map((f) => [f.striker, f.partner]);
+
+test("the scorer chooses the openers and every new batter", () => {
+  const opening = ball(0, 1, { batters: [3, 1] });
+  const out = ball(1, 0, { wicket: "bowled" });
+  const next = ball(2, 4, { batters: [4] });
+  // Nobody is at the crease until somebody is named.
+  expect(score(four, []).innings[0]).toMatchObject({ striker: -2, order: [] });
+  const waiting = score(four, [opening, out]).innings[0];
+  expect(waiting).toMatchObject({ striker: -2, partner: 3, order: [3, 1] });
+  const changes = [opening, out, next];
+  expect(seats(changes)).toEqual([
+    [3, 1],
+    [1, 3],
+    [4, 3],
+  ]);
+  const { innings } = score(four, changes);
+  expect(innings[0].batters.map((b) => b.runs)).toEqual([0, 0, 0, 1, 4]);
+  expect(batted(innings[0])).toEqual([3, 1, 4, 0, 2]);
+});
+
+test("a wicket on the last ball of an over leaves the new batter off strike", () => {
+  const over = [
+    ball(0, 0, { batters: [0, 1] }),
+    ...dots(4, 1),
+    ball(5, 0, { wicket: "bowled" }),
+  ];
+  expect(score(four, over).innings[0]).toMatchObject({
+    striker: 1,
+    partner: -2,
+  });
+  expect(
+    seats([...over, ball(6, 0, { bowler: 1, batters: [4] })]).at(-1),
+  ).toEqual([1, 4]);
+});
+
+test("impossible batters are refused, and only for the newest delivery", () => {
+  const start = ball(0, 0, { wicket: "bowled", batters: [2, 1] });
+  for (const batters of [[2], [1], [2, 3], [9], [], [0.5], "3"])
+    expect(() =>
+      score(four, [start, ball(1, 0, { batters: batters as number[] })]),
+    ).toThrow();
+  for (const batters of [[1], [1, 1], [0, 7]])
+    expect(() => score(four, [ball(0, 0, { batters })])).toThrow();
+  // Nobody comes in here.
+  expect(() =>
+    score(four, [
+      ball(0, 0, { batters: [2, 1] }),
+      ball(1, 0, { batters: [3] }),
+    ]),
+  ).toThrow("Choose a batter");
+  expect(score(four, [start, ball(1, 0, { batters: [3] })]).balls).toHaveLength(
+    2,
+  );
+});
+
+test("matches without chosen batters keep the lineup's order", () => {
+  const old = [
+    ball(0, 0, { wicket: "bowled" }),
+    ball(1, 1),
+    ball(2, 0, { wicket: "caught" }),
+    ball(3),
+  ];
+  expect(seats(old)).toEqual([
+    [0, 1],
+    [2, 1],
+    [1, 2],
+    [3, 2],
+  ]);
+  expect(batted(score(four, old).innings[0])).toEqual([0, 1, 2, 3, 4]);
+});
+
+test("the last batter comes in without a question, and nobody follows a closed innings", () => {
+  const start = ball(0, 0, { wicket: "bowled", batters: [2, 1] });
+  // Three players: only Ada is left.
+  expect(score(setup, [start]).innings[0]).toMatchObject({
+    striker: 0,
+    partner: 1,
+    order: [2, 1, 0],
+  });
+  const all = score(setup, [start, ball(1, 0, { wicket: "bowled" })]);
+  expect(all.innings[0].striker).toBe(-1);
+  expect(all.innings[1]).toMatchObject({ striker: -2, partner: -2 });
+});
+
+test("a correction keeps later choices and reports the batter it had to assume", () => {
+  const changes = [
+    ball(0, 0, { batters: [0, 1] }),
+    ball(1),
+    ball(2, 0, { wicket: "bowled" }),
+    ball(3, 2, { batters: [4] }),
+  ];
+  // The wicket fell one ball earlier than recorded.
+  const earlier = ball(1, 0, { wicket: "bowled" });
+  expect(assumed(four, changes, earlier)).toBe(2);
+  expect(assumed(four, changes, ball(1, 4))).toBeUndefined();
+  const moved = [...changes, earlier, ball(2, 0, { batters: [4] })];
+  expect(seats(moved)).toEqual([
+    [0, 1],
+    [0, 1],
+    [4, 1],
+    [4, 1],
+  ]);
+  // Without the wicket the later choice waits, and is not lost.
+  const none = [...changes, ball(2)];
+  expect(seats(none).at(-1)).toEqual([0, 1]);
+  expect(arrival(four, none, 3)).toBeUndefined();
+  expect(seats([...none, ball(2, 0, { wicket: "caught" })]).at(-1)).toEqual([
+    4, 1,
+  ]);
+  // The wrong player was named. The later choice of the same player gives way.
+  const later = [
+    ...changes,
+    ball(4, 0, { wicket: "bowled" }),
+    ball(5, 0, { batters: [2] }),
+  ];
+  const wrong = ball(3, 2, { batters: [2] });
+  expect(assumed(four, later, wrong)).toBe(5);
+  expect(arrival(four, [...later, wrong], 5)?.free).toEqual([
+    false,
+    false,
+    false,
+    true,
+    true,
+  ]);
+});
+
+test("a retired batter is replaced by the scorer's choice, and a Super Over opens afresh", () => {
+  const retire = { ...four, retireAt: 4 };
+  expect(
+    seats([ball(0, 4, { batters: [0, 1] }), ball(1, 0, { batters: [3] })], {
+      ...retire,
+    }),
+  ).toEqual([
+    [0, 1],
+    [3, 1],
+  ]);
+  const tie = { ...setup, superOver: true };
+  const level = dots(12);
+  expect(score(tie, level).innings[2]).toMatchObject({ striker: -2, side: 1 });
+  expect(
+    seats([...level, ball(12, 0, { batters: [3, 1] })], tie).at(-1),
+  ).toEqual([3, 1]);
+});
+
+test("a correction of the runs keeps the batters as they were recorded", () => {
+  const old = ball(0, 4).ball;
+  const shown = { ...old, batters: [0, 1] };
+  // An older match has no chosen batters, and gets none by accident.
+  expect(untouched({ ...shown, runs: 1 }, shown, old)).toEqual({
+    ...old,
+    runs: 1,
+  });
+  const chosen = { ...old, batters: [2, 1] };
+  expect(untouched({ ...chosen, runs: 1 }, chosen, chosen).batters).toEqual([
+    2, 1,
+  ]);
+  const changed = { ...shown, batters: [2, 1] };
+  expect(untouched(changed, shown, old)).toEqual(changed);
 });

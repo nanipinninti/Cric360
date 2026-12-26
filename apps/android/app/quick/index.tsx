@@ -169,7 +169,7 @@ function Mine() {
       <Title
         label="Quick cricket"
         title="Quick match"
-        detail="Set the batting order for both sides. The toss comes next."
+        detail="Add the players of both sides. The toss comes next."
       />
       {!!matches.data?.length && (
         <Fold
@@ -309,7 +309,7 @@ function Side({
         />
       )}
       <Roster
-        label={"Team " + side + " batting order"}
+        label={"Team " + side + " players"}
         hint="Enter at least 2 players."
         rows={draft.rows}
         locked={locked || busy}
@@ -332,7 +332,7 @@ function Side({
       {replacement && (
         <Ask
           title={"Replace Team " + side + "?"}
-          detail={`Loading ${replacement.name} will replace the current batting order and captain. Unsaved changes will be lost.`}
+          detail={`Loading ${replacement.name} will replace the current players and captain. Unsaved changes will be lost.`}
           no="Keep editing"
           yes="Load squad"
           onNo={() => ask(undefined)}

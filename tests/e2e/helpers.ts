@@ -110,19 +110,28 @@ export async function accessible(page: Page) {
   expect(violations.map((v) => [v.id, v.nodes[0].html])).toEqual([]);
 }
 
-// Records a delivery with one of the scoring buttons. The scorer names every
-// bowler, so a new over first gets the first player who may bowl it.
-export async function tap(page: Page, name: string) {
-  const bowler = page.getByRole("combobox", { name: "Bowler" });
-  const key = page.getByRole("button", { name, exact: true });
-  await expect(async () => {
-    if ((await bowler.inputValue({ timeout: 1000 })) === "")
-      await bowler.selectOption(
-        (await bowler
+// Names whoever is still missing: the first batters and bowler in the lists.
+export async function nameAll(page: Page) {
+  const empty = page.locator(".qc-pad select.qc-unnamed");
+  for (let left = await empty.count(); left > 0; left--)
+    await empty
+      .first()
+      .selectOption(
+        (await empty
+          .first()
           .locator('option:enabled:not([value=""])')
           .first()
           .getAttribute("value"))!,
+        { timeout: 1000 },
       );
+}
+// Records a delivery with one of the scoring buttons. The scorer names every
+// batter and bowler, so the first possible ones are chosen before it.
+export async function tap(page: Page, name: string) {
+  const key = page.getByRole("button", { name, exact: true });
+  await expect(async () => {
+    await expect(page.locator(".qc-pad")).toBeVisible({ timeout: 1000 });
+    await nameAll(page);
     // A tab in the background draws slowly, so give it time.
     await key.click({ timeout: 5000 });
   }).toPass();

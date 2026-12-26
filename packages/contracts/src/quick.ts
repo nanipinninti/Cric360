@@ -35,6 +35,9 @@ export type Ball = {
   wicket:
     "none" | "bowled" | "caught" | "runOut" | "stumped" | "lbw" | "oneTip";
   bowler: number;
+  // Who came in to bat for this delivery: the striker first, then the partner.
+  // Matches scored before the scorer chose batters do not have it.
+  batters?: number[];
   // Optional details. Absent means nobody recorded it, never a guess.
   fielder?: number;
   shot?: Shot;
@@ -67,8 +70,11 @@ export type Innings = {
   extras: number;
   batters: Batter[];
   bowlers: Bowler[];
+  // The place in the lineup, `nobody`, or `awaited` until a batter is chosen.
   striker: number;
   partner: number;
+  // Everybody who came in, in that order.
+  order: number[];
   freeHit: boolean;
   bowler: number;
   start: number;
@@ -80,6 +86,11 @@ export type Facing = {
   striker: number;
   partner: number;
   ball: Ball;
+  // Who came in for this delivery, who could have, and whether the lineup
+  // decided it because the scorer did not say.
+  joined: number[];
+  free: boolean[];
+  guessed: boolean;
 };
 export type Score = {
   innings: Innings[];
@@ -238,8 +249,9 @@ function innings(setup: Setup, side: number, start: number): Innings {
     freeHit: false,
     bowler: -1,
     start,
-    striker: 0,
-    partner: 1,
+    striker: awaited,
+    partner: awaited,
+    order: [],
     batters: setup.teams[side].players.map(() => ({
       runs: 0,
       balls: 0,
@@ -263,6 +275,63 @@ export function nextBowlers(
   const left = i.bowlers.map((b) => !maxOvers || b.balls < maxOvers * 6);
   const others = left.map((ok, n) => ok && n !== i.bowler);
   return others.includes(true) ? others : left;
+}
+export const nobody = -1,
+  awaited = -2;
+// Who may come in to bat.
+export const nextBatters = (
+  i: Pick<Innings, "batters" | "striker" | "partner">,
+) =>
+  i.batters.map(
+    (b, n) =>
+      b.out === "none" && !b.retired && n !== i.striker && n !== i.partner,
+  );
+// How many batters have to be chosen before the next delivery.
+export const missing = (i: Pick<Innings, "striker" | "partner">) =>
+  [i.striker, i.partner].filter((n) => n === awaited).length;
+// Both batters once the scorer's choice for the empty places is known.
+export function seated(
+  i: Pick<Innings, "striker" | "partner">,
+  picks: (number | undefined)[],
+) {
+  let n = 0;
+  const at = (slot: number) =>
+    slot === awaited ? (picks[n++] ?? awaited) : slot;
+  return { striker: at(i.striker), partner: at(i.partner) };
+}
+// The order of a batting table: those who came in, then the rest.
+export const batted = (i: Pick<Innings, "order" | "batters">) => [
+  ...i.order,
+  ...i.batters.map((_, n) => n).filter((n) => !i.order.includes(n)),
+];
+// An unnamed place, or a name that a correction made impossible, goes to the
+// next player in the lineup. Only the newest change must name a possible one.
+function comeIn(i: Innings, named: number[] | undefined, strict: boolean) {
+  const free = nextBatters(i);
+  const places = (["striker", "partner"] as const).filter(
+    (place) => i[place] === awaited,
+  );
+  const choice = free.filter(Boolean).length > 1;
+  check(
+    !strict ||
+      (named?.length === places.length &&
+        new Set(named).size === named.length &&
+        named.every((n) => free[n])),
+    "Choose a batter who can still come in.",
+  );
+  let guessed = false;
+  const joined = places.map((place, n) => {
+    const open = nextBatters(i);
+    let slot = named?.[n] ?? nobody;
+    if (!open[slot]) {
+      guessed = choice;
+      slot = open.findIndex((ok, k) => ok && !named?.includes(k));
+      if (slot < 0) slot = open.indexOf(true);
+    }
+    i.order.push(slot);
+    return (i[place] = slot);
+  });
+  return { free, joined, guessed };
 }
 function play(
   s: Setup,
@@ -343,15 +412,14 @@ function play(
     i.retired++;
   }
   if (out || retire) {
-    const next = i.wickets + i.retired + 1;
-    if (i.legal === 6 * s.overs) i.striker = -1;
-    else if (next < i.batters.length) i.striker = next;
+    if (i.legal === 6 * s.overs) i.striker = nobody;
+    else if (nextBatters(i).includes(true)) i.striker = awaited;
     else if (s.lastMan) {
       i.striker = i.partner;
-      i.partner = -1;
-    } else i.striker = -1;
+      i.partner = nobody;
+    } else i.striker = nobody;
   }
-  if (i.partner !== -1 && i.striker !== -1) {
+  if (i.partner !== nobody && i.striker !== nobody) {
     const endOver = !wide && !noBall && i.legal % 6 === 0;
     if ((runs % 2 === 1) !== endOver)
       [i.striker, i.partner] = [i.partner, i.striker];
@@ -365,6 +433,28 @@ export function score(s: Setup, changes: Change[]): Score {
 export function trace(s: Setup, changes: Change[]) {
   const facings: Facing[] = [];
   return { ...calculate(s, changes, true, facings), facings };
+}
+
+// Who came in for a recorded delivery and who could have, if it was a choice.
+export function arrival(s: Setup, changes: Change[], index: number) {
+  const { joined, free } = trace(s, changes).facings[index];
+  return joined.length && free.filter(Boolean).length > 1
+    ? { joined, free }
+    : undefined;
+}
+// A corrected ball as it is stored. Batters nobody touched stay as recorded,
+// so a correction of the runs does not claim that somebody chose them.
+export function untouched(ball: Ball, shown: Ball, recorded: Ball): Ball {
+  if (ball.batters?.join() !== shown.batters?.join()) return ball;
+  const { batters: _, ...rest } = ball;
+  return recorded.batters ? { ...rest, batters: recorded.batters } : rest;
+}
+// The later delivery whose new batter is only assumed because of this change.
+export function assumed(s: Setup, changes: Change[], next: Change) {
+  const before = trace(s, changes).facings;
+  return trace(s, [...changes, next]).facings.find(
+    (f) => f.index > next.index && f.guessed && !before[f.index]?.guessed,
+  )?.index;
 }
 
 // Older journals may include runs after a winning penalty. Keep the original
@@ -385,7 +475,8 @@ function calculate(
   const ids = new Set<string>();
   // Matches scored before this rule existed keep their overs. Only a bowler
   // named by the newest change is checked against the over before.
-  let named = -1;
+  let named = -1,
+    came = -1;
   for (const change of changes) {
     exact(change, "id index ball");
     const { index, id, ball } = change;
@@ -397,7 +488,19 @@ function calculate(
     );
     ids.add(id.toLowerCase());
     check(numberIn(index, 0, balls.length), "Delivery does not exist.");
-    exact(ball, "extra runs wicket bowler", ["kind", "fielder", "shot"]);
+    exact(ball, "extra runs wicket bowler", [
+      "kind",
+      "fielder",
+      "shot",
+      "batters",
+    ]);
+    check(
+      ball.batters === undefined ||
+        (Array.isArray(ball.batters) &&
+          numberIn(ball.batters.length, 1, 2) &&
+          ball.batters.every((n) => numberIn(n, 0, 14))),
+      "Choose a batter from the lineup.",
+    );
     check(
       ball.fielder === undefined || canField(ball),
       "Record a fielder only for a catch, run-out or stumping.",
@@ -431,6 +534,10 @@ function calculate(
       "Invalid delivery.",
     );
     named = balls[index]?.bowler === ball.bowler ? -1 : index;
+    came =
+      !ball.batters || balls[index]?.batters?.join() === ball.batters.join()
+        ? -1
+        : index;
     if (index < balls.length) {
       // Keep previously recorded balls attached to the same batting side.
       const before = replay(s, balls, true)
@@ -448,7 +555,9 @@ function calculate(
       );
     } else balls.push(ball);
   }
-  return replay(s, balls, historical, facings, historical ? -1 : named);
+  return historical
+    ? replay(s, balls, true, facings)
+    : replay(s, balls, false, facings, named, came);
 }
 function replay(
   s: Setup,
@@ -456,6 +565,7 @@ function replay(
   historical: boolean,
   facings?: Facing[],
   named = -1,
+  came = -1,
 ): Score {
   const opener = battingFirst(s);
   const state: Score = {
@@ -515,12 +625,14 @@ function replay(
       if (state.balls === balls) state.balls = balls.slice();
       state.balls[index] = ball;
     }
+    const arrival = comeIn(i, ball.batters, index === came);
     facings?.push({
       innings: phase,
       index,
       striker: i.striker,
       partner: i.partner,
       ball,
+      ...arrival,
     });
     play(rules, i, ball, opening, ball.runs >= needed, index === named);
     opening =
@@ -530,6 +642,12 @@ function replay(
       : i.batters.length - (rules.lastMan ? 0 : 1);
     const closed =
       i.wickets + i.retired >= limit || i.legal === 6 * rules.overs;
+    // Nobody follows in a closed innings, and the last one left is no choice.
+    if (closed) {
+      if (i.striker === awaited) i.striker = nobody;
+      if (i.partner === awaited) i.partner = nobody;
+    } else if (nextBatters(i).filter(Boolean).length === 1)
+      comeIn(i, undefined, false);
     if (chasing && i.runs >= target) {
       const left = limit - i.wickets;
       state.result =

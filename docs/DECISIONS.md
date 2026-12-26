@@ -82,3 +82,4 @@
 - CRIC-83 • The website and the app draw the same share pictures from one shared layout. An open award choice keeps the version it started from, so the server refuses it when another organizer decided meanwhile.
 - CRIC-82 • Organizers manage tournaments in the app with the website's rules. Email addresses of entrants, the administration pages and guest photos are never saved on the phone.
 - CRIC-82 • Changing a guest's name no longer needs the photo permission in the request. Without it, the permission stays as it is, so a new name cannot publish a photo again.
+- CRIC-85 • The founder decided that the batting order is not fixed before the match. As with bowlers in CRIC-73, nobody is picked for the scorer. A ball without a chosen batter, from an older match or an older app, still follows the lineup. When a correction needs another batter, the scorer is asked instead of the choice being made silently.

@@ -94,6 +94,7 @@ const schemas = {
     },
     {
       kind: choice("completed", "overthrow"),
+      batters: { ...list(bounded(0, 14)), minItems: 1, maxItems: 2 },
       fielder: bounded(0, 14),
       shot: choice(
         "fineLeg",

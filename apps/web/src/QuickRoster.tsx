@@ -189,8 +189,8 @@ export const Roster = forwardRef<
           onClose={() => askToReplace(undefined)}
         >
           <p>
-            Loading {replacement.name} will replace the current batting order,
-            captain and bench. Unsaved changes will be lost.
+            Loading {replacement.name} will replace the current players, captain
+            and bench. Unsaved changes will be lost.
           </p>
           <Actions>
             <Button type="button" onClick={() => askToReplace(undefined)}>

@@ -13,12 +13,12 @@ export const emptyRoster: Row[] = [
 export const rosterNames = (rows: Row[]) =>
   rows.map((row) => row.name.trim()).filter(Boolean);
 
-// A team's names in batting order. Empty rows are left out.
+// A team's names in list order. Empty rows are left out.
 export function Roster({
   rows,
   change,
   locked,
-  label: title = "Batting order",
+  label: title = "Players",
   hint = "Optional. Players can be added later.",
   captain,
   lead,
@@ -53,7 +53,7 @@ export function Roster({
   return (
     <View accessibilityLabel={title} style={{ marginTop: 6 }}>
       <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-        <Txt kind="nav">Batting order</Txt>
+        <Txt kind="nav">Players</Txt>
         <Txt kind="nav" tone="dim">
           {rosterNames(rows).length} / {rosterLimit}
         </Txt>

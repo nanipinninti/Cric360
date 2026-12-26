@@ -76,7 +76,7 @@ export function EntryRow({
         {entry.players.length > 0 && (
           <details className="cup-order" open={status === "pending"}>
             <summary>
-              Batting order · {entry.players.length}{" "}
+              Squad · {entry.players.length}{" "}
               {entry.players.length === 1 ? "player" : "players"}
             </summary>
             <ol>

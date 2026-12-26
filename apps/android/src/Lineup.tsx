@@ -5,7 +5,7 @@ import { playable, type Acquisition } from "./shared";
 import { useTheme } from "./theme";
 import { Txt } from "./ui";
 
-// Who plays from an auction squad, in batting order, then the bench.
+// Who plays from an auction squad, then the bench.
 export function Lineup({
   name,
   squad,
@@ -32,7 +32,7 @@ export function Lineup({
       </Txt>
     );
   return (
-    <View accessibilityLabel={name + " batting order"}>
+    <View accessibilityLabel={name + " lineup"}>
       <View style={{ flexDirection: "row", gap: 10, alignItems: "baseline" }}>
         <Txt kind="card" style={{ flex: 1 }}>
           {name}

@@ -8,7 +8,7 @@ export function roster(page: Page, side?: "A" | "B") {
   const actions = (n: number) =>
     page.getByRole("button", { name: "Actions for " + label(n), exact: true });
   const group = page.getByRole("group", {
-    name: prefix + (side ? "batting order" : "Batting order"),
+    name: prefix + (side ? "players" : "Players"),
     exact: true,
   });
   return {

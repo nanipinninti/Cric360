@@ -3,10 +3,12 @@ import { router } from "expo-router";
 import { Pressable, View } from "react-native";
 import { Pencil } from "./icons";
 import {
+  batted,
   describe,
   inningsDetail,
   overs,
   rate,
+  seated,
   token,
   type Ball,
   type Match,
@@ -20,16 +22,21 @@ import { plural } from "./words";
 
 type Props = { match: Match; score: Score };
 // Who is batting now.
-export function Batters({ match, score }: Props) {
+export function Batters({
+  match,
+  score,
+  picks = [],
+}: Props & { picks?: (number | undefined)[] }) {
   const { colors } = useTheme();
   const now = score.innings[score.innings.length - 1];
   const batting = match.setup.teams[now.side];
+  const { striker, partner } = seated(now, picks);
   return (
     <View style={{ marginTop: 8 }}>
-      {[now.striker, now.partner]
+      {[striker, partner]
         .filter((i) => i >= 0)
         .map((i) => {
-          const on = i === now.striker;
+          const on = i === striker;
           return (
             <View
               key={i}
@@ -179,7 +186,8 @@ export function Innings({
           ["6s", 27],
           ["SR", 58],
         ]}
-        rows={inn.batters.map((bat, i) => {
+        rows={batted(inn).map((i) => {
+          const bat = inn.batters[i];
           const name = team.players[i] + (team.captain === i ? " (c)" : "");
           const note = bat.retired
             ? "Retired"
@@ -354,7 +362,16 @@ export function Innings({
                     : j === list.length - 1
                       ? "Corrected"
                       : "Edit " + j}{" "}
-                  · {describe(b, setup, false, field.players)}
+                  ·{" "}
+                  {describe(
+                    b,
+                    setup,
+                    false,
+                    field.players,
+                    list.some((o) => o.batters?.join() !== b.batters?.join())
+                      ? team.players
+                      : undefined,
+                  )}
                 </Txt>
               ))}
             </View>

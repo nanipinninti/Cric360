@@ -20,7 +20,14 @@ import {
   Title,
 } from "./ui";
 import {
+  arrival,
+  assumed,
+  untouched,
+  batted,
+  missing,
+  nextBatters,
   nextBowlers,
+  seated,
   samePlaces,
   canField,
   canShoot,
@@ -37,6 +44,7 @@ import {
   type Toss,
 } from "../../../packages/contracts/src/quick";
 import {
+  arrivals,
   boardKicker,
   boardText,
   describe,
@@ -81,7 +89,7 @@ export function SetupView({
       <Title
         label="Quick cricket"
         title="Quick match"
-        detail="Set the batting order for both sides. The toss comes next."
+        detail="Add the players of both sides. The toss comes next."
       />
       <form
         onSubmit={(e) => {
@@ -252,6 +260,13 @@ type Edit = {
   setup: Setup;
   title: string;
   fielders: string[];
+  batters: string[];
+  // Who could come in for this delivery, when somebody did.
+  free?: boolean[];
+  // The delivery as stored, when this corrects one.
+  recorded?: Ball;
+  // An earlier correction needs an answer here, even if nothing changes.
+  ask: boolean;
 };
 function Editor({
   edit,
@@ -261,7 +276,8 @@ function Editor({
 }: {
   edit: Edit;
   match: Match;
-  close: () => void;
+  // With the delivery that now needs a batter, if there is one.
+  close: (next?: number) => void;
   record: RecordBall;
 }) {
   const [ball, change] = useState(tidy(edit.ball)),
@@ -276,7 +292,7 @@ function Editor({
     <Dialog
       title={edit.title}
       eyebrow={"Delivery " + (index + 1)}
-      onClose={close}
+      onClose={() => close()}
     >
       <form
         className="qc-edit"
@@ -284,24 +300,68 @@ function Editor({
         onSubmit={(e) => {
           e.preventDefault();
           if (stale) return;
+          const sent =
+            edit.recorded && !edit.ask
+              ? untouched(ball, edit.ball, edit.recorded)
+              : ball;
+          const next = { ball: sent, index, id: crypto.randomUUID() };
+          let ask: number | undefined;
           try {
-            replay(match.setup, [
-              ...match.changes,
-              { ball, index, id: crypto.randomUUID() },
-            ]);
+            replay(match.setup, [...match.changes, next]);
+            ask = assumed(match.setup, match.changes, next);
           } catch (err) {
             fail((err as Error).message);
             return;
           }
-          record(index, ball);
-          close();
+          record(index, sent);
+          close(ask);
         }}
       >
         {correction && (
           <span className="qc-meta">
-            Current · {describe(edit.ball, match.setup, false, edit.fielders)}
+            Current ·{" "}
+            {describe(
+              edit.ball,
+              match.setup,
+              false,
+              edit.fielders,
+              edit.batters,
+            )}
           </span>
         )}
+        {edit.ask && (
+          <Notice>
+            Your correction changed who came in. Check the new batter.
+          </Notice>
+        )}
+        {edit.free &&
+          ball.batters?.map((slot, n, both) => (
+            <Field key={n} label={arrivals(both.length)[n]}>
+              <select
+                value={slot}
+                onChange={(e) =>
+                  set({
+                    ...ball,
+                    batters: both.map((b, k) =>
+                      k === n ? +e.target.value : b,
+                    ),
+                  })
+                }
+              >
+                {edit.batters.map((name, i) => (
+                  <option
+                    key={i}
+                    value={i}
+                    disabled={
+                      !edit.free![i] || (i !== slot && both.includes(i))
+                    }
+                  >
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          ))}
         <div className="qc-grid">
           <Field label="Extra">
             <select
@@ -431,13 +491,15 @@ function Editor({
           </Notice>
         )}
         <Actions>
-          <Button type="button" onClick={close}>
+          <Button type="button" onClick={() => close()}>
             Cancel
           </Button>
           <Button
             disabled={
               stale ||
               (correction &&
+                !edit.ask &&
+                ball.batters?.join() === edit.ball.batters?.join() &&
                 ball.runs === edit.ball.runs &&
                 ball.kind === edit.ball.kind &&
                 ball.extra === edit.ball.extra &&
@@ -503,43 +565,81 @@ export function MatchView({
       ? choice.index
       : -1;
   const unnamed = bowler < 0;
+  // Nobody is sent in to bat either. The scorer says who it is.
+  const [entering, enter] = useState<{
+    start: number;
+    setup: Setup;
+    picks: (number | undefined)[];
+  }>({ start: -1, setup, picks: [] });
+  const needed = missing(current);
+  const free = nextBatters(current);
+  const picks = Array.from({ length: needed }, (_, n) => {
+    const slot =
+      entering.start === score.balls.length && samePlaces(entering.setup, setup)
+        ? entering.picks[n]
+        : undefined;
+    return slot !== undefined && free[slot] ? slot : undefined;
+  });
+  const batters = picks.filter((slot) => slot !== undefined);
+  const absent = batters.length < needed;
+  const arriving = needed ? { batters } : {};
+  const blocked = unnamed || absent;
+  const { striker, partner } = seated(current, picks);
   const refusal = (i: number) =>
     !atStart || allowed[i]
       ? ""
       : i === current.bowler
         ? " · bowled the last over"
         : " · no overs left";
-  const change = (index: number, ball: Ball, title: string) =>
+  const change = (index: number, ball: Ball, title: string, ask = false) => {
+    const { side } =
+      score.innings.filter((i) => i.start <= index).at(-1) ?? current;
+    const recorded = match.changes
+      .filter((c) => c.index === index)
+      .at(-1)?.ball;
+    const came = recorded && arrival(setup, match.changes, index);
     open({
       index,
-      ball:
-        index < score.balls.length
-          ? match.changes
-              .slice()
-              .reverse()
-              .find((c) => c.index === index)!.ball
-          : ball,
+      ball: {
+        ...(recorded ?? ball),
+        ...(came ? { batters: came.joined } : {}),
+      },
       title,
       revision: match.changes.length,
       setup,
-      fielders:
-        setup.teams[
-          1 -
-            (score.innings.filter((i) => i.start <= index).at(-1) ?? current)
-              .side
-        ].players,
+      fielders: setup.teams[1 - side].players,
+      batters: setup.teams[side].players,
+      free: came?.free,
+      recorded,
+      ask,
     });
+  };
+  // After a correction that needs another batter, ask for that one.
+  const [follow, ask] = useState<{ index: number; revision: number }>();
+  useEffect(() => {
+    if (!follow || match.changes.length < follow.revision) return;
+    ask(undefined);
+    if (match.changes.length === follow.revision)
+      change(follow.index, score.balls[follow.index], "Edit delivery", true);
+  });
   const submit = (runs: number, extra: Ball["extra"] = "none") => {
     record?.(
       score.balls.length,
-      tidy({ runs, extra, bowler, wicket: "none", shot }),
+      tidy({ runs, extra, bowler, wicket: "none", shot, ...arriving }),
     );
     direct(undefined);
   };
   const special = (title: string, wicket: Ball["wicket"] = "none") => {
     change(
       score.balls.length,
-      { runs: 0, extra: "none", bowler, wicket, ...(shot ? { shot } : {}) },
+      {
+        runs: 0,
+        extra: "none",
+        bowler,
+        wicket,
+        ...arriving,
+        ...(shot ? { shot } : {}),
+      },
       title,
     );
   };
@@ -560,24 +660,26 @@ export function MatchView({
     acted.current = false;
     play.current
       ?.querySelector<HTMLElement>(
-        tossing ? ".qc-tossing h2" : ".qc-pad select",
+        tossing ? ".qc-tossing h2" : ".qc-pad select:enabled",
       )
       ?.focus();
   }, [tossing]);
   const last = score.balls.length - 1;
-  // The button of the over's last ball is disabled now, so a keyboard moves on
-  // to the next bowler.
+  // The buttons are disabled after a wicket or an over, so a keyboard moves on
+  // to the next batter or bowler.
   const counted = useRef(score.balls.length);
   useEffect(() => {
     if (counted.current === score.balls.length) return;
     counted.current = score.balls.length;
     const at = document.activeElement;
     if (
-      unnamed &&
+      blocked &&
       (at === document.body || at?.matches(".qc-keys button, .qc-shot button"))
     )
-      play.current?.querySelector<HTMLElement>(".qc-pad select")?.focus();
-  }, [score.balls.length, unnamed]);
+      play.current
+        ?.querySelector<HTMLElement>(".qc-pad select:enabled")
+        ?.focus();
+  }, [score.balls.length, blocked]);
   return (
     <section className="qc">
       <Title
@@ -660,13 +762,13 @@ export function MatchView({
           )}
           {!end && !tossing && !waiting && (
             <div className="qc-bats">
-              {[current.striker, current.partner]
+              {[striker, partner]
                 .filter((i) => i >= 0)
                 .map((i) => (
                   <div key={i}>
                     <span>
                       {team.players[i]}
-                      {i === current.striker ? " *" : ""}
+                      {i === striker ? " *" : ""}
                     </span>
                     <b>
                       {current.batters[i].runs}{" "}
@@ -706,6 +808,51 @@ export function MatchView({
                 event.target.scrollIntoView({ block: "nearest" });
             }}
           >
+            {picks.map((slot, n) => (
+              <Field key={needed + ":" + n} label={arrivals(needed)[n]}>
+                <select
+                  className={slot === undefined ? "qc-unnamed" : undefined}
+                  aria-describedby={
+                    slot === undefined ? "qc-absent" : undefined
+                  }
+                  value={slot ?? ""}
+                  onChange={(e) =>
+                    enter({
+                      start: score.balls.length,
+                      setup,
+                      picks: picks.map((p, k) =>
+                        k === n ? +e.target.value : p,
+                      ),
+                    })
+                  }
+                >
+                  {slot === undefined && (
+                    <option value="" disabled>
+                      Choose the batter
+                    </option>
+                  )}
+                  {team.players.map(
+                    (name, i) =>
+                      free[i] && (
+                        <option
+                          key={i}
+                          value={i}
+                          disabled={i !== slot && picks.includes(i)}
+                        >
+                          {name}
+                        </option>
+                      ),
+                  )}
+                </select>
+              </Field>
+            ))}
+            {absent && (
+              <p id="qc-absent" className="qc-next">
+                {needed === 2
+                  ? "Choose the two batters who start."
+                  : "Choose who comes in to bat."}
+              </p>
+            )}
             <Field label="Bowler">
               <select
                 className={unnamed ? "qc-unnamed" : undefined}
@@ -758,7 +905,7 @@ export function MatchView({
               {[0, 1, 2, 3, 4, 5, 6].map((n) => (
                 <Button
                   key={n}
-                  disabled={unnamed}
+                  disabled={blocked}
                   className={n === 4 || n === 6 ? "qc-boundary" : ""}
                   onClick={() => submit(n)}
                 >
@@ -767,20 +914,20 @@ export function MatchView({
               ))}
               <Button
                 aria-label="More extras"
-                disabled={unnamed}
+                disabled={blocked}
                 onClick={() => special("More extras")}
               >
                 Extras
               </Button>
-              <Button disabled={unnamed} onClick={() => submit(0, "wide")}>
+              <Button disabled={blocked} onClick={() => submit(0, "wide")}>
                 Wide
               </Button>
-              <Button disabled={unnamed} onClick={() => submit(0, "noBall")}>
+              <Button disabled={blocked} onClick={() => submit(0, "noBall")}>
                 No-ball
               </Button>
               <Button
                 tone="danger"
-                disabled={unnamed}
+                disabled={blocked}
                 onClick={() =>
                   special("Wicket", current.freeHit ? "runOut" : "bowled")
                 }
@@ -867,10 +1014,15 @@ export function MatchView({
       )}
       {edit && record && (
         <Editor
+          key={edit.revision + ":" + edit.index}
           edit={edit}
           record={record}
           match={match}
-          close={() => open(undefined)}
+          close={(index) => {
+            open(undefined);
+            if (index !== undefined)
+              ask({ index, revision: match.changes.length + 1 });
+          }}
         />
       )}
     </section>
@@ -934,26 +1086,29 @@ function InningsCard({
           <DataTable
             caption={team.name + " batting"}
             columns={["Batting", "R", "B", "4s", "6s", "SR"]}
-            rows={inn.batters.map((bat, i) => [
-              <span>
-                {person(inn.side, i)}
-                {team.captain === i ? " (c)" : ""}
-                <small>
-                  {bat.retired
-                    ? "Retired"
-                    : bat.out !== "none"
-                      ? dismissal(i, bat.out)
-                      : i === inn.striker || i === inn.partner
-                        ? "Not out"
-                        : "Did not bat"}
-                </small>
-              </span>,
-              bat.runs,
-              bat.balls,
-              bat.fours,
-              bat.sixes,
-              rate(bat.runs, bat.balls, 100),
-            ])}
+            rows={batted(inn).map((i) => {
+              const bat = inn.batters[i];
+              return [
+                <span>
+                  {person(inn.side, i)}
+                  {team.captain === i ? " (c)" : ""}
+                  <small>
+                    {bat.retired
+                      ? "Retired"
+                      : bat.out !== "none"
+                        ? dismissal(i, bat.out)
+                        : i === inn.striker || i === inn.partner
+                          ? "Not out"
+                          : "Did not bat"}
+                  </small>
+                </span>,
+                bat.runs,
+                bat.balls,
+                bat.fours,
+                bat.sixes,
+                rate(bat.runs, bat.balls, 100),
+              ];
+            })}
           />
           <DataTable
             caption={field.name + " bowling"}
@@ -1067,7 +1222,18 @@ function InningsCard({
                         : j === balls.length - 1
                           ? "Corrected"
                           : "Edit " + j}{" "}
-                      · {describe(b, setup, false, field.players)}
+                      ·{" "}
+                      {describe(
+                        b,
+                        setup,
+                        false,
+                        field.players,
+                        balls.some(
+                          (o) => o.batters?.join() !== b.batters?.join(),
+                        )
+                          ? team.players
+                          : undefined,
+                      )}
                     </div>
                   ))}
                 </div>

@@ -69,7 +69,7 @@ export const PlayerEditor = forwardRef<PlayerEditorHandle, Props>(
     const playing = named.filter((row) => !row.bench);
     const tooFew = rows.filter((row) => !row.bench).length < 2;
     const atLimit = rows.length === limit;
-    const title = side ? `Team ${side} batting order` : "Batting order";
+    const title = side ? `Team ${side} players` : "Players";
 
     function focus(id: number, actions = false) {
       const target = root.current?.querySelector<HTMLElement>(
@@ -193,7 +193,7 @@ export const PlayerEditor = forwardRef<PlayerEditorHandle, Props>(
       <div className="pe" role="group" aria-label={title} ref={root}>
         <div className="pe-header">
           <div className="pe-heading">
-            <span>Batting order</span>
+            <span>Players</span>
             <span className="pe-count">
               <strong>{named.length}</strong> / {limit}
               <span className="sr"> players</span>
