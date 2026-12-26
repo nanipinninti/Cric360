@@ -1,0 +1,59 @@
+import { useEffect, useRef, useState } from "react";
+import { api, ApiError } from "./model";
+
+export const message = (err: unknown) =>
+  err instanceof ApiError
+    ? err.message
+    : "Connection interrupted. Check your connection and retry.";
+
+// Keep retry keys in this form only. Never put entry details in browser storage.
+export function useSubmit(csrf: string) {
+  const [busy, wait] = useState(false),
+    [error, fail] = useState("");
+  const [uncertain, remember] = useState<object>();
+  const lock = useRef(false),
+    keys = useRef(new Map<string, string>());
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+  async function submit(
+    path: string,
+    body: object,
+    done: (id: string) => void,
+    conflict?: () => void,
+    method = "POST",
+  ) {
+    if (lock.current) return;
+    lock.current = true;
+    fail("");
+    wait(true);
+    const signature = JSON.stringify([path, body]);
+    const key = keys.current.get(signature) ?? crypto.randomUUID();
+    keys.current.set(signature, key);
+    try {
+      const result = await api<{ id: string }>(
+        path,
+        method,
+        body,
+        csrf,
+        key,
+        AbortSignal.timeout(15000),
+      );
+      remember(undefined);
+      keys.current.delete(signature);
+      if (alive.current) done(result.id);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) conflict?.();
+      remember(err instanceof ApiError && err.status < 500 ? undefined : body);
+      fail(message(err));
+    } finally {
+      lock.current = false;
+      wait(false);
+    }
+  }
+  return { submit, busy, error, fail, uncertain };
+}

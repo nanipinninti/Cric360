@@ -58,3 +58,4 @@
 - CRIC-62 • The founder asked for entries without needless typing. What an organizer adds is approved at once and stores no email. An account always registers with its own email, never a typed one. Teams may join without players, because an auction supplies them and other teams can add them later. Only scheduling a match needs two on each side.
 - CRIC-63 • Only an entry that is in no match and no auction can be removed, because scores, squads and purses refer to it.
 - CRIC-64 • A player's public profile photo also appears in tournaments and auctions they register for, as the founder asked. The privacy switch now says so. A typed email never proves an account, so only an entry made while signed in shows the photo.
+- CRIC-65 • An organizer may add a public profile without asking first, as the founder decided. The player is told and can leave, and is then not added again. Statistics stay unlinked until the player asks. Names in a team are not auction players.

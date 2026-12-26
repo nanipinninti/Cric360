@@ -1292,6 +1292,9 @@ paths:
                   type: string
                   format: email
                   maxLength: 254
+                person:
+                  type: string
+                  format: uuid
               required:
                 - kind
                 - name
@@ -1389,6 +1392,164 @@ paths:
                     format: uuid
                 required:
                   - id
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+  /tournaments/{id}/entries/{entryId}/leave:
+    post:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: path
+          name: entryId
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                required:
+                  - id
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+  /tournaments/{id}/entries/{entryId}/name:
+    post:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: path
+          name: entryId
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                required:
+                  - id
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                  - error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 50
+              required:
+                - name
+              additionalProperties: false
+  /tournaments/{id}/people:
+    get:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: q
+          schema:
+            type: string
+            maxLength: 80
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      anyOf:
+                        - type: string
+                          format: uuid
+                        - type: "null"
+                    name:
+                      type: string
+                    detail:
+                      type: string
+                    photoUrl:
+                      anyOf:
+                        - type: string
+                        - type: "null"
+                    added:
+                      type: boolean
+                  required:
+                    - id
+                    - name
+                    - detail
+                    - photoUrl
+                    - added
         default:
           description: Error
           content:
@@ -2655,6 +2816,10 @@ components:
             - type: string
               format: uuid
             - type: "null"
+        photoUrl:
+          anyOf:
+            - type: string
+            - type: "null"
       required:
         - kind
         - name
@@ -2663,6 +2828,7 @@ components:
         - id
         - status
         - guestId
+        - photoUrl
     Fixture:
       type: object
       properties:
@@ -2789,6 +2955,9 @@ components:
           items:
             type: object
             properties:
+              id:
+                type: string
+                format: uuid
               kind:
                 type: string
                 enum:
@@ -2801,10 +2970,14 @@ components:
                 enum:
                   - pending
                   - approved
+              added:
+                type: boolean
             required:
+              - id
               - kind
               - name
               - status
+              - added
         teams:
           type: array
           items:

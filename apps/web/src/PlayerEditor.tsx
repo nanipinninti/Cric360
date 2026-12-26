@@ -37,6 +37,8 @@ type Props = {
 };
 export type PlayerEditorHandle = {
   read: (requireLineup?: boolean) => string[] | null;
+  // Fills the first empty row. Returns what went wrong, or nothing.
+  add: (name: string) => string;
 };
 
 function validate(rows: Row[], optional = false) {
@@ -100,6 +102,23 @@ export const PlayerEditor = forwardRef<PlayerEditorHandle, Props>(
           return null;
         }
         return (optional ? named : rows).map((row) => row.name.trim());
+      },
+      add(name) {
+        const same = (s: string) => s.trim().normalize().toLowerCase();
+        if (rows.some((row) => same(row.name) === same(name)))
+          return name + " is already in this team.";
+        const empty = rows.find((row) => !row.name.trim());
+        if (!empty && atLimit) return "A team can have 15 players.";
+        // Undo would go past the limit.
+        if (!empty && rows.length === limit - 1) setRemoved(null);
+        change(
+          empty
+            ? rows.map((row) =>
+                row === empty ? { ...row, name, pasteError: false } : row,
+              )
+            : [...rows, player(nextId.current++, name)],
+        );
+        return "";
       },
     }));
 

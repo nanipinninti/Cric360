@@ -8,10 +8,11 @@ import {
   type Acquisition,
   type Entry,
   type Game,
+  type Person,
   type Summary,
   type Tournament,
 } from '../../../packages/contracts/src/tournament.ts'
-import { entriesReviewed, entryReceived, fixtureScheduled } from './notify.js'
+import { entriesReviewed, entryReceived, fixtureScheduled, playerAdded } from './notify.js'
 import { logoUrl } from './logos.js'
 import type { Handler, PrivateHandler, audit, check } from './app.js'
 import { playerPhoto } from './auctionState.js'
@@ -50,6 +51,8 @@ const submission = z.strictObject({
   players: roster,
   // Asks to count this entry's matches in the signed-in player's statistics.
   link: z.boolean().optional(),
+  // An organizer picks someone's public profile. Its own name is used.
+  person: uuid.optional(),
 })
 const side = z.array(uuid).min(2).max(15)
 const names = z.array(z.string().min(1).max(50)).min(2).max(15)
@@ -206,8 +209,9 @@ export function registerTournaments(api: Router, services: Services) {
       const entries = event.manager
         ? (
             await db.query<Entry>(
-              `SELECT id,kind,name,email,players,status,guest_id AS "guestId"
-       FROM tournament_entries WHERE event_id=$1 ORDER BY status,name,id`,
+              `SELECT e.id,e.kind,COALESCE(g.name,e.name) AS name,e.email,e.players,e.status,e.guest_id AS "guestId",${playerPhoto}
+       FROM tournament_entries e LEFT JOIN guests g ON g.id=e.guest_id AND g.event_id=e.event_id
+       WHERE e.event_id=$1 ORDER BY e.status,3,e.id`,
               [id],
             )
           ).rows
@@ -215,8 +219,9 @@ export function registerTournaments(api: Router, services: Services) {
       const mine = user
         ? (
             await db.query<Tournament['mine'][number]>(
-              `SELECT kind,name,status FROM tournament_entries
-       WHERE event_id=$1 AND status<>'rejected' AND (account_id=$2 OR email=lower(trim($3))) ORDER BY kind,name`,
+              `SELECT e.id,e.kind,COALESCE(g.name,e.name) AS name,e.status,(e.email IS NULL AND e.kind='player') AS added
+       FROM tournament_entries e LEFT JOIN guests g ON g.id=e.guest_id AND g.event_id=e.event_id
+       WHERE e.event_id=$1 AND e.status<>'rejected' AND (e.account_id=$2 OR e.email=lower(trim($3))) ORDER BY e.kind,3`,
               [id, user.id, user.email],
             )
           ).rows
@@ -278,8 +283,8 @@ export function registerTournaments(api: Router, services: Services) {
     route(async (ctx) => {
       const { db, req } = ctx
       const key = uuid.parse(req.get('Idempotency-Key'))
-      const { link, email: typed, ...sent } = submission.parse(req.body)
-      const { players, kind, name } = sent
+      const { link, email: typed, person, ...sent } = submission.parse(req.body)
+      const { players, kind } = sent
       check(kind === 'team' || !players.length, 400, 'Individuals do not need a roster.')
       if (link) {
         check(ctx.user, 401, 'Sign in to add this tournament to your statistics.')
@@ -291,7 +296,8 @@ export function registerTournaments(api: Router, services: Services) {
         )
       }
       const account = link ? ctx.user!.id : null
-      const event = await lock(ctx, false)
+      const event = await lock(ctx, !!person)
+      if (person) check(kind === 'player' && !link, 400, 'Only a player can be picked.')
       // An account already has an email. An organizer adds other people, whose
       // email is not known, unless the entry is for the organizer's own account.
       const email =
@@ -299,12 +305,16 @@ export function registerTournaments(api: Router, services: Services) {
       check(email !== undefined, 400, 'Enter an email, or sign in first.')
       const previous = (
         await db.query(
-          'SELECT id,kind,name,email,players,user_id FROM tournament_entries WHERE event_id=$1 AND request_key=$2',
+          'SELECT id,kind,name,email,players,user_id,account_id FROM tournament_entries WHERE event_id=$1 AND request_key=$2',
           [event.id, key],
         )
       ).rows[0]
       if (previous) {
-        const { id, user_id, email: stored, ...original } = previous
+        const { id, user_id, account_id, email: stored, ...original } = previous
+        if (person) {
+          check(account_id === person && !stored, 409, 'Request key already used')
+          return { id }
+        }
         // The account's email or role may have changed since the first try.
         check(
           user_id === account && isDeepStrictEqual(sent, original) && (ctx.user || stored === email),
@@ -316,17 +326,51 @@ export function registerTournaments(api: Router, services: Services) {
       // Closing registration stops the public, not the organizer. What an
       // organizer adds needs no second approval.
       check(event.open || event.manager, 409, 'Registration is closed.')
+      const owner = person ?? (email && ctx.user?.id)
+      if (person) {
+        const profile = (
+          await db.query(
+            `SELECT p.data->>'name' AS name FROM profiles p JOIN users u ON u.id=p.user_id
+             WHERE p.user_id=$1 AND p.visible AND NOT u.suspended FOR SHARE OF p`,
+            [person],
+          )
+        ).rows[0]
+        check(profile?.name, 404, 'This player no longer has a public profile.')
+        sent.name = profile.name.trim().slice(0, 50).trim()
+      }
+      if (owner && kind === 'player') {
+        const known = await db.query(
+          "SELECT 1 FROM tournament_entries WHERE event_id=$1 AND kind='player' AND status<>'rejected' AND $2 IN (account_id,user_id)",
+          [event.id, owner],
+        )
+        check(
+          !known.rowCount,
+          409,
+          person
+            ? sent.name + ' is already in this tournament or waiting for approval.'
+            : 'An entry already exists. Contact the organizer for changes.',
+        )
+      }
+      if (person) {
+        // Leaving keeps the entry as rejected, so nobody is pulled back in.
+        const left = await db.query(
+          "SELECT 1 FROM tournament_entries WHERE event_id=$1 AND account_id=$2 AND email IS NULL AND status='rejected'",
+          [event.id, person],
+        )
+        check(!left.rowCount, 409, sent.name + ' left this tournament. Ask them to register.')
+      }
       const status = event.manager ? 'approved' : 'pending'
       const guest = event.manager ? await accept(db, event.id, sent) : null
       const result = await db.query(
         `INSERT INTO tournament_entries(event_id,request_key,kind,name,email,players,user_id,status,guest_id,account_id)
        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT DO NOTHING RETURNING id`,
-        [event.id, key, kind, name, email, JSON.stringify(players), account, status, guest, email && ctx.user?.id],
+        [event.id, key, kind, sent.name, email, JSON.stringify(players), account, status, guest, owner],
       )
       check(result.rowCount, 409, 'An entry already exists. Contact the organizer for changes.')
       if (event.manager)
         await audit(db, ctx.user!, 'Tournament entry added', result.rows[0].id, { eventId: event.id })
       else await entryReceived(db, ctx.user?.id, event.id)
+      if (person) await playerAdded(db, ctx.user!.id, person, event.id, result.rows[0].id)
       return result.rows[0]
     }),
   )
@@ -369,12 +413,18 @@ export function registerTournaments(api: Router, services: Services) {
       const id = uuid.parse(req.params.entryId)
       const entry = (
         await db.query(
-          'SELECT name,status,guest_id FROM tournament_entries WHERE id=$1 AND event_id=$2 FOR UPDATE',
+          'SELECT name,kind,status,guest_id,account_id,email FROM tournament_entries WHERE id=$1 AND event_id=$2 FOR UPDATE',
           [id, event.id],
         )
       ).rows[0]
       // Already gone, so a repeated request has nothing to add.
       if (!entry) return { id }
+      // This record is what stops them from being added again.
+      check(
+        !(entry.kind === 'player' && entry.status === 'rejected' && !entry.email && entry.account_id),
+        409,
+        entry.name + ' left this tournament. The record stays, so they are not added again.',
+      )
       const used = (
         await db.query(
           `SELECT EXISTS(SELECT 1 FROM tournament_fixtures WHERE event_id=$1 AND $2 IN (home,away)) AS match,
@@ -391,6 +441,109 @@ export function registerTournaments(api: Router, services: Services) {
       if (entry.guest_id) await db.query('DELETE FROM guests WHERE id=$1 AND event_id=$2', [entry.guest_id, event.id])
       await audit(db, user, 'Tournament entry removed', id, { eventId: event.id })
       if (entry.status === 'pending') await entriesReviewed(db, event.id)
+      return { id }
+    }),
+  )
+
+  // People the organizer already knows, and public profiles once a name is
+  // typed. It takes no tournament lock, because it runs while someone types.
+  api.get(
+    path + '/people',
+    auth(async ({ db, req, user }): Promise<Person[]> => {
+      const id = uuid.parse(req.params.id)
+      const q = z.string().trim().max(80).parse(req.query.q ?? '')
+      check((await db.query('SELECT 1 FROM tournaments WHERE event_id=$1', [id])).rowCount, 404, 'Tournament not found')
+      if (!user.admin)
+        check(
+          (await db.query("SELECT 1 FROM roles WHERE event_id=$1 AND user_id=$2 AND role='organizer'", [id, user.id]))
+            .rowCount,
+        )
+      const like = '%' + q.replace(/[\\%_]/g, '\\$&') + '%'
+      return (
+        await db.query<Person>(
+          `WITH own AS (
+             SELECT $1::uuid AS id UNION SELECT event_id FROM roles WHERE user_id=$2 AND role='organizer'
+             UNION SELECT event_id FROM tournaments WHERE creator_id=$2 AND $3),
+           known AS (
+             SELECT e.event_id,e.kind,e.players,trim(left(trim(COALESCE(g.name,e.name)),50)) AS name,COALESCE(e.account_id,e.user_id) AS account
+             FROM tournament_entries e JOIN own ON own.id=e.event_id
+             LEFT JOIN guests g ON g.id=e.guest_id AND g.event_id=e.event_id WHERE e.status='approved'),
+           accounts AS (
+             SELECT p.user_id,trim(left(trim(p.data->>'name'),50)) AS name,
+               concat_ws(', ',NULLIF(p.data->>'playingRole',''),NULLIF(p.data->>'location','')) AS detail,
+               CASE WHEN p.photo_public THEN '/v1/photos/'||p.photo_id END AS photo
+             FROM profiles p JOIN users u ON u.id=p.user_id
+             WHERE p.visible AND NOT u.suspended AND trim(p.data->>'name')<>''
+               AND (p.data->>'name' ILIKE $4 OR p.data->>'nickname' ILIKE $4)
+               AND (length($5)>=2 OR EXISTS(SELECT 1 FROM known k WHERE k.account=p.user_id))),
+           names AS (
+             SELECT DISTINCT ON (lower(n.name)) n.name FROM (
+               SELECT name FROM known k WHERE kind='player'
+                 AND NOT EXISTS(SELECT 1 FROM accounts a WHERE a.user_id=k.account)
+               UNION ALL SELECT jsonb_array_elements_text(players) FROM known WHERE kind='team') n
+             WHERE n.name ILIKE $4 ORDER BY lower(n.name),n.name LIMIT 30)
+           SELECT user_id AS id,name,detail,photo AS "photoUrl",EXISTS(
+             SELECT 1 FROM tournament_entries e WHERE e.event_id=$1 AND e.kind='player' AND e.status<>'rejected'
+               AND a.user_id IN (e.account_id,e.user_id)) AS added FROM (SELECT * FROM accounts ORDER BY 2,1 LIMIT 30) a
+           UNION ALL SELECT NULL,name,'',NULL,EXISTS(
+             SELECT 1 FROM known k WHERE k.event_id=$1 AND k.kind='player' AND lower(k.name)=lower(n.name)) FROM names n
+           ORDER BY 2,1`,
+          [id, user.id, user.admin, like, q],
+        )
+      ).rows
+    }),
+  )
+
+  // Only for someone an organizer added. The entry stays as rejected.
+  api.post(
+    path + '/entries/:entryId/leave',
+    auth(async (ctx) => {
+      const { db, req, user } = ctx
+      const event = await lock(ctx, false)
+      const id = uuid.parse(req.params.entryId)
+      const entry = (
+        await db.query(
+          `SELECT status,guest_id FROM tournament_entries
+           WHERE id=$1 AND event_id=$2 AND kind='player' AND account_id=$3 AND email IS NULL FOR UPDATE`,
+          [id, event.id, user.id],
+        )
+      ).rows[0]
+      check(entry, 404, 'Entry not found')
+      if (entry.status === 'rejected') return { id }
+      const auction = await db.query('SELECT 1 FROM auction_players WHERE event_id=$1 AND player_id=$2', [event.id, id])
+      check(!auction.rowCount, 409, 'You are in the auction. Contact the organizer to leave.')
+      await db.query("UPDATE tournament_entries SET status='rejected',guest_id=NULL WHERE id=$1", [id])
+      await db.query('DELETE FROM guests WHERE id=$1 AND event_id=$2', [entry.guest_id, event.id])
+      await audit(db, user, 'Player left tournament', id, { eventId: event.id })
+      return { id }
+    }),
+  )
+
+  api.post(
+    path + '/entries/:entryId/name',
+    auth(async (ctx) => {
+      const { db, req, user } = ctx
+      const event = await lock(ctx, true)
+      const id = uuid.parse(req.params.entryId)
+      const { name } = z.strictObject({ name: label(50) }).parse(req.body)
+      const entry = (
+        await db.query(
+          "SELECT kind,guest_id FROM tournament_entries WHERE id=$1 AND event_id=$2 AND status<>'rejected' FOR UPDATE",
+          [id, event.id],
+        )
+      ).rows[0]
+      check(entry, 404, 'Entry not found')
+      if (entry.kind === 'team') {
+        const taken = await db.query(
+          `SELECT 1 FROM tournament_entries WHERE event_id=$1 AND kind='team' AND status='approved'
+           AND lower(name)=lower($2) AND id<>$3`,
+          [event.id, name, id],
+        )
+        check(!taken.rowCount, 409, 'A team with this name is already in the tournament.')
+      }
+      await db.query('UPDATE tournament_entries SET name=$1 WHERE id=$2', [name, id])
+      if (entry.guest_id) await db.query('UPDATE guests SET name=$1 WHERE id=$2 AND event_id=$3', [name, entry.guest_id, event.id])
+      await audit(db, user, 'Tournament entry renamed', id, { eventId: event.id })
       return { id }
     }),
   )

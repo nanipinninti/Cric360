@@ -36,6 +36,8 @@ import {
   Title,
 } from "./ui";
 import { EventCards } from "./EventCards";
+import { EntryRow, People, type DeskProps } from "./People";
+import { message, useSubmit } from "./submit";
 import { Mark } from "./identity";
 import { FollowButton } from "./Follow";
 import { ShareButton, slug } from "./Share";
@@ -55,63 +57,6 @@ const length = (overs: number) => overs + (overs === 1 ? " over" : " overs");
 const description = (t: Summary) =>
   labels[t.format] + " · " + length(t.overs) + " per side";
 const value = (f: FormData, key: string) => String(f.get(key) ?? "").trim();
-const message = (err: unknown) =>
-  err instanceof ApiError
-    ? err.message
-    : "Connection interrupted. Check your connection and retry.";
-
-// Keep retry keys in this form only. Never put entry details in browser storage.
-function useSubmit(csrf: string) {
-  const [busy, wait] = useState(false),
-    [error, fail] = useState("");
-  const [uncertain, remember] = useState<object>();
-  const lock = useRef(false),
-    keys = useRef(new Map<string, string>());
-  const alive = useRef(true);
-  useEffect(() => {
-    alive.current = true;
-    return () => {
-      alive.current = false;
-    };
-  }, []);
-  async function submit(
-    path: string,
-    body: object,
-    done: (id: string) => void,
-    conflict?: () => void,
-    method = "POST",
-  ) {
-    if (lock.current) return;
-    lock.current = true;
-    fail("");
-    wait(true);
-    const signature = JSON.stringify([path, body]);
-    const key = keys.current.get(signature) ?? crypto.randomUUID();
-    keys.current.set(signature, key);
-    try {
-      const result = await api<{ id: string }>(
-        path,
-        method,
-        body,
-        csrf,
-        key,
-        AbortSignal.timeout(15000),
-      );
-      remember(undefined);
-      keys.current.delete(signature);
-      if (alive.current) done(result.id);
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 409) conflict?.();
-      remember(err instanceof ApiError && err.status < 500 ? undefined : body);
-      fail(message(err));
-    } finally {
-      lock.current = false;
-      wait(false);
-    }
-  }
-  return { submit, busy, error, fail, uncertain };
-}
-
 function NewTournament({ csrf }: { csrf: string }) {
   const { submit, busy, error } = useSubmit(csrf);
   return (
@@ -529,195 +474,6 @@ function Signup({
   );
 }
 
-type DeskProps = { t: Tournament; csrf: string; refresh: () => void };
-function EntryRow({ entry, t, csrf, refresh }: DeskProps & { entry: Entry }) {
-  const { busy, error, submit } = useSubmit(csrf);
-  const [decision, setDecision] = useState<Entry["status"]>();
-  const [editing, edit] = useState(false);
-  const [removing, remove] = useState(false);
-  const status = decision ?? entry.status;
-  return (
-    <article className="cup-entry">
-      <div>
-        <small>{entry.kind === "team" ? "Team" : "Player"}</small>
-        <strong>{entry.name}</strong>
-        {entry.email && <p>{entry.email}</p>}
-        {entry.players.length > 0 && (
-          <details className="cup-order" open={status === "pending"}>
-            <summary>Batting order · {entry.players.length} players</summary>
-            <ol>
-              {entry.players.map((name) => (
-                <li key={name}>{name}</li>
-              ))}
-            </ol>
-          </details>
-        )}
-        {entry.kind === "team" && status !== "rejected" && (
-          <Button tone="quiet" onClick={() => edit(true)}>
-            {entry.players.length ? "Edit players" : "Add players"}
-            <span className="sr"> of {entry.name}</span>
-          </Button>
-        )}
-        {/* A waiting entry has Reject instead. */}
-        {status !== "pending" && (
-          <Button tone="quiet" onClick={() => remove(true)}>
-            Remove<span className="sr"> {entry.name}</span>
-          </Button>
-        )}
-        {removing && (
-          <RemoveEntry
-            {...{ entry, t, csrf, refresh }}
-            close={() => remove(false)}
-          />
-        )}
-        {editing && (
-          <TeamPlayers
-            {...{ entry, t, csrf, refresh }}
-            close={() => edit(false)}
-          />
-        )}
-      </div>
-      {status === "pending" ? (
-        <Actions>
-          {(["approved", "rejected"] as const).map((s) => (
-            <Button
-              key={s}
-              tone={s === "approved" ? "primary" : "secondary"}
-              disabled={busy}
-              onClick={() =>
-                submit(
-                  "/tournaments/" + t.id + "/entries/" + entry.id + "/review",
-                  { status: s },
-                  () => {
-                    setDecision(s);
-                    refresh();
-                  },
-                )
-              }
-            >
-              {s === "approved" ? "Approve" : "Reject"}
-            </Button>
-          ))}
-        </Actions>
-      ) : (
-        <Status tone={status === "approved" ? "positive" : "normal"}>
-          {status === "approved" ? "Approved" : "Rejected"}
-        </Status>
-      )}
-      {error && <Notice tone="error">{error}</Notice>}
-    </article>
-  );
-}
-
-function RemoveEntry({
-  entry,
-  t,
-  csrf,
-  refresh,
-  close,
-}: DeskProps & { entry: Entry; close: () => void }) {
-  const { submit, error, busy } = useSubmit(csrf);
-  return (
-    <Dialog
-      title={"Remove " + entry.kind + "?"}
-      eyebrow={entry.name}
-      onClose={() => {
-        if (!busy) close();
-      }}
-    >
-      <p>
-        {entry.name} leaves this tournament, along with any{" "}
-        {entry.kind === "team" ? "player list and logo" : "photo"} added here.
-        This cannot be undone.
-      </p>
-      {error && <Notice tone="error">{error}</Notice>}
-      <Actions>
-        <Button disabled={busy} onClick={close}>
-          Cancel
-        </Button>
-        <Button
-          tone="danger"
-          disabled={busy}
-          onClick={() =>
-            void submit(
-              "/tournaments/" + t.id + "/entries/" + entry.id,
-              {},
-              () => {
-                close();
-                refresh();
-              },
-              undefined,
-              "DELETE",
-            )
-          }
-        >
-          {busy ? "Removing…" : "Remove " + entry.kind}
-        </Button>
-      </Actions>
-    </Dialog>
-  );
-}
-
-function TeamPlayers({
-  entry,
-  t,
-  csrf,
-  refresh,
-  close,
-}: DeskProps & { entry: Entry; close: () => void }) {
-  const { submit, error, busy, fail } = useSubmit(csrf);
-  const editor = useRef<PlayerEditorHandle>(null);
-  const names = [...entry.players];
-  while (names.length < 2) names.push("");
-  return (
-    <Dialog
-      title="Team players"
-      eyebrow={entry.name}
-      onClose={() => {
-        if (!busy) close();
-      }}
-    >
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          const players = editor.current?.read();
-          if (!players) return;
-          void submit(
-            "/tournaments/" + t.id + "/entries/" + entry.id + "/players",
-            { players },
-            () => {
-              close();
-              refresh();
-            },
-          );
-        }}
-      >
-        <p>
-          {t.auction
-            ? "Matches after an auction use the players each team bought, not this list."
-            : "A match needs two players on each side. Matches already scheduled keep their players."}
-        </p>
-        <PlayerEditor
-          ref={editor}
-          optional
-          initial={{ name: entry.name, players: names }}
-          disabled={busy}
-          onChange={() => fail("")}
-        />
-        {error && <Notice tone="error">{error}</Notice>}
-        <Actions>
-          <Button type="button" disabled={busy} onClick={close}>
-            Cancel
-          </Button>
-          <Button tone="primary" disabled={busy}>
-            {busy ? "Saving…" : "Save players"}
-          </Button>
-        </Actions>
-      </form>
-    </Dialog>
-  );
-}
-
 function Share({ t }: { t: Tournament }) {
   const link = location.origin + "/register/" + t.id;
   const [copy, set] = useState<"ready" | "copied" | "manual">("ready");
@@ -771,8 +527,8 @@ function Manager(props: DeskProps) {
     <section className="cup-side">
       <h2>Organizer desk</h2>
       <div className="cup-controls">
-        <Action primary to={"register/" + t.id}>
-          Add players and teams
+        <Action primary to={"people/" + t.id}>
+          Players and teams
         </Action>
         <Share t={t} />
         <Button
@@ -805,7 +561,9 @@ function Manager(props: DeskProps) {
           <ChevronDown size={16} />
         </summary>
         {entries.length === 0 ? (
-          <p>Add players and teams yourself, or share the registration link.</p>
+          <p>
+            Add them under Players and teams, or share the registration link.
+          </p>
         ) : (
           entries.map((e) => <EntryRow {...props} entry={e} key={e.id} />)
         )}
@@ -1448,6 +1206,53 @@ function Competition(props: DeskProps) {
     </div>
   );
 }
+// Someone an organizer added never asked for it, so they can undo it.
+function Leave({ t, csrf, refresh, id }: DeskProps & { id: string }) {
+  const { submit, busy, error } = useSubmit(csrf);
+  const [asking, ask] = useState(false);
+  return (
+    <>
+      <Button onClick={() => ask(true)}>Leave tournament</Button>
+      {asking && (
+        <Dialog
+          title="Leave tournament?"
+          eyebrow={t.name}
+          onClose={() => {
+            if (!busy) ask(false);
+          }}
+        >
+          <p>
+            The organizer added you. After you leave, they cannot add you again,
+            but you can register yourself.
+          </p>
+          {error && <Notice tone="error">{error}</Notice>}
+          <Actions>
+            <Button disabled={busy} onClick={() => ask(false)}>
+              Cancel
+            </Button>
+            <Button
+              tone="danger"
+              disabled={busy}
+              onClick={() =>
+                void submit(
+                  "/tournaments/" + t.id + "/entries/" + id + "/leave",
+                  {},
+                  () => {
+                    ask(false);
+                    refresh();
+                  },
+                )
+              }
+            >
+              {busy ? "Leaving…" : "Leave"}
+            </Button>
+          </Actions>
+        </Dialog>
+      )}
+    </>
+  );
+}
+
 function EventView(props: DeskProps) {
   const { t } = props;
   return (
@@ -1471,7 +1276,12 @@ function EventView(props: DeskProps) {
               </Action>
             )}
             <FollowButton kind="event" id={t.id} name={t.name} />
-            {/* An organizer has "Add players and teams" in the desk. */}
+            {t.mine
+              .filter((e) => e.added)
+              .map((e) => (
+                <Leave key={e.id} {...props} id={e.id} />
+              ))}
+            {/* An organizer has "Players and teams" in the desk. */}
             {t.manager ? null : t.mine.length ? (
               <>
                 <Status tone="positive">
@@ -1613,6 +1423,8 @@ function TournamentPage({
             csrf={session.csrf}
             user={session.user}
           />
+        ) : kind === "people" && data.manager ? (
+          <People t={data} csrf={session.csrf} refresh={refresh} />
         ) : (
           <EventView t={data} csrf={session.csrf} refresh={refresh} />
         )

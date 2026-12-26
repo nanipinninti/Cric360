@@ -61,7 +61,7 @@ export function Navigation({
   busy: boolean;
   offlineDraft: boolean;
 }) {
-  const section = /^(tournaments|register)\//.test(route)
+  const section = /^(tournaments|register|people)\//.test(route)
     ? "tournaments"
     : route.startsWith("auction/")
       ? "auction"

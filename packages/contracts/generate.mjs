@@ -282,7 +282,7 @@ const submission = {
   players: { ...list(displayName), maxItems: 15 },
 };
 const email = { ...str, format: "email", maxLength: 254 };
-const account = { link: bool, email };
+const account = { link: bool, email, person: id };
 const schedule = {
   home: id,
   away: id,
@@ -297,6 +297,7 @@ schemas.TournamentEntry = obj({
   id,
   status: choice("pending", "approved", "rejected"),
   guestId: nullable(id),
+  photoUrl: nullable(str),
 });
 schemas.Fixture = obj({ ...schedule, quickId: id, result: str });
 schemas.Standing = obj({
@@ -316,9 +317,11 @@ schemas.TournamentDetail = obj({
   entries: list(ref("TournamentEntry")),
   mine: list(
     obj({
+      id,
       kind: submission.kind,
       name: str,
       status: choice("pending", "approved"),
+      added: bool,
     }),
   ),
   teams: list(obj({ id, name: str })),
@@ -341,6 +344,26 @@ route(
   exact({ status: decision }),
 );
 route("delete", cup + "/entries/{entryId}", obj({ id }));
+route("post", cup + "/entries/{entryId}/leave", obj({ id }));
+route(
+  "post",
+  cup + "/entries/{entryId}/name",
+  obj({ id }),
+  exact({ name: displayName }),
+);
+route(
+  "get",
+  cup + "/people",
+  list(
+    obj({
+      id: nullable(id),
+      name: str,
+      detail: str,
+      photoUrl: nullable(str),
+      added: bool,
+    }),
+  ),
+);
 route(
   "post",
   cup + "/entries/{entryId}/players",
@@ -555,6 +578,11 @@ for (const [name, schema] of [
     name,
     schema,
   });
+paths[cup + "/people"].get.parameters.push({
+  in: "query",
+  name: "q",
+  schema: { ...str, maxLength: 80 },
+});
 route("get", cup + "/stats", ref("TournamentStats"));
 route(
   "post",

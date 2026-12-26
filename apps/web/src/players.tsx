@@ -184,7 +184,7 @@ export function Editor({
         {photo}
         <Notice title={shown ? "Public photo" : "Private photo"}>
           {shown
-            ? "Anyone can see it on your player page, and in tournaments and auctions you register for."
+            ? "Anyone can see it on your player page, and in tournaments and auctions you join."
             : "Only you can see it. You can change this in profile privacy."}
         </Notice>
         <LinkRow to="privacy" title="Profile privacy" />
@@ -206,8 +206,12 @@ export function Editor({
         checked={visible && sharing}
         onChange={(e) => share(e.target.checked)}
       >
-        Show my photo on my profile, and in tournaments I register for
+        Show my photo on my profile, and in tournaments I join
       </Switch>
+      <p>
+        Organizers can find a public profile and add it to their tournament. You
+        are told, and you can leave.
+      </p>
     </div>
   );
   if (route === "privacy")

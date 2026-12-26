@@ -1,0 +1,72 @@
+.cup-who,
+.finder li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.cup-who small,
+.finder li small {
+  display: block;
+}
+.cup-who > .castMark {
+  flex: none;
+}
+:is(.cup-who, .finder li) .avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  flex: none;
+  display: grid;
+  place-items: center;
+  object-fit: cover;
+  background: var(--action-tint);
+  color: var(--accent);
+  font: var(--type-helper);
+}
+.finder {
+  display: grid;
+  gap: 12px;
+}
+.finder ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 300px;
+  overflow-y: auto;
+}
+.finder li {
+  padding: 8px 0;
+  border-top: var(--rule);
+}
+.finder li > span:not(.avatar) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.finder li small {
+  font: var(--type-helper);
+  color: var(--dim);
+}
+.finder p {
+  margin: 0;
+}
+.finder-note {
+  color: var(--accent);
+  font: var(--type-nav);
+}
+.people-list {
+  margin-block: 28px 20px;
+}
+.cup-tools {
+  display: flex;
+  flex-wrap: wrap;
+}
+.cup-entry .cup-tools .btn,
+.finder li .btn {
+  flex: none;
+  width: auto;
+}
+/* Everyone listed here is in, so only the exceptions need a label. */
+.people-list .statusMark.positive {
+  display: none;
+}
