@@ -3385,6 +3385,10 @@ export interface components {
             /** @enum {string} */
             kind?: "completed" | "overthrow";
             batters?: number[];
+            /** @enum {string} */
+            out?: "partner";
+            /** @constant */
+            crossed?: true;
             fielder?: number;
             /** @enum {string} */
             shot?: "fineLeg" | "squareLeg" | "midwicket" | "longOn" | "longOff" | "cover" | "point" | "third";

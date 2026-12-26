@@ -22,6 +22,9 @@ import {
 import {
   arrival,
   assumed,
+  boundary,
+  nobody,
+  preview,
   untouched,
   batted,
   missing,
@@ -45,6 +48,7 @@ import {
 } from "../../../packages/contracts/src/quick";
 import {
   arrivals,
+  onStrike,
   boardKicker,
   boardText,
   describe,
@@ -431,6 +435,7 @@ function Editor({
             </select>
           </Field>
         )}
+        {ball.wicket === "runOut" && <RunOut {...{ ball, set, edit, match }} />}
         {canField(ball) && (
           <Field label="Fielder (optional)">
             <select
@@ -481,7 +486,9 @@ function Editor({
         )}
         {ball.kind !== "overthrow" && (
           <span className="qc-meta">
-            Exclude automatic penalties. Wickets apply to the striker.
+            {ball.wicket === "runOut"
+              ? "Runs are those completed before the run-out. Exclude automatic penalties."
+              : "Exclude automatic penalties. Except for a run-out, the striker is out."}
           </span>
         )}
         <strong>{describe(ball, match.setup, false, edit.fielders)}</strong>
@@ -505,6 +512,8 @@ function Editor({
                 ball.extra === edit.ball.extra &&
                 ball.shot === edit.ball.shot &&
                 ball.fielder === edit.ball.fielder &&
+                ball.out === edit.ball.out &&
+                ball.crossed === edit.ball.crossed &&
                 ball.wicket === edit.ball.wicket)
             }
             tone="primary"
@@ -514,6 +523,65 @@ function Editor({
         </Actions>
       </form>
     </Dialog>
+  );
+}
+
+// Who was out, and at which end the other one is.
+function RunOut({
+  ball,
+  set,
+  edit,
+  match,
+}: {
+  ball: Ball;
+  set: (ball: Ball) => void;
+  edit: Edit;
+  match: Match;
+}) {
+  const now = preview(match.setup, match.changes, edit.index, ball);
+  if (!now || now.partner === nobody) return null;
+  const { out: _, crossed: __, ...other } = ball;
+  const { out, crossed } = ball;
+  return (
+    <>
+      <Field label="Who was out">
+        <select
+          value={out ?? ""}
+          onChange={(e) =>
+            set({
+              ...other,
+              ...(crossed ? { crossed } : {}),
+              ...(e.target.value ? { out: "partner" } : {}),
+            })
+          }
+        >
+          <option value="">{edit.batters[now.striker]} (striker)</option>
+          <option value="partner">
+            {edit.batters[now.partner]} (non-striker)
+          </option>
+        </select>
+      </Field>
+      <Field label="Did they cross on the unfinished run?">
+        <select
+          value={crossed ? "yes" : ""}
+          onChange={(e) =>
+            set({
+              ...other,
+              ...(out ? { out } : {}),
+              ...(e.target.value ? { crossed: true } : {}),
+            })
+          }
+        >
+          <option value="">No</option>
+          <option value="yes">Yes, before the wicket fell</option>
+        </select>
+      </Field>
+      {now.next && (
+        <span className="qc-meta" role="status">
+          {onStrike(now.next, edit.batters)}
+        </span>
+      )}
+    </>
   );
 }
 
@@ -1165,7 +1233,7 @@ function InningsCard({
                             ? "out"
                             : b.extra !== "none"
                               ? "extra"
-                              : !b.kind && (b.runs === 6 || b.runs === 4)
+                              : boundary(b)
                                 ? "boundary"
                                 : "normal"
                         }

@@ -11,9 +11,11 @@ export {
   extras,
   inningsDetail,
   legal,
+  onStrike,
   overs,
   rate,
   shotNames,
+  inShort,
   token,
   wickets,
 } from "../../../packages/contracts/src/scorecard.ts";

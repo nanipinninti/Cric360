@@ -38,6 +38,10 @@ export type Ball = {
   // Who came in to bat for this delivery: the striker first, then the partner.
   // Matches scored before the scorer chose batters do not have it.
   batters?: number[];
+  // For a run-out. `runs` are the runs completed before it. Without `out` it
+  // was the striker, and without `crossed` they had not crossed on the next.
+  out?: "partner";
+  crossed?: true;
   // Optional details. Absent means nobody recorded it, never a guess.
   fielder?: number;
   shot?: Shot;
@@ -107,13 +111,23 @@ export const canField = (b: Pick<Ball, "wicket">) =>
   ["caught", "oneTip", "runOut", "stumped"].includes(b.wicket);
 
 // Drop optional details that no longer fit after another field changes.
-export function tidy({ shot, fielder, ...ball }: Ball): Ball {
+export function tidy({ shot, fielder, out, crossed, ...ball }: Ball): Ball {
+  const runOut = ball.wicket === "runOut";
   return {
     ...ball,
+    ...(out && runOut ? { out } : {}),
+    ...(crossed && runOut ? { crossed } : {}),
     ...(shot && canShoot(ball) ? { shot } : {}),
     ...(fielder !== undefined && canField(ball) ? { fielder } : {}),
   };
 }
+
+// Fours and sixes. Runs completed before a run-out were all run.
+export const boundary = (b: Pick<Ball, "kind" | "runs" | "wicket">) =>
+  !b.kind && b.wicket === "none" && (b.runs === 4 || b.runs === 6);
+// The place of whoever got out.
+export const dismissed = (f: Pick<Facing, "striker" | "partner" | "ball">) =>
+  f.ball.out === "partner" ? f.partner : f.striker;
 
 export const battingFirst = ({ toss }: Pick<Setup, "toss">): 0 | 1 =>
   !toss || (toss.winner === 0) === (toss.chose === "bat") ? 0 : 1;
@@ -374,7 +388,14 @@ function play(
     "Enable one-tip-one-hand to record this catch.",
   );
   if (out) {
-    check(runs === 0 && !bye, "Record wickets without additional runs.");
+    check(
+      wicket === "runOut" || (runs === 0 && !bye),
+      "Only a run-out can have completed runs. Record this wicket without them.",
+    );
+    check(
+      b.out !== "partner" || i.partner !== nobody,
+      "The last batter has no partner who could be out.",
+    );
     check(
       !(i.freeHit || noBall) || wicket === "runOut",
       "Only a run-out is available on a free hit or no-ball.",
@@ -392,8 +413,7 @@ function play(
   if (!wide) batting.balls++;
   if (!wide && !bye) {
     batting.runs += runs;
-    if (!b.kind && runs === 4) batting.fours++;
-    if (!b.kind && runs === 6) batting.sixes++;
+    if (boundary(b)) batting[runs === 4 ? "fours" : "sixes"]++;
   }
   if (noBall) i.freeHit = s.freeHit;
   if (!wide && !noBall) {
@@ -401,27 +421,39 @@ function play(
     bowling.balls++;
     i.freeHit = false;
   }
+  const leaving: ("striker" | "partner")[] = [];
   if (out) {
-    batting.out = wicket;
+    const place = b.out ?? "striker";
+    leaving.push(place);
+    i.batters[i[place]].out = wicket;
     if (wicket !== "runOut") bowling.wickets++;
     i.wickets++;
   }
-  const retire = !winning && !out && !!s.retireAt && batting.runs >= s.retireAt;
+  // Reaching the limit retires the striker, also when the partner is run out.
+  const retire =
+    !winning &&
+    batting.out === "none" &&
+    !!s.retireAt &&
+    batting.runs >= s.retireAt;
   if (retire) {
+    leaving.push("striker");
     batting.retired = true;
     i.retired++;
   }
-  if (out || retire) {
-    if (i.legal === 6 * s.overs) i.striker = nobody;
-    else if (nextBatters(i).includes(true)) i.striker = awaited;
-    else if (s.lastMan) {
+  if (leaving.length) {
+    const over = i.legal === 6 * s.overs;
+    let left = over ? 0 : nextBatters(i).filter(Boolean).length;
+    for (const place of leaving) i[place] = left-- > 0 ? awaited : nobody;
+    // The last one bats on alone, when the rules allow it.
+    if (!over && s.lastMan && i.striker === nobody) {
       i.striker = i.partner;
       i.partner = nobody;
-    } else i.striker = nobody;
+    } else if (!s.lastMan && i.partner === nobody) i.striker = nobody;
   }
   if (i.partner !== nobody && i.striker !== nobody) {
     const endOver = !wide && !noBall && i.legal % 6 === 0;
-    if ((runs % 2 === 1) !== endOver)
+    // Crossing on an unfinished run changes ends, although it does not count.
+    if (((runs + (b.crossed ? 1 : 0)) % 2 === 1) !== endOver)
       [i.striker, i.partner] = [i.partner, i.striker];
   }
 }
@@ -433,6 +465,31 @@ export function score(s: Setup, changes: Change[]): Score {
 export function trace(s: Setup, changes: Change[]) {
   const facings: Facing[] = [];
   return { ...calculate(s, changes, true, facings), facings };
+}
+
+// Who faces a delivery that is being entered or corrected, and the innings
+// after it if it goes on. Later deliveries play no part.
+export function preview(s: Setup, changes: Change[], index: number, b: Ball) {
+  const before = changes.filter((c) => c.index < index);
+  const id = "00000000-0000-4000-8000-000000000000";
+  const at = (ball: Ball) => trace(s, [...before, { id, index, ball }]);
+  const { bowler, batters } = b;
+  const plain: Ball = { runs: 0, extra: "none", wicket: "none", bowler };
+  let facing: Facing;
+  try {
+    facing = at(batters ? { ...plain, batters } : plain).facings[index];
+  } catch {
+    return undefined;
+  }
+  let next: Innings | undefined;
+  try {
+    const after = at(b);
+    if (!after.result && after.innings.length === facing.innings + 1)
+      next = after.innings[facing.innings];
+  } catch {
+    // Not a possible delivery yet. Saving it says why.
+  }
+  return { striker: facing.striker, partner: facing.partner, next };
 }
 
 // Who came in for a recorded delivery and who could have, if it was a choice.
@@ -463,6 +520,18 @@ export function readScore(s: Setup, changes: Change[]): Score {
   return calculate(s, changes, true);
 }
 
+const known = [
+  "extra",
+  "runs",
+  "wicket",
+  "bowler",
+  "kind",
+  "fielder",
+  "shot",
+  "batters",
+  "out",
+  "crossed",
+];
 function calculate(
   s: Setup,
   changes: Change[],
@@ -488,12 +557,19 @@ function calculate(
     );
     ids.add(id.toLowerCase());
     check(numberIn(index, 0, balls.length), "Delivery does not exist.");
-    exact(ball, "extra runs wicket bowler", [
-      "kind",
-      "fielder",
-      "shot",
-      "batters",
-    ]);
+    check(
+      !ball ||
+        typeof ball !== "object" ||
+        Object.keys(ball).every((k) => known.includes(k)),
+      "This match was scored with a newer version. Update the app, or reload this page.",
+    );
+    exact(ball, "extra runs wicket bowler", known);
+    check(
+      (ball.out === undefined || ball.out === "partner") &&
+        (ball.crossed === undefined || ball.crossed === true) &&
+        ((!ball.out && !ball.crossed) || ball.wicket === "runOut"),
+      "Record who was out and whether they crossed only for a run-out.",
+    );
     check(
       ball.batters === undefined ||
         (Array.isArray(ball.batters) &&
@@ -597,7 +673,6 @@ function replay(
     const penalty =
       ball.extra === "wide" ? s.wide : ball.extra === "noBall" ? s.noBall : 0;
     const needed = target - i.runs - penalty;
-    const boundary = !ball.kind && (ball.runs === 4 || ball.runs === 6);
     if (needed <= 0) {
       check(
         ball.wicket === "none",
@@ -613,7 +688,11 @@ function replay(
         state.adjusted = index;
         ball = { ...ball, runs: 0, kind: "completed" };
       }
-    } else if (!boundary && ball.runs >= needed) {
+    } else if (!boundary(ball) && ball.runs >= needed) {
+      check(
+        ball.wicket === "none",
+        "The completed runs win the match before this wicket.",
+      );
       if (ball.runs > needed || ball.kind === "overthrow") {
         state.capped = index;
         ball = { ...ball, runs: needed, kind: "completed" };

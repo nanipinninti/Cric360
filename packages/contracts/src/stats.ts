@@ -1,4 +1,5 @@
 import {
+  boundary,
   canShoot,
   shots,
   trace,
@@ -417,8 +418,7 @@ export function analyse(setup: Setup, changes: Change[]) {
           wagon.recorded++;
           zone.shots++;
           zone.runs += ball.runs;
-          if (!ball.kind && (ball.runs === 4 || ball.runs === 6))
-            zone.boundaries++;
+          if (boundary(ball)) zone.boundaries++;
         }
       }
     }

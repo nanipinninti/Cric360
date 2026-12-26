@@ -462,3 +462,45 @@ test("the scorer chooses who bats, and corrects it", async ({ page }) => {
   expect((await chosen()).at(-1)).toEqual([2]);
   await noOverflow(page);
 });
+
+test("a run-out keeps its runs, and the scorer says who is out and whether they crossed", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await signIn(page, "player");
+  const { id } = await send(page, "/quick", setup(2));
+  await page.goto("/quick/" + id);
+  await skipToss(page);
+  await open(page, "Ari", "Bex");
+  await pick(page, "Finn").click();
+  await key(page, "Wicket").click();
+  await expect(text(page, "Who was out")).toHaveCount(0);
+  await pick(page, "Run out").click();
+  await pick(page, "1").click();
+  await pick(page, "Bex (non-striker)").click();
+  await expect(text(page, "The new batter is on strike next.")).toBeVisible();
+  await pick(page, "Yes, before the wicket fell").click();
+  await expect(text(page, "Ari is on strike next.")).toBeVisible();
+  await accessible(page);
+  await noOverflow(page);
+  await shot(page, "quick-runout");
+  await key(page, "Record ball").click();
+  await expect(page.getByLabel(/Comets 1 for 1/)).toBeVisible();
+  await expect(text(page, "Synced")).toBeVisible();
+  const last = async () => (await score(page, id)).changes.at(-1)!.ball;
+  expect(await last()).toMatchObject({
+    runs: 1,
+    wicket: "runOut",
+    out: "partner",
+    crossed: true,
+  });
+  await key(page, /^Edit last/).click();
+  await expect(key(page, "Save correction")).toBeDisabled();
+  await pick(page, "Ari (striker)").click();
+  await pick(page, "No").click();
+  await key(page, "Save correction").click();
+  await expect(text(page, "Correction history")).toBeVisible();
+  await expect.poll(async () => "out" in (await last())).toBe(false);
+  expect(await last()).toMatchObject({ runs: 1, wicket: "runOut" });
+  await expect(page.getByLabel(/Comets 1 for 1/)).toBeVisible();
+});

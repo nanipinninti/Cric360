@@ -4,6 +4,7 @@ import { Pressable, View } from "react-native";
 import { Pencil } from "./icons";
 import {
   batted,
+  boundary,
   describe,
   inningsDetail,
   overs,
@@ -308,7 +309,7 @@ export function Innings({
                       ? [colors.danger + "1a", colors.danger]
                       : b.extra !== "none"
                         ? [colors.good + "1a", colors.good]
-                        : !b.kind && (b.runs === 4 || b.runs === 6)
+                        : boundary(b)
                           ? [colors.accent, colors.onAccent]
                           : [colors.soft, colors.ink];
                   return (

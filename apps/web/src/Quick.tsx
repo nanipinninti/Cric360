@@ -17,6 +17,7 @@ import {
   type Match,
   type Setup,
 } from "../../../packages/contracts/src/quick";
+import { inShort } from "../../../packages/contracts/src/scorecard";
 import { api, type Session } from "./model";
 import {
   Actions,
@@ -41,10 +42,6 @@ function message(err: unknown) {
   return err instanceof TypeError
     ? "Connection interrupted. Check your connection and retry."
     : (err as Error).message;
-}
-function total(match: Match) {
-  const s = readScore(match.setup, match.changes);
-  return s.result || s.innings.map((i) => i.runs + "/" + i.wickets).join(" · ");
 }
 export function QuickSetup({ session }: { session: Session }) {
   const [busy, setBusy] = useState(false);
@@ -113,7 +110,7 @@ export function QuickSetup({ session }: { session: Session }) {
             <LinkRow
               key={m.id}
               title={m.setup.teams.map((t) => t.name).join(" v ")}
-              detail={total(m)}
+              detail={inShort(m)}
               to={"quick/" + m.id}
             />
           ))}
@@ -458,7 +455,7 @@ export function QuickMatch({
       {conflict && (
         <div className="quickConflict">
           <b>
-            Server · {total(conflict)} &nbsp; Your draft · {total(match)}
+            Server · {inShort(conflict)} &nbsp; Your draft · {inShort(match)}
           </b>
           <ol>
             {match.changes.slice(journal.ack).map((c) => (

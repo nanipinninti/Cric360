@@ -1,7 +1,9 @@
 import {
   accessible,
   ball,
+  button,
   noOverflow,
+  record,
   send,
   setup,
   signIn,
@@ -539,4 +541,108 @@ test("the scorer chooses the openers and who comes in after a wicket", async ({
   await expect(dialog).toHaveCount(0);
   await expect(page.getByText("Synced", { exact: true })).toBeVisible();
   expect((await saved()).at(-1)).toEqual([1]);
+});
+
+test("a run-out keeps its runs, and the scorer says who is out and whether they crossed", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, "Player");
+  const { id } = await send(page, "/quick", setup(2));
+  await page.goto("/quick/" + id);
+  await skipToss(page);
+  await tap(page, "0");
+  await tap(page, "Wicket");
+  const dialog = page.getByRole("dialog");
+  const pick = (name: string) => dialog.getByRole("combobox", { name });
+  await expect(pick("Who was out")).toHaveCount(0);
+  await pick("Dismissal").selectOption("runOut");
+  await dialog.getByRole("combobox", { name: "Runs" }).selectOption("1");
+  await pick("Who was out").selectOption("Bex (non-striker)");
+  await expect(dialog.getByRole("status")).toHaveText(
+    "The new batter is on strike next.",
+  );
+  await pick("Did they cross").selectOption("Yes, before the wicket fell");
+  await expect(dialog.getByRole("status")).toHaveText("Ari is on strike next.");
+  await accessible(page);
+  await noOverflow(page);
+  if (process.env.SHOTS)
+    await page.screenshot({ path: process.env.SHOTS + "/web-runout.png" });
+  await dialog.getByRole("button", { name: "Record ball" }).click();
+  await expect(page.locator(".qc-score")).toContainText("1/1");
+  await expect(page.getByText("Synced", { exact: true })).toBeVisible();
+  const last = async () =>
+    (await (await page.request.get("/v1/quick/" + id)).json()).changes.at(-1);
+  expect((await last()).ball).toMatchObject({
+    runs: 1,
+    wicket: "runOut",
+    out: "partner",
+    crossed: true,
+  });
+  const batting = page.getByRole("table", { name: /Comets batting/ });
+  await expect(batting.getByRole("row", { name: /Bex/ })).toContainText(
+    "Run out",
+  );
+  // The striker was out after all. The score stays and the names follow.
+  await button(page, "Edit delivery 2").click();
+  await expect(pick("Who was out")).toHaveValue("partner");
+  await expect(
+    dialog.getByRole("button", { name: "Save correction" }),
+  ).toBeDisabled();
+  await pick("Who was out").selectOption("Ari (striker)");
+  await dialog.getByRole("button", { name: "Save correction" }).click();
+  await expect(batting.getByRole("row", { name: /Ari/ })).toContainText(
+    "Run out",
+  );
+  await expect(batting.getByRole("row", { name: /Bex/ })).not.toContainText(
+    "Run out",
+  );
+  await expect(page.locator(".qc-score")).toContainText("1/1");
+  // Another kind of wicket has no runs or crossing to record.
+  await button(page, "Edit delivery 2").click();
+  await pick("Dismissal").selectOption("bowled");
+  await expect(pick("Did they cross")).toHaveCount(0);
+  await dialog.getByRole("combobox", { name: "Runs" }).selectOption("0");
+  await dialog.getByRole("button", { name: "Save correction" }).click();
+  await expect(page.locator(".qc-score")).toContainText("0/1");
+  await expect.poll(async () => (await last()).ball.crossed).toBeUndefined();
+});
+
+test("a match from a newer version says so and does not hide the others", async ({
+  page,
+}) => {
+  await signIn(page, "Player");
+  const { id } = await send(page, "/quick", setup(2));
+  await record(page, id, [{ runs: 1 }]);
+  const newer = (match: { id: string; changes: { ball: object }[] }) =>
+    match.id === id
+      ? {
+          ...match,
+          changes: match.changes.map((c) => ({
+            ...c,
+            ball: { ...c.ball, invented: 1 },
+          })),
+        }
+      : match;
+  await page.route("**/v1/quick", async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    const response = await route.fetch();
+    await route.fulfill({ response, json: (await response.json()).map(newer) });
+  });
+  await page.route("**/v1/quick/" + id, async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: newer(await response.json()) });
+  });
+  await page.goto("/quick");
+  await page.getByText(/^My matches/).click();
+  await expect(
+    page.getByText(/scored with a newer version/).first(),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Create match" }),
+  ).toBeVisible();
+  await page.goto("/quick/" + id);
+  await expect(
+    page.getByText(/scored with a newer version/).first(),
+  ).toBeVisible();
 });

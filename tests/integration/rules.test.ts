@@ -12,6 +12,12 @@ import {
   type Change,
   type Ball,
 } from "../../packages/contracts/src/quick.js";
+import {
+  inShort,
+  inningsDetail,
+} from "../../packages/contracts/src/scorecard.js";
+import { analyse, matchLines } from "../../packages/contracts/src/stats.js";
+import { openJournal } from "../../packages/contracts/src/journal.js";
 
 const setup: Setup = {
   teams: [
@@ -402,4 +408,271 @@ test("a correction of the runs keeps the batters as they were recorded", () => {
   ]);
   const changed = { ...shown, batters: [2, 1] };
   expect(untouched(changed, shown, old)).toEqual(changed);
+});
+
+const run = (index: number, runs: number, more: Partial<Ball> = {}) =>
+  ball(index, runs, { wicket: "runOut", ...more });
+const five: Setup = { ...four, overs: 3 };
+
+test("a run-out keeps completed runs and dismisses either batter", () => {
+  // One completed, the non-striker short of the second, not crossed.
+  const [first] = score(five, [
+    ball(0, 2, { batters: [0, 1] }),
+    run(1, 1, { out: "partner" }),
+  ]).innings;
+  expect(first).toMatchObject({ runs: 3, wickets: 1, legal: 2, extras: 0 });
+  expect(first.batters[0]).toMatchObject({ runs: 3, balls: 2, out: "none" });
+  expect(first.batters[1]).toMatchObject({ runs: 0, balls: 0, out: "runOut" });
+  expect(first.bowlers[0]).toMatchObject({ runs: 3, wickets: 0, balls: 2 });
+  // After one run the striker stands at the other end, so a new batter faces.
+  expect(first).toMatchObject({ striker: -2, partner: 0 });
+});
+
+test("who faces after a run-out follows the ends the batters reached", () => {
+  const faces = (runs: number, more: Partial<Ball>) => {
+    const { striker, partner } = score(five, [
+      run(0, runs, { batters: [0, 1], ...more }),
+    ]).innings[0];
+    return [striker, partner];
+  };
+  const fresh = -2;
+  // Worked out by hand: the survivor's end is the start plus every end changed.
+  expect(faces(0, {})).toEqual([fresh, 1]);
+  expect(faces(0, { crossed: true })).toEqual([1, fresh]);
+  expect(faces(1, {})).toEqual([1, fresh]);
+  expect(faces(1, { crossed: true })).toEqual([fresh, 1]);
+  expect(faces(0, { out: "partner" })).toEqual([0, fresh]);
+  expect(faces(0, { out: "partner", crossed: true })).toEqual([fresh, 0]);
+  expect(faces(1, { out: "partner" })).toEqual([fresh, 0]);
+  expect(faces(1, { out: "partner", crossed: true })).toEqual([0, fresh]);
+  // The end of an over turns it round once more.
+  const over = [ball(0, 0, { batters: [0, 1] }), ...dots(4, 1)];
+  expect(
+    score(five, [...over, run(5, 1, { out: "partner" })]).innings[0],
+  ).toMatchObject({ striker: 0, partner: fresh });
+});
+
+test("run-outs on extras, and runs that are not boundaries", () => {
+  const start = { batters: [0, 1] };
+  const inn = (b: Change) => score(five, [b]).innings[0];
+  const wide = inn(run(0, 1, { ...start, extra: "wide", out: "partner" }));
+  expect(wide).toMatchObject({ runs: 2, extras: 2, legal: 0, wickets: 1 });
+  expect(wide.batters[0]).toMatchObject({ runs: 0, balls: 0 });
+  const noBall = inn(run(0, 1, { ...start, extra: "noBall" }));
+  expect(noBall).toMatchObject({ runs: 2, extras: 1, freeHit: true });
+  expect(noBall.batters[0]).toMatchObject({ runs: 1, out: "runOut" });
+  const bye = inn(run(0, 1, { ...start, extra: "bye" }));
+  expect(bye).toMatchObject({ runs: 1, extras: 1, legal: 1 });
+  expect(bye.bowlers[0].runs).toBe(0);
+  const boundary4 = inn(run(0, 4, start));
+  expect(boundary4.batters[0]).toMatchObject({ runs: 4, fours: 0 });
+  // A free hit allows it as well.
+  const free = [ball(0, 0, { ...start, extra: "noBall" }), run(1, 2)];
+  expect(score(five, free).innings[0]).toMatchObject({ runs: 3, wickets: 1 });
+});
+
+test("impossible run-outs are refused", () => {
+  const start = { batters: [0, 1] };
+  for (const b of [
+    ball(0, 1, { ...start, wicket: "bowled" }),
+    ball(0, 0, { ...start, wicket: "caught", out: "partner" }),
+    ball(0, 0, { ...start, wicket: "bowled", crossed: true }),
+    ball(0, 0, { ...start, out: "partner" }),
+    run(0, 0, { ...start, out: "striker" as "partner" }),
+    run(0, 1, { ...start, kind: "completed" }),
+  ])
+    expect(() => score(five, [b])).toThrow();
+  // The last one standing has no partner.
+  const alone = { ...setup, lastMan: true };
+  const two = [
+    run(0, 0, { batters: [0, 1] }),
+    run(1, 0, { out: "partner" }),
+    run(2, 0, { out: "partner" }),
+    run(3, 0, { out: "partner" }),
+  ];
+  expect(() => score(alone, two)).toThrow("no partner");
+  expect(() =>
+    score(five, [ball(0, 0, { crossedBy: 1 } as Partial<Ball>)]),
+  ).toThrow("Update the app");
+  // A list shows the reason in place of the score, and the other matches.
+  const newer = [ball(0, 0, { crossedBy: 1 } as Partial<Ball>)];
+  expect(inShort({ setup: five, changes: newer })).toContain("Update the app");
+});
+
+test("a run-out on the last ball ties, and never follows a winning run", () => {
+  const small = { ...setup, overs: 1 };
+  const one = [ball(0, 1, { batters: [0, 1] }), ...dots(5, 1)];
+  const chase = [ball(6, 0, { batters: [0, 1] }), ...dots(4, 7)];
+  // One was needed to tie and two to win. The second run was not completed.
+  expect(
+    score(small, [...one, ...chase, run(11, 1, { out: "partner" })]).result,
+  ).toBe("Match tied");
+  expect(() => score(small, [...one, ...chase, run(11, 2)])).toThrow(
+    "win the match before this wicket",
+  );
+});
+
+test("retirement and a run-out of the partner on the same ball", () => {
+  const retire = { ...five, retireAt: 1 };
+  const inn = score(retire, [run(0, 1, { batters: [0, 1], out: "partner" })])
+    .innings[0];
+  expect(inn).toMatchObject({
+    wickets: 1,
+    retired: 1,
+    striker: -2,
+    partner: -2,
+  });
+});
+
+test("scorecard, partnerships and career figures name the batter who was out", () => {
+  const changes = [
+    ball(0, 2, { batters: [0, 1] }),
+    run(1, 1, { out: "partner", fielder: 2 }),
+    ball(2, 4, { batters: [3] }),
+  ];
+  const now = score(five, changes);
+  const { dismissal } = inningsDetail({ setup: five, changes }, now, 0);
+  expect(dismissal(1, "runOut")).toBe("Run out by Flo");
+  const { lines } = matchLines(five, changes);
+  expect(lines[0][0]).toMatchObject({ runs: 3, notOuts: 1, balls: 2 });
+  expect(lines[0][1]).toMatchObject({ runs: 0, notOuts: 0, innings: 1 });
+  expect(lines[0][3]).toMatchObject({ runs: 4, fours: 1 });
+  expect(lines[1][2].runOuts).toBe(1);
+  const { partnerships } = analyse(five, changes).innings[0];
+  expect(
+    partnerships.map((p) => [p.runs, p.batters.map((b) => b.slot)]),
+  ).toEqual([
+    [3, [0, 1]],
+    [4, [0, 3]],
+  ]);
+  // Corrected to the striker: figures follow.
+  const fixed = [...changes, run(1, 1, { fielder: 2 })];
+  expect(matchLines(five, fixed).lines[0][0]).toMatchObject({
+    runs: 3,
+    notOuts: 0,
+  });
+  // A draft on the phone and the server agree after a reload.
+  const journal = JSON.stringify({
+    match: { id: "m", setup: five, changes },
+    ack: 1,
+    seen: 0,
+  });
+  expect(openJournal(journal, "m")?.match.changes).toEqual(changes);
+});
+
+// A second scorer, written separately: it follows two people between two ends.
+function byHand(s: Setup, changes: Change[]) {
+  const n = s.teams[0].players.length;
+  const at: (number | undefined)[] = [undefined, undefined]; // striker's end first
+  const runs = Array(n).fill(0),
+    out = new Set<number>();
+  let total = 0,
+    legal = 0;
+  for (const { ball: b } of changes) {
+    const names = [...(b.batters ?? [])];
+    for (const end of [0, 1])
+      if (at[end] === undefined)
+        // The last one left comes in without being named.
+        at[end] =
+          names.shift() ??
+          Array.from({ length: n }, (_, x) => x).find(
+            (x) => !out.has(x) && !at.includes(x),
+          );
+    const penalty =
+      b.extra === "wide" ? s.wide : b.extra === "noBall" ? s.noBall : 0;
+    total += penalty + b.runs;
+    if (b.extra === "none" || b.extra === "noBall") runs[at[0]!] += b.runs;
+    const gone = b.wicket === "none" ? undefined : b.out ? at[1] : at[0];
+    for (let r = 0; r < b.runs + (b.crossed ? 1 : 0); r++) at.reverse();
+    if (gone !== undefined) {
+      out.add(gone);
+      at[at.indexOf(gone)] = undefined;
+    }
+    if (!penalty && ++legal % 6 === 0) at.reverse();
+  }
+  return { total, legal, runs, out: [...out].sort((a, b) => a - b), at };
+}
+test("random innings with run-outs equal a separately written scorer", () => {
+  let seed = 7;
+  const dice = (sides: number) => {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    return Math.floor((seed / 2147483648) * sides);
+  };
+  const names = Array.from({ length: 11 }, (_, i) => "Player " + i);
+  const long: Setup = {
+    ...setup,
+    overs: 10,
+    teams: [
+      { name: "Kites", players: names },
+      { name: "Larks", players: names.map((x) => x + " L") },
+    ],
+  };
+  let runOuts = 0;
+  for (let game = 0; game < 150; game++) {
+    const changes: Change[] = [];
+    for (let k = 0; k < 58; k++) {
+      const inn = score(long, changes).innings;
+      if (inn.length > 1) break;
+      const [now] = inn;
+      const picks: number[] = [];
+      for (
+        let m = [now.striker, now.partner].filter((x) => x === -2).length;
+        m;
+        m--
+      ) {
+        const free = now.batters
+          .map((b, x) =>
+            b.out === "none" &&
+            x !== now.striker &&
+            x !== now.partner &&
+            !picks.includes(x)
+              ? x
+              : -1,
+          )
+          .filter((x) => x >= 0);
+        picks.push(free[dice(free.length)]);
+      }
+      const extra = (
+        ["none", "none", "none", "wide", "noBall", "bye"] as const
+      )[dice(6)];
+      const falls = dice(7) === 0;
+      if (falls) runOuts++;
+      const bowler =
+        now.legal % 6 || k === 0
+          ? Math.max(now.bowler, 0)
+          : (now.bowler + 1) % 11;
+      changes.push(
+        ball(k, dice(4), {
+          extra,
+          bowler:
+            now.legal % 6 ||
+            now.bowler < 0 ||
+            changes.at(-1)!.ball.extra === "wide" ||
+            changes.at(-1)!.ball.extra === "noBall"
+              ? Math.max(now.bowler, 0)
+              : bowler,
+          ...(picks.length ? { batters: picks } : {}),
+          ...(falls
+            ? {
+                wicket: "runOut" as const,
+                ...(dice(2) ? { out: "partner" as const } : {}),
+                ...(dice(2) ? { crossed: true as const } : {}),
+              }
+            : {}),
+        }),
+      );
+    }
+    const [mine] = score(long, changes).innings;
+    const other = byHand(long, changes);
+    expect(mine).toMatchObject({ runs: other.total, legal: other.legal });
+    expect(mine.batters.map((b) => b.runs)).toEqual(other.runs);
+    expect(
+      mine.batters.flatMap((b, x) => (b.out === "none" ? [] : [x])),
+    ).toEqual(other.out);
+    if (score(long, changes).innings.length === 1 && other.out.length < 9)
+      expect([mine.striker, mine.partner]).toEqual(
+        other.at.map((x) => x ?? -2),
+      );
+  }
+  expect(runOuts).toBeGreaterThan(500);
 });

@@ -20,7 +20,13 @@ import {
   type Entering,
 } from "../../src/Scorer";
 import { forgetMatch, useScoring } from "../../src/scoring";
-import { readScore, tossText, waiting, type Match } from "../../src/shared";
+import {
+  inShort,
+  readScore,
+  tossText,
+  waiting,
+  type Match,
+} from "../../src/shared";
 import { useTheme } from "../../src/theme";
 import {
   Button,
@@ -54,11 +60,6 @@ export default function Quick() {
     </Screen>
   );
 }
-
-const total = (match: Match) => {
-  const s = readScore(match.setup, match.changes);
-  return s.result || s.innings.map((i) => i.runs + "/" + i.wickets).join(" · ");
-};
 
 function Scoring({ actor, id }: { actor: string; id: string }) {
   const s = useScoring(actor, id);
@@ -193,8 +194,8 @@ function Scoring({ actor, id }: { actor: string; id: string }) {
         )}
         {conflict && (
           <Card style={{ padding: 16, gap: 10, marginBottom: 12 }}>
-            <Txt weight="bold">Server · {total(conflict)}</Txt>
-            <Txt weight="bold">This phone · {total(match)}</Txt>
+            <Txt weight="bold">Server · {inShort(conflict)}</Txt>
+            <Txt weight="bold">This phone · {inShort(match)}</Txt>
             {match.changes.slice(journal.ack).map((c) => (
               <Txt key={c.id} kind="helper" tone="dim">
                 Delivery {c.index + 1} · {plural(c.ball.runs, "run")}

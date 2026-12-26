@@ -7,6 +7,9 @@ import {
   arrival,
   arrivals,
   assumed,
+  nobody,
+  onStrike,
+  preview,
   untouched,
   battingFirst,
   canField,
@@ -160,6 +163,63 @@ export function editOf(
 const entries = <T extends string>(names: { [key in T]: string }) =>
   Object.entries(names) as [T, string][];
 
+// Who was out, and at which end the other one is.
+function RunOut({
+  ball,
+  set,
+  edit,
+  match,
+}: {
+  ball: Ball;
+  set: (ball: Ball) => void;
+  edit: Edit;
+  match: Match;
+}) {
+  const now = preview(match.setup, match.changes, edit.index, ball);
+  if (!now || now.partner === nobody) return null;
+  const { out: _, crossed: __, ...other } = ball;
+  const { out, crossed } = ball;
+  return (
+    <>
+      <Choice
+        label="Who was out"
+        value={out ?? ""}
+        change={(who) =>
+          set({
+            ...other,
+            ...(crossed ? { crossed } : {}),
+            ...(who ? { out: who } : {}),
+          })
+        }
+        options={[
+          ["", edit.batters[now.striker] + " (striker)"] as const,
+          ["partner", edit.batters[now.partner] + " (non-striker)"] as const,
+        ]}
+      />
+      <Choice
+        label="Did they cross on the unfinished run?"
+        value={crossed ? "yes" : ""}
+        change={(yes) =>
+          set({
+            ...other,
+            ...(out ? { out } : {}),
+            ...(yes ? { crossed: true as const } : {}),
+          })
+        }
+        options={[
+          ["", "No"] as const,
+          ["yes", "Yes, before the wicket fell"] as const,
+        ]}
+      />
+      {now.next && (
+        <Txt kind="helper" weight="bold" accessibilityLiveRegion="polite">
+          {onStrike(now.next, edit.batters)}
+        </Txt>
+      )}
+    </>
+  );
+}
+
 export function Editor({
   edit,
   match,
@@ -187,9 +247,18 @@ export function Editor({
     correcting &&
     !edit.ask &&
     ball.batters?.join() === edit.ball.batters?.join() &&
-    (["runs", "kind", "extra", "shot", "fielder", "wicket"] as const).every(
-      (k) => ball[k] === edit.ball[k],
-    );
+    (
+      [
+        "runs",
+        "kind",
+        "extra",
+        "shot",
+        "fielder",
+        "wicket",
+        "out",
+        "crossed",
+      ] as const
+    ).every((k) => ball[k] === edit.ball[k]);
   return (
     <Sheet
       title={edit.title}
@@ -301,6 +370,7 @@ export function Editor({
           ]}
         />
       )}
+      {ball.wicket === "runOut" && <RunOut {...{ ball, set, edit, match }} />}
       {canField(ball) && (
         <Choice
           label="Fielder (optional)"
@@ -337,7 +407,9 @@ export function Editor({
       <Txt kind="helper" tone="dim">
         {ball.kind === "overthrow"
           ? "Enter runs completed at the throw. The boundary adds four only if play is still live."
-          : "Exclude automatic penalties. Wickets apply to the striker."}
+          : ball.wicket === "runOut"
+            ? "Runs are those completed before the run-out. Exclude automatic penalties."
+            : "Exclude automatic penalties. Except for a run-out, the striker is out."}
       </Txt>
     </Sheet>
   );

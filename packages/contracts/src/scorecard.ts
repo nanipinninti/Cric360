@@ -1,7 +1,10 @@
 // Wording and grouping of a scorecard, the same on the website and in the app.
 import {
+  dismissed,
+  readScore,
   trace,
   type Ball,
+  type Innings,
   type Match,
   type Score,
   type Setup,
@@ -55,6 +58,11 @@ export const short = {
 // What to call one or two batters who come in.
 export const arrivals = (count: number) =>
   count === 2 ? ["On strike", "Other batter"] : ["New batter"];
+// Who faces the next ball, once a wicket or the end of an over is counted.
+export const onStrike = (i: Pick<Innings, "striker">, batters: string[]) =>
+  i.striker < 0
+    ? "The new batter is on strike next."
+    : batters[i.striker] + " is on strike next.";
 export const legal = (ball: Ball) =>
   ball.extra !== "noBall" && ball.extra !== "wide";
 export const total = (b: Ball, s: Setup) =>
@@ -87,6 +95,8 @@ export const describe = (
       (!effective && b.kind === "overthrow" ? 4 : 0) +
       (b.kind !== "overthrow" && total(b, setup) === 1 ? " run" : " runs"),
     b.wicket !== "none" && wickets[b.wicket],
+    b.out && "Non-striker out",
+    b.crossed && "Batters crossed",
     b.shot && shotNames[b.shot],
     b.fielder !== undefined && fielders?.[b.fielder],
     batters &&
@@ -119,7 +129,7 @@ export function inningsDetail(
   const fallen = new Map<number, Ball>();
   for (const f of trace(setup, changes).facings)
     if (f.innings === idx && f.ball.wicket !== "none")
-      fallen.set(f.striker, f.ball);
+      fallen.set(dismissed(f), f.ball);
   const dismissal = (slot: number, wicket: Ball["wicket"]) => {
     const b = fallen.get(slot);
     const by =
@@ -149,6 +159,17 @@ function innings(setup: Setup, score: Score) {
     chasing: idx % 2 === 1,
     length: tieBreak ? 1 : setup.overs,
   };
+}
+// One line for a list. A match from a newer version does not hide the others.
+export function inShort({ setup, changes }: Pick<Match, "setup" | "changes">) {
+  try {
+    const s = readScore(setup, changes);
+    return (
+      s.result || s.innings.map((i) => i.runs + "/" + i.wickets).join(" · ")
+    );
+  } catch (e) {
+    return (e as Error).message;
+  }
 }
 // The line above the score.
 export function boardKicker(setup: Setup, score: Score) {
