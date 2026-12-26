@@ -1,3 +1,13 @@
+# Automatic checks for every pull request
+
+CRIC-89 • Candidate 655d04b on CRIC-91. GitHub now checks types, generated contracts, the production build, known security problems, all server tests on PostgreSQL 16 and 17 with Redis, every website journey and every app journey. `all-checks` is the one name to require before a merge. The same checks run every night.
+
+Checks • In a clean copy with nothing installed before, all server, website and app tests passed. Broken types, stale contracts, a broken test, a wrong lockfile and a forgotten journey file each turned the checks red. The first runs on GitHub start with this pull request.
+
+Gaps • Merges are not blocked yet. The founder approved that for when the checks have proved reliable on GitHub. The older "Trusted attribution" check never starts, because GitHub restricts its kind of trigger on public repositories. The app has 11 known package problems, 2 of them high, with low practical exposure. They are listed every night and do not fail the checks.
+
+Next • Auction sets.
+
 # Edits, bids and follows that no longer overwrite each other
 
 CRIC-91 • Candidate cee971d on CRIC-90. When two organizers change the same detail, the second one is told what it says now and decides whether to replace it. Changes to different details are both kept. Inviting someone or answering a claim during a sale no longer refuses the next bid. Following a tournament or team before the page has finished loading is no longer lost. The website and the app do the same.
