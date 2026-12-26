@@ -53,9 +53,10 @@ test("a tournament runs from registration to champions with every figure agreein
         .getByLabel(players ? "Team name" : "Display name", { exact: true })
         .fill(name);
       if (players) await roster(p).enter(players);
-      await p
-        .getByLabel("Email", { exact: true })
-        .fill(randomUUID() + "@example.invalid");
+      // An account already has an email.
+      const email = p.getByLabel("Email", { exact: true });
+      if (p === player) await expect(email).toHaveCount(0);
+      else await email.fill(randomUUID() + "@example.invalid");
       const link = p.getByRole("checkbox", { name: /Count these matches/ });
       if (p === player) await link.check();
       else await expect(link).toHaveCount(0);

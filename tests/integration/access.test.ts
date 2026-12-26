@@ -169,6 +169,11 @@ const rules = (
       `${e}/entries/${entry}/review`,
       { status: "approved" },
     ],
+    "post /tournaments/:id/entries/:entryId/players": [
+      "owner",
+      `${e}/entries/${entry}/players`,
+      { players: ["Changed", "Names"] },
+    ],
     "post /tournaments/:id/fixtures": [
       "owner",
       e + "/fixtures",

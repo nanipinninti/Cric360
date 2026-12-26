@@ -385,3 +385,74 @@ test("a mobile team draft survives entry changes, offline submission and simulta
     await visitor.close();
   }
 });
+
+test("an organizer adds people by name, and someone who signs in registers without typing an email", async ({
+  page,
+  browser,
+}) => {
+  const { url, registration } = await create(page);
+  const cup = page.url();
+  await page.getByRole("link", { name: "Add players and teams" }).click();
+  await expect(field(page, "Email")).toHaveCount(0);
+  for (const name of ["Asha", "Bela"]) {
+    await field(page, "Display name").fill(name);
+    await page.keyboard.press("Enter");
+    await expect(page.getByText(name + " is added.")).toBeVisible();
+    // Ready for the next name.
+    await expect(field(page, "Display name")).toHaveValue("");
+    await expect(field(page, "Display name")).toBeFocused();
+  }
+  // Typing ahead on a slow connection cannot be lost: the field waits.
+  await page.route("**/entries", async (route) => {
+    await new Promise((done) => setTimeout(done, 600));
+    await route.continue();
+  });
+  await field(page, "Display name").fill("Chen");
+  await page.keyboard.press("Enter");
+  await expect(field(page, "Display name")).not.toBeEditable();
+  await expect(page.getByText("Chen is added.")).toBeVisible();
+  await expect(field(page, "Display name")).toBeEditable();
+  await page.unroute("**/entries");
+  await button(page, "Team entry").click();
+  for (const name of ["Sky", "Hill"]) {
+    await field(page, "Team name").fill(name);
+    await button(page, "Add team").click();
+    await expect(page.getByText(name + " is added.")).toBeVisible();
+  }
+  await page.goto(cup);
+  await page.getByText(/^Review entries/).click();
+  await expect(page.getByText("Approved", { exact: true })).toHaveCount(5);
+  await expect(button(page, "Approve")).toHaveCount(0);
+  await button(page, "Add players of Sky").click();
+  await roster(page).enter(["Chen", "Dev"]);
+  await button(page, "Save players").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByText("Batting order · 2 players")).toBeVisible();
+  await expect(button(page, "Edit players of Sky")).toBeVisible();
+
+  const context = await browser.newContext({
+    viewport: { width: 360, height: 740 },
+  });
+  const player = await context.newPage();
+  try {
+    await player.goto(registration);
+    await expect(field(player, "Email")).toBeVisible();
+    await player.getByRole("link", { name: "sign in", exact: true }).click();
+    await button(player, "Player").click();
+    // Straight back to the form, with nothing left to type.
+    await expect(player).toHaveURL(registration);
+    await expect(player.getByText(/^Registering with /)).toBeVisible();
+    await expect(field(player, "Email")).toHaveCount(0);
+    await expect(field(player, "Display name")).not.toHaveValue("");
+    await button(player, "Register player").click();
+    await expect(
+      player.getByRole("heading", { name: "Entry submitted" }),
+    ).toBeVisible();
+    await player.goto(url);
+    await expect(player.getByText("Asha")).toBeVisible();
+  } finally {
+    await context.close();
+  }
+  await page.reload();
+  await expect(button(page, "Approve")).toHaveCount(1);
+});

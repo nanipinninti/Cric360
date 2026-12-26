@@ -32,18 +32,20 @@ type Props = {
   side?: string;
   initial?: Team;
   children?: ReactNode;
+  // Empty rows are fine and are left out.
+  optional?: boolean;
 };
 export type PlayerEditorHandle = {
   read: (requireLineup?: boolean) => string[] | null;
 };
 
-function validate(rows: Row[]) {
+function validate(rows: Row[], optional = false) {
   const seen = new Map<string, number>();
   return rows.map((row, index) => {
     const value = row.name.trim();
     if (row.pasteError || /\p{Cc}/u.test(value))
       return "Use one name without line breaks or control characters.";
-    if (!value) return "Enter a player name.";
+    if (!value) return optional ? "" : "Enter a player name.";
     if (value.length > 50) return "Use 50 characters or fewer.";
     const key = value.normalize().toLowerCase();
     if (seen.has(key)) return `Already listed as player ${seen.get(key)}.`;
@@ -53,7 +55,10 @@ function validate(rows: Row[]) {
 }
 
 export const PlayerEditor = forwardRef<PlayerEditorHandle, Props>(
-  function PlayerEditor({ side, initial, onChange, disabled, children }, ref) {
+  function PlayerEditor(
+    { side, initial, onChange, disabled, children, optional },
+    ref,
+  ) {
     const [rows, setRows] = useState(() =>
       (initial?.players ?? ["", ""]).map((name, i) =>
         player(i, name, initial?.captain === i),
@@ -68,7 +73,7 @@ export const PlayerEditor = forwardRef<PlayerEditorHandle, Props>(
     const [announcement, announce] = useState("");
     const root = useRef<HTMLDivElement>(null);
     const prefix = useId();
-    const errors = validate(rows);
+    const errors = validate(rows, optional);
     const named = rows.filter((row) => row.name.trim());
     const playing = named.filter((row) => !row.bench);
     const tooFew = rows.filter((row) => !row.bench).length < 2;
@@ -94,7 +99,7 @@ export const PlayerEditor = forwardRef<PlayerEditorHandle, Props>(
           focus(rows.find((row) => row.bench)!.id, true);
           return null;
         }
-        return rows.map((row) => row.name.trim());
+        return (optional ? named : rows).map((row) => row.name.trim());
       },
     }));
 
@@ -190,7 +195,9 @@ export const PlayerEditor = forwardRef<PlayerEditorHandle, Props>(
           </div>
           <div className="pe-detail">
             {named.length < 2
-              ? "Minimum 2 players"
+              ? optional
+                ? "Optional. Players can be added later."
+                : "Minimum 2 players"
               : side
                 ? `${playing.length} playing · ${named.length - playing.length} on bench`
                 : "Use the three dots to reorder players."}
@@ -242,7 +249,7 @@ export const PlayerEditor = forwardRef<PlayerEditorHandle, Props>(
                     placeholder="Name"
                     disabled={disabled}
                     value={row.name}
-                    aria-required="true"
+                    aria-required={!optional}
                     aria-invalid={!!error}
                     aria-describedby={
                       error ? id + "-error" : role ? id + "-role" : undefined

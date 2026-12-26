@@ -1561,10 +1561,10 @@ export interface paths {
                         /** @enum {string} */
                         kind: "player" | "team";
                         name: string;
-                        /** Format: email */
-                        email: string;
                         players: string[];
                         link?: boolean;
+                        /** Format: email */
+                        email?: string;
                     };
                 };
             };
@@ -1626,6 +1626,66 @@ export interface paths {
                     "application/json": {
                         /** @enum {string} */
                         status: "approved" | "rejected";
+                    };
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/entries/{entryId}/players": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": string;
+                };
+                path: {
+                    id: string;
+                    entryId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        players: string[];
                     };
                 };
             };
@@ -2508,9 +2568,8 @@ export interface components {
             /** @enum {string} */
             kind: "player" | "team";
             name: string;
-            /** Format: email */
-            email: string;
             players: string[];
+            email: string | null;
             /** Format: uuid */
             id: string;
             /** @enum {string} */

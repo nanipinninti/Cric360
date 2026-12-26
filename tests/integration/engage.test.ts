@@ -867,7 +867,7 @@ test("organizers get one running count of waiting entries, never one alert each"
   const done = expected("Every entry is reviewed in Alert Cup", true);
   expect(await alert(admin)).toEqual(done);
   expect(await alert(helper)).toEqual(done);
-  // An organizer who adds an entry does not need to be told about it.
+  // What an organizer adds is accepted at once, so there is nothing to review.
   await helper
     .send(
       "post",
@@ -881,14 +881,13 @@ test("organizers get one running count of waiting entries, never one alert each"
       randomUUID(),
     )
     .expect(200);
-  expect(await alert(admin)).toEqual(expected(one));
-  expect(await alert(helper)).toEqual(expected(one, true));
+  expect(await alert(admin)).toEqual(done);
+  expect(await alert(helper)).toEqual(done);
 });
 
 test("alert emails stay true, stop once settled and cannot be used to flood", async () => {
   const admin = await account("Boss", { admin: true }),
-    helper = await account("Helper"),
-    applicant = await account("Applicant");
+    helper = await account("Helper");
   const { id } = (
     await admin
       .send(
@@ -914,9 +913,12 @@ test("alert emails stay true, stop once settled and cannot be used to flood", as
     sent
       .filter((m) => m.to === who.email && m.subject.includes(about))
       .map((m) => m.subject);
+  // One account can enter one player, so each entry has its own.
   const enter = async (name: string) =>
     (
-      await applicant
+      await (
+        await account(name)
+      )
         .send(
           "post",
           `/tournaments/${id}/entries`,
@@ -924,7 +926,6 @@ test("alert emails stay true, stop once settled and cannot be used to flood", as
             kind: "player",
             name,
             players: [],
-            email: randomUUID() + "@example.invalid",
           },
           randomUUID(),
         )

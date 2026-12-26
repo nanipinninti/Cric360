@@ -255,31 +255,42 @@ function List({
 function Signup({
   t,
   csrf,
-  member,
+  user,
 }: {
   t: Tournament;
   csrf: string;
-  member: boolean;
+  user: Session["user"];
 }) {
   const { submit, busy, error, fail, uncertain } = useSubmit(csrf);
   const [team, switchTeam] = useState(false),
     [sent, confirm] = useState(false);
+  // An organizer adds one after another, and needs nobody's approval.
+  const { manager } = t;
+  const [added, note] = useState("");
+  const [round, next] = useState(0);
+  const form = useRef<HTMLFormElement>(null);
   const editor = useRef<PlayerEditorHandle>(null);
   const closedFeedback = useRef<HTMLDivElement>(null);
   const feedback = useRef<HTMLDivElement>(null);
   const endpoint = "/tournaments/" + t.id + "/entries";
   useEffect(() => {
     if (error || (!t.open && uncertain))
-      (t.open ? feedback : closedFeedback).current?.scrollIntoView({
+      (t.open || manager ? feedback : closedFeedback).current?.scrollIntoView({
         block: "center",
       });
-  }, [error, t.open, uncertain]);
+  }, [error, t.open, manager, uncertain]);
   const back = <Action to={"tournaments/" + t.id}>View tournament</Action>;
   return (
     <div className="cup-signup">
       <Title
         label="Competition"
-        title={sent ? "Entry submitted" : "Tournament registration"}
+        title={
+          manager
+            ? "Add players and teams"
+            : sent
+              ? "Entry submitted"
+              : "Tournament registration"
+        }
         detail={t.name + " · " + description(t)}
       />
       {sent ? (
@@ -289,7 +300,7 @@ function Signup({
           </Notice>
           {back}
         </>
-      ) : !t.open ? (
+      ) : !t.open && !manager ? (
         <>
           <Notice>Registration closed</Notice>
           {uncertain ? (
@@ -321,7 +332,13 @@ function Signup({
       ) : null}
       {/* Keep drafts in memory during an organizer closure or reconnect. */}
       {!sent && (
-        <div hidden={!t.open}>
+        <div hidden={!t.open && !manager}>
+          {manager && t.auction && (
+            <Notice>
+              The auction is already set up. Players and teams added now will
+              not be part of it.
+            </Notice>
+          )}
           <div
             className="cup-choice"
             role="group"
@@ -335,6 +352,7 @@ function Signup({
                 disabled={busy}
                 onClick={() => {
                   switchTeam(v);
+                  note("");
                   fail("");
                 }}
               >
@@ -344,48 +362,70 @@ function Signup({
             ))}
           </div>
           <form
-            onChange={() => fail("")}
+            ref={form}
+            onChange={() => {
+              fail("");
+              note("");
+            }}
             onSubmit={(e) => {
               e.preventDefault();
-              if (!t.open || busy) return;
+              if ((!t.open && !manager) || busy) return;
               const fields = new FormData(e.currentTarget);
               const players = team ? editor.current?.read() : [];
               if (!players) {
                 fail("");
                 return;
               }
+              const name = value(fields, team ? "team" : "player");
               void submit(
                 endpoint,
                 {
                   kind: team ? "team" : "player",
-                  name: value(fields, team ? "team" : "player"),
-                  email: value(fields, "email"),
+                  name,
+                  ...(user ? {} : { email: value(fields, "email") }),
                   players,
                   ...(!team && fields.has("link") ? { link: true } : {}),
                 },
-                () => confirm(true),
+                () => {
+                  if (!manager) return confirm(true);
+                  form.current?.reset();
+                  next((n) => n + 1);
+                  note(name);
+                  const field = team ? "team" : "player";
+                  // The field accepts typing again once this has ended.
+                  setTimeout(() =>
+                    form.current
+                      ?.querySelector<HTMLInputElement>(`[name=${field}]`)
+                      ?.focus(),
+                  );
+                },
               );
             }}
           >
             <p>
-              No account required. Use display names only. Approved team and
-              player names can appear publicly.
+              {manager
+                ? "They join the tournament at once, without an email or approval. Names can appear publicly."
+                : (user ? "" : "No account required. ") +
+                  "Use display names only. Approved team and player names can appear publicly."}
             </p>
             <div hidden={team}>
               <Field label="Display name">
                 <input
                   name="player"
+                  defaultValue={manager ? "" : user?.name.slice(0, 50)}
                   disabled={team}
+                  readOnly={busy}
                   maxLength={50}
                   required={!team}
                   pattern=".*\S.*"
                 />
               </Field>
             </div>
-            {member && !team && (
+            {user && !team && (
               <div>
                 <Switch name="link">
-                  Count these matches in my player statistics
+                  {manager && "This is me. "}Count these matches in my player
+                  statistics
                 </Switch>
                 <p>
                   This needs a{" "}
@@ -402,38 +442,55 @@ function Signup({
                   name="team"
                   maxLength={50}
                   disabled={!team}
+                  readOnly={busy}
                   required={team}
                   pattern=".*\S.*"
                 />
               </Field>
               <PlayerEditor
+                key={round}
                 ref={editor}
+                optional
                 disabled={!team || busy}
                 onChange={() => fail("")}
               />
             </div>
-            <Field label="Email">
-              <input
-                name="email"
-                type="email"
-                autoComplete="email"
-                maxLength={254}
-                required
-              />
-            </Field>
-            <p>
-              The organizer uses this address to review your entry. It stays
-              private.
-            </p>
+            {manager ? null : user ? (
+              <p>
+                Registering with <strong>{user.email}</strong>. Only the
+                organizer sees it.
+              </p>
+            ) : (
+              <>
+                <Field label="Email">
+                  <input
+                    name="email"
+                    type="email"
+                    autoComplete="email"
+                    maxLength={254}
+                    required
+                  />
+                </Field>
+                <p>
+                  The organizer uses this address to review your entry. It stays
+                  private. If you <a href="/signin">sign in</a> first, you do
+                  not need to type it.
+                </p>
+              </>
+            )}
             <div className="cup-feedback" ref={feedback}>
               {error && <Notice tone="error">{error}</Notice>}
+              {added && <Notice tone="success">{added} is added.</Notice>}
               <Button tone="primary" disabled={busy}>
-                {busy
-                  ? "Submitting…"
-                  : team
-                    ? "Register team"
-                    : "Register player"}
+                {(busy
+                  ? manager
+                    ? "Adding…"
+                    : "Submitting…"
+                  : manager
+                    ? "Add "
+                    : "Register ") + (busy ? "" : team ? "team" : "player")}
               </Button>
+              {manager && back}
             </div>
           </form>
         </div>
@@ -446,13 +503,14 @@ type DeskProps = { t: Tournament; csrf: string; refresh: () => void };
 function EntryRow({ entry, t, csrf, refresh }: DeskProps & { entry: Entry }) {
   const { busy, error, submit } = useSubmit(csrf);
   const [decision, setDecision] = useState<Entry["status"]>();
+  const [editing, edit] = useState(false);
   const status = decision ?? entry.status;
   return (
     <article className="cup-entry">
       <div>
         <small>{entry.kind === "team" ? "Team" : "Player"}</small>
         <strong>{entry.name}</strong>
-        <p>{entry.email}</p>
+        {entry.email && <p>{entry.email}</p>}
         {entry.players.length > 0 && (
           <details className="cup-order" open={status === "pending"}>
             <summary>Batting order · {entry.players.length} players</summary>
@@ -462,6 +520,18 @@ function EntryRow({ entry, t, csrf, refresh }: DeskProps & { entry: Entry }) {
               ))}
             </ol>
           </details>
+        )}
+        {entry.kind === "team" && status !== "rejected" && (
+          <Button tone="quiet" onClick={() => edit(true)}>
+            {entry.players.length ? "Edit players" : "Add players"}
+            <span className="sr"> of {entry.name}</span>
+          </Button>
+        )}
+        {editing && (
+          <TeamPlayers
+            {...{ entry, t, csrf, refresh }}
+            close={() => edit(false)}
+          />
         )}
       </div>
       {status === "pending" ? (
@@ -493,6 +563,66 @@ function EntryRow({ entry, t, csrf, refresh }: DeskProps & { entry: Entry }) {
       )}
       {error && <Notice tone="error">{error}</Notice>}
     </article>
+  );
+}
+
+function TeamPlayers({
+  entry,
+  t,
+  csrf,
+  refresh,
+  close,
+}: DeskProps & { entry: Entry; close: () => void }) {
+  const { submit, error, busy, fail } = useSubmit(csrf);
+  const editor = useRef<PlayerEditorHandle>(null);
+  const names = [...entry.players];
+  while (names.length < 2) names.push("");
+  return (
+    <Dialog
+      title="Team players"
+      eyebrow={entry.name}
+      onClose={() => {
+        if (!busy) close();
+      }}
+    >
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          const players = editor.current?.read();
+          if (!players) return;
+          void submit(
+            "/tournaments/" + t.id + "/entries/" + entry.id + "/players",
+            { players },
+            () => {
+              close();
+              refresh();
+            },
+          );
+        }}
+      >
+        <p>
+          {t.auction
+            ? "Matches after an auction use the players each team bought, not this list."
+            : "A match needs two players on each side. Matches already scheduled keep their players."}
+        </p>
+        <PlayerEditor
+          ref={editor}
+          optional
+          initial={{ name: entry.name, players: names }}
+          disabled={busy}
+          onChange={() => fail("")}
+        />
+        {error && <Notice tone="error">{error}</Notice>}
+        <Actions>
+          <Button type="button" disabled={busy} onClick={close}>
+            Cancel
+          </Button>
+          <Button tone="primary" disabled={busy}>
+            {busy ? "Saving…" : "Save players"}
+          </Button>
+        </Actions>
+      </form>
+    </Dialog>
   );
 }
 
@@ -549,6 +679,9 @@ function Manager(props: DeskProps) {
     <section className="cup-side">
       <h2>Organizer desk</h2>
       <div className="cup-controls">
+        <Action primary to={"register/" + t.id}>
+          Add players and teams
+        </Action>
         <Share t={t} />
         <Button
           disabled={busy}
@@ -580,7 +713,7 @@ function Manager(props: DeskProps) {
           <ChevronDown size={16} />
         </summary>
         {entries.length === 0 ? (
-          <p>Share your registration link to receive entries.</p>
+          <p>Add players and teams yourself, or share the registration link.</p>
         ) : (
           entries.map((e) => <EntryRow {...props} entry={e} key={e.id} />)
         )}
@@ -824,7 +957,7 @@ function Schedule({ t, csrf, refresh }: DeskProps) {
           <Action to={"auction/" + t.id}>Auction room</Action>
         </p>
       ) : t.teams.length < 2 ? (
-        <p>Approve at least two team entries to schedule a fixture.</p>
+        <p>Add or approve at least two teams to schedule a fixture.</p>
       ) : (
         <form
           ref={formRef}
@@ -1368,7 +1501,7 @@ function TournamentPage({
             key={data.id}
             t={data}
             csrf={session.csrf}
-            member={!!session.user}
+            user={session.user}
           />
         ) : (
           <EventView t={data} csrf={session.csrf} refresh={refresh} />
