@@ -1,5 +1,10 @@
 import { expect, test } from "vitest";
-import type { LotPlayer, Room } from "../../packages/contracts/src/auction.js";
+import {
+  highestBid,
+  isValidBid,
+  type LotPlayer,
+  type Room,
+} from "../../packages/contracts/src/auction.js";
 import {
   correctionError,
   currentSet,
@@ -7,6 +12,7 @@ import {
   firstRun,
   followRun,
   nextUp,
+  ownerLine,
   recallRun,
   roleName,
   setCounts,
@@ -308,4 +314,40 @@ test("a set's own price limits a correction, and the stage names the playing rol
   expect(stage(h.room).role).toBe("");
   player.playingRole = "All-rounder";
   expect(stage(h.room).role).toBe("All-rounder");
+});
+
+test("an owner is told the last bid the purse allows, which the increments can step over", () => {
+  const { room } = hall({ Batters: ["Ari", "Bex"] });
+  const settings = {
+    ...room.settings!,
+    mode: "hybrid" as const,
+    bands: [
+      { from: 0, step: 70 },
+      { from: 500, step: 90 },
+      { from: 900, step: 400 },
+    ],
+  };
+  // Against trying every amount.
+  for (let price = 100; price <= 1500; price += 70)
+    for (let purse = 0; purse <= 2000; purse += 130) {
+      let best: number | null = null;
+      for (let bid = price; bid <= purse; bid++)
+        if (isValidBid(settings, price, bid)) best = bid;
+      expect(highestBid(settings, price, purse), price + " " + purse).toBe(
+        best,
+      );
+    }
+  const [sky] = room.teams;
+  Object.assign(room.players[1], { status: "sold", teamId: "sky", price: 50 });
+  expect(ownerLine(room, sky)).toBe("1 player");
+  room.live = { playerId: "Ari", amount: 100, teamId: null, next: 100 };
+  // Only the auctioneer records bids here.
+  expect(ownerLine(room, sky)).toBe("1 player");
+  room.settings = { ...settings, bands: [{ from: 0, step: 300 }] };
+  sky.remaining = 950;
+  expect(ownerLine(room, sky)).toBe("1 player · You can bid up to 700 pts");
+  room.live.teamId = "sky";
+  expect(ownerLine(room, sky)).toBe("1 player");
+  room.live = { playerId: "Ari", amount: 900, teamId: "hill", next: 1200 };
+  expect(ownerLine(room, sky)).toBe("1 player");
 });

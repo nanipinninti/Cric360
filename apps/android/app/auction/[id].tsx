@@ -28,6 +28,7 @@ import {
   currentSet,
   display,
   number,
+  ownerLine,
   ownerStatus,
   pts,
   roleName,
@@ -123,11 +124,11 @@ function Venue({ id }: { id: string }) {
                 width: 8,
                 height: 8,
                 borderRadius: 4,
-                backgroundColor: remote.stale ? colors.danger : colors.accent,
+                backgroundColor: desk.fresh ? colors.accent : colors.danger,
               }}
             />
             <Txt kind="caption" tone="dim">
-              {remote.stale ? "Reconnecting" : "Connected"}
+              {desk.fresh ? "Connected" : "Reconnecting"}
             </Txt>
           </View>
         )}
@@ -264,9 +265,12 @@ function Floor({
           }}
         >
           <Crest room={room} id={owner.id} />
-          <Txt kind="card" style={{ flex: 1 }}>
-            {owner.name}
-          </Txt>
+          <View style={{ flex: 1 }}>
+            <Txt kind="card">{owner.name}</Txt>
+            <Txt kind="caption" tone="dim">
+              {ownerLine(room, owner)}
+            </Txt>
+          </View>
           <View style={{ alignItems: "flex-end" }}>
             <Txt kind="caption" tone="dim">
               Available
@@ -339,6 +343,14 @@ function Lot({
   const [box, measure] = useState({ width: 0, height: 0 });
   const [bad, fail] = useState<string>();
   const now = stage(room, stale);
+  // A price that may be old must not pass for the current one. A short gap is
+  // normal, so it waits a moment.
+  const [old, fade] = useState(false);
+  useEffect(() => {
+    if (!stale) return fade(false);
+    const timer = setTimeout(() => fade(true), 700);
+    return () => clearTimeout(timer);
+  }, [stale]);
   const { player, team, state, price } = now;
   const sold = state === "sold" || state === "retained";
   const c = sold
@@ -367,6 +379,7 @@ function Lot({
             }),
         ...(state === "unsold" && { accent: dark ? "#ffab96" : "#ae3b2b" }),
       };
+  if (old && state !== "waiting") c.accent = c.dim;
   const { colors } = useTheme();
   // Before the first measurement, about as wide as the page.
   const screen = useWindowDimensions().width;
@@ -433,7 +446,12 @@ function Lot({
         contentFit={own ? "cover" : "contain"}
         contentPosition={own ? { left: "50%", top: "28%" } : "bottom"}
         onError={() => uri && fail(uri)}
-        style={{ position: "absolute", width: split, height }}
+        style={{
+          position: "absolute",
+          width: split,
+          height,
+          opacity: old && state !== "waiting" ? 0.35 : 1,
+        }}
       />
       <View style={{ width: "45%", justifyContent: "flex-end" }}>
         <Svg

@@ -592,6 +592,44 @@ test("a lost connection during a lot locks bidding until the room is known again
   ]);
 });
 
+test("a server that falls silent is noticed within seconds", async ({
+  browser,
+  baseURL,
+}) => {
+  const { id, ids, sky, act } = await room(browser, baseURL);
+  await act({ action: "present", playerId: ids.Ravi });
+  let silent = false;
+  await sky.routeWebSocket(/\/live$/, (socket) => {
+    const server = socket.connectToServer();
+    server.onMessage((text) => {
+      if (!silent) socket.send(text);
+    });
+  });
+  await sky.route("**/v1/auctions/*", async (route) => {
+    while (silent) await new Promise((done) => setTimeout(done, 100));
+    await route.continue().catch(() => {});
+  });
+  await sky.goto("/auction/" + id);
+  await expect(button(sky, "Bid 500 pts")).toBeEnabled();
+  await expect(
+    sky.getByText(/^0 players · You can bid up to [\d,]+ pts$/),
+  ).toBeVisible();
+  await noOverflow(sky);
+  await shot(sky, "owner-line");
+  // The first beat of the live line has been heard.
+  await sky.waitForTimeout(6000);
+  silent = true;
+  await expect(sky.getByText("Reconnecting", { exact: true })).toBeVisible({
+    timeout: 10_000,
+  });
+  await expect(button(sky, "Bid 500 pts")).toBeDisabled();
+  await sky.waitForTimeout(800);
+  await shot(sky, "silent");
+  await accessible(sky);
+  silent = false;
+  await expect(button(sky, "Bid 500 pts")).toBeEnabled({ timeout: 10_000 });
+});
+
 test("news keeps coming often after the live line is lost for good", async ({
   browser,
   baseURL,

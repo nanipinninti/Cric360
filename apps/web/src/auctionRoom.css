@@ -183,6 +183,11 @@
   text-align: right;
   flex: none;
 }
+.lotOwner small {
+  display: block;
+  font: var(--type-caption);
+  color: var(--dim);
+}
 .lotOwner b {
   display: block;
   font: var(--type-card);
@@ -452,7 +457,7 @@
 }
 .lotLedger summary > span:not(.castMark),
 .lotLine > span:not(.castMark),
-.lotOwner strong {
+.lotOwner > div {
   flex: 1 1 6.2rem;
 }
 .lotLedger summary {

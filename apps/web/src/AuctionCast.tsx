@@ -88,6 +88,7 @@ export function Stage({
     <section
       className="lotSpot"
       data-state={state}
+      data-old={stale || undefined}
       aria-live="polite"
       aria-atomic="true"
     >
@@ -283,10 +284,12 @@ export function Projector({
   room,
   locked,
   connection,
+  confirmed,
 }: {
   room: Room;
   locked: boolean;
   connection: string;
+  confirmed?: number;
 }) {
   const [full, set] = useState(!!document.fullscreenElement),
     [error, fail] = useState(false);
@@ -341,6 +344,19 @@ export function Projector({
           )}
         </nav>
       </header>
+      {/* The signal above says it to screen readers. A finished auction stays
+          true without a connection. */}
+      {locked && !room.finished && (
+        <p className="castLost" aria-hidden>
+          <strong>Connection lost. This may be out of date.</strong>
+          {!!confirmed && (
+            <span>
+              Last confirmed at {new Date(confirmed).toLocaleTimeString()}.
+              Trying again.
+            </span>
+          )}
+        </p>
+      )}
       {room.finished ? (
         <Recap room={room} />
       ) : (

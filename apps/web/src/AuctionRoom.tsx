@@ -29,6 +29,7 @@ import {
   followRun,
   nextUp,
   ownerError,
+  ownerLine,
   ownerStatus,
   recallRun,
   reviewOf,
@@ -52,6 +53,8 @@ type Props = {
   send: (cmd: AuctionCommand) => Promise<boolean>;
   projector: boolean;
   connection: string;
+  // When the server last answered.
+  confirmed?: number;
 };
 type Team = Room["teams"][number];
 
@@ -858,7 +861,10 @@ export function AuctionRoom(props: Props) {
         {owner && (
           <div className="lotOwner">
             <Crest room={room} team={owner} />
-            <strong>{owner.name}</strong>
+            <div>
+              <strong>{owner.name}</strong>
+              <small>{ownerLine(room, owner)}</small>
+            </div>
             <span>
               Available<b>{pts(owner.remaining)}</b>
             </span>

@@ -165,3 +165,17 @@ export function isValidBid(settings: Settings, price: number, amount: number) {
   }
   return false;
 }
+// The last bid a purse allows, because the increments can step over the rest.
+export function highestBid(settings: Settings, price: number, purse: number) {
+  if (price > purse) return null;
+  let best = price;
+  for (const [i, band] of settings.bands.entries()) {
+    const until = settings.bands[i + 1]?.from ?? Infinity;
+    if (price >= until) continue;
+    const last = Math.min(purse, until - 1);
+    best = price + Math.floor((last - price) / band.step) * band.step;
+    price = best + band.step;
+    if (price > purse) break;
+  }
+  return best;
+}

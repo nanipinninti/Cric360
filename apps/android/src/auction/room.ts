@@ -72,10 +72,17 @@ export function useRoom(id: string) {
   const [returning, check] = useState(true);
   const watch = useCallback(
     (changed: () => Promise<void>) => {
-      const mine = (socket.current = watchRoom(id, () => void changed()));
+      const reread = () => {
+        check(true);
+        void changed().finally(() => ask.current === changed && check(false));
+      };
+      const mine = (socket.current = watchRoom(
+        id,
+        () => void changed(),
+        reread,
+      ));
       ask.current = changed;
-      check(true);
-      void changed().finally(() => ask.current === changed && check(false));
+      reread();
       return () => {
         mine.stop();
         if (socket.current === mine) socket.current = undefined;

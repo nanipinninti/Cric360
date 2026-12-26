@@ -2,7 +2,12 @@ import { base } from "./api";
 
 // Hears about changes in an auction room at once. It only says that something
 // changed. While it is not live, the screen asks the server more often.
-export function watchRoom(id: string, changed: () => void) {
+export function watchRoom(
+  id: string,
+  changed: () => void,
+  // Nothing was heard for too long, so what is shown may be old.
+  silent: () => void,
+) {
   let socket: WebSocket | undefined,
     live = false,
     failures = 0,
@@ -38,7 +43,11 @@ export function watchRoom(id: string, changed: () => void) {
     // The server speaks every five seconds. Silence means it is out of reach.
     const listen = () => {
       clearTimeout(watchdog);
-      watchdog = setTimeout(() => again(false), 12_000);
+      watchdog = setTimeout(() => {
+        const lost = live;
+        again(false);
+        if (lost) silent();
+      }, 8000);
     };
     listen();
     mine.onmessage = ({ data }) => {

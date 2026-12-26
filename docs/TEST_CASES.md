@@ -341,3 +341,5 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 - Server rules: A set's own price limits a correction, and the stage names the playing role once
 - Browser: An organizer arranges sets before and during the auction, and a second one is asked first
 - Android app in a browser: Sets are arranged on a phone, before and during the auction, and two organizers do not undo each other
+- Shared rules: An owner is told the last bid the purse allows, which the increments can step over
+- Browser: A server that falls silent is noticed within seconds, on the projector, by an owner and in the app

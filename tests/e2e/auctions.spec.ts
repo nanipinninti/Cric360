@@ -1690,3 +1690,79 @@ test("an organizer arranges sets before and during the auction, and a second one
   await expect(check).toHaveCount(0);
   await context.close();
 });
+
+test("a server that falls silent is noticed within seconds, on the projector and by an owner", async ({
+  page,
+  context,
+}) => {
+  const room = broadcast(4, 600);
+  const [, mine] = room.teams;
+  mine.remaining = 4350;
+  let silent = false;
+  const waiting: (() => void)[] = [];
+  const tells: ((text: string) => void)[] = [];
+  // The connection stays open, but nothing arrives any more.
+  await context.routeWebSocket(/\/live$/, (socket) => {
+    tells.push((text) => socket.send(text));
+    if (!silent) socket.send("ready");
+  });
+  await context.route("**/v1/auctions/*", async (route) => {
+    if (silent) await new Promise<void>((done) => waiting.push(done));
+    const asOwner = route.request().frame().page() !== page;
+    await route
+      .fulfill({ json: { ...room, ownerTeamId: asOwner ? mine.id : null } })
+      .catch(() => {});
+  });
+  const beat = setInterval(() => {
+    if (!silent) tells.forEach((tell) => tell("beat"));
+  }, 2000);
+  try {
+    const owner = await context.newPage();
+    await owner.setViewportSize({ width: 360, height: 780 });
+    await owner.goto("/auction/" + room.id);
+    await page.goto("/projector/" + room.id);
+    const lost = page.getByText("Connection lost. This may be out of date.");
+    // Also below a name of two lines.
+    const line = owner.getByText("0 players · You can bid up to 4,300 pts");
+    await expect(line).toBeVisible();
+    expect(
+      await line.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        return document
+          .elementFromPoint(box.x + 5, box.bottom - 3)
+          ?.isSameNode(el);
+      }),
+    ).toBe(true);
+    await expect(button(owner, "Bid 700 pts")).toBeEnabled();
+    // Quiet is not lost.
+    await page.waitForTimeout(9000);
+    await expect(lost).toHaveCount(0);
+    silent = true;
+    const since = Date.now();
+    await expect(lost).toBeVisible({ timeout: 10_000 });
+    await expect(button(owner, "Bid 700 pts")).toBeDisabled();
+    expect(Date.now() - since).toBeLessThan(10_000);
+    await expect(page.locator(".lotQuote")).toHaveCSS("opacity", "0.4");
+    await expect(page.locator(".castRail")).toHaveCSS("opacity", "0.4");
+    await expect(page.locator(".castLost")).toContainText("Last confirmed at");
+    if (process.env.SHOTS) {
+      await page.screenshot({ path: process.env.SHOTS + "/cast-lost.png" });
+      await owner.screenshot({ path: process.env.SHOTS + "/owner-lost.png" });
+    }
+    // The purses stay on the screen.
+    expect(
+      await page
+        .locator(".lotBalances")
+        .evaluate((el) => el.getBoundingClientRect().bottom - innerHeight),
+    ).toBeLessThanOrEqual(1);
+    silent = false;
+    waiting.forEach((done) => done());
+    await expect(lost).toHaveCount(0, { timeout: 10_000 });
+    await expect(page.locator(".lotQuote")).toHaveCSS("opacity", "1");
+    await expect(button(owner, "Bid 700 pts")).toBeEnabled({ timeout: 10_000 });
+    if (process.env.SHOTS)
+      await owner.screenshot({ path: process.env.SHOTS + "/owner.png" });
+  } finally {
+    clearInterval(beat);
+  }
+});

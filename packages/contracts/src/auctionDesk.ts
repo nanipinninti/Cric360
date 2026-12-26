@@ -1,4 +1,5 @@
 import {
+  highestBid,
   isValidBid,
   type AuctionCommand,
   type Band,
@@ -68,6 +69,23 @@ export function ownerStatus(room: Room) {
   if (display(room).bids.some((b) => b.teamId === owner.id)) return "Outbid";
   if (room.settings!.mode === "physical") return "Floor bidding";
   return owner.remaining < live.next ? "Purse too low" : "Ready";
+}
+// Beside the purse: the squad so far, and how far the owner can go for this
+// player. No limit is said for a squad, because an auction has none.
+export function ownerLine(room: Room, owner: Franchise) {
+  const { live, settings, players, finished } = room;
+  const squad = players.filter((p) => p.teamId === owner.id).length;
+  const most =
+    live && !finished && settings!.mode !== "physical"
+      ? live.teamId === owner.id
+        ? null
+        : highestBid(settings!, live.next, owner.remaining)
+      : null;
+  return (
+    squad +
+    (squad === 1 ? " player" : " players") +
+    (most === null ? "" : " · You can bid up to " + pts(most))
+  );
 }
 
 // A set is a group of players that is auctioned together.
