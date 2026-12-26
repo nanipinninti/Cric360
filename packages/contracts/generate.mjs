@@ -242,7 +242,11 @@ route("put", "/admin/users/{id}", undefined, {
 const guests = "/events/{eventId}/guests";
 route("get", guests, list(ref("Guest")));
 route("post", guests, ref("Guest"), obj({ name: str }));
-route("patch", guests + "/{id}", ref("Guest"), obj(photo));
+// Without photoPublic only the name changes.
+route("patch", guests + "/{id}", ref("Guest"), {
+  ...obj(photo),
+  required: ["name"],
+});
 for (const path of ["/profile/photo", guests + "/{id}/photo"]) {
   for (const method of ["post", "delete"])
     route(

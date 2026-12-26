@@ -17,10 +17,15 @@ import {
   analyse,
   type InningsAnalysis,
 } from "../../../packages/contracts/src/stats";
+import {
+  marks,
+  ratePoints,
+  scorePoints,
+  ticks,
+} from "../../../packages/contracts/src/figures";
 import { DataTable } from "./ui";
 import "./stats.css";
 
-const overs = (balls: number) => Math.floor(balls / 6) + "." + (balls % 6);
 const plural = (n: number, word: string) =>
   n + " " + word + (n === 1 ? "" : "s");
 
@@ -35,20 +40,6 @@ function useWidth() {
     return () => observer.disconnect();
   }, []);
   return [ref, width] as const;
-}
-function ticks(max: number) {
-  const steps = [1, 2, 5, 10, 20, 25, 50, 100, 200, 500];
-  const step = steps.find((s) => max / s <= 5) ?? 1000;
-  const count = Math.max(1, Math.ceil(max / step));
-  return Array.from({ length: count + 1 }, (_, i) => i * step);
-}
-function marks(last: number, width: number) {
-  const room = Math.max(2, Math.floor(width / 44));
-  const step = [1, 2, 5, 10].find((s) => last / s <= room) ?? 10;
-  return Array.from(
-    { length: Math.floor(last / step) },
-    (_, i) => step * (i + 1),
-  );
 }
 const box = { top: 14, right: 14, bottom: 34, left: 38 };
 
@@ -448,13 +439,7 @@ export function Analysis({ match }: { match: Match }) {
   const rated = innings.map((i) => ({
     side: i.side,
     name: name(i),
-    // The first ball of an over has no fair rate, so use completed totals.
-    points: i.overs
-      .filter((o) => o.legal > 0)
-      .map((o) => {
-        const rate = (o.total * 6) / o.legal;
-        return { x: o.legal / 6, y: rate, note: rate.toFixed(2) };
-      }),
+    points: ratePoints(i),
   }));
   const directions = innings.filter((i) => i.wagon.recorded);
   return (
@@ -508,12 +493,7 @@ export function Analysis({ match }: { match: Match }) {
             series={innings.map((i) => ({
               side: i.side,
               name: name(i),
-              points: i.worm.map((p) => ({
-                x: p.legal / 6,
-                y: p.runs,
-                out: p.out,
-                note: p.runs + " (" + overs(p.legal) + " ov)",
-              })),
+              points: scorePoints(i),
             }))}
           />
         </Panel>

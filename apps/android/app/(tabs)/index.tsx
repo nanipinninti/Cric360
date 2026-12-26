@@ -1,4 +1,4 @@
-import { router } from "expo-router";
+import { router, type Href } from "expo-router";
 import { Pressable, View } from "react-native";
 import { Hero } from "../../src/Hero";
 import { ChevronRight } from "../../src/icons";
@@ -6,7 +6,7 @@ import { MatchBoard } from "../../src/matches";
 import { useRemote } from "../../src/remote";
 import { count, description, type Feed, type Summary } from "../../src/shared";
 import { board, useTheme } from "../../src/theme";
-import { Button, openSite, Screen, Txt, Picture } from "../../src/ui";
+import { Button, Screen, Txt, Picture } from "../../src/ui";
 
 export default function Home() {
   const feed = useRemote<Feed>("/feed", 20_000);
@@ -51,9 +51,10 @@ function OpenEvents({ items }: { items: Summary[] }) {
       </Txt>
       <Button
         style={{ alignSelf: "flex-start" }}
-        hint={empty ? "Opens the website" : undefined}
         onPress={() =>
-          empty ? openSite("/organizer") : router.navigate("/tournaments")
+          empty
+            ? router.navigate("/organizer" as Href)
+            : router.navigate("/tournaments")
         }
       >
         {empty ? "Request organizer access" : "See all tournaments"}

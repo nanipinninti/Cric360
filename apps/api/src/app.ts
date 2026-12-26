@@ -542,17 +542,18 @@ export function createApp(
       // Presenting a player updates this row, so an auction cannot start in between.
       await db.query('SELECT 1 FROM auctions WHERE event_id=$1 FOR SHARE', [eventId])
       await manage(db, user, eventId)
-      const data = z.object({ name, photoPublic: z.boolean() }).parse(req.body)
+      const data = z.object({ name, photoPublic: z.boolean().optional() }).parse(req.body)
       if (await auctionRunning(db, eventId)) {
         const { rowCount } = await db.query('SELECT 1 FROM guests WHERE id=$1 AND event_id=$2 AND name<>$3', [id, eventId, data.name])
         check(!rowCount, 409, 'The auction is running. Names can change when it has ended.')
       }
+      // Without it only the name changes.
       if (data.photoPublic) await confirmPhoto(db, id, eventId, req.body.photoUrl)
       const row = (
         await db.query(
-          `UPDATE guests SET name=$1,photo_public=$2 AND photo_id IS NOT NULL
+          `UPDATE guests SET name=$1,photo_public=COALESCE($2,photo_public) AND photo_id IS NOT NULL
       WHERE id=$3 AND event_id=$4 RETURNING ${guestFields}`,
-          [data.name, data.photoPublic, id, eventId],
+          [data.name, data.photoPublic ?? null, id, eventId],
         )
       ).rows[0]
       check(row, 404, 'Guest not found')

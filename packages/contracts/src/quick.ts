@@ -95,6 +95,15 @@ export const canShoot = (b: Pick<Ball, "extra" | "wicket">) =>
 export const canField = (b: Pick<Ball, "wicket">) =>
   ["caught", "oneTip", "runOut", "stumped"].includes(b.wicket);
 
+// Drop optional details that no longer fit after another field changes.
+export function tidy({ shot, fielder, ...ball }: Ball): Ball {
+  return {
+    ...ball,
+    ...(shot && canShoot(ball) ? { shot } : {}),
+    ...(fielder !== undefined && canField(ball) ? { fielder } : {}),
+  };
+}
+
 export const battingFirst = ({ toss }: Pick<Setup, "toss">): 0 | 1 =>
   !toss || (toss.winner === 0) === (toss.chose === "bat") ? 0 : 1;
 // Deliveries name players by position. They mean the same people only while the

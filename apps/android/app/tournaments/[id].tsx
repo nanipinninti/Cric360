@@ -1,14 +1,23 @@
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams, type Href } from "expo-router";
+import { useState } from "react";
 import { View } from "react-native";
+import { Desk } from "../../src/Desk";
+import { useDesk, type DeskProps } from "../../src/deskParts";
+import { Rename, TeamPlayers } from "../../src/Entries";
 import { Follow } from "../../src/Follow";
+import { Ask } from "../../src/forms";
 import { RefreshCw } from "../../src/icons";
+import { MatchTools } from "../../src/MatchTools";
 import { useRemote } from "../../src/remote";
 import {
   decidedFinal,
   description,
   length,
+  outdated,
   type Tournament,
 } from "../../src/shared";
+import { ShareChampions, ShareStandings } from "../../src/ShareCard";
+import { useSubmit } from "../../src/submit";
 import { board, useTheme } from "../../src/theme";
 import {
   Avatar,
@@ -19,7 +28,7 @@ import {
   Kicker,
   Loaded,
   Mark,
-  openSite,
+  Notice,
   Panel,
   Screen,
   Section,
@@ -35,6 +44,7 @@ export default function TournamentPage() {
     "/tournaments/" + encodeURIComponent(id),
     15_000,
   );
+  const desk = useDesk(cup);
   return (
     <Screen remote={cup}>
       <Crumbs to="/tournaments" label="Tournaments">
@@ -43,21 +53,37 @@ export default function TournamentPage() {
         </TextLink>
       </Crumbs>
       <Loaded remote={cup} what="tournament">
-        {(t) => (
-          <>
-            <Heading t={t} />
-            <Champions t={t} />
-            <Fixtures t={t} />
-            {t.format !== "knockout" && <Standings t={t} />}
-            <Teams t={t} />
-          </>
-        )}
+        {(t) => {
+          const props = { t, desk, refresh: cup.reload };
+          return (
+            <>
+              <Heading t={t} reload={() => void cup.reload()} />
+              {desk ? (
+                <Desk t={t} refresh={cup.reload} />
+              ) : (
+                t.manager && (
+                  <Section title="Organizer desk">
+                    <Txt tone="dim">
+                      {cup.error
+                        ? "Managing needs a connection. Names and emails of entrants are not kept on this phone."
+                        : "Loading the desk…"}
+                    </Txt>
+                  </Section>
+                )
+              )}
+              <Champions t={t} />
+              <Fixtures {...props} />
+              {t.format !== "knockout" && <Standings t={t} />}
+              <Teams {...props} />
+            </>
+          );
+        }}
       </Loaded>
     </Screen>
   );
 }
 
-function Heading({ t }: { t: Tournament }) {
+function Heading({ t, reload }: { t: Tournament; reload: () => void }) {
   const half = { flexGrow: 1, flexBasis: 140 };
   return (
     <Panel>
@@ -106,32 +132,22 @@ function Heading({ t }: { t: Tournament }) {
           <Button
             tone="board"
             style={half}
-            hint="Opens the website"
-            onPress={() => openSite("/stats/" + t.id)}
+            onPress={() => router.push(`/stats/${t.id}`)}
           >
             Statistics and awards
           </Button>
         )}
-        {t.auction && (
+        {(t.auction || t.manager) && (
           <Button
             tone="board"
             style={half}
             onPress={() => router.push(`/auction/${t.id}`)}
           >
-            Auction room
-          </Button>
-        )}
-        {t.open && (
-          <Button
-            tone="gold"
-            style={half}
-            hint="Opens the website"
-            onPress={() => openSite("/register/" + t.id)}
-          >
-            Register
+            {t.auction ? "Auction room" : "Set up auction"}
           </Button>
         )}
         <Follow board kind="event" id={t.id} name={t.name} style={half} />
+        <Entry t={t} style={half} reload={reload} />
       </View>
       <View
         style={{
@@ -159,6 +175,87 @@ function Heading({ t }: { t: Tournament }) {
         ))}
       </View>
     </Panel>
+  );
+}
+
+// Registering, or what became of the person's own entry.
+function Entry({
+  t,
+  style,
+  reload,
+}: {
+  t: Tournament;
+  style: { flexGrow: number; flexBasis: number };
+  reload: () => void;
+}) {
+  const { submit, busy, error, fail } = useSubmit();
+  const [asking, ask] = useState(false);
+  const register = (label: string, tone: "gold" | "board") => (
+    <Button
+      tone={tone}
+      style={style}
+      onPress={() => router.push(`/register/${t.id}`)}
+    >
+      {label}
+    </Button>
+  );
+  // An organizer has "Players and teams" in the desk.
+  const added = t.mine.find((e) => e.added);
+  if (t.manager && !added) return null;
+  if (!t.mine.length) return t.open ? register("Register", "gold") : null;
+  return (
+    <>
+      {t.open &&
+        !t.manager &&
+        t.mine.length === 1 &&
+        register(
+          t.mine[0].kind === "team"
+            ? "Enter as a player too"
+            : "Enter a team too",
+          "board",
+        )}
+      {added && (
+        <Button
+          tone="board"
+          style={style}
+          busy={busy}
+          onPress={() => {
+            fail("");
+            ask(true);
+          }}
+        >
+          {busy ? "Leaving…" : "Leave tournament"}
+        </Button>
+      )}
+      <Txt
+        weight="strong"
+        color={board.ink}
+        accessibilityLiveRegion="polite"
+        style={{ width: "100%" }}
+      >
+        {error ||
+          (t.mine.some((e) => e.status === "pending")
+            ? "Your entry is waiting for approval"
+            : "You are registered")}
+      </Txt>
+      {asking && added && (
+        <Ask
+          title="Leave tournament?"
+          detail="The organizer added you. After you leave, they cannot add you again, but you can register yourself."
+          no="Cancel"
+          yes="Leave"
+          onNo={() => ask(false)}
+          onYes={() => {
+            ask(false);
+            void submit(
+              `/tournaments/${t.id}/entries/${added.id}/leave`,
+              {},
+              reload,
+            );
+          }}
+        />
+      )}
+    </>
   );
 }
 
@@ -201,13 +298,22 @@ function Champions({ t }: { t: Tournament }) {
       <Txt kind="note" tone="dim">
         {final.result}
       </Txt>
+      <ShareChampions t={t} />
     </Section>
   );
 }
 
-function Fixtures({ t }: { t: Tournament }) {
+type Managed = DeskProps & { desk: boolean };
+function Fixtures({ t, desk, refresh }: Managed) {
+  const [deleted, told] = useState(false);
+  const old = desk ? outdated(t).map((f) => f.quickId) : [];
   return (
     <Section title="Fixtures">
+      {deleted && (
+        <View style={{ marginBottom: 12 }}>
+          <Notice>Match deleted</Notice>
+        </View>
+      )}
       {!t.fixtures.length && (
         <Txt kind="note" tone="dim">
           The organizer hasn’t scheduled a match yet.
@@ -255,6 +361,20 @@ function Fixtures({ t }: { t: Tournament }) {
             >
               Scorecard
             </Button>
+            {old.includes(f.quickId) && (
+              <Notice>
+                A player in this lineup left the team. Change the lineups before
+                the match.
+              </Notice>
+            )}
+            {desk && (
+              <MatchTools
+                t={t}
+                f={f}
+                refresh={refresh}
+                gone={() => told(true)}
+              />
+            )}
           </Card>
         );
       })}
@@ -316,6 +436,7 @@ function Standings({ t }: { t: Tournament }) {
                 };
               })}
           />
+          <ShareStandings t={t} stage={stage} />
         </Card>
       ))}
       {stages.length > 0 && (
@@ -338,27 +459,91 @@ function Standings({ t }: { t: Tournament }) {
 }
 
 type Face = { id: string; name: string; photoUrl: string | null };
-function People({ list }: { list: Face[] }) {
-  return list.map((p) => (
-    <View
-      key={p.id}
-      style={{
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 10,
-        minHeight: 48,
-      }}
-    >
-      <Avatar name={p.name} photo={p.photoUrl} />
-      <Txt style={{ flex: 1 }}>{p.name}</Txt>
-    </View>
-  ));
+function People({ list, desk }: { list: Face[]; desk?: DeskProps }) {
+  const [open, edit] = useState("");
+  return list.map((p) =>
+    desk && open === p.id ? (
+      <Rename
+        key={p.id}
+        {...desk}
+        entry={{ ...p, kind: "player" }}
+        close={() => edit("")}
+      />
+    ) : (
+      <View
+        key={p.id}
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 10,
+          minHeight: 48,
+        }}
+      >
+        <Avatar name={p.name} photo={p.photoUrl} />
+        <Txt style={{ flex: 1 }}>{p.name}</Txt>
+        {desk && (
+          <TextLink label={"Rename " + p.name} onPress={() => edit(p.id)}>
+            Rename
+          </TextLink>
+        )}
+      </View>
+    ),
+  );
 }
-function Teams({ t }: { t: Tournament }) {
+// An organizer's changes to one team, under its players.
+function TeamTools({
+  team,
+  ...props
+}: DeskProps & { team: Tournament["teams"][number] }) {
+  const { t } = props;
+  const [job, open] = useState<"name" | "players">();
+  const entry = t.entries.find((e) => e.id === team.id);
+  const close = () => open(undefined);
+  if (job === "name")
+    return (
+      <Rename {...props} entry={{ ...team, kind: "team" }} close={close} />
+    );
+  if (job === "players" && entry)
+    return <TeamPlayers {...props} entry={entry} close={close} />;
+  const edit = team.players.length ? "Edit players" : "Add players";
+  return (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 22 }}>
+      <TextLink label={"Rename team " + team.name} onPress={() => open("name")}>
+        Rename team
+      </TextLink>
+      {t.auctionFinished ? (
+        <TextLink
+          label={"Add or move players of " + team.name}
+          onPress={() => router.push(`/people/${t.id}` as Href)}
+        >
+          Add or move players
+        </TextLink>
+      ) : (
+        !t.auction &&
+        entry && (
+          <TextLink
+            label={edit + " of " + team.name}
+            onPress={() => open("players")}
+          >
+            {edit}
+          </TextLink>
+        )
+      )}
+    </View>
+  );
+}
+function Teams({ t, desk, refresh }: Managed) {
+  // Everyone sees the names while the auction runs, so they wait.
+  const tools = desk && !t.auctionRuns ? { t, refresh } : undefined;
   const free = t.auction ? t.players.filter((p) => !p.teamId) : t.players;
   return (
     <>
       <Section title="Teams">
+        {desk && t.auctionRuns && (
+          <Txt kind="note" tone="dim">
+            Names can change here when the auction has ended.
+          </Txt>
+        )}
         {!t.teams.length && (
           <Txt kind="note" tone="dim">
             No approved teams yet.
@@ -393,12 +578,19 @@ function Teams({ t }: { t: Tournament }) {
               }
             >
               {list.length ? (
-                <People list={list} />
+                <People list={list} desk={signed.length ? tools : undefined} />
               ) : (
                 <Txt kind="note" tone="dim">
                   No players yet.
                 </Txt>
               )}
+              <Follow
+                kind="team"
+                id={team.id}
+                name={team.name}
+                style={{ alignSelf: "flex-start", marginTop: 10 }}
+              />
+              {tools && <TeamTools {...tools} team={team} />}
             </Fold>
           );
         })}
@@ -406,7 +598,7 @@ function Teams({ t }: { t: Tournament }) {
       {(!t.auction || free.length > 0) && (
         <Section title={t.auction ? "Players without a team" : "Players"}>
           {free.length ? (
-            <People list={free} />
+            <People list={free} desk={tools} />
           ) : (
             <Txt kind="note" tone="dim">
               No approved players yet.

@@ -264,3 +264,33 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 - Android app in a browser: An auction moves by itself, with and without the live line
 - Android app in a browser: Sign in, profile, privacy, following and updates
 - Android app in a browser: A session that ended signs out, and a new account starts empty
+- Android app in a browser: Register a player and a team, once each, with and without an account
+- Android app in a browser: A player photo, private and public, and leaving a tournament
+- Android app in a browser: A quick match from its teams to a corrected score
+- Android app in a browser: Balls scored without a connection wait on the phone and are saved once
+- Android app in a browser: Two scorers, codes, a changed toss and an unsent ball after signing out
+- Android app in a browser: A finished match shows its result and can only be corrected
+- Android app in a browser: A phone that cannot read or save, two open screens and an ended session lose no ball
+- Android app in a browser: A whole auction in the app, from setup to finish
+- Android app in a browser: Two owners bid at the same moment: one leads, the other is told why not
+- Android app in a browser: A review closes when a rival bid arrives first
+- Android app in a browser: A lost answer never becomes a second bid
+- Android app in a browser: The purse is the limit, in the app and on the server
+- Android app in a browser: A lost connection during a lot locks bidding until the room is known again
+- Android app in a browser: News keeps coming often after the live line is lost for good
+- Android app in a browser: An owner who is outbid after a custom bid can bid at once
+- Android app in a browser: Outsiders and a revoked owner cannot bid
+- Android app in a browser: A floor-only room, and starting the setup again
+- Android app in a browser: Match analysis shows known deliveries, follows a new ball and keeps working offline
+- Android app in a browser: The owner chooses player of the match once, and a spectator cannot
+- Android app in a browser: A linked private player sees career figures that nobody else can
+- Android app in a browser: Tournament leaders, awards and pictures from known deliveries
+- Android app in a browser: The award follows the last ball and a correction at once, and two organizers cannot overwrite each other
+- Android app in a browser: Linking players stays open through a lost connection, and rows are not disabled
+- Android app in a browser: An organizer goes from a new tournament to a scheduled match
+- Android app in a browser: A request is approved in the app, and two organizers change the same things
+- Android app in a browser: An ordinary user and an organizer of another tournament are refused
+- Android app in a browser: Deleting a match with a score asks again when the score has grown
+- Android app in a browser: Logos are public, and a guest photo needs permission
+- Android app in a browser: After an auction squads change and lineups follow
+- Android app in a browser: An open form stays through a new registration and an answer for a stranger

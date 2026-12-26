@@ -714,8 +714,8 @@ export interface paths {
                 content: {
                     "application/json": {
                         name: string;
-                        photoPublic: boolean;
-                        photoUrl: string | null;
+                        photoPublic?: boolean;
+                        photoUrl?: string | null;
                     };
                 };
             };

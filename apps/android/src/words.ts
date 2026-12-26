@@ -32,3 +32,16 @@ export function ago(date: string) {
       : plural(Math.round(minutes / 1440), "day") + " ago";
   return new Date(date).toLocaleDateString(undefined, { dateStyle: "medium" });
 }
+// A date typed day first gets its strokes by itself. A correction in the middle
+// or a removed letter stays as it was typed.
+export const slashes = (text: string, before: string) => {
+  if (text.length < before.length || !text.startsWith(before))
+    return text.replace(/[^\d/]/g, "").slice(0, 10);
+  return [/^\d{1,2}/, /^\d{2}(\d{1,2})/, /^\d{4}(\d{1,4})/]
+    .map((part) => {
+      const found = text.replace(/\D/g, "").match(part);
+      return found?.[1] ?? found?.[0];
+    })
+    .filter(Boolean)
+    .join("/");
+};
