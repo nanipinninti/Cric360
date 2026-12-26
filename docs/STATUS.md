@@ -1,3 +1,13 @@
+# The auction set manager
+
+CRIC-95 • Candidate e6fc1c7 on CRIC-94. Categories are called sets. The organizer puts them in order, fills them with several players at once and can give a set its own opening price, before and during the auction. A set keeps its name and price once one of its players was presented, and a presented player keeps the set. A player can have a playing role that is separate from the set. A checklist names what is missing before the auction starts. Set changes never refuse a bid. Database version 18 only adds.
+
+Checks • Server tests with simultaneous changes and upgrades while people watch, website and app journeys. The complete runs are on the pull request.
+
+Gaps • Not tried on a real phone or with an installed older app. An auction has no squad size, so the checklist only says that a match needs two players on each side.
+
+Next • The projector and the owner's view.
+
 # Seeing failures and what changed
 
 CRIC-94 • Candidate 4d4d93d on CRIC-97. A page that crashes says so and can be tried again, instead of an empty screen, on the website and in the app. Deliveries that wait on the device are never touched. `/v1/health` says whether the server, its database and the live connection work, without reasons or addresses. The administration page shows emails that did not leave, with Send again. The activity log shows old and new values in words.
