@@ -80,7 +80,7 @@ const summary = `
 async function acquisitions(db: Context['db'], event: string, freeze = false) {
   return (
     await db.query<Acquisition>(
-      `SELECT s.player_id AS id,s.team_id AS "teamId",g.name,s.lot_id IS NULL AS retained
+      `SELECT s.player_id AS id,s.team_id AS "teamId",g.name,(s.lot_id IS NULL AND NOT s.assigned) AS retained
      FROM auction_sales s JOIN tournament_entries e ON e.event_id=s.event_id AND e.id=s.player_id
      JOIN guests g ON g.event_id=e.event_id AND g.id=e.guest_id
      WHERE s.event_id=$1 ORDER BY s.version ${freeze ? 'FOR SHARE OF g' : ''}`,

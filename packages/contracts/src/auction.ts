@@ -42,11 +42,24 @@ export type Room = {
   // Newest first. Exclude actor identity, invitations and credentials.
   history: {
     version: number;
-    action: "present" | "bid" | "sold" | "unsold" | "retain" | "finish";
+    // Bids taken back are left out. "correct" comes with the bid it made.
+    action:
+      | "present"
+      | "bid"
+      | "sold"
+      | "unsold"
+      | "retain"
+      | "finish"
+      | "undo"
+      | "correct"
+      | "assign"
+      | "release";
     playerId: string | null;
     teamId: string | null;
     amount: number | null;
   }[];
+  // Manager only. Approved players who are not in this auction yet.
+  waiting: { id: string; name: string }[];
   // Manager only. Null team represents the auctioneer.
   access: {
     teamId: string | null;
@@ -82,7 +95,28 @@ export type AuctionCommand =
       playerId: string;
       amount: number;
     }
-  | { action: "finish"; version: number };
+  | { action: "finish"; version: number }
+  // The auctioneer takes back the last bid, or replaces it. It may go down.
+  | { action: "undo"; version: number; playerId: string }
+  | {
+      action: "correct";
+      version: number;
+      playerId: string;
+      teamId: string;
+      amount: number;
+    }
+  // The organizer adds players while the auction runs. It never interrupts a
+  // bid, so it carries no version.
+  | { action: "add"; players: string[]; category?: string }
+  // Puts a player into a team for a price, moves them, or with no team takes
+  // them back. Also after the auction.
+  | {
+      action: "assign";
+      version: number;
+      playerId: string;
+      teamId: string | null;
+      amount: number;
+    };
 export type AuctionReceipt = { version: number; code?: string };
 // Jump bids are equivalent to pressing the increment button repeatedly.
 // Traverse bands, not individual points, even for the largest purse.

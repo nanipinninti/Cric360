@@ -148,3 +148,5 @@
 | CRIC-65 | QA-c27e5b18-4a90-4f3d-b6d1-92e8f0a7314c • Independent review of picking players | Complete, one blocking and nine smaller points fixed, four accepted |
 | CRIC-66 | CTO-01 • Player categories made once and assigned to players | Pull request, founder review pending |
 | CRIC-66 | QA-5b90d7e2-1c46-4e8a-93f7-d08a6be4f521 • Independent review of player categories | Complete, seven points fixed |
+| CRIC-67 | CTO-01 • One-tap floor bids, bid corrections, late players and direct team changes | Pull request, founder review pending |
+| CRIC-67 | QA-e4a1b7c9-6f28-4d53-8b0e-71c2d95fa386 • Independent review of the auction desk | Complete, ten of eleven points fixed, one recorded as a gap |

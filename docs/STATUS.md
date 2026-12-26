@@ -1,3 +1,13 @@
+# Faster auction desk • One tap per bid, corrections and late players
+
+CRIC-67 • Candidate ffccd40 on main after CRIC-66. In a physical or hybrid auction the auctioneer taps a team to record the next bid at once. The last bid can be undone or corrected to another team or a lower amount. An organizer adds players to a running auction and puts any player into any team at any price, also after the auction. The database moves to version 15.
+
+Checks • Lint, build and 117 server cases passed and the Redis one was skipped. All 14 Chrome files passed, 114 cases. In Firefox the auction and journey files passed, 16 cases. The upgrade from the version on main ran twice on a throwaway database without data in it. The desk was checked by eye at phone and laptop size. An independent review by reading found no purse or permission defect and eleven smaller points. Ten are fixed.
+
+Gaps • A player taken out of a team gets no notification. Matches already scheduled keep their lineups after a squad change. Real phones are untested.
+
+Next • Founder runs a practice auction with two phones.
+
 # Player categories • Made once, then assigned
 
 CRIC-66 • Candidate 4414170 on main after CRIC-65. Player categories are saved in the tournament. An organizer creates, renames and deletes them on the players and teams page, and ticks the players for each one. Auction setup shows them and copies them, and they are fixed from then on. The database moves to version 14, which adds one table and one column.

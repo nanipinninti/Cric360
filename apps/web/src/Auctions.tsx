@@ -11,6 +11,7 @@ import type { Summary } from "../../../packages/contracts/src/tournament";
 import { api, ApiError, type Session } from "./model";
 import { Action, Button, Dialog, Field, Notice, Skeleton, Title } from "./ui";
 import { AuctionRoom } from "./AuctionRoom";
+import { AuctionRoster } from "./AuctionRoster";
 import { Access, AuctionSetup } from "./AuctionSetup";
 import "./auctions.css";
 
@@ -356,10 +357,15 @@ function Venue({
             {...props}
             admin={session.user?.admin}
             tools={
-              !room.finished &&
-              (room.manager || (!room.conductor && !room.ownerTeamId)) && (
-                <Access {...props} signedIn={!!session.user} />
-              )
+              <>
+                {!room.finished &&
+                  (room.manager || (!room.conductor && !room.ownerTeamId)) && (
+                    <Access {...props} signedIn={!!session.user} />
+                  )}
+                {room.manager && (
+                  <AuctionRoster {...props} csrf={session.csrf} />
+                )}
+              </>
             }
           />
         </>

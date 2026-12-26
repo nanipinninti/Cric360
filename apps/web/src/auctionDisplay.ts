@@ -14,11 +14,19 @@ export function display(room: Room) {
   const bids = history.filter((e) => e.action === "bid" && e.version > start);
   const last = history.find(
     (e) =>
-      e.action === "sold" || e.action === "unsold" || e.action === "retain",
+      e.action === "sold" ||
+      e.action === "unsold" ||
+      e.action === "retain" ||
+      e.action === "assign",
   );
-  const player = players.find(
+  const shown = players.find(
     (p) => p.id === (live?.playerId ?? last?.playerId),
   );
+  // Taken back out of a team, the player's last result no longer holds.
+  const player =
+    !live && last && last.action !== "unsold" && !shown?.teamId
+      ? undefined
+      : shown;
   const team = teamFor(room, live ? live.teamId : player?.teamId);
   const price = live ? (team ? live.amount : live.next) : player?.price;
   const state = room.finished
