@@ -1,3 +1,13 @@
+# Matches can be corrected • Edit and delete at any stage
+
+CRIC-70 • Candidate e01cf82 on main after CRIC-69. An organizer changes the time and stage of a match at any moment, and its teams, lineups, knockout setting and overs until the first ball. New teams clear the toss and have their lineups checked again. A match can be deleted, also with a score, after an extra confirmation that names the score that was seen. Standings and statistics follow. The creator of a quick match can delete it. No database change.
+
+Checks • Lint, build and 124 server cases passed and the Redis one was skipped. All 14 Chrome files passed, 121 cases. In Firefox the auction, tournament, journey, quick match and rules files and the match editing case gave 42 passes, and one case there cannot run because Firefox ignores simulated paste data. The pages were checked by eye at phone and laptop size. An independent review by reading found eight points, mostly dead ends after a deletion. Seven are fixed.
+
+Gaps • A player who took a match off their statistics can be linked again if the organizer changes the teams away and back. Real phones and real email are untested.
+
+Next • CRIC-71, the larger player photo on the auction screen. CRIC-72, editing and deleting a tournament and resetting an auction that has not started.
+
 # Squads after the auction • Locked while it runs, open when it ends
 
 CRIC-69 • Candidate 2a4b2bd on main after CRIC-68. From the first player presented until the auction ends, the players and teams page and the server refuse renames, removals and team lists. Changes then happen in the auction room. When it has ended, the organizer sees every player with team and price, filters them, moves and removes players, changes prices, and adds existing or new players. Lineups of a scheduled match can be replaced before its first ball, and a match that names someone who left the team says so. No database change.

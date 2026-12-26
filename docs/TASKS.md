@@ -155,3 +155,6 @@
 | CRIC-69 | CTO-01 • Squad editing after the auction, locked while it runs, and lineup changes before the first ball | Next |
 | CRIC-69 | CTO-01 • Squad editing after the auction, lock while it runs, lineup changes before the first ball | Pull request, founder review pending |
 | CRIC-69 | QA-2f81d6b3-95ae-4c07-b1e4-3a7d50c96e18 • Independent review of squad editing | Complete, nine points fixed |
+| CRIC-70 | CTO-01 • Edit and delete matches | Pull request, founder review pending |
+| CRIC-70 | QA-6c3e0b97-1f42-4a8d-9d75-e2b8c4a01f36 • Independent review of match editing and deletion | Complete, seven points fixed, one recorded |
+| CRIC-72 | CTO-01 • Edit and delete a tournament, reset an auction that has not started | Next |
