@@ -1043,13 +1043,15 @@ test("a match keeps its players, links and followers right through edits and del
   ).toEqual([false, true]);
 
   // A role without verified organizer status runs no auctioned tournament.
-  await pool.query("UPDATE users SET organizer=false WHERE id=$1", [
-    manager.id,
-  ]);
-  await manager.post(url, { stage: "Mine" }).expect(403);
-  await manager.post(url + "/overs", { overs: 3 }).expect(403);
-  await manager.del(url, { changes: 1 }).expect(403);
-  await pool.query("UPDATE users SET organizer=true WHERE id=$1", [manager.id]);
+  // Not the shared account: other files create tournaments with it meanwhile.
+  const helper = await actor();
+  await pool.query(
+    "INSERT INTO roles(user_id,event_id,role) SELECT $1,event_id,'organizer' FROM tournament_fixtures WHERE quick_id=$2",
+    [helper.id, url.split("/").pop()],
+  );
+  await helper.post(url, { stage: "Mine" }).expect(403);
+  await helper.post(url + "/overs", { overs: 3 }).expect(403);
+  await helper.del(url, { changes: 1 }).expect(403);
 
   // Deleting names the score that was seen.
   const del = (who: Actor, path: string, data: object) => who.del(path, data);
