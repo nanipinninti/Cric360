@@ -5,6 +5,7 @@ import { Mine, SignOut } from "../src/forms";
 import {
   Bell,
   Camera,
+  ChartNoAxesColumn,
   ChevronRight,
   LockKeyhole,
   ShieldCheck,
@@ -71,6 +72,12 @@ export default function Settings() {
                 onPress={() => router.push(`/player/${owner!.id}`)}
               />
             )}
+            <LinkRow
+              icon={ChartNoAxesColumn}
+              title="My statistics"
+              detail="Career figures and player code"
+              onPress={() => router.push(`/player/${owner!.id}`)}
+            />
             <LinkRow
               icon={ShieldCheck}
               title="Organizer access"

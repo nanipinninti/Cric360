@@ -1,18 +1,16 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { View } from "react-native";
 import { useAccount } from "../../src/account";
 import { Follow } from "../../src/Follow";
 import { useRemote } from "../../src/remote";
 import { publicLine, type PublicProfile } from "../../src/shared";
+import { Career } from "../../src/Stats";
 import { board } from "../../src/theme";
 import {
   Avatar,
   Button,
   Crumbs,
   Empty,
-  LinkRow,
   Loaded,
-  openSite,
   Panel,
   Screen,
   Txt,
@@ -62,6 +60,7 @@ function Card({
   // Anyone can see it, so it can be followed.
   open?: boolean;
 }) {
+  const { owner } = useAccount();
   return (
     <>
       <Panel style={{ gap: 14, paddingVertical: 26 }}>
@@ -87,15 +86,7 @@ function Card({
           />
         )}
       </Panel>
-      {open && (
-        <View style={{ marginTop: 14 }}>
-          <LinkRow
-            title="Career statistics"
-            detail="Opens the website"
-            onPress={() => openSite("/player/" + id)}
-          />
-        </View>
-      )}
+      <Career key={(owner?.id ?? "") + id} id={id} />
     </>
   );
 }

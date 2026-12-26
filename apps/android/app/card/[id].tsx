@@ -1,19 +1,13 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { Share, View } from "react-native";
+import { Share } from "react-native";
 import { site } from "../../src/api";
 import { ScoreBoard } from "../../src/Board";
-import { Award, KeyRound, Link2 } from "../../src/icons";
+import { KeyRound, Link2 } from "../../src/icons";
+import { Insights } from "../../src/Insights";
 import { useRemote } from "../../src/remote";
 import { useAccount } from "../../src/account";
 import { Batters, Innings, Notes } from "../../src/Innings";
-import {
-  readScore,
-  tossText,
-  type Match,
-  type MatchAward,
-  type Score,
-} from "../../src/shared";
-import { useTheme } from "../../src/theme";
+import { readScore, tossText, type Match, type Score } from "../../src/shared";
 import {
   Button,
   Crumbs,
@@ -23,7 +17,6 @@ import {
   Title,
   Txt,
 } from "../../src/ui";
-import { plural } from "../../src/words";
 
 export default function Scorecard() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -40,7 +33,9 @@ export default function Scorecard() {
               : "Live updates")}
       </Crumbs>
       <Loaded remote={match} what="scorecard">
-        {(data) => <Sheet match={data} score={score!} id={id} />}
+        {(data) => (
+          <Sheet match={data} score={score!} id={id} live={!match.stale} />
+        )}
       </Loaded>
     </Screen>
   );
@@ -50,10 +45,12 @@ function Sheet({
   match,
   score,
   id,
+  live,
 }: {
   match: Match;
   score: Score;
   id: string;
+  live: boolean;
 }) {
   const { setup } = match;
   const { owner } = useAccount();
@@ -99,54 +96,13 @@ function Sheet({
       {!score.result && (match.changes.length > 0 || !!setup.toss) && (
         <Batters match={match} score={score} />
       )}
-      {!!score.result && <Best match={match} id={id} />}
-      {score.innings
-        .map((_, idx) => (
-          <Innings key={idx} match={match} score={score} idx={idx} />
-        ))
-        .reverse()}
+      <Insights match={match} score={score} live={live}>
+        {score.innings
+          .map((_, idx) => (
+            <Innings key={idx} match={match} score={score} idx={idx} />
+          ))
+          .reverse()}
+      </Insights>
     </>
-  );
-}
-
-function Best({ match, id }: { match: Match; id: string }) {
-  const { colors } = useTheme();
-  const { data } = useRemote<MatchAward>(
-    "/quick/" + encodeURIComponent(id) + "/award",
-    60_000,
-  );
-  const place = data?.finished ? (data.chosen ?? data.recommended) : null;
-  if (!data || !place) return null;
-  const team = match.setup.teams[place.side];
-  return (
-    <View
-      style={{
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 14,
-        marginTop: 16,
-        paddingVertical: 12,
-        borderTopWidth: 1,
-        borderBottomWidth: 1,
-        borderColor: colors.line,
-      }}
-    >
-      <Award size={26} color={colors.gold} />
-      <View accessible style={{ flex: 1 }}>
-        <Txt kind="helper" tone="dim">
-          Player of the match
-        </Txt>
-        <Txt weight="bold" size={18}>
-          {team.players[place.slot]}
-        </Txt>
-        <Txt kind="helper" tone="dim">
-          {team.name},{" "}
-          {data.chosen
-            ? "chosen by the organizer"
-            : "recommended with " +
-              plural(data.recommended!.points, "award point")}
-        </Txt>
-      </View>
-    </View>
   );
 }

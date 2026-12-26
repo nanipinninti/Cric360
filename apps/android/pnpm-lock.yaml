@@ -44,6 +44,9 @@ importers:
       expo-router:
         specifier: ~58.1.2
         version: 58.1.2(@types/react@19.3.4)(expo-constants@58.0.16)(expo-linking@58.0.18)(expo@58.1.5)(react-dom@19.3.0(react@19.3.0))(react-native-safe-area-context@5.11.1(react-native@0.88.2(@types/react@19.3.4)(react@19.3.0))(react@19.3.0))(react-native-screens@4.31.0(react-native@0.88.2(@types/react@19.3.4)(react@19.3.0))(react@19.3.0))(react-native-web@0.21.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-native@0.88.2(@types/react@19.3.4)(react@19.3.0))(react@19.3.0)
+      expo-sharing:
+        specifier: ~58.0.25
+        version: 58.0.25(expo@58.1.5)(react-native@0.88.2(@types/react@19.3.4)(react@19.3.0))(react@19.3.0)(typescript@6.0.3)
       expo-splash-screen:
         specifier: ~58.0.16
         version: 58.0.16(expo@58.1.5)(typescript@6.0.3)
@@ -1547,6 +1550,13 @@ packages:
   expo-server@58.1.2:
     resolution: {integrity: sha512-scpiqNAaRtWYfLIgRPECPg5qsclbLZrdGyVCZH7yFZPZBA1jEwxswyOqo6cNUlr0kfjL/4RpENldrvxYqvrJIg==}
     engines: {node: ^22.13.0 || ^24.3.0 || ^26.0.0 || >=27.0.0}
+
+  expo-sharing@58.0.25:
+    resolution: {integrity: sha512-Sn1VZC/4ppEXiCeA4TLdDgB34OY6OBmMat+mh1nqEiUdnNnsFkdjIfcT25zjoY2OmVb6t5tuSuPJi0QvPdiKfg==}
+    peerDependencies:
+      expo: '*'
+      react: '*'
+      react-native: '*'
 
   expo-splash-screen@58.0.16:
     resolution: {integrity: sha512-CJhjQ9Qlu3PwV7E0T4ehrvKnSNLsIeMe2vZFd/NkqiEZuRd6l5tFjhxG83kccsqOLVToQPk8txpyBidHTHYCXg==}
@@ -4384,6 +4394,18 @@ snapshots:
       - '@types/react-dom'
 
   expo-server@58.1.2: {}
+
+  expo-sharing@58.0.25(expo@58.1.5)(react-native@0.88.2(@types/react@19.3.4)(react@19.3.0))(react@19.3.0)(typescript@6.0.3):
+    dependencies:
+      '@expo/config-plugins': 58.0.15(typescript@6.0.3)
+      '@expo/config-types': 58.0.3
+      '@expo/plist': 0.10.3
+      expo: 58.1.5(@babel/core@7.29.21)(@expo/metro-runtime@58.0.19)(expo-router@58.1.2)(react-dom@19.3.0(react@19.3.0))(react-native-web@0.21.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-native@0.88.2(@types/react@19.3.4)(react@19.3.0))(react@19.3.0)(typescript@6.0.3)
+      react: 19.3.0
+      react-native: 0.88.2(@types/react@19.3.4)(react@19.3.0)
+    transitivePeerDependencies:
+      - supports-color
+      - typescript
 
   expo-splash-screen@58.0.16(expo@58.1.5)(typescript@6.0.3):
     dependencies:

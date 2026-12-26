@@ -18,6 +18,7 @@ export {
 } from "../../../packages/contracts/src/scorecard.ts";
 export {
   display,
+  number,
   type Franchise,
   pts,
   stage,
@@ -50,7 +51,20 @@ export type {
   NoticeSettings,
   SearchResult,
 } from "../../../packages/contracts/src/engage.ts";
-export type { MatchAward } from "../../../packages/contracts/src/stats.ts";
+export * from "../../../packages/contracts/src/figures.ts";
+export * from "../../../packages/contracts/src/picture.ts";
+export {
+  analyse,
+  matchLines,
+  type AwardKind,
+  type AwardVersion,
+  type Career,
+  type InningsAnalysis,
+  type MatchAward,
+  type MatchPlayer,
+  type PlayerTotal,
+  type TournamentStats,
+} from "../../../packages/contracts/src/stats.ts";
 export type {
   Summary,
   Tournament,

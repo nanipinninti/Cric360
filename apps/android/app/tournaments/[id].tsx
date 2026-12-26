@@ -11,6 +11,7 @@ import {
   length,
   type Tournament,
 } from "../../src/shared";
+import { ShareChampions, ShareStandings } from "../../src/ShareCard";
 import { useSubmit } from "../../src/submit";
 import { board, useTheme } from "../../src/theme";
 import {
@@ -22,7 +23,6 @@ import {
   Kicker,
   Loaded,
   Mark,
-  openSite,
   Panel,
   Screen,
   Section,
@@ -109,8 +109,7 @@ function Heading({ t, reload }: { t: Tournament; reload: () => void }) {
           <Button
             tone="board"
             style={half}
-            hint="Opens the website"
-            onPress={() => openSite("/stats/" + t.id)}
+            onPress={() => router.push(`/stats/${t.id}`)}
           >
             Statistics and awards
           </Button>
@@ -274,6 +273,7 @@ function Champions({ t }: { t: Tournament }) {
       <Txt kind="note" tone="dim">
         {final.result}
       </Txt>
+      <ShareChampions t={t} />
     </Section>
   );
 }
@@ -398,6 +398,7 @@ function Standings({ t }: { t: Tournament }) {
                 };
               })}
           />
+          <ShareStandings t={t} stage={stage} />
         </Card>
       ))}
       {stages.length > 0 && (

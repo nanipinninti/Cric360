@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import { Pressable, View } from "react-native";
 import { Pencil } from "./icons";
 import {
@@ -8,8 +9,10 @@ import {
   token,
   type Ball,
   type Match,
+  type MatchPlayer,
   type Score,
 } from "./shared";
+import { useRemote } from "./remote";
 import { useTheme } from "./theme";
 import { Card, Notice, Table, Txt } from "./ui";
 import { plural } from "./words";
@@ -100,9 +103,20 @@ export function Innings({
     if (index >= inn.start && index < end)
       versions.set(index, [...(versions.get(index) ?? []), ball]);
   const corrected = [...versions].filter(([, list]) => list.length > 1);
-  const person = (name: string, note?: string) => (
+  const linked = useRemote<MatchPlayer[]>(
+    "/quick/" + match.id + "/players",
+    60_000,
+  ).data;
+  // A registered player's row opens their public page.
+  const profile = (side: number, slot: number) => {
+    const id = linked?.find(
+      (p) => p.side === side && p.slot === slot,
+    )?.playerId;
+    return id ? () => router.push(`/player/${id}`) : undefined;
+  };
+  const person = (name: string, linked: boolean, note?: string) => (
     <>
-      <Txt kind="caption" weight="strong">
+      <Txt kind="caption" weight="strong" tone={linked ? "accent" : "ink"}>
         {name}
       </Txt>
       {!!note && (
@@ -163,7 +177,8 @@ export function Innings({
           return {
             key: String(i),
             name: name + ", " + note,
-            title: person(name, note),
+            open: profile(inn.side, i),
+            title: person(name, !!profile(inn.side, i), note),
             cells: [
               bat.runs,
               bat.balls,
@@ -190,7 +205,8 @@ export function Innings({
                 {
                   key: String(i),
                   name: field.players[i],
-                  title: person(field.players[i]),
+                  open: profile(1 - inn.side, i),
+                  title: person(field.players[i], !!profile(1 - inn.side, i)),
                   cells: [
                     overs(b.balls),
                     b.runs,

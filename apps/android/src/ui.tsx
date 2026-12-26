@@ -1211,7 +1211,14 @@ export function Table({
 }: {
   caption: string;
   columns: readonly (readonly [name: string, width: number])[];
-  rows: { key: string; title: ReactNode; name: string; cells: string[] }[];
+  rows: {
+    // Where the row leads, if anywhere.
+    open?: () => void;
+    key: string;
+    title: ReactNode;
+    name: string;
+    cells: string[];
+  }[];
   // The column that matters most.
   strong?: number;
   // A tinted heading, as on scorecards.
@@ -1267,9 +1274,12 @@ export function Table({
         ))}
       </View>
       {rows.map((row) => (
-        <View
+        <Pressable
           key={row.key}
           accessible
+          accessibilityRole={row.open ? "link" : undefined}
+          disabled={!row.open}
+          onPress={row.open}
           accessibilityLabel={
             row.name +
             ", " +
@@ -1292,7 +1302,7 @@ export function Table({
               {v}
             </Txt>
           ))}
-        </View>
+        </Pressable>
       ))}
     </View>
   );

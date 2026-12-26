@@ -25,14 +25,17 @@ import { Squads } from "../../src/auction/Squads";
 import { ArrowLeft, Monitor, Trophy } from "../../src/icons";
 import {
   display,
+  number,
   ownerStatus,
   pts,
   roleName,
+  slug,
   stage,
   teamFor,
   totals,
   type Room,
 } from "../../src/shared";
+import { ShareButton } from "../../src/ShareCard";
 import { useTheme } from "../../src/theme";
 import {
   Empty,
@@ -736,12 +739,33 @@ function Ledger({ room }: { room: Room }) {
               }
             >
               {squad.map((p) => (
-                <Line
+                <View
                   key={p.id}
-                  title={p.name}
-                  detail={capital(p.status)}
-                  value={pts(p.price!)}
-                />
+                  style={{ flexDirection: "row", alignItems: "center" }}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Line
+                      title={p.name}
+                      detail={capital(p.status)}
+                      value={pts(p.price!)}
+                    />
+                  </View>
+                  <ShareButton
+                    compact
+                    about={p.name}
+                    path={"/auction/" + room.id}
+                    card={() => ({
+                      kind: "sale",
+                      file: slug(p.name, "auction"),
+                      label: "Auction",
+                      context: room.name,
+                      name: p.name,
+                      team: team.name,
+                      price: number.format(p.price!),
+                      note: p.status === "retained" ? "Retained by" : "Sold to",
+                    })}
+                  />
+                </View>
               ))}
               {!squad.length && (
                 <Txt kind="helper" tone="dim">

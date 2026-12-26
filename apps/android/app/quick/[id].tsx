@@ -7,6 +7,8 @@ import { ScoreBoard } from "../../src/Board";
 import { Ask, Field, Sheet } from "../../src/forms";
 import { KeyRound, Link2 } from "../../src/icons";
 import { Batters, Innings, Notes } from "../../src/Innings";
+import { Insights } from "../../src/Insights";
+import { LinkPlayers } from "../../src/Stats";
 import {
   correction,
   Editor,
@@ -92,6 +94,7 @@ function Scoring({ actor, id }: { actor: string; id: string }) {
   const { setup } = match;
   const score = readScore(setup, match.changes);
   const offline = link === "off";
+  const synced = link === "on" && !pending && !conflict && !gone;
   const status = gone
     ? "Match deleted"
     : conflict
@@ -254,23 +257,27 @@ function Scoring({ actor, id }: { actor: string; id: string }) {
             {match.canScore ? "Scorer access" : "Join as scorer"}
           </TextLink>
         )}
+        {synced && <LinkPlayers match={match} />}
       </View>
-      {!waitingForToss &&
-        score.innings
-          .map((_, idx) => (
-            <Innings
-              key={idx}
-              match={match}
-              score={score}
-              idx={idx}
-              edit={
-                editable
-                  ? (index) => open(editOf(match, score, index, correction))
-                  : undefined
-              }
-            />
-          ))
-          .reverse()}
+      {!waitingForToss && (
+        <Insights match={match} score={score} live={synced}>
+          {score.innings
+            .map((_, idx) => (
+              <Innings
+                key={idx}
+                match={match}
+                score={score}
+                idx={idx}
+                edit={
+                  editable
+                    ? (index) => open(editOf(match, score, index, correction))
+                    : undefined
+                }
+              />
+            ))
+            .reverse()}
+        </Insights>
+      )}
       {editing && (
         <Editor
           edit={editing}
