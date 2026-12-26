@@ -214,7 +214,7 @@ function RemoveEntry({
   );
 }
 
-function TeamPlayers({
+export function TeamPlayers({
   entry,
   t,
   csrf,
@@ -283,13 +283,16 @@ function TeamPlayers({
   );
 }
 
-function Rename({
+export function Rename({
   entry,
   t,
   csrf,
   refresh,
   close,
-}: DeskProps & { entry: Entry; close: () => void }) {
+}: DeskProps & {
+  entry: Pick<Entry, "id" | "kind" | "name">;
+  close: () => void;
+}) {
   const { submit, error, busy } = useSubmit(csrf);
   return (
     <Dialog

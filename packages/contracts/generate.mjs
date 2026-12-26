@@ -347,8 +347,12 @@ schemas.TournamentDetail = obj({
       added: bool,
     }),
   ),
-  teams: list(obj({ id, name: str })),
-  players: list(obj({ name: str, photoUrl: nullable(str) })),
+  teams: list(
+    obj({ id, name: str, logoUrl: nullable(str), players: list(str) }),
+  ),
+  players: list(
+    obj({ id, name: str, photoUrl: nullable(str), teamId: nullable(id) }),
+  ),
   fixtures: list(ref("Fixture")),
   standings: list(ref("Standing")),
 });

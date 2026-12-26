@@ -3536,10 +3536,15 @@ export interface components {
                 /** Format: uuid */
                 id: string;
                 name: string;
+                logoUrl: string | null;
+                players: string[];
             }[];
             players: {
+                /** Format: uuid */
+                id: string;
                 name: string;
                 photoUrl: string | null;
+                teamId: string | null;
             }[];
             fixtures: components["schemas"]["Fixture"][];
             standings: components["schemas"]["Standing"][];

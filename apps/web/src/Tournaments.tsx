@@ -2,6 +2,7 @@ import { FixtureLineup } from "./FixtureLineup";
 import { MatchLineups } from "./MatchLineups";
 import { DeleteMatch, MatchEdit, UnevenNote } from "./MatchEdit";
 import { outdated } from "./Squads";
+import { TeamSheets } from "./TeamSheets";
 import { PlayerEditor, type PlayerEditorHandle } from "./PlayerEditor";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -1349,48 +1350,7 @@ function Competition(props: DeskProps) {
         )}
       </div>
       <div className="cup-column">
-        <section>
-          <h2>Teams</h2>
-          {t.teams.length ? (
-            <div className="cup-people">
-              {t.teams.map((team) => (
-                <div key={team.id} className="cup-person">
-                  {mark(team.id)}
-                  <span>{team.name}</span>
-                  <FollowButton
-                    compact
-                    kind="team"
-                    id={team.id}
-                    name={team.name}
-                  />
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p>No approved teams yet.</p>
-          )}
-        </section>
-        <section>
-          <h2>Players</h2>
-          {t.players.length ? (
-            <div className="cup-people">
-              {t.players.map((player, i) => (
-                <div key={i} className="cup-person">
-                  <span aria-hidden>
-                    {player.photoUrl ? (
-                      <img src={player.photoUrl} alt="" />
-                    ) : (
-                      player.name.slice(0, 1).toUpperCase()
-                    )}
-                  </span>
-                  <span>{player.name}</span>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p>No individual players approved yet.</p>
-          )}
-        </section>
+        <TeamSheets {...props} />
       </div>
     </div>
   );

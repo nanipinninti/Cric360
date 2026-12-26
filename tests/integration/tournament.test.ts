@@ -436,7 +436,7 @@ test("an organizer picks existing players, who are told and can leave, and renam
     const view = await guest.read(url);
     // Their own name, never one the organizer typed.
     expect(view.players).toEqual([
-      { name: tag, photoUrl: "/v1/photos/" + photo },
+      { id, name: tag, photoUrl: "/v1/photos/" + photo, teamId: null },
     ]);
     expect((await found())[0].added).toBe(true);
     const row = async () =>
