@@ -1,3 +1,13 @@
+# Score a match in the Android app
+
+CRIC-80 • Candidate b01b8d9 on CRIC-79. People create a quick match, record the toss, name every bowler and score ball by ball in the app. They correct any ball, share scoring with a code, and keep scoring without a connection. Tournament organizers reach it from the match on the tournament page. The rules for offline balls moved to `packages/contracts`, so the website and the app act the same. No change to the API or the database.
+
+Checks • Four new app journeys in a phone-sized browser, all earlier app journeys, and the website's scoring, tournament, statistics and account journeys. On a virtual phone with Android 14 and a throwaway database: toss, bowler, balls, and a ball scored with the server unreachable that survived closing the app and arrived once.
+
+Gaps • Not tried on a real phone. Leaving players on the bench when creating a quick match, linking players and deleting a quick match still need the website. TalkBack and low-end speed are untested. This change had no independent review.
+
+Next • Auction, organizer pages and insights in the app, then one APK for the founder.
+
 # Register from the Android app, with a photo • Version 0.3.0
 
 CRIC-79 • Candidate 927e38f on main after CRIC-78. People register a player or a team in the app, with or without an account, and organizers add both directly. Players choose, cut, replace and remove their photo, and can leave a tournament. The rules for a team list moved to `packages/contracts`, so the website and the app give the same answers. No change to the API or the database.
