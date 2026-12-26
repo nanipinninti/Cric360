@@ -14,8 +14,14 @@ import {
 export type Journal = { match: Match; ack: number; seen: number };
 export const waiting = (j?: Journal) =>
   j ? j.match.changes.length - j.ack : 0;
+// The match arrived, but this version cannot work out its score.
+export class UnreadableMatch extends Error {}
 export function checkMatch(m: Match) {
-  readScore(m.setup, m.changes);
+  try {
+    readScore(m.setup, m.changes);
+  } catch (e) {
+    throw new UnreadableMatch((e as Error).message);
+  }
   return m;
 }
 // Something saved that cannot be trusted is never used for scoring.

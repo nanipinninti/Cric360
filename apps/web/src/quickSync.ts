@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Ball, Match, Toss } from "../../../packages/contracts/src/quick";
 import {
   checkMatch,
+  UnreadableMatch,
   nextStep,
   openJournal,
   taken,
@@ -170,7 +171,8 @@ export function useQuickSync(
               ? "Score changed elsewhere. Checking the latest score…"
               : e.message,
           );
-        } else report("Could not reach the match. Check your connection.");
+        } else if (e instanceof UnreadableMatch) report(e.message);
+        else report("Could not reach the match. Check your connection.");
       } finally {
         running = false;
         if (active && again) {

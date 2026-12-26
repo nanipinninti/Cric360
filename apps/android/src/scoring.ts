@@ -7,6 +7,7 @@ import { ApiError, request } from "./api";
 import { journalPrefix } from "./saved";
 import {
   checkMatch,
+  UnreadableMatch,
   nextStep,
   openJournal,
   taken,
@@ -155,6 +156,7 @@ export function useScoring(actor: string, id: string) {
                 ? "Score changed elsewhere. Checking the latest score…"
                 : e.message,
             );
+          else if (e instanceof UnreadableMatch) report(e.message);
           // The line above the score already says that the phone is offline.
           else if (!blocked.current) report("");
         } finally {

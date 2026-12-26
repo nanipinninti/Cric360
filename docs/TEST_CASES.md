@@ -55,7 +55,7 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 - Browser: Late saved squads leave the active player in place at 125% text
 - Browser: Pointer feedback keeps hover, open and destructive press distinct
 - Browser: A run-out keeps its runs, and the scorer says who is out and whether they crossed (website and app)
-- Browser: A match from a newer version says so and does not hide the others
+- Browser: A match from a newer version says so and does not hide the others (website and app)
 - Server: Match creation and scoring serialize simultaneous requests without losing correction history
 - Server: Anonymous readers, unrelated event scorers, rotating single-use codes and revocation
 - Server: Penalties, free hit across a wide, batting and bowling attribution

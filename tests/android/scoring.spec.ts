@@ -504,3 +504,38 @@ test("a run-out keeps its runs, and the scorer says who is out and whether they 
   expect(await last()).toMatchObject({ runs: 1, wicket: "runOut" });
   await expect(page.getByLabel(/Comets 1 for 1/)).toBeVisible();
 });
+
+test("a match from a newer version says so instead of failing", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await signIn(page, "player");
+  const { id } = await send(page, "/quick", setup(2));
+  await record(page, id, [{ runs: 1 }]);
+  const newer = (match: { id: string; changes: { ball: object }[] }) =>
+    match.id === id
+      ? {
+          ...match,
+          changes: match.changes.map((c) => ({
+            ...c,
+            ball: { ...c.ball, invented: 1 },
+          })),
+        }
+      : match;
+  await page.route("**/v1/quick", async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    const response = await route.fetch();
+    await route.fulfill({ response, json: (await response.json()).map(newer) });
+  });
+  await page.route("**/v1/quick/" + id, async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: newer(await response.json()) });
+  });
+  await page.goto("/quick");
+  await expect(text(page, /scored with a newer version/)).toBeVisible();
+  await expect(key(page, "Create match")).toBeVisible();
+  for (const path of ["/quick/", "/card/"]) {
+    await page.goto(path + id);
+    await expect(text(page, /scored with a newer version/)).toBeVisible();
+  }
+});

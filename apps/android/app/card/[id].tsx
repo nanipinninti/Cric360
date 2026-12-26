@@ -1,4 +1,5 @@
 import { router, useLocalSearchParams } from "expo-router";
+import { useMemo } from "react";
 import { Share } from "react-native";
 import { site } from "../../src/api";
 import { ScoreBoard } from "../../src/Board";
@@ -12,6 +13,7 @@ import {
   Button,
   Crumbs,
   Loaded,
+  Notice,
   Screen,
   TextLink,
   Title,
@@ -21,7 +23,14 @@ import {
 export default function Scorecard() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const match = useRemote<Match>("/quick/" + encodeURIComponent(id), 5000);
-  const score = match.data && readScore(match.data.setup, match.data.changes);
+  const [score, problem] = useMemo(() => {
+    if (!match.data) return [];
+    try {
+      return [readScore(match.data.setup, match.data.changes)];
+    } catch (e) {
+      return [undefined, (e as Error).message];
+    }
+  }, [match.data]);
   return (
     <Screen remote={match}>
       <Crumbs to="/" label="Back">
@@ -33,9 +42,13 @@ export default function Scorecard() {
               : "Live updates")}
       </Crumbs>
       <Loaded remote={match} what="scorecard">
-        {(data) => (
-          <Sheet match={data} score={score!} id={id} live={!match.stale} />
-        )}
+        {(data) =>
+          score ? (
+            <Sheet match={data} score={score} id={id} live={!match.stale} />
+          ) : (
+            <Notice>{problem}</Notice>
+          )
+        }
       </Loaded>
     </Screen>
   );
