@@ -79,7 +79,7 @@ jobs:
           - part: 3
             files: journey m1 quick roster-layout rules
           - part: 4
-            files: corrections statistics studio tournament
+            files: corrections pages statistics studio tournament
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

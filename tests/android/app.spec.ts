@@ -183,12 +183,13 @@ test("tabs, search, appearance and pages that do not exist", async ({
   await expect(page.getByText(/^Home side win by 7 wickets/)).toBeVisible();
   await page.getByRole("button", { name: "Play again" }).click();
   await tab(page, "Matches").click();
-  // Home has the same filters. Wait until its page is switched off.
+  await expect(page).toHaveURL(/\/matches$/);
+  // Home has the same heading and filters. Wait until its page is switched off.
   await expect(
     page
       .getByRole("heading", { name: "Matches" })
       .and(page.locator(":not([inert] *)")),
-  ).toHaveCount(2);
+  ).toHaveCount(1);
   await tab(page, "Results").click();
   await expect(tab(page, "Results")).toHaveAttribute("aria-selected", "true");
   await noOverflow(page);
