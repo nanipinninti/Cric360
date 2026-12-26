@@ -671,7 +671,10 @@ export function Loading({ label }: { label: string }) {
       accessibilityRole="progressbar"
       style={{ paddingVertical: 64, gap: 14, alignItems: "center" }}
     >
-      <ActivityIndicator size="large" color={colors.accent} />
+      {/* The label above names it. In a browser it would count as a second one. */}
+      <View aria-hidden>
+        <ActivityIndicator size="large" color={colors.accent} />
+      </View>
       <Txt tone="dim">{label}</Txt>
     </View>
   );
