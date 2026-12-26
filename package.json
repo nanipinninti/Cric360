@@ -10,6 +10,7 @@
     "demo": "bash tooling/start.sh demo",
     "dev": "bash tooling/start.sh local",
     "android": "bash tooling/android.sh",
+    "apk": "bash tooling/apk.sh",
     "typecheck": "tsc -p apps/api && tsc -p apps/web && tsc -p packages/contracts",
     "build": "pnpm typecheck && vite build --config apps/web/vite.config.ts",
     "build:vercel": "pnpm build && esbuild apps/api/src/vercel.ts --bundle --packages=external --platform=node --target=node22 --format=esm --sourcemap --outfile=apps/api/dist/vercel.js",

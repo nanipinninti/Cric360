@@ -113,6 +113,8 @@ This version is for viewing: live scores, scorecards, fixtures, tables, teams an
 - The app looks like the website at phone size, and the two are kept the same. A change to a page of the website belongs in the app too. Colours and text sizes are in `src/theme.tsx` and `src/ui.tsx`. Wording that both show comes from `packages/contracts`.
 - `node tooling/android-art.mjs <website address>` copies the website's drawings into the app again after they change.
 - `pnpm android` checks types, builds the Android bundle, and opens every screen in a phone-sized browser against a throwaway database. It does not replace a test on a phone.
+- `pnpm apk` builds the signed file to share, `apps/android/dist/cric360-<version>.apk`. It needs JDK 17 and the Android SDK. Raise `version` and `versionCode` in `app.json` before every new file, or phones refuse the update.
+- The signing key and its password are in `private/android-signing`, outside Git. Keep a backup. Without this key nobody can update an installed app, they must remove it first.
 
 ## Verification
 

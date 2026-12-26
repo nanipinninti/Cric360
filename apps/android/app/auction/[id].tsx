@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useId, useRef, useState } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, useWindowDimensions, View } from "react-native";
 import Svg, {
   Defs,
   LinearGradient,
@@ -206,7 +206,10 @@ function Lot({ room, stale }: { room: Room; stale: boolean }) {
         ...(state === "unsold" && { accent: dark ? "#ffab96" : "#ae3b2b" }),
       };
   const { colors } = useTheme();
-  const { width, height } = box;
+  // Before the first measurement, about as wide as the page.
+  const screen = useWindowDimensions().width;
+  const width = box.width || Math.min(screen, 780) - 32;
+  const { height } = box;
   const split = width * 0.45;
   const uri = image(player?.photoUrl);
   const own = uri && bad !== uri;
