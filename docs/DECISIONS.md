@@ -54,3 +54,4 @@
 - CRIC-58 • The sign-in page uses our own drawing instead of a photo, because the repository is public and the rights to the photo are not recorded.
 - CRIC-59 • The auction room uses WebSockets. Scores, matches and alerts keep asking at a set interval, because a few seconds do not matter there and open connections use the hosting allowance. The founder ruled out database listeners, so the server announces a change after it is saved and Redis passes it between servers. The message says only that something changed. Permission checks stay in the normal request, and bids stay ordinary requests.
 - CRIC-60 • Vercel builds the main branch by name, because a rule that relied on a project setting skipped two releases without an error.
+- CRIC-61 • Backups are files the founder makes on their own computer, enough while there is little data. Loading refuses a database that has data unless its name is typed, and saves it first.

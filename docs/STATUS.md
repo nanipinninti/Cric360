@@ -1,3 +1,15 @@
+# Database • Backup, restore and copy
+
+CRIC-61 • Candidate 6f80824 on main after CRIC-60. Three commands save the database to a file, load a file, and copy one database into another. The link is asked for without showing it. A database with data is replaced only after its name is typed, and is saved first. Loading is one transaction that counts every row.
+
+Live site • CRIC-60 worked. The founder merged it, Vercel built it, and a check from outside found the auction socket open, Redis connected and other sites refused.
+
+Checks • 108 server cases passed and the Redis one was skipped. Synthetic data came back identical after a save, a load and a copy. The local development data came through Postgres 16, 17 and 18 with the same checksum each time. A damaged file, a missing row, an older Postgres and a missing confirmation changed nothing. The prompts were tried in a real terminal.
+
+Gaps • Not tried against Neon or a server that needs TLS. No independent review.
+
+Next • Founder makes a first backup of the live database.
+
 # Hosting • Merges reach the live site again
 
 CRIC-60 • Candidate d2ce5d8 on main after CRIC-59. Vercel skipped the builds of CRIC-58 and CRIC-59, so the live site still ran CRIC-57. The skip rule read VERCEL_ENV. The likely reason is that the project does not expose that variable, which only the founder can confirm in the project settings. The rule now names the main branch and reads no variable.

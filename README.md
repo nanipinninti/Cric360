@@ -76,6 +76,24 @@ A hosted database starts empty, apart from one event named Practice that is used
 
 `pnpm build:vercel` makes the same files locally.
 
+## Backup, restore and moving the database
+
+These need Docker, and ask for the database link without showing it. Do not put a link in chat, a commit or a command.
+
+| Command | What it does |
+| --- | --- |
+| `pnpm db:backup` | Saves the database to a new file in `backups` |
+| `pnpm db:restore` | Loads the newest file. Add a path to choose another |
+| `pnpm db:copy` | Copies an existing database into a new one |
+
+- Neon's ordinary link works. The scripts switch to its direct address themselves.
+- A database that already has data is replaced only after you type its name, and is saved to `backups` first. Loading happens in one step: every row arrives, or nothing changes.
+- The new Postgres must be the same version or newer.
+- Backups hold names, emails and sign-in sessions. Git ignores them. Keep a second copy somewhere private.
+- Images in the bucket are not part of a backup.
+- When moving, stop the old site first, or anything saved after the copy is lost. Then set the new `DATABASE_URL` and deploy, which updates the tables.
+- Never run two sites on copies of one database with the same bucket and email settings. One can delete images the other still shows, and both can send the same emails.
+
 ## Live auction updates
 
 An open auction room keeps a WebSocket to the server. After a bid is saved, the server says only that the room changed. Each browser then reads the room through the normal request, which checks what that person may see. Bids are still ordinary requests. While the connection is down the room asks every 1.5 seconds, and every 10 seconds otherwise in case an update was lost. Scores, matches and alerts do not use sockets and ask at a set interval.
