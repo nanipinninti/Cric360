@@ -189,6 +189,12 @@
   letter-spacing: -0.035em;
   text-wrap: balance;
 }
+.castCaption small {
+  display: block;
+  margin-top: 0.2em;
+  font: 600 1.3cqw/1.3 var(--sans);
+  color: #dcecff;
+}
 .castCaption h2[data-long="true"] {
   font-size: 2.2cqw;
 }
@@ -540,6 +546,7 @@
   .lotVenue
     :is(
       .castCaption span,
+      .castCaption small,
       .castEyebrow,
       .castNext,
       .castStats span,
@@ -680,4 +687,52 @@
   .castFlag {
     font-size: 1.15cqw;
   }
+}
+/* Dimmed enough for a room on the projector, and still easy to read on a phone. */
+.lotVenue {
+  --old: 0.4;
+}
+/* A price that may be old must not pass for the current one. A short gap is
+   normal, so it waits a moment. It covers the top and moves nothing. */
+@keyframes castOld {
+  to {
+    filter: grayscale(1);
+    opacity: var(--old, 0.8);
+  }
+}
+@keyframes castLost {
+  to {
+    visibility: visible;
+  }
+}
+.lotSpot[data-old]:not([data-state="waiting"]) :is(.castPortrait, .lotQuote),
+.castLost ~ .castRail {
+  animation: castOld 0.2s 0.7s both;
+}
+.lotVenue > .castLost,
+.castLost + .lotSpot {
+  grid-area: 2/1;
+}
+.castLost ~ .castRail {
+  grid-row: 3;
+}
+.castLost {
+  visibility: hidden;
+  animation: castLost 0s 0.7s forwards;
+  z-index: 2;
+  align-self: start;
+  margin: 0;
+  padding: 1.1cqw 3.2cqw;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.3em 2em;
+  background: #a81f2d;
+  color: white;
+  font: 500 max(16px, 1.6cqw)/1.3 var(--sans);
+}
+.castLost strong {
+  font: 700 max(20px, 2.8cqw)/1.2 var(--sans);
+  letter-spacing: -0.02em;
 }

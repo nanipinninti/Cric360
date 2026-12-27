@@ -38,11 +38,11 @@ type Row = {
   revision: number
   recent: boolean
 }
-type View = { revision: number; result: string; sides: Pick<FeedSide, 'runs' | 'wickets' | 'overs'>[] }
-// Deliveries are append-only, so a match and its revision always give the same
-// score. Replaying only new revisions keeps this public, polled page cheap.
+type View = { revision: number; noResult?: string; result: string; sides: Pick<FeedSide, 'runs' | 'wickets' | 'overs'>[] }
+// Deliveries are append-only, so a match, its revision and its early end always
+// give the same score. Replaying only new revisions keeps this public, polled page cheap.
 const views = new Map<string, View>()
-function replay({ setup }: Row, changes: Change[]): Omit<View, 'revision'> {
+function replay({ setup }: Row, changes: Change[]): Omit<View, 'revision' | 'noResult'> {
   const { innings, result } = readScore(setup, changes)
   const sides = [0, 1].map((n) => {
     const own = innings.slice(0, 2).find((i) => i.side === n)
@@ -70,7 +70,10 @@ export function registerEngage(api: Router, services: Services) {
        WHERE ${where} ORDER BY ${order},m.id LIMIT ${limit}`,
       values,
     )
-    const stale = rows.filter((r) => views.get(r.id)?.revision !== r.revision)
+    const stale = rows.filter((r) => {
+      const view = views.get(r.id)
+      return view?.revision !== r.revision || view.noResult !== r.setup.noResult
+    })
     if (stale.length) {
       const history = await db.query<{ id: string; changes: Change[] }>(
         `SELECT c.match_id AS id,jsonb_agg(jsonb_build_object('id',c.change_id,'index',c.ball_index,'ball',c.ball)
@@ -82,7 +85,7 @@ export function registerEngage(api: Router, services: Services) {
       const changes = new Map(history.rows.map((h) => [h.id, h.changes]))
       for (const row of stale) {
         views.delete(row.id)
-        views.set(row.id, { revision: row.revision, ...replay(row, changes.get(row.id) ?? []) })
+        views.set(row.id, { revision: row.revision, noResult: row.setup.noResult, ...replay(row, changes.get(row.id) ?? []) })
       }
     }
     const list = rows.map((row): FeedMatch => {
@@ -114,7 +117,7 @@ export function registerEngage(api: Router, services: Services) {
       const played = await matches(ctx, 'last.at IS NOT NULL', 'last.at DESC', 60)
       const upcoming = await matches(
         ctx,
-        "last.at IS NULL AND f.starts_at>now()-interval '6 hours'",
+        "last.at IS NULL AND f.starts_at>now()-interval '6 hours' AND NOT m.setup ? 'noResult'",
         'f.starts_at',
         12,
       )
@@ -133,7 +136,7 @@ export function registerEngage(api: Router, services: Services) {
       return {
         live: active.filter((m) => m.status === 'live').slice(0, 12),
         recent: played.filter((m) => m.status === 'finished').slice(0, 12),
-        upcoming,
+        upcoming: upcoming.filter((m) => m.status === 'upcoming'),
         following,
       }
     }),

@@ -7,7 +7,7 @@ import { Ask, Choice, Field, Toggle } from "../../src/forms";
 import { useRemote } from "../../src/remote";
 import { emptyRoster, Roster, rosterNames, type Row } from "../../src/Roster";
 import {
-  readScore,
+  inShort,
   rosterErrors,
   score,
   validateTeam,
@@ -57,10 +57,6 @@ const numbers = {
 } as const;
 type Count = keyof typeof numbers;
 const counts = Object.keys(numbers) as Count[];
-const total = (match: Match) => {
-  const s = readScore(match.setup, match.changes);
-  return s.result || s.innings.map((i) => i.runs + "/" + i.wickets).join(" · ");
-};
 
 export default function QuickMatches() {
   const { owner } = useAccount();
@@ -181,7 +177,7 @@ function Mine() {
             <LinkRow
               key={m.id}
               title={m.setup.teams.map((t) => t.name).join(" v ")}
-              detail={total(m)}
+              detail={inShort(m)}
               onPress={() => router.push(`/quick/${m.id}`)}
             />
           ))}

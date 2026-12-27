@@ -1,4 +1,5 @@
 import { Tabs } from "expo-router";
+import { guarded } from "../../src/Crash";
 import { useTheme } from "../../src/theme";
 import { BottomBar, InTabs } from "../../src/ui";
 
@@ -9,6 +10,7 @@ export default function TabsLayout() {
       <Tabs
         // Back returns to Home first, then leaves the app.
         backBehavior="initialRoute"
+        screenLayout={guarded}
         tabBar={() => <BottomBar />}
         screenOptions={{
           headerShown: false,

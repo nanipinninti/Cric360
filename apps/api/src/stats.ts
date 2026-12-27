@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto'
 import type { RequestHandler, Router } from 'express'
 import { z } from 'zod'
-import type { Setup, Change } from '../../../packages/contracts/src/quick.ts'
+import { readScore, type Setup, type Change } from '../../../packages/contracts/src/quick.ts'
 import {
   addLines,
   awardKinds,
@@ -73,9 +73,9 @@ export function registerStats(api: Router, services: Services) {
     row: { setup: Setup; changes: Change[]; version: number; side: 0 | 1 | null; slot: number | null },
     version: AwardVersion,
   ): Omit<MatchAward, 'manager'> {
-    const { lines, result } = matchLines(row.setup, row.changes)
+    const { lines, decided } = matchLines(row.setup, row.changes)
     const winner = winningSide(row.setup, row.changes)
-    const best = result
+    const best = decided
       ? rank(
           lines.flatMap((side, n) =>
             side.map((line, slot) => ({
@@ -94,7 +94,7 @@ export function registerStats(api: Router, services: Services) {
     return {
       rules: version,
       version: row.version,
-      finished: !!result,
+      finished: decided,
       recommended: best ? { side: best.side, slot: best.slot, points: best.score } : null,
       chosen: row.side === null || row.slot === null ? null : { side: row.side, slot: row.slot },
     }
@@ -371,7 +371,10 @@ export function registerStats(api: Router, services: Services) {
       rules: version,
       uncredited,
       players,
-      finished: games.length > 0 && games.every((g) => award(g, version).finished),
+      // A match without a result is over as well.
+      finished:
+        games.length > 0 &&
+        games.every((g) => award(g, version).finished || !!readScore(g.setup, g.changes).result),
       awards: awardKinds.map((kind) => {
         const pick = chosen.find((c) => c.kind === kind)
         const best = rank(players, kind, version)[0]

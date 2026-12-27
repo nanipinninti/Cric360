@@ -54,6 +54,10 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 - Browser: Both roster forms keep labelled actions reachable by keyboard and touch
 - Browser: Late saved squads leave the active player in place at 125% text
 - Browser: Pointer feedback keeps hover, open and destructive press distinct
+- Browser: A mistaken ball is removed and put back, and a whole over gets its real bowler (website and app)
+- Browser: Rain ends a match without a result, and a ball scored offline waits for it to resume (website and app)
+- Browser: A run-out keeps its runs, and the scorer says who is out and whether they crossed (website and app)
+- Browser: A match from a newer version says so and does not hide the others (website and app)
 - Server: Match creation and scoring serialize simultaneous requests without losing correction history
 - Server: Anonymous readers, unrelated event scorers, rotating single-use codes and revocation
 - Server: Penalties, free hit across a wide, batting and bowling attribution
@@ -73,6 +77,16 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 - Server: Replay recalculates strike across overs and rejects illegal bowler or innings shifts
 - Server: A regulation tie starts a separate B then A super over with a two wicket ceiling
 - Server: A tied super over ends the match and cannot admit another delivery
+- Server: Removed balls, moved overs and matches without a result, also at the same moment as a new ball
+- Server: Standings give one point each for an abandoned match and leave it out of the net run rate
+- Server: A run-out keeps completed runs and dismisses either batter
+- Server: Who faces after a run-out follows the ends the batters reached
+- Server: Run-outs on extras, and runs that are not boundaries
+- Server: Impossible run-outs are refused
+- Server: A run-out on the last ball ties, and never follows a winning run
+- Server: Retirement and a run-out of the partner on the same ball
+- Server: Scorecard, partnerships and career figures name the batter who was out
+- Server: Random innings with run-outs equal a separately written scorer
 - Server: Corrections cannot orphan super-over deliveries or move the second super-over start
 - Server: Wide already wins before additional runs, including duplicate requests and corrections
 - Server: NoBall already wins before additional runs, including duplicate requests and corrections
@@ -93,7 +107,7 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 - Server: An organizer picks existing players, who are told and can leave, and renames entries
 - Browser: An organizer finds existing players, creates guests, fills a team and renames, and a picked player can leave
 - Server: Categories are made once, filled with players and copied into the auction
-- Browser: An organizer makes categories once, puts players in them, and the auction uses them
+- Browser: An organizer makes sets once, puts players in them, and the auction uses them
 - Server: The upgrade links an old entry only to the account that surely made it
 - Server: A registered player sees their own entry, and their public photo appears once approved
 - Server: Lost entry responses survive closure, with contact uniqueness scoped to event and kind
@@ -298,3 +312,41 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 - Website: The scorer chooses the openers and who comes in after a wicket
 - Website: A correction of the runs leaves the batters as they were recorded
 - Server rules: Chosen openers and new batters, refused choices, old matches, corrections, retirement and Super Over
+- Android app in a browser: A team gets a captain, a vice-captain and a wicketkeeper
+- Server: Captains only from the team's own players, before and after an auction, and prices of signed players
+- Server: A second organizer is told about a change instead of undoing it
+- Server: An invitation or a claimed code during a lot does not refuse the next bid
+- Browser: Two organizers change one team list, and the second one decides (website and app)
+- Browser: A Follow press before the list has loaded counts
+- Server: The organizer marks one match as the final, whatever its name, and its winner is the champion
+- Browser: Every page names itself and keeps words whole at twice the text size
+- Browser: A title follows a new name, and a refused change keeps the keyboard in place
+- Shared rules: An ended auction does not ask anybody to watch
+- Server: Health says what works to anyone, answers 503 within seconds when the database is silent, and tells no reason
+- Server: An administrator sees emails that did not leave with a masked address, and Send again sends one email however often it is pressed
+- Server: The activity log keeps what changed, from what to what, for names, teams, leaders, matches, toss, roles, access and corrected bids, without addresses or codes
+- Browser: A page that crashes says so, keeps the menu and can be tried again (website and app)
+- Browser: A page file that is gone after an update offers to reload
+- Browser: A failure around every page is not a blank page
+- Browser: A crash loses no ball that was scored without a connection (website and app)
+- Browser: An administrator sees stuck emails, the live state and what changed (website and app)
+- Server: Sets keep their order from the tournament into the auction, and twenty guests need few requests
+- Server: Sets change during a lot without refusing a bid, until their players are presented
+- Server: Only the organizer and an administrator arrange sets and playing roles
+- Server: Two organizers never undo each other's sets, and a repeated request counts once
+- Server: The tables can be brought up to date while somebody reads an auction
+- Server: An auction from before sets had an order works as it did, also with the earlier server
+- Server: The checklist tells what the room really lacks
+- Server rules: The organizer's order decides which set comes next, and an empty set stays chosen
+- Server rules: A set's own price limits a correction, and the stage names the playing role once
+- Browser: An organizer arranges sets before and during the auction, and a second one is asked first
+- Android app in a browser: Sets are arranged on a phone, before and during the auction, and two organizers do not undo each other
+- Shared rules: An owner is told the last bid the purse allows, which the increments can step over
+- Browser: A server that falls silent is noticed within seconds, on the projector, by an owner and in the app
+- Shared rules: A delivery that is put back never counts for the other side
+- Shared rules: Without a chosen set, players come up in the organizer's order of the sets
+- Server: A final that has begun can lose the mark and stays a knockout match
+- Server: A match from before the bowling rules can end without a result
+- Server: Followers no longer read that a match ended once it has a new time
+- Server: A whole event with 100 players and 15 matches, from the auction to the champion, agrees with a second scorer and shows spectators nothing private
+- Android app in a browser: Silence is noticed as fast where live lines are blocked

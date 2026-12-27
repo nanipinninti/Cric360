@@ -1,3 +1,143 @@
+# The app notices silence as fast as the website
+
+CRIC-100 • Candidate 2e533be on CRIC-98. Where a network blocks live connections, the app took up to 15 seconds to see that the server is silent. Now it takes about 8, like the website. Found while trying app 0.6.0 on a virtual phone.
+
+Checks • On a virtual phone, version 0.6.0 updated 0.5.0, removed a delivery and put it back, ended a match without a result and added an auction set. When the server fell silent, the price turned grey and every bid button was locked, and both came back alone. The new test fails with the old waiting time.
+
+Gaps • Not tried on a real phone or with a real Google account.
+
+Next • The founder merges the pull requests in order, updates the server, then installs app 0.6.0.
+
+# A whole event, checked by a second scorer
+
+CRIC-98 • Candidate 62e17ea on CRIC-99. A test plays a complete event through the real server: 100 players in five sets, 8 owners, an auction with a re-auction, 15 matches with corrections, rain and a Super Over, a marked final and the awards. A separately written ledger and scorer checks every purse, ball, table and award. App version is now 0.6.0.
+
+Checks • 47 different random events match in every number. Eight faults put in on purpose were all caught. Complete server tests.
+
+Gaps • Screens, phones and live connections are not part of the rehearsal. Powerplays, bowler limits, retirement and last man standing are not either, because tournament matches do not have them.
+
+Next • The founder merges the pull requests in order, updates the server, then installs app 0.6.0.
+
+# Fixes after an independent review
+
+CRIC-99 • Candidate b2cc8e2 on CRIC-96. An independent reviewer tried to break the changes from CRIC-90 to CRIC-96 and proved five faults. A removed delivery could come back into the other side's innings. "All sets" ignored the organizer's order. A started final could not lose its mark in a league. Some older matches could not end without a result. Followers kept reading that a match ended after it got a new time. All are fixed, each with its own test.
+
+Checks • Complete server tests. The complete runs are on the pull request.
+
+Gaps • The reviewer did not use the app or a phone.
+
+Next • The rehearsal with 100 players, then one new app file.
+
+# The projector and the owner's view
+
+CRIC-96, first part • Candidate 47a14cf on CRIC-95. When the server falls silent, the projector shows a wide red message with the time of the last answer and dims the price and the purses. That takes about 8 seconds instead of 14. Owners see a grey price and locked buttons, also in the app. Beside the purse they read how many players they have and how far they can bid, counted with the increments.
+
+Checks • The limit is compared with trying every amount. Website and app journeys stop the server's answers without closing the connection. The complete runs are on the pull request.
+
+Gaps • Open places are not shown, because an auction has no squad size. The screens for a finished set and a break wait for the founder's choice between two pictures.
+
+Next • A full rehearsal with 100 players.
+
+# The auction set manager
+
+CRIC-95 • Candidate e6fc1c7 on CRIC-94. Categories are called sets. The organizer puts them in order, fills them with several players at once and can give a set its own opening price, before and during the auction. A set keeps its name and price once one of its players was presented, and a presented player keeps the set. A player can have a playing role that is separate from the set. A checklist names what is missing before the auction starts. Set changes never refuse a bid. Database version 18 only adds.
+
+Checks • Server tests with simultaneous changes and upgrades while people watch, website and app journeys. The complete runs are on the pull request.
+
+Gaps • Not tried on a real phone or with an installed older app. An auction has no squad size, so the checklist only says that a match needs two players on each side.
+
+Next • The projector and the owner's view.
+
+# Seeing failures and what changed
+
+CRIC-94 • Candidate 4d4d93d on CRIC-97. A page that crashes says so and can be tried again, instead of an empty screen, on the website and in the app. Deliveries that wait on the device are never touched. `/v1/health` says whether the server, its database and the live connection work, without reasons or addresses. The administration page shows emails that did not leave, with Send again. The activity log shows old and new values in words.
+
+Checks • Server tests including eight new ones. New website and app journeys cover crashes, a missing page file, stuck emails and unsent deliveries. The complete runs are on the pull request.
+
+Gaps • Send again was tried with a stand-in mail server only. Player sets, awards and logos have no old and new values yet. The app's error page was not tried on a phone.
+
+Next • The auction set manager.
+
+# Named pages and whole words in large text
+
+CRIC-97 • Candidate 1082adc on CRIC-93. The browser tab, the history and screen readers now get the name of each page, for example "Comets v Ravens · Cric360". Before, every page was called "Cric360". With text at twice its size on a phone, words are no longer cut in two. "Matches" stands once above the list, also in the app. An ended auction says "Auction ended" instead of "Lot 8 · Watch only". After a refused change the keyboard stays on the button beside the message.
+
+Checks • 21 pages were measured at four sizes before and after. A new journey checks titles, whole words and sideways scrolling on 15 pages. The home journeys and the changed app journeys pass. The complete runs are on the pull request.
+
+Gaps • Measured with larger page text in Chrome, not with the text setting of a real phone. No new colors or layouts, the look stays as it is.
+
+Next • The auction set manager and visible failures.
+
+# The organizer marks the final
+
+CRIC-93 • Candidate 61e83a0 on CRIC-92. "This is the final" in the match form names the match whose winner is the champion, whatever its stage is called and in every tournament format. A tournament has at most one. Without a mark, the earlier rule still applies: one decided match named Final. The website and the app do the same.
+
+Checks • All server tests pass, the Redis one included, with two organizers marking different matches at the same moment. The changed website and app journeys pass. The complete website and app runs are on the pull request.
+
+Gaps • The database gets version 17, one new column that older versions of the website ignore. No separate review, the change is small. Not tried on a real phone.
+
+Next • The auction set manager, visible failures and the visual pass.
+
+# Correct a wrong bowler, a mistaken delivery or an abandoned match
+
+CRIC-92 • Candidate 720bf9d on CRIC-88. The scorer can give a whole over to the bowler who really bowled it, remove a delivery recorded by mistake and put it back. The organizer can end a match without a result, for example because of rain, and resume it later. Each side then gets one point and the net run rate does not change. The website and the app do the same.
+
+Checks • All server tests pass, the Redis one included. The changed website and app journeys pass. The complete website and app runs are on the pull request. An independent reviewer compared about 3,500 states of random matches with a match built only from the deliveries that count, and 10,130 changes of older matches with the earlier rules, without a difference. The review found nine defects, none of them a wrong score or a lost delivery. All nine are fixed.
+
+Gaps • App 0.5.0 cannot open a match with a removed delivery, a moved over or no result. Not tried on a real phone.
+
+Next • One match marked as the final.
+
+# Auction sets that work in order
+
+CRIC-88 • Candidate c2086a6 on CRIC-89. The chosen set stays chosen after every sale and after a reload. "Draw random" takes only players of that set who have not been offered yet. Unsold players wait until the auctioneer presses "Re-auction unsold". The auctioneer sees how many players of each set are waiting, sold and unsold, and which set comes next. The projector and the owners see the current set. The website and the app do the same.
+
+Checks • All 161 server tests, the Redis one included, all website journeys and all app journeys pass. The pictures were reviewed on phone and desktop.
+
+Gaps • If the auction is reset while the auctioneer's screen is asleep, that screen can keep the old set until another is chosen. Not tried on a real phone or with a screen reader.
+
+Next • Corrections of a score: another bowler, a mistaken delivery and an abandoned match.
+
+# Automatic checks for every pull request
+
+CRIC-89 • Candidate 655d04b on CRIC-91. GitHub now checks types, generated contracts, the production build, known security problems, all server tests on PostgreSQL 16 and 17 with Redis, every website journey and every app journey. `all-checks` is the one name to require before a merge. The same checks run every night.
+
+Checks • In a clean copy with nothing installed before, all server, website and app tests passed. Broken types, stale contracts, a broken test, a wrong lockfile and a forgotten journey file each turned the checks red. The first runs on GitHub start with this pull request.
+
+Gaps • Merges are not blocked yet. The founder approved that for when the checks have proved reliable on GitHub. The older "Trusted attribution" check never starts, because GitHub restricts its kind of trigger on public repositories. The app has 11 known package problems, 2 of them high, with low practical exposure. They are listed every night and do not fail the checks.
+
+Next • Auction sets.
+
+# Edits, bids and follows that no longer overwrite each other
+
+CRIC-91 • Candidate cee971d on CRIC-90. When two organizers change the same detail, the second one is told what it says now and decides whether to replace it. Changes to different details are both kept. Inviting someone or answering a claim during a sale no longer refuses the next bid. Following a tournament or team before the page has finished loading is no longer lost. The website and the app do the same.
+
+Checks • All 153 server tests, the Redis one included, all website journeys and all app journeys pass. An independent review found defects in how older apps and late answers were handled. They are fixed and have tests.
+
+Gaps • After such a refusal on the website, the keyboard focus returns to the page instead of the message. If the entry was deleted meanwhile, "Replace with mine" closes the form without a reason. An app from before this change does not ask, it still replaces the detail. Tried in browsers only.
+
+Next • Auction sets.
+
+# Run-outs with completed runs, either batter and crossing
+
+CRIC-90 • Candidate ca5e358 on CRIC-87. A run-out keeps the runs completed before it. The scorer says which batter was out and whether the two had crossed on the unfinished run, and sees who is on strike next. This works with wides, no-balls, byes and leg byes, and in corrections, on the website and in the app.
+
+Checks • All website journeys, all app journeys and all server tests pass, the Redis one included. An independent reviewer replayed 4,697 random matches with 17,842 run-outs against a separate scorer without a difference, and 27,203 changes of older matches gave the same score as before. The review found two defects, both fixed. One app test depended on how many matches the player already had. The test was corrected and its file passes.
+
+Gaps • App 0.5.0 cannot read a match with the new kind of run-out, so scorers and spectators need the next app file. Tried in browsers only so far.
+
+Next • Edits that no longer overwrite each other, then auction sets.
+
+# Every squad on the tournament page, with its captain
+
+CRIC-87 • Candidate ee5ec29 on main. The tournament page lists the players of every team right after the fixtures, with the price each was sold for. The organizer names a captain, a vice-captain and a wicketkeeper there, on the website and in the app. Everybody who can see the page sees them.
+
+Checks • All 125 website journeys, all 37 app journeys and all 139 server tests that need no Redis pass. The Redis test was skipped here. One app journey first failed because a loading sign was announced twice to screen readers. That is fixed and its file passes again. New tests cover an outsider, a player of another team, one player in two roles, a renamed player and a player who left.
+
+Gaps • The database gets one more column, version 16, by itself at the next start. App 0.5.0 keeps working and does not show the roles until a newer file is installed. Tried in a browser only so far.
+
+Next • Auction sets, automatic checks for pull requests and complete run-outs, each in its own pull request.
+
 # The scorer chooses every batter
 
 CRIC-85 • Candidate f391034 on main. The scorer names the two openers and everyone who comes in after a wicket or a retirement, on the website and in the app. The lineup is only a list now. The first ball after a change stores who came in, so scoring without a connection and corrections keep working. Matches scored before keep their order and figures.

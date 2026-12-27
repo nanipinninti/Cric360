@@ -83,6 +83,8 @@ test("the tournament directory searches, filters and opens an event", async ({
   await search.fill(name);
   await card.click();
   await expect(page).toHaveURL(url);
+  // The address changes a moment before the page does.
+  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
   await page.goBack();
   await expect(search).toHaveValue(name);
   await expect(
@@ -578,7 +580,7 @@ test("an organizer finds existing players, creates guests, fills a team and rena
   }
 });
 
-test("an organizer makes categories once, puts players in them, and the auction uses them", async ({
+test("an organizer makes sets once, puts players in them, and the auction uses them", async ({
   page,
 }) => {
   await create(page);
@@ -595,14 +597,14 @@ test("an organizer makes categories once, puts players in them, and the auction 
     await button(page, "Add team").click();
     await expect(page.getByText(name + " is added.")).toBeVisible();
   }
-  await page.getByRole("button", { name: /^Categories/ }).click();
+  await page.getByRole("button", { name: /^Sets/ }).click();
   await button(page, "Batter").click();
   await expect(button(page, "Choose players for Batter")).toBeVisible();
-  await field(page, "New category").fill("batter");
-  await button(page, "Add category").click();
+  await field(page, "New set").fill("batter");
+  await button(page, "Add set").click();
   await expect(page.getByRole("alert")).toContainText("already exists");
-  await field(page, "New category").fill("Pace");
-  await button(page, "Add category").click();
+  await field(page, "New set").fill("Pace");
+  await button(page, "Add set").click();
 
   const dialog = page.getByRole("dialog");
   await button(page, "Choose players for Batter").click();
@@ -615,12 +617,12 @@ test("an organizer makes categories once, puts players in them, and the auction 
   // Bela moves, and the list says where from.
   await button(page, "Choose players for Pace").click();
   await expect(dialog.getByText("Now in Batter")).toHaveCount(2);
-  await dialog.getByLabel("Search players").fill("bel");
+  await dialog.getByLabel("Search name or role").fill("bel");
   await page.keyboard.press("Enter");
   await dialog.getByRole("checkbox", { name: /^Bela/ }).check();
   await button(page, "Save players").click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByText(/^1 player has no category/)).toBeVisible();
+  await expect(page.getByText(/^1 player has no set/)).toBeVisible();
   await button(page, "Rename Pace").click();
   await field(page, "Name").fill("Bowler");
   await button(page, "Save name").click();
@@ -633,15 +635,15 @@ test("an organizer makes categories once, puts players in them, and the auction 
   await expect(row("Asha")).toContainText("Batter");
   await expect(row("Bela")).toContainText("Bowler");
   await expect(row("Chen")).toContainText("Open");
-  // The rules typed here survive a visit to the categories.
+  // The rules typed here survive a visit to the sets.
   await field(page, "Team purse · pts").fill("7000");
   const opened = page.waitForEvent("popup");
-  await page.getByRole("link", { name: /^Manage categories/ }).click();
+  await page.getByRole("link", { name: /^Manage sets/ }).click();
   const tab = await opened;
   await button(tab, "Delete Bowler").click();
-  await button(tab, "Delete category").click();
+  await button(tab, "Delete set").click();
   await expect(tab.getByText("Bowler is deleted.")).toBeVisible();
-  await expect(field(tab, "New category")).toBeFocused();
+  await expect(field(tab, "New set")).toBeFocused();
   await expect(button(tab, "Delete Bowler")).toHaveCount(0);
   await tab.close();
   await expect(field(page, "Team purse · pts")).toHaveValue("7000");
@@ -649,7 +651,10 @@ test("an organizer makes categories once, puts players in them, and the auction 
   await button(page, "Create auction").click();
   await expect(button(page, "Create auction")).toHaveCount(0);
   await page.goto("/people/" + id + "/categories");
-  await expect(page.getByText(/its categories are fixed/)).toBeVisible();
+  await page
+    .getByRole("link", { name: "Change the sets in the auction room" })
+    .click();
+  await expect(page).toHaveURL("/auction/" + id);
 });
 
 test("a ball scored offline on an old lineup is not given to someone else", async ({
@@ -966,6 +971,26 @@ test("the tournament page shows who plays for which team and the organizer renam
   await button(page, "Edit players of Sky").click();
   await expect(dialog).toContainText("Team players");
   await page.keyboard.press("Escape");
+  await button(page, "Set captain of Sky").click();
+  await dialog
+    .getByRole("combobox", { name: "Captain", exact: true })
+    .selectOption("Bela");
+  await dialog
+    .getByRole("combobox", { name: "Wicketkeeper" })
+    .selectOption("Asha");
+  // One player cannot be both.
+  await expect(
+    dialog
+      .getByRole("combobox", { name: "Vice-captain" })
+      .locator("option", { hasText: "Bela" }),
+  ).toBeDisabled();
+  await accessible(page);
+  await button(dialog, "Save").click();
+  await expect(dialog).toHaveCount(0);
+  await expect(list(page, "Sky players")).toHaveText([
+    /BelaCaptain$/,
+    /AshaWicketkeeper$/,
+  ]);
 
   // After one, each player stands with the team that signed them.
   const id = await cup("Auction Cup");
@@ -988,27 +1013,107 @@ test("the tournament page shows who plays for which team and the organizer renam
     version: 1,
     playerId: asha,
     teamId: sky,
-    amount: 0,
+    amount: 300,
   });
   await page.goto("/tournaments/" + id);
-  await expect(list(page, "Sky players")).toHaveText([/Asha$/]);
+  await expect(list(page, "Sky players")).toHaveText([/Asha300 pts$/]);
+  await button(page, "Set captain of Sky").click();
+  await dialog
+    .getByRole("combobox", { name: "Captain", exact: true })
+    .selectOption({ label: "Asha" });
+  await button(dialog, "Save").click();
   await expect(list(page, "Players without a team")).toHaveText([/Bela$/]);
   await button(page, "Rename Asha").click();
   await dialog.getByLabel("Name").fill("Asha Rao");
   await button(dialog, "Save name").click();
-  await expect(list(page, "Sky players")).toHaveText([/Asha Rao$/]);
+  await expect(list(page, "Sky players")).toHaveText([
+    /Asha RaoCaptain300 pts$/,
+  ]);
   await noOverflow(page);
   await accessible(page);
+  // The button at the top leads to the teams, for a keyboard as well.
+  await page.evaluate(() => scrollTo(0, 0));
+  await button(page, "Teams and players").press("Enter");
+  await expect(page.locator("#teams")).toBeFocused();
+  await expect(page.locator("#teams")).toBeInViewport();
   const fold = page.getByRole("button", { name: /^Sky.*1 player/ });
+  await expect(fold).toContainText("300 pts spent");
   await fold.click();
   await expect(fold).toHaveAttribute("aria-expanded", "false");
+  await expect(fold).toContainText("Captain Asha Rao");
   await expect(list(page, "Sky players")).toHaveCount(0);
 
   // Everyone reads it. Only an organizer can change it.
   const other = await browser.newContext();
   const guest = await other.newPage();
   await guest.goto(new URL("/tournaments/" + id, page.url()).href);
-  await expect(list(guest, "Sky players")).toHaveText([/Asha Rao$/]);
-  await expect(guest.getByRole("button", { name: /Rename/ })).toHaveCount(0);
+  await expect(list(guest, "Sky players")).toHaveText([
+    /Asha RaoCaptain300 pts$/,
+  ]);
+  await expect(
+    guest.getByRole("button", { name: /Rename|captain/ }),
+  ).toHaveCount(0);
+  if (process.env.SHOTS)
+    for (const width of [390, 1366])
+      for (const [who, tab] of [
+        ["guest", guest],
+        ["organizer", page],
+      ] as const) {
+        await tab.setViewportSize({ width, height: 900 });
+        await tab.screenshot({
+          path: `${process.env.SHOTS}/${who}-${width}.png`,
+          fullPage: true,
+        });
+      }
   await other.close();
+});
+
+test("two organizers change one team list, and the second one decides", async ({
+  page,
+  browser,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, "Other");
+  const { id } = await send(page, "/tournaments", {
+    name: "Shared list Cup",
+    format: "league",
+    overs: 5,
+  });
+  await send(page, `/tournaments/${id}/entries`, {
+    kind: "team",
+    name: "Sky",
+    players: ["Asha", "Bela"],
+  });
+  const context = await browser.newContext({
+    baseURL: new URL("/", page.url()).href,
+  });
+  const admin = await context.newPage();
+  await admin.goto("/");
+  await send(admin, "/auth/demo", { identity: "admin" });
+  for (const tab of [page, admin]) {
+    await tab.goto("/tournaments/" + id);
+    await button(tab, "Set captain of Sky").click();
+  }
+  const captain = (tab: Page) =>
+    tab.getByRole("combobox", { name: "Captain", exact: true });
+  await captain(page).selectOption("Asha");
+  await captain(admin).selectOption("Bela");
+  await button(page, "Save").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await button(admin, "Save").click();
+  const dialog = admin.getByRole("dialog");
+  await expect(dialog.getByRole("alert")).toContainText(
+    "Now captain is Asha, vice-captain is nobody",
+  );
+  await accessible(admin);
+  if (process.env.SHOTS)
+    await dialog.screenshot({ path: process.env.SHOTS + "/web-conflict.png" });
+  const saved = async () =>
+    (await (await page.request.get("/v1/tournaments/" + id)).json()).teams[0]
+      .leaders.captain;
+  expect(await saved()).toBe("Asha");
+  await button(admin, "Replace with mine").click();
+  await expect(dialog).toHaveCount(0);
+  expect(await saved()).toBe("Bela");
+  await context.close();
 });

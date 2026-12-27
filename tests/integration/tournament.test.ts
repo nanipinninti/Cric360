@@ -7,6 +7,11 @@ import type {
   Person,
   Tournament,
 } from "../../packages/contracts/src/tournament.js";
+import {
+  decidedFinal,
+  matchSeen,
+  nowSeen,
+} from "../../packages/contracts/src/tournament.js";
 
 if (
   !process.env.DATABASE_URL?.match(/\/cric_test_\d+_\d+$/) ||
@@ -436,7 +441,13 @@ test("an organizer picks existing players, who are told and can leave, and renam
     const view = await guest.read(url);
     // Their own name, never one the organizer typed.
     expect(view.players).toEqual([
-      { id, name: tag, photoUrl: "/v1/photos/" + photo, teamId: null },
+      {
+        id,
+        name: tag,
+        photoUrl: "/v1/photos/" + photo,
+        teamId: null,
+        price: null,
+      },
     ]);
     expect((await found())[0].added).toBe(true);
     const row = async () =>
@@ -616,6 +627,8 @@ test("categories are made once, filled with players and copied into the auction"
   const rename = (id: string, name: string) =>
     manager.post(`${base}/${id}/name`, { name });
   await rename(bowler, "BATTER").expect(409);
+  await rename(bowler, "open").expect(409);
+  await manager.post(base, { name: "Open" }).expect(409);
   await rename(bowler, "Pace").expect(200);
   const spare = await make("Spare");
   await fill(spare, [chen]).expect(200);
@@ -844,6 +857,218 @@ test("fixtures isolate approved teams, serialize kickoff slots and replay points
     { teamId: away, points: 0, nrr: -2, lost: 1 },
   ]);
   expect(corrected.fixtures[0].result).toContain("Dunes");
+
+  // Rain stops another match. Each side gets a point, and its runs do not count.
+  const rained = (
+    await schedule({ startsAt: "2035-07-09T08:00:00.000Z" }).expect(200)
+  ).body.id;
+  const wet = "/v1/quick/" + rained;
+  await manager
+    .post(wet + "/changes", {
+      revision: 0,
+      change: {
+        id: randomUUID(),
+        index: 0,
+        ball: { bowler: 0, runs: 6, wicket: "none", extra: "none" },
+      },
+    })
+    .expect(200);
+  const news = async () =>
+    (await guest.read("/v1/feed")) as unknown as {
+      live: { id: string }[];
+      recent: { id: string; result: string }[];
+    };
+  expect((await news()).live.some((m) => m.id === rained)).toBe(true);
+  const off = (reason: string | null) =>
+    manager.post(wet + "/no-result", { changes: 1, reason }).expect(200);
+  await off("Rain");
+  // Both matches are over, so the awards are no longer about leaders so far.
+  expect(
+    (await guest.read(url + "/stats")) as unknown as { finished: boolean },
+  ).toMatchObject({ finished: true });
+  const table = await card();
+  expect(table.standings).toMatchObject([
+    { teamId: home, played: 2, points: 3, nrr: 2, won: 1, noResult: 1 },
+    { teamId: away, played: 2, points: 1, nrr: -2, lost: 1, noResult: 1 },
+  ]);
+  expect(table.fixtures.find((f) => f.quickId === rained)).toMatchObject({
+    result: "No result · Rain",
+    winner: null,
+  });
+  const after = await news();
+  expect(after.live.some((m) => m.id === rained)).toBe(false);
+  expect(after.recent.find((m) => m.id === rained)!.result).toContain("Rain");
+  await off(null);
+  expect((await card()).standings).toMatchObject(corrected.standings);
+  expect((await news()).live.some((m) => m.id === rained)).toBe(true);
+});
+
+test("a match that rain stopped before it began opens again with a new time", async () => {
+  const { manager, guest, url, accept } = await competition();
+  const home = await accept(team("Wet Kites")),
+    away = await accept(team("Wet Larks"));
+  const at = (day: number) => `2035-09-${10 + day}T08:00:00.000Z`;
+  const ids: string[] = [];
+  for (let day = 0; day < 13; day++)
+    ids.push(
+      (
+        await manager
+          .create(url + "/fixtures", {
+            home,
+            away,
+            startsAt: at(day),
+            stage: "League",
+            knockout: false,
+            overs: 1,
+          })
+          .expect(200)
+      ).body.id,
+    );
+  for (const id of ids.slice(0, 12))
+    await manager
+      .post("/v1/quick/" + id + "/no-result", { changes: 0, reason: "Rain" })
+      .expect(200);
+  // Matches that ended do not hide the next one.
+  const { upcoming } = (await guest.read("/v1/feed")) as unknown as {
+    upcoming: { id: string }[];
+  };
+  expect(upcoming.map((m) => m.id)).not.toContain(ids[0]);
+  expect(upcoming.length).toBeGreaterThan(0);
+  const first = async () =>
+    (await guest.read(url)).fixtures.find((f) => f.quickId === ids[0])!;
+  expect((await first()).result).toBe("No result · Rain");
+  const edit = (body: object) =>
+    manager.post(url + "/fixtures/" + ids[0], body).expect(200);
+  await edit({ stage: "Reserve day" });
+  expect((await first()).result).toBe("No result · Rain");
+  // Who follows it does not keep reading that it ended.
+  const fan = randomUUID();
+  await pool.query(
+    "INSERT INTO users(id,subject,email,name) VALUES($1,$2,$3,'Fan')",
+    [fan, "test:" + fan, fan + "@example.invalid"],
+  );
+  await pool.query(
+    "INSERT INTO follows(user_id,kind,target_id) VALUES($1,'team',$2)",
+    [fan, home],
+  );
+  const again = { changes: 0, reason: "Fog" };
+  await manager.post("/v1/quick/" + ids[0] + "/no-result", again).expect(200);
+  const told = async () =>
+    (
+      await pool.query<{ title: string }>(
+        "SELECT title FROM notifications WHERE user_id=$1 AND read_at IS NULL ORDER BY title",
+        [fan],
+      )
+    ).rows.map((n) => n.title);
+  expect(await told()).toEqual(["No result · Fog"]);
+  await edit({ startsAt: at(20 - 1) });
+  expect((await first()).result).toBe("");
+  expect(await told()).toEqual([
+    "Wet Kites v Wet Larks has a new time",
+    "Wet Kites v Wet Larks result withdrawn",
+  ]);
+});
+
+test("the organizer marks one match as the final, whatever its name, and its winner is the champion", async () => {
+  const { manager, guest, url, accept } = await competition();
+  const home = await accept(team("Kites")),
+    away = await accept(team("Larks"));
+  const other = await browser("admin");
+  const plan = (day: number, more: object = {}, key = randomUUID() as string) =>
+    manager.create(
+      url + "/fixtures",
+      {
+        home,
+        away,
+        startsAt: `2035-08-0${day}T08:00:00.000Z`,
+        stage: "Cup night",
+        knockout: false,
+        overs: 1,
+        ...more,
+      },
+      key,
+    );
+  const read = () => guest.read(url);
+  const key = randomUUID();
+  // A league can end with one, which counts for no table.
+  const { id } = (await plan(1, { final: true }, key).expect(200)).body;
+  expect((await plan(1, { final: true }, key).expect(200)).body.id).toBe(id);
+  await plan(1, {}, key).expect(409);
+  await plan(2, { knockout: true }).expect(400);
+  expect((await plan(2, { final: true }).expect(409)).body.error).toContain(
+    "Kites v Larks is marked as the final",
+  );
+  const usual = (await plan(3).expect(200)).body.id;
+  const edit = (match: string, body: object, who = manager) =>
+    who.post(url + "/fixtures/" + match, body);
+  await edit(usual, { final: true }).expect(409);
+  const [both] = (await read()).fixtures;
+  expect(both).toMatchObject({ final: true, knockout: true });
+  // Six from the first ball chasing nothing.
+  const play = async (match: string, wins = true) => {
+    for (let n = 0; n < (wins ? 7 : 1); n++)
+      await manager
+        .post("/v1/quick/" + match + "/changes", {
+          revision: n,
+          change: {
+            id: randomUUID(),
+            index: n,
+            ball: {
+              bowler: 0,
+              runs: n === 6 ? 6 : 0,
+              wicket: "none",
+              extra: "none",
+            },
+          },
+        })
+        .expect(200);
+  };
+  await play(id);
+  expect(decidedFinal(await read())).toMatchObject({
+    quickId: id,
+    winner: away,
+  });
+  expect((await read()).standings.every((s) => !s.played)).toBe(true);
+  // A played match can lose the mark in any format. It stays a knockout match,
+  // so the standings do not change, and the real final can have the mark.
+  await edit(id, { final: false }).expect(200);
+  expect((await read()).fixtures.find((f) => f.quickId === id)).toMatchObject({
+    knockout: true,
+    final: false,
+  });
+  expect((await read()).standings.every((s) => !s.played)).toBe(true);
+  await edit(id, { final: true }).expect(200);
+  // The format can change with a final in it.
+  await manager.post(url, { format: "round-robin" }).expect(200);
+  await manager.post(url, { format: "custom" }).expect(200);
+  // Now it stays a knockout match, so the mark can go and move.
+  const seen = { final: true };
+  await edit(id, { final: false, seen }).expect(200);
+  expect(decidedFinal(await read())).toBeUndefined();
+  // Somebody else still sees the mark that was taken away.
+  const told = await edit(id, { final: true, seen }, other).expect(409);
+  expect(told.body.error).toContain("no longer marked as the final");
+  await edit(id, { final: true, seen: told.body.changed }, other).expect(200);
+  await edit(id, { final: false }).expect(200);
+  await play(usual, false);
+  expect((await edit(usual, { final: true }).expect(409)).body.error).toContain(
+    "counts for the standings",
+  );
+  // Two organizers mark different matches at the same moment.
+  const [a, b] = [
+    (await plan(4).expect(200)).body.id,
+    (await plan(5).expect(200)).body.id,
+  ];
+  const race = await Promise.all([
+    edit(a, { final: true }),
+    edit(b, { final: true }, other),
+  ]);
+  expect(race.map((r) => r.status).sort()).toEqual([200, 409]);
+  expect((await read()).fixtures.filter((f) => f.final)).toHaveLength(1);
+  // Without its knockout setting it is no final.
+  const marked = (await read()).fixtures.find((f) => f.final)!;
+  await edit(marked.quickId, { knockout: false }).expect(200);
+  expect((await read()).fixtures.some((f) => f.final)).toBe(false);
 });
 
 test("one match can have its own overs until its first ball", async () => {
@@ -971,4 +1196,234 @@ test("revocation removes fixture write access even for the tournament creator", 
     delivery.change,
   ]);
   expect((await guest.read(url)).standings).toEqual([]);
+});
+
+test("an organizer names a captain, who leads only while in the team", async () => {
+  const { manager, guest, url, entries, accept } = await competition();
+  const kites = await accept({
+    ...team("Kites"),
+    players: ["Ada", "Bea", "Cal"],
+  });
+  const path = entries + "/" + kites;
+  const nobody = { captain: null, viceCaptain: null, keeper: null };
+  const leaders = async () =>
+    (await guest.read(url)).teams.find((t) => t.id === kites)!.leaders;
+  expect(await leaders()).toEqual(nobody);
+  const chosen = { captain: "Bea", viceCaptain: "Ada", keeper: "Bea" };
+  await guest.post(path + "/leaders", chosen).expect(401);
+  await manager.post(path + "/leaders", chosen).expect(200);
+  expect(await leaders()).toEqual(chosen);
+  // Nobody else's player, nobody twice, and nothing left out.
+  for (const [body, status] of [
+    [{ ...chosen, captain: "Zed" }, 409],
+    [{ ...chosen, viceCaptain: "Bea" }, 400],
+    [{ captain: "Bea" }, 400],
+  ] as const)
+    await manager.post(path + "/leaders", body).expect(status);
+  const rival = await competition("admin");
+  await manager
+    .post(rival.entries + "/" + kites + "/leaders", chosen)
+    .expect(403);
+  // One corrected name is the same person. One who left leads no more.
+  await manager
+    .post(path + "/players", { players: ["Ada", "Beatrix", "Cal"] })
+    .expect(200);
+  expect(await leaders()).toEqual({
+    captain: "Beatrix",
+    viceCaptain: "Ada",
+    keeper: "Beatrix",
+  });
+  await manager
+    .post(path + "/players", { players: ["Beatrix", "Cal"] })
+    .expect(200);
+  expect(await leaders()).toEqual({
+    captain: "Beatrix",
+    viceCaptain: null,
+    keeper: "Beatrix",
+  });
+  await manager.post(path + "/leaders", nobody).expect(200);
+  expect(await leaders()).toEqual(nobody);
+});
+
+test("after an auction the squad has prices, and only a signed player can be captain", async () => {
+  const { manager, guest, url, entries, accept } = await competition();
+  const sky = await accept(team("Sky"));
+  const hill = await accept(team("Hill"));
+  const asha = await accept({ ...player(), name: "Asha" });
+  const bela = await accept({ ...player(), name: "Bela" });
+  const lead = (id: string, captain: string) =>
+    manager.post(entries + "/" + id + "/leaders", {
+      captain,
+      viceCaptain: null,
+      keeper: null,
+    });
+  await lead(sky, "Sky One").expect(200);
+  const room = "/v1/auctions/" + url.split("/").at(-1);
+  const act = (data: object) => manager.create(room, data);
+  await act({
+    action: "setup",
+    mode: "hybrid",
+    budget: 1000,
+    base: 100,
+    retention: false,
+    bands: [{ from: 0, step: 50 }],
+    categories: [],
+  }).expect(200);
+  // The names a team registered with are not its squad any more.
+  const read = async () => guest.read(url);
+  expect((await read()).teams.map((t) => t.leaders.captain)).toEqual([
+    null,
+    null,
+  ]);
+  await lead(sky, "Sky One").expect(409);
+  await act({
+    action: "assign",
+    version: 1,
+    playerId: asha,
+    teamId: sky,
+    amount: 300,
+  }).expect(200);
+  await lead(sky, bela).expect(409);
+  await lead(hill, asha).expect(409);
+  await lead(sky, asha).expect(200);
+  const { players, teams } = await read();
+  expect(players.map((p) => [p.name, p.teamId, p.price])).toEqual([
+    ["Asha", sky, 300],
+    ["Bela", null, null],
+  ]);
+  expect(teams.find((t) => t.id === sky)!.leaders.captain).toBe(asha);
+  // Moved to another team, Asha leads neither.
+  await act({
+    action: "assign",
+    version: 2,
+    playerId: asha,
+    teamId: hill,
+    amount: 0,
+  }).expect(200);
+  const moved = await read();
+  expect(moved.teams.map((t) => t.leaders.captain)).toEqual([null, null]);
+  expect(moved.players[0].price).toBeNull();
+});
+
+test("a second organizer is told about a change instead of undoing it", async () => {
+  const { manager, url, entries, accept } = await competition();
+  const admin = await browser("admin");
+  const kites = await accept({ ...team("Kites"), players: ["Ann", "Bob"] }),
+    larks = await accept({ ...team("Larks"), players: ["Cid", "Dee"] }),
+    owls = await accept({ ...team("Owls"), players: ["Eve", "Fay"] });
+  const at = (id: string) => entries + "/" + id;
+  const conflict = async (path: string, body: object, says: string) => {
+    const { body: answer } = await admin.post(path, body).expect(409);
+    expect(answer.error).toContain(says);
+    // Knowing it, the same request may replace it. A repeat changes nothing.
+    for (let i = 0; i < 2; i++)
+      await admin.post(path, { ...body, seen: answer.changed }).expect(200);
+    // An older app sends nothing about it, which still works.
+    const { seen: _, ...old } = body as { seen: unknown };
+    await admin.post(path, old).expect(200);
+  };
+  // The team list.
+  const seen = ["Ann", "Bob"];
+  await manager
+    .post(at(kites) + "/players", { players: ["Ann", "Bob", "Gil"], seen })
+    .expect(200);
+  await conflict(
+    at(kites) + "/players",
+    { players: ["Ann", "Hal"], seen },
+    "Ann, Bob, Gil",
+  );
+  // The roles.
+  const nobody = { captain: null, viceCaptain: null, keeper: null };
+  await manager
+    .post(at(larks) + "/leaders", { ...nobody, captain: "Cid", seen: nobody })
+    .expect(200);
+  await conflict(
+    at(larks) + "/leaders",
+    { ...nobody, captain: "Dee", seen: nobody },
+    "captain is Cid",
+  );
+  // A name, of a team and of a category.
+  await manager
+    .post(at(owls) + "/name", { name: "Night Owls", seen: "Owls" })
+    .expect(200);
+  await conflict(
+    at(owls) + "/name",
+    { name: "Barn Owls", seen: "Owls" },
+    "Night Owls",
+  );
+  const category = async (name: string) =>
+    (await manager.post(url + "/categories", { name }).expect(200)).body.id;
+  const one = await category("Set 1"),
+    two = await category("Set 2");
+  const part = (id: string) => url + "/categories/" + id;
+  // Players put into another category meanwhile.
+  const [p, q] = [
+    await accept({
+      kind: "player",
+      name: "Ivy",
+      email: "ivy@example.invalid",
+      players: [],
+    }),
+    await accept({
+      kind: "player",
+      name: "Jon",
+      email: "jon@example.invalid",
+      players: [],
+    }),
+  ];
+  await manager
+    .post(part(one) + "/players", { add: [p], remove: [], seen: { [p]: null } })
+    .expect(200);
+  await conflict(
+    part(two) + "/players",
+    { add: [p, q], remove: [], seen: { [p]: null, [q]: null } },
+    "Ivy is now in Set 1",
+  );
+  await manager
+    .post(part(one) + "/name", { name: "First set", seen: "Set 1" })
+    .expect(200);
+  await conflict(
+    part(one) + "/name",
+    { name: "Opening set", seen: "Set 1" },
+    "First set",
+  );
+  // A match. Different details are merged, the same one is not.
+  const { body } = await manager
+    .create(url + "/fixtures", {
+      home: kites,
+      away: larks,
+      startsAt: "2027-01-10T09:00:00.000Z",
+      stage: "League",
+      knockout: false,
+    })
+    .expect(200);
+  const path = url + "/fixtures/" + body.id;
+  const match = async () => (await manager.read(url)).fixtures[0];
+  const opened = matchSeen(await match());
+  await manager.post(path, { stage: "Opening day", seen: opened }).expect(200);
+  await admin.post(path, { overs: 7, seen: opened }).expect(200);
+  expect(await match()).toMatchObject({ stage: "Opening day", overs: 7 });
+  await conflict(path, { stage: "Finale", seen: opened }, "Opening day");
+  expect(await match()).toMatchObject({ stage: "Finale", overs: 7 });
+  await manager.post(path, { seen: { invented: 1 } }).expect(400);
+  // The refusal names only what was sent, so replacing that says nothing about
+  // the overs, which changed as well.
+  const now = matchSeen(await match());
+  await manager.post(path, { stage: "Last", overs: 9, seen: now }).expect(200);
+  const { body: told } = await admin
+    .post(path, { stage: "Mine", seen: now })
+    .expect(409);
+  expect(told.changed).toEqual({ stage: "Last" });
+  const merged = nowSeen(now, told.changed);
+  await admin.post(path, { stage: "Mine", overs: 5, seen: merged }).expect(409);
+  await admin.post(path, { stage: "Mine", seen: merged }).expect(200);
+  expect(await match()).toMatchObject({ stage: "Mine", overs: 9 });
+  // Lists and plain values are replaced as a whole.
+  expect(nowSeen(["a"], ["b"])).toEqual(["b"]);
+  expect(nowSeen("a", null)).toBeNull();
+  // A guest's name can be longer than a new one may be.
+  const long = "Iv" + "y".repeat(88);
+  await manager
+    .post(at(p) + "/name", { name: "Ivy B", seen: long })
+    .expect(409);
 });

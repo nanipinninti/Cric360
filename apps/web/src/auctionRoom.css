@@ -183,6 +183,11 @@
   text-align: right;
   flex: none;
 }
+.lotOwner small {
+  display: block;
+  font: var(--type-caption);
+  color: var(--dim);
+}
 .lotOwner b {
   display: block;
   font: var(--type-card);
@@ -206,6 +211,7 @@
 .lotDesk
   :is(
     .castCaption span,
+    .castCaption small,
     .castEyebrow,
     .castNext,
     .castStats span,
@@ -451,7 +457,7 @@
 }
 .lotLedger summary > span:not(.castMark),
 .lotLine > span:not(.castMark),
-.lotOwner strong {
+.lotOwner > div {
   flex: 1 1 6.2rem;
 }
 .lotLedger summary {
@@ -550,4 +556,82 @@
 .lotControls .btn[aria-disabled="true"] {
   opacity: 0.55;
   cursor: default;
+}
+
+/* The active set keeps its line above the stage, whatever is on it. */
+.lotDesk p.lotNow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  align-items: baseline;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.lotNow strong {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: var(--type-card);
+  color: var(--ink);
+}
+.lotTurn > span {
+  flex: 1 1 14rem;
+  font: var(--type-helper);
+  color: var(--accent);
+}
+.lotTurn > span:empty {
+  flex: 0 0 0;
+}
+.lotTurn .btn {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.lotSets {
+  max-height: 19rem;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.lotSets table {
+  overflow-wrap: normal;
+  width: 100%;
+  border-collapse: collapse;
+  font: var(--type-stat);
+  font-variant-numeric: tabular-nums;
+}
+.lotSets :is(th, td) {
+  padding: 7px 0 7px 10px;
+  border-bottom: var(--rule);
+  text-align: right;
+  white-space: nowrap;
+}
+.lotSets :is(th, td):first-child {
+  width: 100%;
+  padding-left: 8px;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+.lotSets tbody th {
+  font: inherit;
+}
+.lotSets td {
+  padding-right: 8px;
+}
+.lotSets thead th {
+  padding-right: 8px;
+  font: var(--type-caption);
+  color: var(--dim);
+}
+.lotSets small {
+  display: block;
+  font: var(--type-helper);
+  color: var(--dim);
+}
+.lotSets [aria-current] {
+  background: var(--action-tint);
+}
+.lotSets [aria-current] th {
+  box-shadow: inset 3px 0 var(--accent);
+  font-weight: 700;
 }

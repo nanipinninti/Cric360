@@ -1,9 +1,19 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { send as post, useAccount } from "../account";
 import { ApiError } from "../api";
 import { watchRoom } from "../live";
 import { useRemote } from "../remote";
-import type { AuctionCommand, AuctionReceipt, Room } from "../shared";
+import {
+  firstRun,
+  followRun,
+  recallRun,
+  runKey,
+  type AuctionCommand,
+  type AuctionReceipt,
+  type Room,
+  type Run,
+} from "../shared";
 import { uuid } from "../submit";
 
 export type Send = (command: AuctionCommand) => Promise<boolean>;
@@ -13,6 +23,44 @@ export type Desk = {
   pending: boolean;
   send: Send;
 };
+
+// Remembered on this phone, so a closed lot or a restart changes nothing. It is
+// read only when the room is confirmed, because an old copy of the room cannot
+// tell whether the setup was reset. Undefined until then.
+export function useRun(room: Room, fresh: boolean) {
+  const key = runKey(room.id);
+  const [run, set] = useState<Run>();
+  const now = useRef(room);
+  now.current = room;
+  useEffect(() => {
+    if (!fresh || run) return;
+    let here = true;
+    void AsyncStorage.getItem(key)
+      .catch(() => null)
+      .then((saved) => here && set(recallRun(now.current, saved)));
+    return () => {
+      here = false;
+    };
+  }, [fresh, run, key]);
+  const keep = useCallback(
+    (next: Run) => {
+      set(next);
+      // Without storage the choice lasts until the room is closed.
+      void (
+        next.set || next.again
+          ? AsyncStorage.setItem(key, JSON.stringify(next))
+          : AsyncStorage.removeItem(key)
+      ).catch(() => {});
+    },
+    [key],
+  );
+  useEffect(() => {
+    if (!run || !fresh || !room.conductor) return;
+    const next = followRun(room, run);
+    if (next !== run) keep(next);
+  }, [room, run, fresh, keep]);
+  return { run: run ?? firstRun, ready: !!run, choose: keep };
+}
 
 // The room as the server last confirmed it, and one action at a time.
 export function useRoom(id: string) {
@@ -24,10 +72,17 @@ export function useRoom(id: string) {
   const [returning, check] = useState(true);
   const watch = useCallback(
     (changed: () => Promise<void>) => {
-      const mine = (socket.current = watchRoom(id, () => void changed()));
+      const reread = () => {
+        check(true);
+        void changed().finally(() => ask.current === changed && check(false));
+      };
+      const mine = (socket.current = watchRoom(
+        id,
+        () => void changed(),
+        reread,
+      ));
       ask.current = changed;
-      check(true);
-      void changed().finally(() => ask.current === changed && check(false));
+      reread();
       return () => {
         mine.stop();
         if (socket.current === mine) socket.current = undefined;
@@ -41,6 +96,8 @@ export function useRoom(id: string) {
     // The live line brings the news. Without it, ask often.
     () => (socket.current?.live() ? 30_000 : 2500),
     watch,
+    // A price must not look current for long. The website waits as long.
+    5000,
   );
   // A renewed session can have another role here.
   useEffect(() => void ask.current?.(), [session?.csrf]);

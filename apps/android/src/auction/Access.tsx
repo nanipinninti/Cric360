@@ -78,14 +78,21 @@ function Claim({ locked, send }: Desk) {
 
 function Grants({ room, locked, send }: Desk) {
   const { colors } = useTheme();
-  type Change = { title: string; replace: boolean; teamId: string | null };
-  const [change, review] = useState<Change & { version: number }>();
+  type Change = {
+    title: string;
+    replace: boolean;
+    teamId: string | null;
+    seen: string | null;
+  };
+  const [change, review] = useState<Change>();
   const command = (c: Change): AuctionCommand => ({
     action: c.replace ? "invite" : "revoke",
     expectedVersion: room.version,
     teamId: c.teamId,
+    seen: c.seen,
   });
-  const ask = (c: Change) => review({ ...c, version: room.version });
+  const seen = (teamId: string | null) =>
+    room.access?.find((g) => g.teamId === teamId)?.id ?? null;
   return (
     <Fold label="Manage access" head={<Txt kind="card">Manage access</Txt>}>
       <Txt kind="note" tone="dim">
@@ -100,7 +107,7 @@ function Grants({ room, locked, send }: Desk) {
       ) : (
         [{ id: null, name: "Auctioneer" }, ...room.teams].map((t) => {
           const grant = room.access.find((g) => g.teamId === t.id);
-          const role = { title: t.name, teamId: t.id };
+          const role = { title: t.name, teamId: t.id, seen: seen(t.id) };
           return (
             <View
               key={t.id ?? "desk"}
@@ -133,7 +140,7 @@ function Grants({ room, locked, send }: Desk) {
                   label={(grant ? "Replace " : "Invite ") + t.name}
                   onPress={() =>
                     grant
-                      ? ask({ ...role, replace: true })
+                      ? review({ ...role, replace: true })
                       : void send(command({ ...role, replace: true }))
                   }
                 >
@@ -144,7 +151,7 @@ function Grants({ room, locked, send }: Desk) {
                     style={{ flex: 1 }}
                     disabled={locked}
                     label={"Revoke " + t.name}
-                    onPress={() => ask({ ...role, replace: false })}
+                    onPress={() => review({ ...role, replace: false })}
                   >
                     Revoke
                   </Act>
@@ -165,8 +172,10 @@ function Grants({ room, locked, send }: Desk) {
           <Txt kind="note" tone="dim">
             This immediately cancels the existing code or assignment.
           </Txt>
-          {change.version !== room.version ? (
-            <Notice>Room changed. Review access again.</Notice>
+          {change.seen !== seen(change.teamId) ? (
+            <Notice>
+              Access changed while this was open. Close it and look again.
+            </Notice>
           ) : (
             <Act
               tone="danger"

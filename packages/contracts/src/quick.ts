@@ -15,6 +15,8 @@ export type Setup = {
   lastMan: boolean;
   freeHit: boolean;
   maxOvers: number;
+  // The organizer ended the match without a result, for this reason.
+  noResult?: string;
 };
 // Named for a right-handed batter. The scorer picks the name, never an angle.
 export const shots = [
@@ -38,6 +40,14 @@ export type Ball = {
   // Who came in to bat for this delivery: the striker first, then the partner.
   // Matches scored before the scorer chose batters do not have it.
   batters?: number[];
+  // For a run-out. `runs` are the runs completed before it. Without `out` it
+  // was the striker, and without `crossed` they had not crossed on the next.
+  out?: "partner";
+  crossed?: true;
+  // Recorded by mistake. It keeps its place in the log and counts for nothing.
+  removed?: true;
+  // In a correction: the bowler is for the whole over, not for this ball only.
+  whole?: true;
   // Optional details. Absent means nobody recorded it, never a guess.
   fielder?: number;
   shot?: Shot;
@@ -95,7 +105,14 @@ export type Facing = {
 export type Score = {
   innings: Innings[];
   result: string;
+  // Ended by the organizer without a winner.
+  abandoned?: true;
+  // Everything recorded, also the balls that were removed.
   balls: Ball[];
+  // The last ball that counts, or -1.
+  last: number;
+  // A new over is about to start, so a bowler has to be named.
+  opening: boolean;
   adjusted?: number;
   capped?: number;
 };
@@ -107,13 +124,23 @@ export const canField = (b: Pick<Ball, "wicket">) =>
   ["caught", "oneTip", "runOut", "stumped"].includes(b.wicket);
 
 // Drop optional details that no longer fit after another field changes.
-export function tidy({ shot, fielder, ...ball }: Ball): Ball {
+export function tidy({ shot, fielder, out, crossed, ...ball }: Ball): Ball {
+  const runOut = ball.wicket === "runOut";
   return {
     ...ball,
+    ...(out && runOut ? { out } : {}),
+    ...(crossed && runOut ? { crossed } : {}),
     ...(shot && canShoot(ball) ? { shot } : {}),
     ...(fielder !== undefined && canField(ball) ? { fielder } : {}),
   };
 }
+
+// Fours and sixes. Runs completed before a run-out were all run.
+export const boundary = (b: Pick<Ball, "kind" | "runs" | "wicket">) =>
+  !b.kind && b.wicket === "none" && (b.runs === 4 || b.runs === 6);
+// The place of whoever got out.
+export const dismissed = (f: Pick<Facing, "striker" | "partner" | "ball">) =>
+  f.ball.out === "partner" ? f.partner : f.striker;
 
 export const battingFirst = ({ toss }: Pick<Setup, "toss">): 0 | 1 =>
   !toss || (toss.winner === 0) === (toss.chose === "bat") ? 0 : 1;
@@ -188,6 +215,7 @@ function validate(setup: Setup) {
     "powerplay",
     "powerplayStart",
     "superOver",
+    "noResult",
   ]);
   const { teams, overs, wide, noBall, maxOvers } = setup;
   check(Array.isArray(teams) && teams.length === 2, "Choose two teams.");
@@ -217,6 +245,11 @@ function validate(setup: Setup) {
   check(
     setup.powerplay === undefined || numberIn(setup.powerplay, 0, overs),
     "Powerplay must fit the match length.",
+  );
+  check(
+    setup.noResult === undefined ||
+      (typeof setup.noResult === "string" && setup.noResult.length <= 80),
+    "Give a reason of up to 80 characters.",
   );
   uniqueNames(teams.map((t) => t.name));
   check(
@@ -355,10 +388,7 @@ function play(
     wicket !== "stumped" || b.fielder !== bowler,
     "The bowler cannot complete a stumping.",
   );
-  check(
-    firstInOver || i.bowler === bowler,
-    "Keep the same bowler until the over ends.",
-  );
+  check(firstInOver || i.bowler === bowler, oneBowler);
   const bowling = i.bowlers[bowler],
     batting = i.batters[i.striker];
   check(
@@ -374,7 +404,14 @@ function play(
     "Enable one-tip-one-hand to record this catch.",
   );
   if (out) {
-    check(runs === 0 && !bye, "Record wickets without additional runs.");
+    check(
+      wicket === "runOut" || (runs === 0 && !bye),
+      "Only a run-out can have completed runs. Record this wicket without them.",
+    );
+    check(
+      b.out !== "partner" || i.partner !== nobody,
+      "The last batter has no partner who could be out.",
+    );
     check(
       !(i.freeHit || noBall) || wicket === "runOut",
       "Only a run-out is available on a free hit or no-ball.",
@@ -392,8 +429,7 @@ function play(
   if (!wide) batting.balls++;
   if (!wide && !bye) {
     batting.runs += runs;
-    if (!b.kind && runs === 4) batting.fours++;
-    if (!b.kind && runs === 6) batting.sixes++;
+    if (boundary(b)) batting[runs === 4 ? "fours" : "sixes"]++;
   }
   if (noBall) i.freeHit = s.freeHit;
   if (!wide && !noBall) {
@@ -401,27 +437,39 @@ function play(
     bowling.balls++;
     i.freeHit = false;
   }
+  const leaving: ("striker" | "partner")[] = [];
   if (out) {
-    batting.out = wicket;
+    const place = b.out ?? "striker";
+    leaving.push(place);
+    i.batters[i[place]].out = wicket;
     if (wicket !== "runOut") bowling.wickets++;
     i.wickets++;
   }
-  const retire = !winning && !out && !!s.retireAt && batting.runs >= s.retireAt;
+  // Reaching the limit retires the striker, also when the partner is run out.
+  const retire =
+    !winning &&
+    batting.out === "none" &&
+    !!s.retireAt &&
+    batting.runs >= s.retireAt;
   if (retire) {
+    leaving.push("striker");
     batting.retired = true;
     i.retired++;
   }
-  if (out || retire) {
-    if (i.legal === 6 * s.overs) i.striker = nobody;
-    else if (nextBatters(i).includes(true)) i.striker = awaited;
-    else if (s.lastMan) {
+  if (leaving.length) {
+    const over = i.legal === 6 * s.overs;
+    let left = over ? 0 : nextBatters(i).filter(Boolean).length;
+    for (const place of leaving) i[place] = left-- > 0 ? awaited : nobody;
+    // The last one bats on alone, when the rules allow it.
+    if (!over && s.lastMan && i.striker === nobody) {
       i.striker = i.partner;
       i.partner = nobody;
-    } else i.striker = nobody;
+    }
   }
   if (i.partner !== nobody && i.striker !== nobody) {
     const endOver = !wide && !noBall && i.legal % 6 === 0;
-    if ((runs % 2 === 1) !== endOver)
+    // Crossing on an unfinished run changes ends, although it does not count.
+    if (((runs + (b.crossed ? 1 : 0)) % 2 === 1) !== endOver)
       [i.striker, i.partner] = [i.partner, i.striker];
   }
 }
@@ -435,9 +483,43 @@ export function trace(s: Setup, changes: Change[]) {
   return { ...calculate(s, changes, true, facings), facings };
 }
 
+// Who faces a delivery that is being entered or corrected, and the innings
+// after it if it goes on. Later deliveries play no part.
+export function preview(s: Setup, changes: Change[], index: number, b: Ball) {
+  const before = entered(s, changes).slice(0, index);
+  const at = (ball: Ball) =>
+    trace(
+      s,
+      [...before, ball].map((ball, index) => ({
+        id: "00000000-0000-4000-8000-" + String(index).padStart(12, "0"),
+        index,
+        ball,
+      })),
+    );
+  const { bowler, batters } = b;
+  const plain: Ball = { runs: 0, extra: "none", wicket: "none", bowler };
+  let facing: Facing;
+  try {
+    facing = at(batters ? { ...plain, batters } : plain).facings.at(-1)!;
+  } catch {
+    return undefined;
+  }
+  let next: Innings | undefined;
+  try {
+    const after = at(b);
+    if (!after.result && after.innings.length === facing.innings + 1)
+      next = after.innings[facing.innings];
+  } catch {
+    // Not a possible delivery yet. Saving it says why.
+  }
+  return { striker: facing.striker, partner: facing.partner, next };
+}
+
 // Who came in for a recorded delivery and who could have, if it was a choice.
 export function arrival(s: Setup, changes: Change[], index: number) {
-  const { joined, free } = trace(s, changes).facings[index];
+  const facing = trace(s, changes).facings.find((f) => f.index === index);
+  if (!facing) return undefined;
+  const { joined, free } = facing;
   return joined.length && free.filter(Boolean).length > 1
     ? { joined, free }
     : undefined;
@@ -449,12 +531,23 @@ export function untouched(ball: Ball, shown: Ball, recorded: Ball): Ball {
   const { batters: _, ...rest } = ball;
   return recorded.batters ? { ...rest, batters: recorded.batters } : rest;
 }
-// The later delivery whose new batter is only assumed because of this change.
+// The delivery to look at again because of this change: a later one, or the one
+// put back, whose new batter is only assumed now, or a later run-out that has
+// become somebody else's.
 export function assumed(s: Setup, changes: Change[], next: Change) {
-  const before = trace(s, changes).facings;
-  return trace(s, [...changes, next]).facings.find(
-    (f) => f.index > next.index && f.guessed && !before[f.index]?.guessed,
-  )?.index;
+  const was = trace(s, changes);
+  const before = new Map(was.facings.map((f) => [f.index, f]));
+  const back = !!was.balls[next.index]?.removed;
+  return trace(s, [...changes, next]).facings.find((f) => {
+    const old = before.get(f.index);
+    return (
+      (f.index > next.index || (back && f.index === next.index)) &&
+      ((f.guessed && !old?.guessed) ||
+        (f.ball.wicket === "runOut" &&
+          !!old &&
+          dismissed(f) !== dismissed(old)))
+    );
+  })?.index;
 }
 
 // Older journals may include runs after a winning penalty. Keep the original
@@ -463,6 +556,52 @@ export function readScore(s: Setup, changes: Change[]): Score {
   return calculate(s, changes, true);
 }
 
+const known = [
+  "extra",
+  "runs",
+  "wicket",
+  "bowler",
+  "kind",
+  "fielder",
+  "shot",
+  "batters",
+  "out",
+  "crossed",
+  "removed",
+  "whole",
+];
+// A removed ball as it is put back: with its own bowler, or with the one the
+// over belongs to now.
+export function restored(s: Setup, changes: Change[], index: number): Ball {
+  const balls = entered(s, changes);
+  const { removed: _, ...ball } = balls[index];
+  const near = [
+    ball,
+    balls
+      .slice(0, index)
+      .reverse()
+      .find((b) => !b.removed),
+    balls.slice(index + 1).find((b) => !b.removed),
+  ];
+  for (const b of near)
+    if (b) {
+      const next = { ...ball, bowler: b.bowler };
+      try {
+        const id = "00000000-0000-4000-8000-000000000000";
+        score(s, [...changes, { id, index, ball: next }]);
+        return next;
+      } catch {
+        // Saving it says why, when nobody fits.
+      }
+    }
+  return ball;
+}
+// Every ball as it stands after all corrections, the way it was entered.
+export const entered = (s: Setup, changes: Change[]) =>
+  settle(s, changes).balls;
+const oneBowler = "Keep the same bowler until the over ends.";
+const stays =
+  "Later deliveries would no longer fit their overs or innings, so this one cannot be removed. Correct it instead.";
 function calculate(
   s: Setup,
   changes: Change[],
@@ -470,13 +609,63 @@ function calculate(
   facings?: Facing[],
 ): Score {
   validate(s);
+  let state: Score;
+  try {
+    const { balls, named, came } = settle(s, changes);
+    state = historical
+      ? replay(s, balls, true, facings)
+      : replay(s, balls, false, facings, named, came);
+  } catch (e) {
+    // The form to remove a delivery has none of the fields named here.
+    check(
+      !changes.at(-1)?.ball?.removed ||
+        ![oneBowler, "Choose a bowler."].includes((e as Error).message),
+      stays,
+    );
+    throw e;
+  }
+  // A result that was reached counts, whatever was decided before it.
+  if (!state.result && s.noResult !== undefined) {
+    state.result = "No result" + (s.noResult && " · " + s.noResult);
+    state.abandoned = true;
+  }
+  return state;
+}
+// Which innings and over each ball that counts belongs to.
+function places(s: Setup, balls: Ball[]) {
+  const facings: Facing[] = [];
+  replay(s, balls, true, facings);
+  const legal = [0, 0, 0, 0];
+  return new Map(
+    facings.map(({ innings, index, ball }) => {
+      const over = Math.floor(legal[innings] / 6);
+      if (ball.extra !== "wide" && ball.extra !== "noBall") legal[innings]++;
+      return [index, { innings, over }] as const;
+    }),
+  );
+}
+// The first ball of every over, with the bowler of the over before it.
+function starts(balls: Ball[], at: ReturnType<typeof places>) {
+  const list: { at: number; last: number }[] = [];
+  let was: { innings: number; over: number; bowler: number } | undefined;
+  for (const [n, { innings, over }] of at) {
+    const same = was?.innings === innings;
+    if (!same || was!.over !== over)
+      list.push({ at: n, last: same ? was!.bowler : -1 });
+    was = { innings, over, bowler: balls[n].bowler };
+  }
+  return list;
+}
+function settle(s: Setup, changes: Change[]) {
   check(Array.isArray(changes), "Invalid delivery history.");
   const balls: Ball[] = [];
   const ids = new Set<string>();
   // Matches scored before this rule existed keep their overs. Only a bowler
   // named by the newest change is checked against the over before.
-  let named = -1,
+  let named: number[] = [],
     came = -1;
+  // The innings each ball had when it was last counted.
+  const seats = new Map<number, number>();
   for (const change of changes) {
     exact(change, "id index ball");
     const { index, id, ball } = change;
@@ -488,12 +677,26 @@ function calculate(
     );
     ids.add(id.toLowerCase());
     check(numberIn(index, 0, balls.length), "Delivery does not exist.");
-    exact(ball, "extra runs wicket bowler", [
-      "kind",
-      "fielder",
-      "shot",
-      "batters",
-    ]);
+    check(
+      !ball ||
+        typeof ball !== "object" ||
+        Object.keys(ball).every((k) => known.includes(k)),
+      "This match was scored with a newer version. Update the app, or reload this page.",
+    );
+    exact(ball, "extra runs wicket bowler", known);
+    check(
+      (ball.out === undefined || ball.out === "partner") &&
+        (ball.crossed === undefined || ball.crossed === true) &&
+        ((!ball.out && !ball.crossed) || ball.wicket === "runOut"),
+      "Record who was out and whether they crossed only for a run-out.",
+    );
+    check(
+      (ball.removed === undefined ||
+        (ball.removed === true && index < balls.length)) &&
+        (ball.whole === undefined ||
+          (ball.whole === true && index < balls.length && !ball.removed)),
+      "Only a recorded delivery can be removed or given to another bowler.",
+    );
     check(
       ball.batters === undefined ||
         (Array.isArray(ball.batters) &&
@@ -533,38 +736,68 @@ function calculate(
         ].includes(ball.wicket),
       "Invalid delivery.",
     );
-    named = balls[index]?.bowler === ball.bowler ? -1 : index;
+    named = balls[index]?.bowler === ball.bowler ? [] : [index];
     came =
       !ball.batters || balls[index]?.batters?.join() === ball.batters.join()
         ? -1
         : index;
     if (index < balls.length) {
       // Keep previously recorded balls attached to the same batting side.
-      const before = replay(s, balls, true)
-        .innings.filter((i) => i.start < balls.length)
-        .map((i) => i.start)
-        .join(",");
-      balls[index] = ball;
-      const after = replay(s, balls, true)
-        .innings.filter((i) => i.start < balls.length)
-        .map((i) => i.start)
-        .join(",");
+      const before = places(s, balls);
+      const { whole, ...kept } = ball;
+      const back = !!balls[index].removed && !ball.removed;
+      if (whole) {
+        const here = before.get(index);
+        check(here, "Put this delivery back first.");
+        // Its own first ball and the first one of the over after it.
+        named = [];
+        let over = -1;
+        for (const [n, at] of before) {
+          if (at.innings !== here.innings) continue;
+          if (at.over !== over && [here.over, here.over + 1].includes(at.over))
+            named.push(n);
+          over = at.over;
+          if (over === here.over)
+            balls[n] = { ...balls[n], bowler: ball.bowler };
+        }
+      }
+      balls[index] = kept;
+      const after = places(s, balls);
+      if (back) {
+        // It can move the start of its over and of every later one.
+        const old = new Map(starts(balls, before).map((x) => [x.at, x.last]));
+        named = starts(balls, after)
+          .filter((x) => !old.has(x.at) || old.get(x.at) !== x.last)
+          .map((x) => x.at);
+        // Without the balls before it, it would count for the other side.
+        const seat = seats.get(index),
+          now = after.get(index)?.innings;
+        check(
+          seat === undefined || now === undefined || now === seat,
+          "Put the earlier delivery back first. This one would now count in another innings.",
+        );
+      }
       check(
-        before === after,
-        "This correction would move recorded deliveries between innings.",
+        [...before].every(
+          ([n, { innings }]) => (after.get(n)?.innings ?? innings) === innings,
+        ),
+        ball.removed
+          ? stays
+          : "This correction would move recorded deliveries between innings.",
       );
+      // A correction can end a match early, and what follows does not count.
+      for (const [n, at] of ball.removed ? before : after)
+        seats.set(n, at.innings);
     } else balls.push(ball);
   }
-  return historical
-    ? replay(s, balls, true, facings)
-    : replay(s, balls, false, facings, named, came);
+  return { balls, named, came };
 }
 function replay(
   s: Setup,
   balls: Ball[],
   historical: boolean,
   facings?: Facing[],
-  named = -1,
+  named: number[] = [],
   came = -1,
 ): Score {
   const opener = battingFirst(s);
@@ -572,6 +805,8 @@ function replay(
     innings: [innings(s, opener, 0)],
     result: "",
     balls,
+    last: -1,
+    opening: true,
   };
   let opening = true;
   const tieRules = {
@@ -583,6 +818,8 @@ function replay(
     powerplay: 0,
   };
   for (const [index, delivery] of balls.entries()) {
+    if (delivery.removed) continue;
+    state.last = index;
     let ball = delivery;
     check(
       !state.result,
@@ -597,7 +834,6 @@ function replay(
     const penalty =
       ball.extra === "wide" ? s.wide : ball.extra === "noBall" ? s.noBall : 0;
     const needed = target - i.runs - penalty;
-    const boundary = !ball.kind && (ball.runs === 4 || ball.runs === 6);
     if (needed <= 0) {
       check(
         ball.wicket === "none",
@@ -613,7 +849,11 @@ function replay(
         state.adjusted = index;
         ball = { ...ball, runs: 0, kind: "completed" };
       }
-    } else if (!boundary && ball.runs >= needed) {
+    } else if (!boundary(ball) && ball.runs >= needed) {
+      check(
+        ball.wicket === "none",
+        "The completed runs win the match before this wicket.",
+      );
       if (ball.runs > needed || ball.kind === "overthrow") {
         state.capped = index;
         ball = { ...ball, runs: needed, kind: "completed" };
@@ -634,7 +874,7 @@ function replay(
       ball,
       ...arrival,
     });
-    play(rules, i, ball, opening, ball.runs >= needed, index === named);
+    play(rules, i, ball, opening, ball.runs >= needed, named.includes(index));
     opening =
       ball.extra !== "wide" && ball.extra !== "noBall" && i.legal % 6 === 0;
     const limit = tieBreak
@@ -674,5 +914,6 @@ function replay(
     }
     if (tieBreak && state.result) state.result += " (Super Over)";
   }
+  state.opening = opening;
   return state;
 }

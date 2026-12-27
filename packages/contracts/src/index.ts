@@ -32,6 +32,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -90,6 +91,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -147,6 +149,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -197,6 +200,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -241,6 +245,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -308,6 +313,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -355,6 +361,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -414,6 +421,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -458,6 +466,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -465,6 +474,111 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            ok: boolean;
+                            database: boolean;
+                            /** @enum {string} */
+                            live: "redis" | "local" | "none" | "down";
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            changed?: unknown;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/emails/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            ok: boolean;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            changed?: unknown;
+                        };
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -521,6 +635,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -584,6 +699,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -631,6 +747,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -674,6 +791,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -737,6 +855,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -790,6 +909,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -825,6 +945,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -884,6 +1005,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -922,6 +1044,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -967,6 +1090,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -1013,6 +1137,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -1050,6 +1175,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -1095,6 +1221,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -1134,6 +1261,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -1180,6 +1308,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -1226,6 +1355,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -1284,6 +1414,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -1338,6 +1469,65 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quick/{id}/no-result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        changes: number;
+                        reason: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QuickMatch"];
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -1390,6 +1580,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -1425,6 +1616,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -1480,6 +1672,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -1527,6 +1720,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -1574,6 +1768,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -1620,6 +1815,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -1668,6 +1864,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -1712,6 +1909,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -1779,6 +1977,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -1840,6 +2039,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -1895,6 +2095,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -1953,6 +2154,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -1989,6 +2191,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         name: string;
+                        seen?: string;
                     };
                 };
             };
@@ -2013,6 +2216,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -2050,6 +2254,9 @@ export interface paths {
                     "application/json": {
                         add: string[];
                         remove: string[];
+                        seen?: {
+                            [key: string]: string | null;
+                        };
                     };
                 };
             };
@@ -2074,6 +2281,68 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/categories/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        order: string[];
+                        seen?: string[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -2129,11 +2398,74 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/entries/{entryId}/role": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": string;
+                };
+                path: {
+                    id: string;
+                    entryId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        role: ("Batter" | "Bowler" | "All-rounder" | "Wicketkeeper-batter") | null;
+                        seen?: ("Batter" | "Bowler" | "All-rounder" | "Wicketkeeper-batter") | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            changed?: unknown;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2182,6 +2514,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -2218,6 +2551,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         name: string;
+                        seen?: string;
                     };
                 };
             };
@@ -2242,6 +2576,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -2296,6 +2631,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -2334,6 +2670,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         players: string[];
+                        seen?: string[];
                     };
                 };
             };
@@ -2358,6 +2695,75 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tournaments/{id}/entries/{entryId}/leaders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-CSRF-Token": string;
+                };
+                path: {
+                    id: string;
+                    entryId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        captain: string | null;
+                        viceCaptain: string | null;
+                        keeper: string | null;
+                        seen?: {
+                            captain: string | null;
+                            viceCaptain: string | null;
+                            keeper: string | null;
+                        };
+                    };
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -2417,6 +2823,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -2460,6 +2867,8 @@ export interface paths {
                         /** Format: date-time */
                         startsAt: string;
                         knockout: boolean;
+                        final?: boolean;
+                        overs?: number;
                     } | {
                         /** Format: uuid */
                         home: string;
@@ -2477,6 +2886,8 @@ export interface paths {
                             home: string[];
                             away: string[];
                         };
+                        final?: boolean;
+                        overs?: number;
                     };
                 };
             };
@@ -2501,6 +2912,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -2544,6 +2956,7 @@ export interface paths {
                         /** Format: date-time */
                         startsAt?: string;
                         knockout?: boolean;
+                        final?: boolean;
                         overs?: number;
                         lineups?: {
                             home: string[];
@@ -2552,6 +2965,22 @@ export interface paths {
                         reviewedNames?: {
                             home: string[];
                             away: string[];
+                        };
+                        seen?: {
+                            /** Format: uuid */
+                            home?: string;
+                            /** Format: uuid */
+                            away?: string;
+                            stage?: string;
+                            /** Format: date-time */
+                            startsAt?: string;
+                            knockout?: boolean;
+                            final?: boolean;
+                            overs?: number;
+                            lineups?: {
+                                home: string[];
+                                away: string[];
+                            } | null;
                         };
                     };
                 };
@@ -2577,6 +3006,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -2622,6 +3052,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -2664,6 +3095,22 @@ export interface paths {
                             home: string[];
                             away: string[];
                         };
+                        seen?: {
+                            /** Format: uuid */
+                            home?: string;
+                            /** Format: uuid */
+                            away?: string;
+                            stage?: string;
+                            /** Format: date-time */
+                            startsAt?: string;
+                            knockout?: boolean;
+                            final?: boolean;
+                            overs?: number;
+                            lineups?: {
+                                home: string[];
+                                away: string[];
+                            } | null;
+                        };
                     };
                 };
             };
@@ -2688,6 +3135,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -2734,6 +3182,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -2775,6 +3224,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -2819,6 +3269,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -2864,6 +3315,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -2911,6 +3363,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -2957,6 +3410,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -3003,6 +3457,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -3056,6 +3511,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -3111,6 +3567,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -3161,6 +3618,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -3209,6 +3667,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -3270,6 +3729,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                            changed?: unknown;
                         };
                     };
                 };
@@ -3307,6 +3767,7 @@ export interface components {
             retireAt?: number;
             superOver?: boolean;
             toss?: components["schemas"]["QuickToss"];
+            noResult?: string;
         };
         QuickToss: {
             winner: number;
@@ -3323,6 +3784,14 @@ export interface components {
             /** @enum {string} */
             kind?: "completed" | "overthrow";
             batters?: number[];
+            /** @enum {string} */
+            out?: "partner";
+            /** @constant */
+            crossed?: true;
+            /** @constant */
+            removed?: true;
+            /** @constant */
+            whole?: true;
             fielder?: number;
             /** @enum {string} */
             shot?: "fineLeg" | "squareLeg" | "midwicket" | "longOn" | "longOff" | "cover" | "point" | "third";
@@ -3437,7 +3906,28 @@ export interface components {
                 createdAt: string;
                 /** Format: uuid */
                 actor: string;
+                target: string | null;
+                details: {
+                    [key: string]: unknown;
+                };
             }[];
+            /** @enum {string} */
+            live: "redis" | "local" | "none" | "down";
+            emails: {
+                ready: boolean;
+                items: {
+                    /** Format: uuid */
+                    id: string;
+                    /** @enum {string} */
+                    kind: "match" | "auction" | "account";
+                    address: string;
+                    failed: boolean;
+                    attempts: number;
+                    reason: string | null;
+                    createdAt: string;
+                    again: boolean;
+                }[];
+            };
         };
         TournamentSummary: {
             /** Format: uuid */
@@ -3462,6 +3952,7 @@ export interface components {
             status: "pending" | "approved" | "rejected";
             guestId: string | null;
             categoryId: string | null;
+            playingRole: ("Batter" | "Bowler" | "All-rounder" | "Wicketkeeper-batter") | null;
             photoUrl: string | null;
         };
         Fixture: {
@@ -3473,6 +3964,7 @@ export interface components {
             /** Format: date-time */
             startsAt: string;
             knockout: boolean;
+            final: boolean;
             /** Format: uuid */
             quickId: string;
             result: string;
@@ -3493,6 +3985,7 @@ export interface components {
             won: number;
             lost: number;
             tied: number;
+            noResult: number;
             points: number;
             nrr: number | null;
         };
@@ -3539,6 +4032,11 @@ export interface components {
                 name: string;
                 logoUrl: string | null;
                 players: string[];
+                leaders: {
+                    captain: string | null;
+                    viceCaptain: string | null;
+                    keeper: string | null;
+                };
             }[];
             players: {
                 /** Format: uuid */
@@ -3546,6 +4044,7 @@ export interface components {
                 name: string;
                 photoUrl: string | null;
                 teamId: string | null;
+                price: number | null;
             }[];
             fixtures: components["schemas"]["Fixture"][];
             standings: components["schemas"]["Standing"][];
@@ -3581,11 +4080,16 @@ export interface components {
                 id: string;
                 name: string;
                 photoUrl: string | null;
+                playingRole: string | null;
                 category: string;
                 /** @enum {string} */
                 status: "available" | "live" | "sold" | "unsold" | "retained";
                 teamId: string | null;
                 price: number | null;
+            }[];
+            sets: {
+                name: string;
+                base: number | null;
             }[];
             live: {
                 /** Format: uuid */
@@ -3606,8 +4110,12 @@ export interface components {
                 /** Format: uuid */
                 id: string;
                 name: string;
+                photoUrl: string | null;
+                playingRole: string | null;
             }[];
             access: {
+                /** Format: uuid */
+                id: string;
                 teamId: string | null;
                 name: string | null;
                 expiresAt: string | null;
@@ -3635,6 +4143,7 @@ export interface components {
             action: "invite" | "revoke";
             expectedVersion: number;
             teamId: string | null;
+            seen?: string | null;
         } | {
             /** @enum {string} */
             action: "claim";
@@ -3688,6 +4197,38 @@ export interface components {
             action: "add";
             players: string[];
             category?: string;
+        } | {
+            /** @enum {string} */
+            action: "add_set";
+            name: string;
+        } | {
+            /** @enum {string} */
+            action: "edit_set";
+            set: string;
+            name?: string;
+            base?: number | null;
+            seen?: {
+                base: number | null;
+            };
+        } | {
+            /** @enum {string} */
+            action: "delete_set";
+            set: string;
+            seen?: number;
+        } | {
+            /** @enum {string} */
+            action: "order_sets";
+            order: string[];
+            seen?: string[];
+        } | {
+            /** @enum {string} */
+            action: "fill_set";
+            set: string;
+            add: string[];
+            remove: string[];
+            seen?: {
+                [key: string]: string | null;
+            };
         } | {
             /** @enum {string} */
             action: "assign";

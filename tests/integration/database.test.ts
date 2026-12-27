@@ -135,3 +135,31 @@ test("a database can be saved, loaded and copied without losing or overwriting a
   expect(await contents(names.to)).toEqual(newer);
   expect(await contents(names.from)).toEqual(original);
 }, 90_000);
+
+test("the tables can be brought up to date while somebody reads an auction", async () => {
+  const sql = await readFile("packages/db/up.sql", "utf8");
+  const viewer = new Client({ connectionString: at(names.from) });
+  await viewer.connect();
+  try {
+    // A room reads its auction first and the players afterwards.
+    await viewer.query("BEGIN; SELECT 1 FROM auctions");
+    const upgrade = query(names.from, sql).then(
+      () => "done",
+      (error) => error.code,
+    );
+    await expect
+      .poll(
+        () =>
+          query(
+            names.from,
+            "SELECT 1 FROM pg_locks WHERE relation='auctions'::regclass AND NOT granted",
+          ),
+        { timeout: 5000 },
+      )
+      .toHaveLength(1);
+    await viewer.query("SELECT 1 FROM tournament_entries; COMMIT");
+    expect(await upgrade).toBe("done");
+  } finally {
+    await viewer.end();
+  }
+});

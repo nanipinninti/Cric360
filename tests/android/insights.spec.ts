@@ -503,9 +503,10 @@ test("the award follows the last ball and a correction at once, and two organize
   // After reading that, the choice is free again.
   await press(page, "Save award");
   await expect(page.getByText(/chosen by the organizer/)).toBeVisible();
-  expect(
-    (await (await page.request.get(award)).json()).chosen,
-  ).not.toMatchObject(theirs);
+  // Their choice reads the same, so wait for the one that was just saved.
+  await expect
+    .poll(async () => (await (await page.request.get(award)).json()).chosen)
+    .toMatchObject({ side: 0 });
 });
 
 test("linking players stays open through a lost connection, and rows are not disabled", async ({

@@ -44,14 +44,17 @@ export function MatchBoard({
           picked ?? shown.find(([t]) => data[t].length)?.[0] ?? "upcoming";
         return (
           <View>
-            <Txt
-              accessibilityRole="header"
-              weight={small ? "bold" : "figure"}
-              size={small ? 18 : 28}
-              style={{ marginBottom: 10 }}
-            >
-              Matches
-            </Txt>
+            {/* The page heading above it says the same. */}
+            {!small && (
+              <Txt
+                accessibilityRole="header"
+                weight="figure"
+                size={28}
+                style={{ marginBottom: 10 }}
+              >
+                Matches
+              </Txt>
+            )}
             <Chips
               label="Filter matches"
               options={shown.map(([t, name]) => [

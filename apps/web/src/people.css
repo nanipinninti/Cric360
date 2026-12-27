@@ -78,6 +78,9 @@
   margin: 0;
   padding: 0;
 }
+.people-list > .btn {
+  margin-block: 12px;
+}
 .cats li {
   border-top: var(--rule);
   padding: 14px 0 4px;
@@ -93,6 +96,27 @@
 .cats .cup-tools .btn {
   padding-inline: 0;
   margin-inline-end: 18px;
+}
+.cats-order {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.cats-order li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 52px;
+  border-top: var(--rule);
+}
+.cats-order span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cats-order .icon[aria-disabled="true"] {
+  opacity: 0.35;
+  cursor: default;
 }
 .cats-usual {
   display: flex;

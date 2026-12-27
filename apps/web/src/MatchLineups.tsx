@@ -3,6 +3,7 @@ import type {
   Lineups,
   Tournament,
 } from "../../../packages/contracts/src/tournament";
+import { matchSeen } from "../../../packages/contracts/src/tournament";
 import {
   lineupNames,
   playable,
@@ -27,7 +28,8 @@ export function MatchLineups({
   refresh: () => void;
   close: () => void;
 }) {
-  const { submit, error, busy, fail } = useSubmit(csrf);
+  const { submit, error, busy, fail, clash } = useSubmit(csrf);
+  const [seen] = useState(() => matchSeen(f));
   const name = (id: string) =>
     t.teams.find((team) => team.id === id)?.name ?? "";
   const members = (side: keyof Lineups) => squadOf(t, f[side]);
@@ -60,6 +62,7 @@ export function MatchLineups({
               ? {
                   lineups: orders,
                   reviewedNames: { home: names("home"), away: names("away") },
+                  seen,
                 }
               : {},
             () => {
@@ -110,7 +113,13 @@ export function MatchLineups({
             Cancel
           </Button>
           <Button tone="primary" disabled={busy || !valid || f.started}>
-            {busy ? "Saving…" : t.auction ? "Save lineups" : "Use these lists"}
+            {busy
+              ? "Saving…"
+              : clash
+                ? "Replace with mine"
+                : t.auction
+                  ? "Save lineups"
+                  : "Use these lists"}
           </Button>
         </Actions>
       </form>

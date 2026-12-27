@@ -11,10 +11,13 @@ export {
   extras,
   inningsDetail,
   legal,
+  onStrike,
   overs,
   rate,
   shotNames,
+  inShort,
   token,
+  heldBack,
   wickets,
 } from "../../../packages/contracts/src/scorecard.ts";
 export {
@@ -33,13 +36,23 @@ export {
 } from "../../../packages/contracts/src/identity.ts";
 export {
   decidedFinal,
+  finalBlock,
+  finalLabel,
+  stageOf,
   description,
   formats,
   labels,
+  leaderNames,
+  leadersOf,
   length,
+  nowSeen,
+  matchSeen,
+  placesOf,
   plainName,
+  squadList,
 } from "../../../packages/contracts/src/tournament.ts";
 export * from "../../../packages/contracts/src/auctionDesk.ts";
+export * from "../../../packages/contracts/src/sets.ts";
 export type {
   AuctionCommand,
   AuctionReceipt,
@@ -73,8 +86,10 @@ export type {
   Acquisition,
   Entry,
   Fixture,
+  Leaders,
   Lineups,
   Person,
+  SquadPlayer,
   Summary,
   Tournament,
 } from "../../../packages/contracts/src/tournament.ts";

@@ -1,13 +1,19 @@
-import { skipToss, tap } from "./helpers";
+import {
+  accessible,
+  csrfFor,
+  noOverflow,
+  send,
+  skipToss,
+  tap,
+} from "./helpers";
 import type { Room } from "../../packages/contracts/src/auction";
 import { test, expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 const button = (p: Page, name: string) =>
   p.getByRole("button", { name, exact: true });
+const field = (p: Page, name: string) => p.getByLabel(name, { exact: true });
 async function client(page: Page, identity?: string) {
-  const session = async () =>
-    (await (await page.request.get("/v1/session")).json()).csrf;
-  let csrf = await session();
+  let csrf = await csrfFor(page);
   async function post(path: string, data: object) {
     const res = await page.request.post("/v1" + path, {
       data,
@@ -18,7 +24,7 @@ async function client(page: Page, identity?: string) {
   }
   if (identity) {
     await post("/auth/demo", { identity });
-    csrf = await session();
+    csrf = await csrfFor(page);
   }
   return post;
 }
@@ -917,13 +923,11 @@ test("a rival bid announced while my own bid is being confirmed is not missed", 
 test("one tap records a team's bid, mistakes are put right, and the organizer completes squads at any time", async ({
   page,
 }) => {
-  const session = async () =>
-    (await (await page.request.get("/v1/session")).json()).csrf;
   const send = async (path: string, data: object) => {
     const response = await page.request.post("/v1" + path, {
       data,
       headers: {
-        "X-CSRF-Token": await session(),
+        "X-CSRF-Token": await csrfFor(page),
         "Idempotency-Key": randomUUID(),
       },
     });
@@ -1241,4 +1245,524 @@ test("squads are locked while the auction runs and fully editable when it has en
   await expect(
     page.getByRole("list", { name: "Hill players" }).getByRole("listitem"),
   ).toHaveText(["Chen", "Asha"]);
+});
+
+// An event whose players are already divided into sets.
+async function sets(page: Page, groups: Record<string, string[]>) {
+  const { id } = await send(page, "/tournaments", {
+    name: "Set Cup " + randomUUID().slice(0, 4),
+    format: "league",
+    overs: 2,
+  });
+  const ids: Record<string, string> = {};
+  for (const name of ["Sky", "Hill", ...Object.values(groups).flat()])
+    ids[name] = (
+      await send(page, `/tournaments/${id}/entries`, {
+        kind: ["Sky", "Hill"].includes(name) ? "team" : "player",
+        name,
+        players: [],
+      })
+    ).id;
+  const setup = {
+    action: "setup",
+    mode: "physical",
+    budget: 10000,
+    base: 500,
+    bands: [{ from: 0, step: 100 }],
+    categories: Object.entries(groups).flatMap(([category, names]) =>
+      names.map((n) => ({ playerId: ids[n], category })),
+    ),
+    retention: false,
+  };
+  await send(page, "/auctions/" + id, setup);
+  return { id, ids, setup };
+}
+const shot = async (page: Page, name: string) => {
+  if (!process.env.SHOTS) return;
+  for (const [width, height] of [
+    [360, 780],
+    [768, 1024],
+    [1366, 768],
+  ])
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.setViewportSize({ width, height });
+      await page.emulateMedia({ colorScheme });
+      await page.waitForTimeout(400);
+      await page.screenshot({
+        path: `${process.env.SHOTS}/${name}-${width}-${colorScheme}.png`,
+        fullPage: true,
+      });
+    }
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.setViewportSize({ width: 360, height: 780 });
+};
+
+test("the chosen set stays through lots and reloads, and unsold players wait for a re-auction", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(120_000);
+  const long = "Set 10 Emerging wicketkeepers and all-rounders U19";
+  await send(page, "/auth/demo", { identity: "admin" });
+  const { id, ids } = await sets(page, {
+    "Set 1": ["Asha", "Bala", "Chan"],
+    "Set 2": ["Dev", "Eli"],
+    [long]: ["Fay"],
+  });
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto("/auction/" + id);
+  const context = await browser.newContext({ baseURL });
+  const [owner, screen] = [await context.newPage(), await context.newPage()];
+  await send(owner, "/auth/demo", { identity: "player" });
+  const { code } = await send(page, "/auctions/" + id, {
+    action: "invite",
+    teamId: ids.Sky,
+    expectedVersion: 1,
+  });
+  await send(owner, "/auctions/" + id, { action: "claim", code });
+  await owner.goto("/auction/" + id);
+  await screen.goto("/projector/" + id);
+
+  const category = page
+    .locator(".lotStage")
+    .getByRole("combobox", { name: "Set", exact: true });
+  const player = page
+    .locator(".lotStage")
+    .getByRole("combobox", { name: "Player" });
+  const pick = page.locator(".lotPick");
+  const now = page.locator(".lotNow");
+  const row = (name: string) =>
+    page
+      .getByRole("group", { name: "Auction sets" })
+      .getByRole("row", { name: new RegExp("^" + name + " ") });
+  // Everyone sees the same set and number.
+  const agree = async (text: string) => {
+    for (const p of [owner, screen])
+      await expect(p.locator(".castCaption span")).toHaveText(text);
+  };
+  const lot = async (sold: boolean, action = "Present player") => {
+    await button(page, action).press("Enter");
+    if (sold)
+      await page
+        .getByRole("group", { name: "Floor bids" })
+        .getByRole("button", { name: /^Hill/ })
+        .press("Enter");
+    if (sold) await expect(page.locator(".castLeader")).toContainText("Hill");
+    await button(page, "Close lot").press("Enter");
+    await button(page, sold ? "Confirm sale" : "Mark unsold").press("Enter");
+    await expect(category).toBeVisible();
+  };
+  await expect(category.locator("option")).toHaveText([
+    "All sets",
+    "Set 1",
+    "Set 2",
+    long,
+  ]);
+  await category.selectOption("Set 1");
+  await expect(now).toHaveText("Set 13 waiting · 0 sold · 0 unsold");
+  await lot(true);
+  await expect(category).toHaveValue("Set 1");
+  await expect(pick).toHaveText("Bala · Set 1");
+  await button(page, "Present player").press("Enter");
+  await expect(button(page, "Close lot")).toBeVisible();
+  // During a lot, and after a reload in the middle of it.
+  await page.reload();
+  await expect(now).toHaveText("Set 11 waiting · 1 sold · 0 unsold");
+  await agree("Set 1 · 1 waiting");
+  await shot(page, "live");
+  await shot(owner, "owner");
+  await shot(screen, "projector");
+  await button(page, "Close lot").press("Enter");
+  await button(page, "Mark unsold").press("Enter");
+  await expect(category).toHaveValue("Set 1");
+  await page.reload();
+  await expect(category).toHaveValue("Set 1");
+  await expect(row("Set 1")).toHaveAttribute("aria-current", "true");
+  await expect(row("Set 1").getByRole("cell")).toHaveText(["1", "1", "1"]);
+
+  // Bala is unsold, so only Chan can come, by suggestion, list and draw.
+  await expect(pick).toHaveText("Chan · Set 1");
+  await expect(player.locator("option")).toHaveText(["Chan"]);
+  await expect(button(page, "Draw random")).toBeDisabled();
+  await expect(button(page, "Re-auction unsold (1)")).toBeVisible();
+  await shot(page, "first-pass");
+  await noOverflow(page);
+  await lot(false);
+
+  // Finished, and still the chosen one.
+  await expect(category).toHaveValue("Set 1");
+  await expect(pick).toHaveText("Set 1 finished. 2 players unsold.");
+  await expect(button(page, "Present player")).toBeDisabled();
+  await shot(page, "finished-set");
+  await noOverflow(page);
+  await accessible(page);
+  await agree("Set 1 · 0 waiting");
+  await page.reload();
+  await expect(category).toHaveValue("Set 1");
+  await button(page, "Go to Set 2").press("Enter");
+  await expect(category).toHaveValue("Set 2");
+  await expect(category).toBeFocused();
+  await expect(pick).toHaveText("Dev · Set 2");
+
+  // Back to the first set, for those nobody bought.
+  await category.selectOption("Set 1");
+  await button(page, "Re-auction unsold (2)").press("Enter");
+  await expect(button(page, "Stop re-auction")).toBeFocused();
+  await expect(
+    page.getByRole("heading", { name: /^Re-auction/ }),
+  ).toBeVisible();
+  await expect(player.locator("option")).toHaveText([
+    "Bala · Unsold",
+    "Chan · Unsold",
+  ]);
+  await shot(page, "re-auction");
+  await accessible(page);
+  await button(page, "Stop re-auction").press("Enter");
+  await expect(pick).toHaveText("Set 1 finished. 2 players unsold.");
+  await button(page, "Re-auction unsold (2)").press("Enter");
+  // Someone new is announced, and does not replace the player on the desk.
+  const { id: late } = await send(page, `/tournaments/${id}/entries`, {
+    kind: "player",
+    name: "Abe",
+    players: [],
+  });
+  await send(page, "/auctions/" + id, {
+    action: "add",
+    players: [late],
+    category: "Set 1",
+  });
+  await expect(page.getByText(/1 player not presented yet/)).toBeVisible();
+  await expect(pick).toHaveText("Bala · Set 1 · Unsold");
+  await lot(false, "Re-auction player");
+  await page.reload();
+  // Unsold again, so the other one is next and Bala is not offered twice.
+  await expect(player.locator("option")).toHaveText(["Chan · Unsold"]);
+  await lot(true, "Re-auction player");
+  // The round is over. The new player is up, and Bala needs another press.
+  await expect(pick).toHaveText("Abe · Set 1");
+  await expect(button(page, "Re-auction unsold (1)")).toBeVisible();
+  await lot(true);
+  await expect(pick).toHaveText("Set 1 finished. 1 player unsold.");
+  await button(page, "Go to Set 2").press("Enter");
+  await lot(true);
+  await lot(true);
+  await button(page, "Go to " + long).press("Enter");
+  await shot(page, "long-name");
+  await noOverflow(page);
+  await accessible(page);
+  await lot(true);
+  await category.selectOption("");
+  await expect(pick).toHaveText("All sets finished. 1 player unsold.");
+  await expect(button(page, "End auction")).toBeVisible();
+  await context.close();
+});
+
+test("another auction, a new setup and a device without storage start with all sets", async ({
+  page,
+}) => {
+  await send(page, "/auth/demo", { identity: "admin" });
+  const groups = { "Set 1": ["Asha", "Bala"], "Set 2": ["Chan", "Dev"] };
+  const cup = await sets(page, groups);
+  const other = await sets(page, groups);
+  const category = page
+    .locator(".lotStage")
+    .getByRole("combobox", { name: "Set", exact: true });
+  await page.goto("/auction/" + cup.id);
+  await category.selectOption("Set 2");
+  await page.reload();
+  await expect(category).toHaveValue("Set 2");
+  await page.goto("/auction/" + other.id);
+  await expect(category).toHaveValue("");
+
+  // Set up again while this device is not looking.
+  const { csrf } = await (await page.request.get("/v1/session")).json();
+  const { version } = await (
+    await page.request.get("/v1/auctions/" + cup.id)
+  ).json();
+  const reset = await page.request.delete("/v1/auctions/" + cup.id, {
+    headers: { "X-CSRF-Token": csrf, "Idempotency-Key": randomUUID() },
+    data: { version },
+  });
+  expect(reset.ok()).toBeTruthy();
+  await send(page, "/auctions/" + cup.id, cup.setup);
+  await page.goto("/auction/" + cup.id);
+  await expect(category).toHaveValue("");
+
+  await page.addInitScript(() => {
+    for (const name of ["getItem", "setItem", "removeItem"] as const)
+      Storage.prototype[name] = () => {
+        throw new Error("No storage");
+      };
+  });
+  await page.reload();
+  await category.selectOption("Set 2");
+  await button(page, "Present player").press("Enter");
+  await button(page, "Close lot").press("Enter");
+  await button(page, "Mark unsold").press("Enter");
+  await expect(category).toHaveValue("Set 2");
+  await page.reload();
+  await expect(category).toHaveValue("");
+});
+
+test("an organizer arranges sets before and during the auction, and a second one is asked first", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(120_000);
+  await send(page, "/auth/demo", { identity: "admin" });
+  const { id } = await send(page, "/tournaments", {
+    name: "Order Cup " + randomUUID().slice(0, 4),
+    format: "league",
+    overs: 2,
+  });
+  const ids: Record<string, string> = {};
+  const guests = Array.from({ length: 20 }, (_, i) => "Guest " + (i + 1));
+  for (const name of ["Sky", "Hill", ...guests])
+    ids[name] = (
+      await send(page, `/tournaments/${id}/entries`, {
+        kind: ["Sky", "Hill"].includes(name) ? "team" : "player",
+        name,
+        players: [],
+      })
+    ).id;
+  await page.setViewportSize({ width: 360, height: 780 });
+  const dialog = page.getByRole("dialog");
+  // The narrowest phone, and letters twice as large.
+  const small = async () => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await noOverflow(page);
+    await page.setViewportSize({ width: 360, height: 780 });
+    await page.evaluate(
+      () => (document.documentElement.style.fontSize = "200%"),
+    );
+    await noOverflow(page);
+    await page.evaluate(() => (document.documentElement.style.fontSize = ""));
+  };
+  // The playing role belongs to the player, not to a set.
+  await page.goto("/people/" + id);
+  await button(page, "Playing role of Guest 1").click();
+  await dialog
+    .getByLabel("How this player plays")
+    .selectOption("Wicketkeeper-batter");
+  await shot(page, "web-role");
+  await button(page, "Save role").click();
+  await expect(page.getByText("Player · Wicketkeeper-batter")).toBeVisible();
+
+  await page.goto("/people/" + id + "/categories");
+  for (const name of ["Set 1", "Set 2", "Marquee"]) {
+    await field(page, "New set").fill(name);
+    await page.keyboard.press("Enter");
+    await expect(page.getByText(name + " is added.")).toBeVisible();
+    // Empty again, and not marked as a mistake.
+    await expect(page.locator("input:user-invalid")).toHaveCount(0);
+  }
+  const listed = page.locator(".cats > li > strong");
+  await expect(listed).toHaveText(["Marquee", "Set 1", "Set 2"]);
+  // By keyboard. The focus moves with the row, and the result is announced.
+  await button(page, "Change order").press("Enter");
+  await button(page, "Move Marquee down").press("Enter");
+  await expect(dialog.getByRole("status")).toHaveText("Marquee is now 2 of 3.");
+  await expect(button(page, "Move Marquee down")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(dialog.getByRole("status")).toHaveText("Marquee is now 3 of 3.");
+  await expect(button(page, "Move Marquee down")).toBeFocused();
+  await shot(page, "web-order");
+  await small();
+  await accessible(page);
+  await button(page, "Save order").click();
+  await expect(dialog).toHaveCount(0);
+  await expect(listed).toHaveText(["Set 1", "Set 2", "Marquee"]);
+
+  // A few chosen ones together, then everybody else with one press.
+  await button(page, "Choose players for Marquee").click();
+  await dialog.getByLabel("Search name or role").fill("keeper");
+  await expect(dialog.getByRole("checkbox")).toHaveCount(1);
+  await button(page, "Choose all").click();
+  await dialog.getByLabel("Search name or role").fill("");
+  await dialog.getByRole("checkbox", { name: "Guest 2", exact: true }).check();
+  await shot(page, "web-choose");
+  await button(page, "Save players").click();
+  await expect(dialog).toHaveCount(0);
+  await button(page, "Add all 18 players without a set to Set 1").click();
+  await expect(page.getByText("18 players are now in Set 1.")).toBeVisible();
+  await shot(page, "web-sets");
+  await small();
+  await accessible(page);
+
+  await page.goto("/auction/" + id);
+  const check = page.locator(".auc-check");
+  await expect(check.getByRole("listitem")).toHaveText([
+    "Sets without players: Set 2.",
+  ]);
+  await shot(page, "web-setup");
+  await field(page, "Team purse · pts").fill("900");
+  await button(page, "Create auction").click();
+  await expect(check.getByRole("listitem")).toHaveText([
+    "Sets without players: Set 2.",
+    "Teams without an owner: Hill, Sky.",
+    "The purse is too small for 2 players at the lowest opening price, 500 pts: Hill, Sky.",
+    "All players at their opening prices cost 10,000 pts, and all purses together hold 1,800 pts. Some players will stay unsold.",
+  ]);
+  const tool = page.locator(".auc-access details", {
+    has: page.locator("summary", { hasText: /^Auction sets$/ }),
+  });
+  await tool.locator("summary").click();
+  await button(page, "Name and price · Marquee").click();
+  await field(page, "Name").fill("Stars");
+  await field(page, "Opening price · pts").fill("300");
+  await shot(page, "web-price");
+  await button(page, "Save set").click();
+  await expect(tool.getByText("Opens at 300 pts")).toBeVisible();
+  await shot(page, "web-room");
+  await small();
+  await accessible(page);
+
+  // The second organizer changes the order while the first one looks at it.
+  await button(page, "Change order").click();
+  await button(page, "Move Stars up").click();
+  const context = await browser.newContext({ baseURL });
+  const other = await context.newPage();
+  await send(other, "/auth/demo", { identity: "admin" });
+  await send(other, "/auctions/" + id, {
+    action: "order_sets",
+    order: ["Set 2", "Set 1", "Stars"],
+  });
+  await button(page, "Save order").click();
+  await expect(dialog.getByRole("alert")).toContainText(
+    "The order is now Set 2, Set 1, Stars.",
+  );
+  await shot(page, "web-conflict");
+  await button(page, "Replace with mine").click();
+  await expect(dialog).toHaveCount(0);
+  await expect(listed).toHaveText(["Set 1", "Stars", "Set 2"]);
+
+  // During a lot. The order everyone at the desk sees is the new one.
+  const set = page
+    .locator(".lotStage")
+    .getByRole("combobox", { name: "Set", exact: true });
+  await expect(set.locator("option")).toHaveText([
+    "All sets",
+    "Set 1",
+    "Stars",
+    "Set 2",
+  ]);
+  await set.selectOption("Stars");
+  await button(page, "Present player").click();
+  await expect(page.locator(".castCaption")).toContainText(
+    "Wicketkeeper-batter",
+  );
+  await expect(page.locator(".lotValue")).toContainText("300");
+  await shot(page, "web-stage");
+  await page.goto("/projector/" + id);
+  await expect(page.locator(".castCaption small")).toHaveText(
+    "Wicketkeeper-batter",
+  );
+  await shot(page, "web-projector");
+  await page.goto("/auction/" + id);
+  const { version } = await (
+    await page.request.get("/v1/auctions/" + id)
+  ).json();
+  await tool.locator("summary").click();
+  await expect(tool.getByText(/its name and price stay/)).toBeVisible();
+  await expect(button(page, "Name and price · Stars")).toHaveCount(0);
+  await button(page, "Choose players for Set 2").click();
+  await expect(
+    dialog.getByRole("checkbox", { name: /^Guest 1 .*Already presented/ }),
+  ).toBeDisabled();
+  await dialog.getByRole("checkbox", { name: /^Guest 2 / }).check();
+  await button(page, "Save players").click();
+  await expect(dialog).toHaveCount(0);
+  // The bid that was being prepared still counts.
+  await send(page, "/auctions/" + id, {
+    action: "bid",
+    playerId: ids["Guest 1"],
+    teamId: ids.Sky,
+    amount: 300,
+    floor: true,
+    version,
+  });
+  await button(page, "Close lot").click();
+  await button(page, "Confirm sale").click();
+  await expect(page.locator(".lotPick")).toHaveText(/^Stars finished/);
+  await expect(button(page, "Go to Set 2")).toBeVisible();
+  await expect(check).toHaveCount(0);
+  await context.close();
+});
+
+test("a server that falls silent is noticed within seconds, on the projector and by an owner", async ({
+  page,
+  context,
+}) => {
+  const room = broadcast(4, 600);
+  const [, mine] = room.teams;
+  mine.remaining = 4350;
+  let silent = false;
+  const waiting: (() => void)[] = [];
+  const tells: ((text: string) => void)[] = [];
+  // The connection stays open, but nothing arrives any more.
+  await context.routeWebSocket(/\/live$/, (socket) => {
+    tells.push((text) => socket.send(text));
+    if (!silent) socket.send("ready");
+  });
+  await context.route("**/v1/auctions/*", async (route) => {
+    if (silent) await new Promise<void>((done) => waiting.push(done));
+    const asOwner = route.request().frame().page() !== page;
+    await route
+      .fulfill({ json: { ...room, ownerTeamId: asOwner ? mine.id : null } })
+      .catch(() => {});
+  });
+  const beat = setInterval(() => {
+    if (!silent) tells.forEach((tell) => tell("beat"));
+  }, 2000);
+  try {
+    const owner = await context.newPage();
+    await owner.setViewportSize({ width: 360, height: 780 });
+    await owner.goto("/auction/" + room.id);
+    await page.goto("/projector/" + room.id);
+    const lost = page.getByText("Connection lost. This may be out of date.");
+    // Also below a name of two lines.
+    const line = owner.getByText("0 players · You can bid up to 4,300 pts");
+    await expect(line).toBeVisible();
+    expect(
+      await line.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        return document
+          .elementFromPoint(box.x + 5, box.bottom - 3)
+          ?.isSameNode(el);
+      }),
+    ).toBe(true);
+    await expect(button(owner, "Bid 700 pts")).toBeEnabled();
+    // Quiet is not lost.
+    await page.waitForTimeout(9000);
+    await expect(lost).toHaveCount(0);
+    silent = true;
+    const since = Date.now();
+    await expect(lost).toBeVisible({ timeout: 10_000 });
+    await expect(button(owner, "Bid 700 pts")).toBeDisabled();
+    expect(Date.now() - since).toBeLessThan(10_000);
+    await expect(page.locator(".lotQuote")).toHaveCSS("opacity", "0.4");
+    await expect(page.locator(".castRail")).toHaveCSS("opacity", "0.4");
+    await expect(page.locator(".castLost")).toContainText("Last confirmed at");
+    if (process.env.SHOTS) {
+      await page.screenshot({ path: process.env.SHOTS + "/cast-lost.png" });
+      await owner.screenshot({ path: process.env.SHOTS + "/owner-lost.png" });
+    }
+    // The purses stay on the screen.
+    expect(
+      await page
+        .locator(".lotBalances")
+        .evaluate((el) => el.getBoundingClientRect().bottom - innerHeight),
+    ).toBeLessThanOrEqual(1);
+    silent = false;
+    waiting.forEach((done) => done());
+    await expect(lost).toHaveCount(0, { timeout: 10_000 });
+    await expect(page.locator(".lotQuote")).toHaveCSS("opacity", "1");
+    await expect(button(owner, "Bid 700 pts")).toBeEnabled({ timeout: 10_000 });
+    if (process.env.SHOTS)
+      await owner.screenshot({ path: process.env.SHOTS + "/owner.png" });
+  } finally {
+    clearInterval(beat);
+  }
 });

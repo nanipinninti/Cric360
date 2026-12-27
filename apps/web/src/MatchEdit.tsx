@@ -4,6 +4,11 @@ import type {
   Tournament,
 } from "../../../packages/contracts/src/tournament";
 import {
+  finalBlock,
+  finalLabel,
+  matchSeen,
+} from "../../../packages/contracts/src/tournament";
+import {
   keptLineup,
   lineupNames,
   playable,
@@ -37,13 +42,15 @@ export function MatchEdit({
   refresh: () => void;
   close: () => void;
 }) {
-  const { submit, error, busy, fail } = useSubmit(csrf);
+  const { submit, error, busy, fail, clash } = useSubmit(csrf);
+  const [seen] = useState(() => matchSeen(f));
   const start = (x: Fixture) => ({
     home: x.home,
     away: x.away,
     time: local(x.startsAt),
     stage: x.stage,
     knockout: x.knockout,
+    final: !!x.final,
     overs: String(x.overs),
   });
   // Only what differs from the match as it was opened is sent, so a change
@@ -52,7 +59,7 @@ export function MatchEdit({
   const [typed, type] = useState(opened);
   // The first ball can fall while this is open. Only these can change then.
   const form = f.started
-    ? { ...opened, time: typed.time, stage: typed.stage }
+    ? { ...opened, time: typed.time, stage: typed.stage, final: typed.final }
     : typed;
   const set = (next: Partial<typeof form>) => {
     fail("");
@@ -71,6 +78,7 @@ export function MatchEdit({
   const flexible = t.format === "groups" || t.format === "custom";
   const teams = form.home !== opened.home || form.away !== opened.away;
   const waiting = t.auction && !t.auctionFinished;
+  const notFinal = finalBlock(t, f);
   const problem =
     form.home === form.away
       ? "Choose two different teams."
@@ -107,6 +115,7 @@ export function MatchEdit({
               ...(form.knockout !== opened.knockout && {
                 knockout: form.knockout,
               }),
+              ...(form.final !== opened.final && { final: form.final }),
               ...(form.overs !== opened.overs && { overs: Number(form.overs) }),
               ...(teams && {
                 home: form.home,
@@ -116,6 +125,7 @@ export function MatchEdit({
                   reviewedNames: { home: names("home"), away: names("away") },
                 }),
               }),
+              seen,
             },
             () => {
               close();
@@ -127,8 +137,8 @@ export function MatchEdit({
       >
         {f.started ? (
           <p>
-            This match has started, so only its time and stage can change. To
-            fix the score, use {f.result ? "Correct score" : "Score match"}.
+            This match has started, so its teams and overs stay. To fix the
+            score, use {f.result ? "Correct score" : "Score match"}.
           </p>
         ) : (
           waiting && <p>Teams can change when the auction has ended.</p>
@@ -142,6 +152,11 @@ export function MatchEdit({
             onChange={(e) => set({ time: e.target.value })}
           />
         </Field>
+        {!f.started && f.result && form.time !== opened.time && (
+          <Notice>
+            This match ended without a result. A new time opens it again.
+          </Notice>
+        )}
         <Field label="Stage">
           <input
             required
@@ -152,6 +167,17 @@ export function MatchEdit({
             onChange={(e) => set({ stage: e.target.value })}
           />
         </Field>
+        {!notFinal && (
+          <label className="toggle">
+            <input
+              type="checkbox"
+              checked={form.final}
+              disabled={busy}
+              onChange={(e) => set({ final: e.target.checked })}
+            />
+            {finalLabel}
+          </label>
+        )}
         {!f.started && (
           <>
             {!waiting &&
@@ -196,7 +222,7 @@ export function MatchEdit({
                   }}
                 />
               ))}
-            {flexible && (
+            {flexible && !form.final && (
               <label className="toggle">
                 <input
                   type="checkbox"
@@ -220,6 +246,7 @@ export function MatchEdit({
               />
             </Field>
             {!form.knockout &&
+              !form.final &&
               Number(form.overs) > 0 &&
               Number(form.overs) !== t.overs && <UnevenNote usual={t.overs} />}
           </>
@@ -241,7 +268,7 @@ export function MatchEdit({
             tone="primary"
             disabled={busy || !!problem || !!short || same}
           >
-            {busy ? "Saving…" : "Save match"}
+            {busy ? "Saving…" : clash ? "Replace with mine" : "Save match"}
           </Button>
         </Actions>
       </form>
@@ -251,6 +278,68 @@ export function MatchEdit({
 
 export function UnevenNote({ usual }: { usual: number }) {
   return <Notice>{unevenNote(usual)}</Notice>;
+}
+
+// Rain or bad light. The score so far stays, and the match can go on later.
+export function EndMatch({
+  id,
+  teams,
+  changes,
+  csrf,
+  done,
+  refresh,
+  close,
+}: {
+  id: string;
+  teams: string;
+  // Recorded deliveries and corrections, as the person sees them now.
+  changes: number;
+  csrf: string;
+  done: () => void;
+  refresh: () => void;
+  close: () => void;
+}) {
+  const { submit, error, busy } = useSubmit(csrf);
+  return (
+    <Dialog
+      title="End without a result?"
+      eyebrow={teams}
+      onClose={() => {
+        if (!busy) close();
+      }}
+    >
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          const reason = String(new FormData(e.currentTarget).get("reason"));
+          void submit(
+            "/quick/" + id + "/no-result",
+            { changes, reason },
+            done,
+            refresh,
+          );
+        }}
+      >
+        <p>
+          The score so far stays and nobody wins. In a points table each side
+          gets one point, and the net run rate does not change. You can resume
+          the match later.
+        </p>
+        <Field label="Reason (optional)">
+          <input name="reason" maxLength={80} placeholder="Rain" />
+        </Field>
+        {error && <Notice tone="error">{error}</Notice>}
+        <Actions>
+          <Button type="button" disabled={busy} onClick={close}>
+            Cancel
+          </Button>
+          <Button tone="primary" disabled={busy}>
+            {busy ? "Ending…" : "End match"}
+          </Button>
+        </Actions>
+      </form>
+    </Dialog>
+  );
 }
 
 export function DeleteMatch({

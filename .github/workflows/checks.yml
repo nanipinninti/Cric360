@@ -1,0 +1,139 @@
+# Builds and tests every pull request and every merge. Uses no secrets.
+# Nothing is retried: a journey that fails now and then shows up as a failure.
+name: Checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+permissions:
+  contents: read
+concurrency:
+  # A new push to a pull request stops its older run. Runs on main always finish.
+  group: checks-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+env:
+  COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+  EXPO_NO_TELEMETRY: "1"
+jobs:
+  static:
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: node tooling/shards.mjs
+      - run: pnpm lint
+      - name: Generated contracts are up to date
+        run: pnpm contracts && git diff --exit-code
+      - name: Production build
+        run: pnpm build:vercel
+      - name: Known security problems in the website's packages
+        if: ${{ !cancelled() }}
+        run: node tooling/audit.mjs
+
+  server:
+    name: server (PostgreSQL ${{ matrix.postgres }})
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        postgres: ["16", "17"]
+    services:
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 2s --health-timeout 3s --health-retries 15
+    env:
+      CRIC_DB_VERSION: ${{ matrix.postgres }}
+      CRIC_TEST_REDIS: redis://127.0.0.1:6379
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      # A shared runner is slower than a computer, so each test may take longer.
+      - run: >-
+          bash tooling/test.sh --test-timeout=30000 --hook-timeout=30000
+          --reporter=default --reporter=json --outputFile.json=test-results/server.json
+      - name: No test was skipped
+        run: jq -e '.numTotalTests > 0 and .numPassedTests == .numTotalTests' test-results/server.json
+
+  browser:
+    name: browser (${{ matrix.part }})
+    timeout-minutes: 25
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Files are grouped so that the parts take about equally long.
+        # tooling/shards.mjs fails when a file is missing here.
+        include:
+          - part: 1
+            files: complete
+          - part: 2
+            files: auctions engage failures home
+          - part: 3
+            files: journey m1 quick roster-layout rules
+          - part: 4
+            files: corrections pages statistics studio tournament
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          browser: "true"
+      - run: bash tooling/browser.sh ${{ matrix.files }}
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-${{ matrix.part }}
+          path: test-results/
+          retention-days: 5
+
+  android:
+    name: android (${{ matrix.part }})
+    timeout-minutes: 25
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: 1
+            files: app failures organizer
+          - part: 2
+            files: auction insights scoring
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          android: "true"
+          browser: "true"
+      - run: bash tooling/android.sh ${{ matrix.files }}
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-${{ matrix.part }}
+          path: test-results/
+          retention-days: 5
+
+  # The one name to require before a merge.
+  all-checks:
+    needs: [static, server, browser, android]
+    # Without this the job would be skipped after a failure, and GitHub counts a
+    # skipped required check as passed.
+    if: always()
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$RESULTS" | tee -a "$GITHUB_STEP_SUMMARY"
+          jq -e 'length == 4 and all(.[]; .result == "success")' <<< "$RESULTS"

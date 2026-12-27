@@ -39,6 +39,7 @@ const exact = (properties, optional = {}) => ({
   properties: { ...properties, ...optional },
   additionalProperties: false,
 });
+const live = choice("redis", "local", "none", "down");
 const schemas = {
   QuickTeam: exact(
     {
@@ -74,6 +75,7 @@ const schemas = {
       retireAt: bounded(0, 999),
       superOver: bool,
       toss: ref("QuickToss"),
+      noResult: { type: "string", maxLength: 80 },
     },
   ),
   QuickToss: exact({ winner: bounded(0, 1), chose: choice("bat", "bowl") }),
@@ -95,6 +97,10 @@ const schemas = {
     {
       kind: choice("completed", "overthrow"),
       batters: { ...list(bounded(0, 14)), minItems: 1, maxItems: 2 },
+      out: choice("partner"),
+      crossed: { type: "boolean", const: true },
+      removed: { type: "boolean", const: true },
+      whole: { type: "boolean", const: true },
       fielder: bounded(0, 14),
       shot: choice(
         "fineLeg",
@@ -147,7 +153,32 @@ const schemas = {
     users: list(obj({ ...user, roles: list(ref("Role")) })),
     applications: list(ref("Application")),
     events: list(ref("Tournament")),
-    audit: list(obj({ action: str, createdAt: str, actor: id })),
+    audit: list(
+      obj({
+        action: str,
+        createdAt: str,
+        actor: id,
+        target: nullable(id),
+        // What changed is in `before` and `after`, in names and words.
+        details: { type: "object", additionalProperties: true },
+      }),
+    ),
+    live,
+    emails: obj({
+      ready: bool,
+      items: list(
+        obj({
+          id,
+          kind: choice("match", "auction", "account"),
+          address: str,
+          failed: bool,
+          attempts: nonnegative,
+          reason: nullable(str),
+          createdAt: str,
+          again: bool,
+        }),
+      ),
+    }),
   }),
 };
 const json = (schema) => ({ "application/json": { schema } });
@@ -199,7 +230,13 @@ function route(method, path, result = obj({ ok: bool }), body) {
             ? { "image/webp": { schema: upload } }
             : json(result),
       },
-      default: { description: "Error", content: json(obj({ error: str })) },
+      default: {
+        description: "Error",
+        content: json({
+          ...obj({ error: str }),
+          properties: { error: str, changed: {} },
+        }),
+      },
     },
   };
   if (body)
@@ -231,6 +268,8 @@ route("put", "/profile", undefined, obj({ ...player, dob: str }));
 route("get", "/players/{id}", ref("PublicProfile"));
 route("post", "/applications", obj({ id }), obj({ reason: str }));
 route("get", "/admin", ref("Admin"));
+route("get", "/health", obj({ ok: bool, database: bool, live }));
+route("post", "/admin/emails/{id}");
 route(
   "post",
   "/admin/applications/{id}",
@@ -279,6 +318,15 @@ route(
 );
 route("delete", quick, obj({ id }), exact({ changes: nonnegative }));
 route("post", quick + "/toss", match, ref("QuickToss"));
+route(
+  "post",
+  quick + "/no-result",
+  match,
+  exact({
+    changes: nonnegative,
+    reason: nullable({ type: "string", maxLength: 80 }),
+  }),
+);
 route("post", quick + "/code", obj({ code: str }));
 route("delete", quick + "/code", match);
 route("post", quick + "/join", match, obj({ code: str }));
@@ -305,7 +353,11 @@ const schedule = {
   startsAt: { ...str, format: "date-time" },
   knockout: bool,
 };
+const final = { final: bool };
 schemas.TournamentSummary = obj(summary);
+const playingRole = nullable(
+  choice("Batter", "Bowler", "All-rounder", "Wicketkeeper-batter"),
+);
 schemas.TournamentEntry = obj({
   ...submission,
   email: nullable(email),
@@ -313,10 +365,12 @@ schemas.TournamentEntry = obj({
   status: choice("pending", "approved", "rejected"),
   guestId: nullable(id),
   categoryId: nullable(id),
+  playingRole,
   photoUrl: nullable(str),
 });
 schemas.Fixture = obj({
   ...schedule,
+  ...final,
   quickId: id,
   result: str,
   overs: bounded(1, 50),
@@ -332,9 +386,15 @@ schemas.Standing = obj({
   won: nonnegative,
   lost: nonnegative,
   tied: nonnegative,
+  noResult: nonnegative,
   points: nonnegative,
   nrr: nullable({ type: "number" }),
 });
+const leaders = {
+  captain: nullable(str),
+  viceCaptain: nullable(str),
+  keeper: nullable(str),
+};
 schemas.TournamentDetail = obj({
   ...summary,
   canDelete: bool,
@@ -353,10 +413,22 @@ schemas.TournamentDetail = obj({
     }),
   ),
   teams: list(
-    obj({ id, name: str, logoUrl: nullable(str), players: list(str) }),
+    obj({
+      id,
+      name: str,
+      logoUrl: nullable(str),
+      players: list(str),
+      leaders: obj(leaders),
+    }),
   ),
   players: list(
-    obj({ id, name: str, photoUrl: nullable(str), teamId: nullable(id) }),
+    obj({
+      id,
+      name: str,
+      photoUrl: nullable(str),
+      teamId: nullable(id),
+      price: nullable(nonnegative),
+    }),
   ),
   fixtures: list(ref("Fixture")),
   standings: list(ref("Standing")),
@@ -380,23 +452,47 @@ route(
 route("delete", cup + "/entries/{entryId}", obj({ id }));
 const category = cup + "/categories/{categoryId}";
 route("post", cup + "/categories", obj({ id }), exact({ name: displayName }));
-route("post", category + "/name", obj({ id }), exact({ name: displayName }));
+// What the sender had on the screen. A 409 answers with what is saved now.
+route(
+  "post",
+  category + "/name",
+  obj({ id }),
+  exact({ name: displayName }, { seen: str }),
+);
 route(
   "post",
   category + "/players",
   obj({ id }),
-  exact({
-    add: { ...list(id), maxItems: 400 },
-    remove: { ...list(id), maxItems: 400 },
-  }),
+  exact(
+    {
+      add: { ...list(id), maxItems: 400 },
+      remove: { ...list(id), maxItems: 400 },
+    },
+    { seen: { type: "object", additionalProperties: nullable(id) } },
+  ),
+);
+route(
+  "post",
+  cup + "/categories/order",
+  obj({ id }),
+  exact(
+    { order: { ...list(id), minItems: 1, maxItems: 100 } },
+    { seen: { ...list(id), maxItems: 100 } },
+  ),
 );
 route("delete", category, obj({ id }));
+route(
+  "post",
+  cup + "/entries/{entryId}/role",
+  obj({ id }),
+  exact({ role: playingRole }, { seen: playingRole }),
+);
 route("post", cup + "/entries/{entryId}/leave", obj({ id }));
 route(
   "post",
   cup + "/entries/{entryId}/name",
   obj({ id }),
-  exact({ name: displayName }),
+  exact({ name: displayName }, { seen: str }),
 );
 route(
   "get",
@@ -415,19 +511,39 @@ route(
   "post",
   cup + "/entries/{entryId}/players",
   obj({ id }),
-  exact({ players: submission.players }),
+  exact({ players: submission.players }, { seen: list(str) }),
+);
+route(
+  "post",
+  cup + "/entries/{entryId}/leaders",
+  obj({ id }),
+  exact(leaders, { seen: exact(leaders) }),
 );
 route("post", cup + "/open", obj({ id }), exact({ open: bool }));
 const names = { ...list(displayName), minItems: 2, maxItems: 15 };
 const side = { ...list(id), minItems: 2, maxItems: 15, uniqueItems: true };
+const matchSeen = {
+  seen: exact(
+    {},
+    {
+      ...schedule,
+      ...final,
+      overs: bounded(1, 50),
+      lineups: nullable(exact({ home: side, away: side })),
+    },
+  ),
+};
 route("post", cup + "/fixtures", obj({ id }), {
   oneOf: [
-    exact(schedule),
-    exact({
-      ...schedule,
-      lineups: exact({ home: side, away: side }),
-      reviewedNames: exact({ home: names, away: names }),
-    }),
+    exact(schedule, { ...final, overs: bounded(1, 50) }),
+    exact(
+      {
+        ...schedule,
+        lineups: exact({ home: side, away: side }),
+        reviewedNames: exact({ home: names, away: names }),
+      },
+      { ...final, overs: bounded(1, 50) },
+    ),
   ],
 });
 route(
@@ -438,9 +554,11 @@ route(
     {},
     {
       ...schedule,
+      ...final,
       overs: bounded(1, 50),
       lineups: exact({ home: side, away: side }),
       reviewedNames: exact({ home: names, away: names }),
+      ...matchSeen,
     },
   ),
 );
@@ -453,10 +571,13 @@ route(
 route("post", cup + "/fixtures/{matchId}/lineups", obj({ id }), {
   oneOf: [
     exact({}),
-    exact({
-      lineups: exact({ home: side, away: side }),
-      reviewedNames: exact({ home: names, away: names }),
-    }),
+    exact(
+      {
+        lineups: exact({ home: side, away: side }),
+        reviewedNames: exact({ home: names, away: names }),
+      },
+      matchSeen,
+    ),
   ],
 });
 const auctionPath = "/auctions/{id}";
@@ -490,12 +611,14 @@ schemas.AuctionRoom = obj({
       id,
       name: str,
       photoUrl: nullable(str),
+      playingRole: nullable(str),
       category: str,
       status: choice("available", "live", "sold", "unsold", "retained"),
       teamId: nullable(id),
       price: nullable(nonnegative),
     }),
   ),
+  sets: list(obj({ name: str, base: nullable(points) })),
   live: nullable(
     obj({
       playerId: id,
@@ -524,9 +647,17 @@ schemas.AuctionRoom = obj({
       amount: nullable(nonnegative),
     }),
   ),
-  waiting: list(obj({ id, name: str })),
+  waiting: list(
+    obj({
+      id,
+      name: str,
+      photoUrl: nullable(str),
+      playingRole: nullable(str),
+    }),
+  ),
   access: list(
     obj({
+      id,
       teamId: nullable(id),
       name: nullable(str),
       expiresAt: nullable(str),
@@ -540,11 +671,14 @@ schemas.AuctionCommand = {
       ...auctionSettings,
       categories: list(exact({ playerId: id, category: displayName })),
     }),
-    exact({
-      action: choice("invite", "revoke"),
-      expectedVersion: nonnegative,
-      teamId: nullable(id),
-    }),
+    exact(
+      {
+        action: choice("invite", "revoke"),
+        expectedVersion: nonnegative,
+        teamId: nullable(id),
+      },
+      { seen: nullable(id) },
+    ),
     exact({ action: choice("claim"), code: str }),
     exact({ action: choice("present", "close"), ...lot }),
     exact({ action: choice("bid"), ...assignment, floor: bool }),
@@ -558,6 +692,35 @@ schemas.AuctionCommand = {
         players: { ...list(id), minItems: 1, maxItems: 400 },
       },
       { category: displayName },
+    ),
+    exact({ action: choice("add_set"), name: displayName }),
+    exact(
+      { action: choice("edit_set"), set: displayName },
+      {
+        name: displayName,
+        base: nullable(points),
+        seen: exact({ base: nullable(points) }),
+      },
+    ),
+    exact(
+      { action: choice("delete_set"), set: displayName },
+      { seen: nonnegative },
+    ),
+    exact(
+      {
+        action: choice("order_sets"),
+        order: { ...list(displayName), minItems: 1, maxItems: 500 },
+      },
+      { seen: { ...list(displayName), maxItems: 500 } },
+    ),
+    exact(
+      {
+        action: choice("fill_set"),
+        set: displayName,
+        add: { ...list(id), maxItems: 400 },
+        remove: { ...list(id), maxItems: 400 },
+      },
+      { seen: { type: "object", additionalProperties: nullable(displayName) } },
     ),
     exact({
       action: choice("assign"),

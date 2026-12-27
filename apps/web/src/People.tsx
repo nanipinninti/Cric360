@@ -5,15 +5,17 @@ import type {
   Person,
   Tournament,
 } from "../../../packages/contracts/src/tournament";
+import {
+  playingRoles,
+  tournamentSets,
+} from "../../../packages/contracts/src/sets";
+import { AuctionSets } from "./AuctionSets";
 import { PlayerEditor, type PlayerEditorHandle } from "./PlayerEditor";
 import { Mark } from "./identity";
 import { Avatar } from "./photo";
 import { api, ApiError } from "./model";
 import { message, useSubmit } from "./submit";
-import {
-  removable,
-  usualCategories,
-} from "../../../packages/contracts/src/desk";
+import { removable } from "../../../packages/contracts/src/desk";
 import { pts, teamFor } from "../../../packages/contracts/src/auctionDisplay";
 import { LineupNotice, SquadDialog, SquadList, useSquads } from "./Squads";
 import {
@@ -48,6 +50,7 @@ export function EntryRow({
   const [editing, edit] = useState(false);
   const [removing, remove] = useState(false);
   const [renaming, rename] = useState(false);
+  const [playing, play] = useState(false);
   const status = decision ?? entry.status;
   return (
     <article className="cup-entry">
@@ -65,8 +68,13 @@ export function EntryRow({
             <small>
               {entry.kind === "team"
                 ? "Team"
-                : (t.categories.find((c) => c.id === entry.categoryId)?.name ??
-                  "Player")}
+                : [
+                    t.categories.find((c) => c.id === entry.categoryId)?.name ??
+                      "Player",
+                    entry.playingRole,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
             </small>
             <strong>{entry.name}</strong>
           </span>
@@ -104,6 +112,11 @@ export function EntryRow({
               Rename<span className="sr"> {entry.name}</span>
             </Button>
           )}
+          {entry.kind === "player" && status !== "rejected" && (
+            <Button tone="quiet" onClick={() => play(true)}>
+              Playing role<span className="sr"> of {entry.name}</span>
+            </Button>
+          )}
           {!kept && removable(t, { ...entry, status }) && (
             <Button tone="quiet" onClick={() => remove(true)}>
               Remove<span className="sr"> {entry.name}</span>
@@ -114,6 +127,12 @@ export function EntryRow({
           <Rename
             {...{ entry, t, csrf, refresh }}
             close={() => rename(false)}
+          />
+        )}
+        {playing && (
+          <PlayingRole
+            {...{ entry, t, csrf, refresh }}
+            close={() => play(false)}
           />
         )}
         {removing && (
@@ -221,7 +240,8 @@ export function TeamPlayers({
   refresh,
   close,
 }: DeskProps & { entry: Entry; close: () => void }) {
-  const { submit, error, busy, fail } = useSubmit(csrf);
+  const { submit, error, busy, fail, clash } = useSubmit(csrf);
+  const [seen] = useState(entry.players);
   const editor = useRef<PlayerEditorHandle>(null);
   const names = [...entry.players];
   while (names.length < 2) names.push("");
@@ -240,11 +260,12 @@ export function TeamPlayers({
           if (!players) return;
           void submit(
             "/tournaments/" + t.id + "/entries/" + entry.id + "/players",
-            { players },
+            { players, seen },
             () => {
               close();
               refresh();
             },
+            refresh,
           );
         }}
       >
@@ -275,7 +296,7 @@ export function TeamPlayers({
             Cancel
           </Button>
           <Button tone="primary" disabled={busy}>
-            {busy ? "Saving…" : "Save players"}
+            {busy ? "Saving…" : clash ? "Replace with mine" : "Save players"}
           </Button>
         </Actions>
       </form>
@@ -293,7 +314,8 @@ export function Rename({
   entry: Pick<Entry, "id" | "kind" | "name">;
   close: () => void;
 }) {
-  const { submit, error, busy } = useSubmit(csrf);
+  const { submit, error, busy, clash } = useSubmit(csrf);
+  const [seen] = useState(entry.name);
   return (
     <Dialog
       title={"Rename " + entry.kind}
@@ -308,7 +330,7 @@ export function Rename({
           const name = String(new FormData(e.currentTarget).get("name")).trim();
           void submit(
             "/tournaments/" + t.id + "/entries/" + entry.id + "/name",
-            { name },
+            { name, seen },
             () => {
               close();
               refresh();
@@ -334,7 +356,7 @@ export function Rename({
             Cancel
           </Button>
           <Button tone="primary" disabled={busy}>
-            {busy ? "Saving…" : "Save name"}
+            {busy ? "Saving…" : clash ? "Replace with mine" : "Save name"}
           </Button>
         </Actions>
       </form>
@@ -511,209 +533,20 @@ function Finder({
   );
 }
 
-type Category = Tournament["categories"][number];
-function Categories({ t, csrf, refresh }: DeskProps) {
-  const { submit, busy, error, fail } = useSubmit(csrf);
-  const [name, type] = useState("");
-  const [open, choose] = useState<{
-    category: Category;
-    task: "players" | "name" | "delete";
-  }>();
-  const base = "/tournaments/" + t.id + "/categories";
-  const players = t.entries.filter(
-    (e) => e.kind === "player" && e.status === "approved",
-  );
-  const loose = players.filter((p) => !p.categoryId).length;
-  const has = (label: string) =>
-    t.categories.some((c) => c.name.toLowerCase() === label.toLowerCase());
-  const [said, say] = useState("");
-  const input = useRef<HTMLInputElement>(null);
-  const move = useRef(false);
-  // The button that was used disappears, so the focus needs a new place.
-  const settle = (text: string) => {
-    say(text);
-    refresh();
-    move.current = true;
-  };
-  useEffect(() => {
-    // An open dialog would refuse to give the focus away.
-    if (!move.current || open) return;
-    move.current = false;
-    input.current?.focus();
-  }, [said, open]);
-  const add = (label: string) =>
-    void submit(base, { name: label }, () => {
-      type("");
-      settle(label + " is added.");
-    });
-  if (t.auction)
-    return (
-      <section className="people-list">
-        <Notice>
-          The auction is already set up, so its categories are fixed.
-        </Notice>
-        <ul className="cats">
-          {t.categories.map((c) => (
-            <li key={c.id}>
-              <strong>{c.name}</strong>
-            </li>
-          ))}
-        </ul>
-      </section>
-    );
-  return (
-    <>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (has(name.trim())) return fail("This category already exists.");
-          add(name.trim());
-        }}
-      >
-        <Field label="New category">
-          <input
-            ref={input}
-            value={name}
-            readOnly={busy}
-            maxLength={50}
-            required
-            pattern=".*\S.*"
-            onChange={(e) => {
-              type(e.target.value);
-              fail("");
-            }}
-          />
-        </Field>
-        <div className="cats-usual">
-          {usualCategories
-            .filter((label) => !has(label))
-            .map((label) => (
-              <Button
-                key={label}
-                type="button"
-                disabled={busy}
-                onClick={() => add(label)}
-              >
-                <Plus size={16} />
-                {label}
-              </Button>
-            ))}
-        </div>
-        {error && <Notice tone="error">{error}</Notice>}
-        <span role="status" className={said ? "finder-note" : "sr"}>
-          {said}
-        </span>
-        <Button tone="primary" disabled={busy}>
-          {busy ? "Adding…" : "Add category"}
-        </Button>
-      </form>
-      <section className="people-list">
-        <h2>Categories in this tournament</h2>
-        {!t.categories.length && (
-          <p>No categories yet. Without one, a player is listed as Open.</p>
-        )}
-        <ul className="cats">
-          {t.categories.map((category) => {
-            const members = players.filter((p) => p.categoryId === category.id);
-            return (
-              <li key={category.id}>
-                <strong>{category.name}</strong>
-                <p>
-                  {members.length
-                    ? members.map((p) => p.name).join(", ")
-                    : "No players yet"}
-                </p>
-                <div className="cup-tools">
-                  <Button
-                    tone="quiet"
-                    onClick={() => choose({ category, task: "players" })}
-                  >
-                    Choose players
-                    <span className="sr"> for {category.name}</span>
-                  </Button>
-                  <Button
-                    tone="quiet"
-                    onClick={() => choose({ category, task: "name" })}
-                  >
-                    Rename<span className="sr"> {category.name}</span>
-                  </Button>
-                  <Button
-                    tone="quiet"
-                    onClick={() => choose({ category, task: "delete" })}
-                  >
-                    Delete<span className="sr"> {category.name}</span>
-                  </Button>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-        {t.categories.length > 0 && loose > 0 && (
-          <p>
-            {loose === 1 ? "1 player has" : loose + " players have"} no category
-            and will be listed as Open.
-          </p>
-        )}
-      </section>
-      {open && (
-        <CategoryDialog
-          key={open.category.id + open.task}
-          {...{ t, csrf, refresh, players }}
-          {...open}
-          close={() => choose(undefined)}
-          gone={() => settle(open.category.name + " is deleted.")}
-        />
-      )}
-    </>
-  );
-}
-
-function CategoryDialog({
+// Everyone sees it on the auction stage. The set is something else.
+function PlayingRole({
+  entry,
   t,
   csrf,
   refresh,
-  players,
-  category,
-  task,
   close,
-  gone,
-}: DeskProps & {
-  players: Entry[];
-  category: Category;
-  task: "players" | "name" | "delete";
-  close: () => void;
-  gone: () => void;
-}) {
-  const { submit, busy, error } = useSubmit(csrf);
-  // What was ticked when this opened. Only differences from it are saved.
-  const [before] = useState(
-    () =>
-      new Set(
-        players.filter((p) => p.categoryId === category.id).map((p) => p.id),
-      ),
-  );
-  const [picked, pick] = useState(before);
-  const [q, search] = useState("");
-  const base = "/tournaments/" + t.id + "/categories/" + category.id;
-  const done = () => {
-    close();
-    if (task === "delete") gone();
-    else refresh();
-  };
-  const listed = players
-    .filter((p) => p.name.toLowerCase().includes(q.trim().toLowerCase()))
-    .sort((a, b) => a.name.localeCompare(b.name));
-  const all = listed.length > 0 && listed.every((p) => picked.has(p.id));
+}: DeskProps & { entry: Entry; close: () => void }) {
+  const { submit, error, busy, clash } = useSubmit(csrf);
+  const [seen] = useState(entry.playingRole ?? null);
   return (
     <Dialog
-      title={
-        task === "players"
-          ? "Choose players"
-          : task === "name"
-            ? "Rename category"
-            : "Delete category?"
-      }
-      eyebrow={category.name}
+      title="Playing role"
+      eyebrow={entry.name}
       onClose={() => {
         if (!busy) close();
       }}
@@ -721,126 +554,37 @@ function CategoryDialog({
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          if (task === "delete")
-            return void submit(base, {}, done, refresh, "DELETE");
-          if (task === "name")
-            return void submit(
-              base + "/name",
-              {
-                name: String(new FormData(e.currentTarget).get("name")).trim(),
-              },
-              done,
-              refresh,
-            );
-          // Someone removed meanwhile is no longer listed here.
-          const here = new Set(players.map((p) => p.id));
+          const role = new FormData(e.currentTarget).get("role") || null;
           void submit(
-            base + "/players",
-            {
-              add: [...picked].filter((id) => !before.has(id) && here.has(id)),
-              remove: [...before].filter((id) => !picked.has(id)),
+            "/tournaments/" + t.id + "/entries/" + entry.id + "/role",
+            { role, seen },
+            () => {
+              close();
+              refresh();
             },
-            done,
             refresh,
           );
         }}
       >
-        {task === "delete" && (
-          <p>Its players stay in the tournament, without a category.</p>
-        )}
-        {task === "name" && (
-          <Field label="Name">
-            <input
-              name="name"
-              defaultValue={category.name}
-              readOnly={busy}
-              maxLength={50}
-              required
-              pattern=".*\S.*"
-            />
-          </Field>
-        )}
-        {task === "players" &&
-          (players.length ? (
-            <>
-              <Field label="Search players">
-                <input
-                  type="search"
-                  autoComplete="off"
-                  value={q}
-                  onChange={(e) => search(e.target.value)}
-                  onKeyDown={(e) => {
-                    // Searching must not save.
-                    if (e.key === "Enter") e.preventDefault();
-                  }}
-                />
-              </Field>
-              <div className="cats-bar">
-                <span role="status">
-                  {players.filter((p) => picked.has(p.id)).length} chosen
-                </span>
-                <Button
-                  type="button"
-                  tone="quiet"
-                  disabled={busy || !listed.length}
-                  onClick={() => {
-                    const next = new Set(picked);
-                    for (const p of listed)
-                      if (all) next.delete(p.id);
-                      else next.add(p.id);
-                    pick(next);
-                  }}
-                >
-                  {all ? "Clear these" : "Choose all"}
-                </Button>
-              </div>
-              <div className="cats-people">
-                {listed.map((p) => {
-                  const now = t.categories.find((c) => c.id === p.categoryId);
-                  return (
-                    <label key={p.id}>
-                      <input
-                        type="checkbox"
-                        disabled={busy}
-                        checked={picked.has(p.id)}
-                        onChange={() => {
-                          const next = new Set(picked);
-                          if (!next.delete(p.id)) next.add(p.id);
-                          pick(next);
-                        }}
-                      />
-                      <Avatar photo={p} />
-                      <span>
-                        {p.name}
-                        {now && now.id !== category.id && (
-                          <small>Now in {now.name}</small>
-                        )}
-                      </span>
-                    </label>
-                  );
-                })}
-                {!listed.length && <p>Nobody has this name.</p>}
-              </div>
-            </>
-          ) : (
-            <p>Add players to the tournament first.</p>
-          ))}
+        <Field label="How this player plays">
+          <select name="role" defaultValue={seen ?? ""} disabled={busy}>
+            <option value="">Not set</option>
+            {playingRoles.map((role) => (
+              <option key={role}>{role}</option>
+            ))}
+          </select>
+        </Field>
+        <p>
+          Shown on the auction stage. It does not change the auction set of the
+          player.
+        </p>
         {error && <Notice tone="error">{error}</Notice>}
         <Actions>
           <Button type="button" disabled={busy} onClick={close}>
             Cancel
           </Button>
-          <Button
-            tone={task === "delete" ? "danger" : "primary"}
-            disabled={busy || (task === "players" && !players.length)}
-          >
-            {busy
-              ? "Saving…"
-              : task === "delete"
-                ? "Delete category"
-                : task === "name"
-                  ? "Save name"
-                  : "Save players"}
+          <Button tone="primary" disabled={busy}>
+            {busy ? "Saving…" : clash ? "Replace with mine" : "Save role"}
           </Button>
         </Actions>
       </form>
@@ -920,7 +664,7 @@ export function People({ start, ...props }: DeskProps & { start?: string }) {
         <Notice>
           The auction is running, so players and teams are locked here. Add or
           correct players in the <a href={"/auction/" + t.id}>auction room</a>.
-          Editing opens here when the auction has ended.
+          Only playing roles can change here until the auction has ended.
         </Notice>
       ) : t.auctionFinished ? (
         <Notice>
@@ -949,7 +693,7 @@ export function People({ start, ...props }: DeskProps & { start?: string }) {
             }}
           >
             {name === "categories"
-              ? "Categories · " + t.categories.length
+              ? "Sets · " + t.categories.length
               : (name === "teams" ? "Teams · " : "Players · ") +
                 of(name === "teams" ? "team" : "player").filter(
                   (e) => e.status !== "rejected",
@@ -957,7 +701,18 @@ export function People({ start, ...props }: DeskProps & { start?: string }) {
           </button>
         ))}
       </div>
-      {tab === "categories" && <Categories {...props} />}
+      {tab === "categories" &&
+        (t.auction ? (
+          t.auctionFinished ? (
+            <p>The auction has ended, so its sets stay as they are.</p>
+          ) : (
+            <Action to={"auction/" + t.id}>
+              Change the sets in the auction room
+            </Action>
+          )
+        ) : (
+          <AuctionSets desk={tournamentSets(t)} csrf={csrf} refresh={refresh} />
+        ))}
       {tab === "categories" ||
       t.auctionRuns ||
       (team && t.auction) ? null : team ? (

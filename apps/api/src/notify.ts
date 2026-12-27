@@ -161,7 +161,7 @@ export async function matchMoved(
     .slice(0, 2)
     .map((i) => teams[i.side] + ' ' + i.runs + '/' + i.wickets)
     .join(', ')
-  if (!before.balls.length)
+  if (!before.balls.length && after.balls.length)
     await notify(
       db,
       actor,
@@ -172,9 +172,12 @@ export async function matchMoved(
   const key = 'result:' + id
   const outcome =
     after.result && (after.result !== before.result || totals !== summary(before, teams))
-      ? { title: after.result, body: totals }
+      ? // Nobody is named by this result, and a side may not have batted.
+        after.abandoned
+        ? { title: after.result, body: versus + (after.last < 0 ? '' : ' · ' + totals) }
+        : { title: after.result, body: totals }
       : before.result && !after.result
-        ? { title: versus + ' result withdrawn', body: 'The score was corrected and play continues.' }
+        ? { title: versus + ' result withdrawn', body: before.abandoned ? 'Play continues.' : 'The score was corrected and play continues.' }
         : undefined
   if (!outcome) return
   // A withdrawal only concerns people who were told the result.

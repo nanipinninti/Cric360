@@ -31,16 +31,19 @@ export function Brand() {
 export function Title({
   label,
   title,
+  tab,
   detail,
 }: {
   label: string;
   title: string;
+  // For the browser tab, when the heading alone does not name the page.
+  tab?: string;
   detail?: ReactNode;
 }) {
   return (
     <div className="title">
       <span className="kicker">{label}</span>
-      <h1>{title}</h1>
+      <h1 data-title={tab}>{title}</h1>
       {detail && <p>{detail}</p>}
     </div>
   );

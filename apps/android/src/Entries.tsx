@@ -1,15 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { message, request } from "./api";
-import { Task, useSave, type DeskProps } from "./deskParts";
-import { Field } from "./forms";
+import { Select, Task, useSave, type DeskProps } from "./deskParts";
+import { Choice, Field } from "./forms";
 import { Names } from "./MatchTools";
 import { Roster, rosterNames, type Row } from "./Roster";
 import {
   addProblem,
+  leaderNames,
+  leadersOf,
+  playingRoles,
   removable,
   rosterErrors,
+  squadList,
   type Entry,
+  type Leaders,
   type Person,
   type Tournament,
 } from "./shared";
@@ -17,7 +22,7 @@ import { useTheme } from "./theme";
 import { Avatar, Button, Fold, Mark, Notice, TextLink, Txt } from "./ui";
 import { plural } from "./words";
 
-type Job = "players" | "name" | "remove";
+type Job = "players" | "name" | "role" | "remove";
 export function EntryRow({
   entry,
   t,
@@ -63,8 +68,13 @@ export function EntryRow({
           <Txt kind="caption" tone="dim">
             {team
               ? "Team"
-              : (t.categories.find((c) => c.id === entry.categoryId)?.name ??
-                "Player")}
+              : [
+                  t.categories.find((c) => c.id === entry.categoryId)?.name ??
+                    "Player",
+                  entry.playingRole,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
           </Txt>
           <Txt kind="card">{name}</Txt>
           {place && (
@@ -99,6 +109,8 @@ export function EntryRow({
       )}
       {job === "name" ? (
         <Rename {...{ entry, t, refresh, close }} />
+      ) : job === "role" ? (
+        <PlayingRole {...{ entry, t, refresh, close }} />
       ) : job === "remove" ? (
         <RemoveEntry {...{ entry, t, refresh, close }} />
       ) : job === "players" ? (
@@ -131,6 +143,14 @@ export function EntryRow({
             {status !== "rejected" && !t.auctionRuns && (
               <TextLink label={"Rename " + name} onPress={() => open("name")}>
                 Rename
+              </TextLink>
+            )}
+            {!team && status !== "rejected" && (
+              <TextLink
+                label={"Playing role of " + name}
+                onPress={() => open("role")}
+              >
+                Playing role
               </TextLink>
             )}
             {!kept && removable(t, { status, email }) && (
@@ -169,6 +189,56 @@ export function EntryRow({
       )}
       {!!error && <Notice>{error}</Notice>}
     </View>
+  );
+}
+
+// Everyone sees it on the auction stage. The set is something else.
+function PlayingRole({
+  entry,
+  t,
+  refresh,
+  close,
+}: DeskProps & { entry: Entry; close: () => void }) {
+  const { submit, error, busy, clash } = useSave();
+  const [seen] = useState(entry.playingRole ?? null);
+  const [role, choose] = useState(seen ?? "");
+  return (
+    <Task
+      title="Playing role"
+      about={entry.name}
+      error={error}
+      yes={clash ? "Replace with mine" : "Save role"}
+      busy={busy}
+      close={close}
+      onYes={() =>
+        void submit(
+          "/tournaments/" + t.id + "/entries/" + entry.id + "/role",
+          { role: role || null, seen },
+          () => {
+            close();
+            void refresh();
+          },
+          refresh,
+        )
+      }
+    >
+      <View>
+        <Select
+          label="How this player plays"
+          options={[
+            ["", "Not set"],
+            ...playingRoles.map((r) => [r, r] as const),
+          ]}
+          value={role}
+          busy={busy}
+          change={choose}
+        />
+        <Txt kind="note" tone="dim">
+          Shown on the auction stage. It does not change the auction set of the
+          player.
+        </Txt>
+      </View>
+    </Task>
   );
 }
 
@@ -220,21 +290,22 @@ export function Rename({
   entry: Pick<Entry, "id" | "kind" | "name">;
   close: () => void;
 }) {
-  const { submit, error, busy, fail } = useSave();
+  const { submit, error, busy, fail, clash } = useSave();
+  const [seen] = useState(entry.name);
   const [name, type] = useState(entry.name.slice(0, 50));
   return (
     <Task
       title={"Rename " + entry.kind}
       about={entry.name}
       error={error}
-      yes="Save name"
+      yes={clash ? "Replace with mine" : "Save name"}
       busy={busy}
       close={close}
       onYes={() =>
         name.trim()
           ? void submit(
               "/tournaments/" + t.id + "/entries/" + entry.id + "/name",
-              { name: name.trim() },
+              { name: name.trim(), seen },
               () => {
                 close();
                 void refresh();
@@ -269,7 +340,8 @@ export function TeamPlayers({
   refresh,
   close,
 }: DeskProps & { entry: Entry; close: () => void }) {
-  const { submit, error, busy, fail } = useSave();
+  const { submit, error, busy, fail, clash } = useSave();
+  const [seen] = useState(entry.players);
   const [rows, set] = useState<Row[]>(() =>
     [...entry.players, "", ""]
       .slice(0, Math.max(2, entry.players.length))
@@ -279,14 +351,12 @@ export function TeamPlayers({
     fail("");
     set(next);
   };
-  const newest = JSON.stringify(entry.players);
-  const [opened] = useState(newest);
   return (
     <Task
       title="Team players"
       about={entry.name}
       error={error}
-      yes="Save players"
+      yes={clash ? "Replace with mine" : "Save players"}
       busy={busy}
       close={close}
       onYes={() =>
@@ -294,7 +364,7 @@ export function TeamPlayers({
           ? fail("Check the fields marked in red.")
           : void submit(
               "/tournaments/" + t.id + "/entries/" + entry.id + "/players",
-              { players: rosterNames(rows) },
+              { players: rosterNames(rows), seen },
               () => {
                 close();
                 void refresh();
@@ -307,12 +377,6 @@ export function TeamPlayers({
         A match needs two players on each side. Matches already scheduled keep
         their players until you update their lineups.
       </Txt>
-      {opened !== newest && !busy && (
-        <Notice>
-          This list changed while it was open. Saving replaces it with yours.
-          Close it to see the newest.
-        </Notice>
-      )}
       <Finder
         t={t}
         create="Add"
@@ -330,6 +394,65 @@ export function TeamPlayers({
         }}
       />
       <Roster rows={rows} locked={busy} change={change} />
+    </Task>
+  );
+}
+
+const roles = Object.keys(leaderNames) as (keyof Leaders)[];
+export function TeamLeaders({
+  t,
+  team,
+  refresh,
+  close,
+}: DeskProps & { team: Tournament["teams"][number]; close: () => void }) {
+  const { submit, error, busy, fail, clash } = useSave();
+  const [seen] = useState(leadersOf(team));
+  const [leaders, set] = useState(seen);
+  const squad = squadList(t, team).sort((a, b) => a.name.localeCompare(b.name));
+  return (
+    <Task
+      title="Captain and roles"
+      about={team.name}
+      error={error}
+      yes={clash ? "Replace with mine" : "Save"}
+      busy={busy}
+      close={close}
+      onYes={() =>
+        void submit(
+          "/tournaments/" + t.id + "/entries/" + team.id + "/leaders",
+          { ...leaders, seen },
+          () => {
+            close();
+            void refresh();
+          },
+          refresh,
+        )
+      }
+    >
+      <Txt kind="note" tone="dim">
+        Everyone sees these next to the players of the team.
+      </Txt>
+      {roles.map((role) => (
+        <Choice
+          key={role}
+          label={leaderNames[role]}
+          value={leaders[role] ?? ""}
+          change={(key) => {
+            fail("");
+            set({ ...leaders, [role]: key || null });
+          }}
+          options={[
+            ["", "Not chosen"] as const,
+            ...squad
+              .filter(
+                (p) =>
+                  !(role === "captain" && leaders.viceCaptain === p.key) &&
+                  !(role === "viceCaptain" && leaders.captain === p.key),
+              )
+              .map((p) => [p.key, p.name] as const),
+          ]}
+        />
+      ))}
     </Task>
   );
 }

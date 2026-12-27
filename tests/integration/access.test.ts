@@ -130,6 +130,11 @@ const rules = (
       { revision: 0, change: { id: randomUUID(), index: 0, ball } },
     ],
     "post /quick/:id/toss": ["owner", q + "/toss", { winner: 0, chose: "bat" }],
+    "post /quick/:id/no-result": [
+      "owner",
+      q + "/no-result",
+      { changes: 0, reason: "Rain" },
+    ],
     "post /quick/:id/code": ["owner", q + "/code"],
     "delete /quick/:id/code": ["owner", q + "/code"],
     "post /quick/:id/join": ["owner", q + "/join", { code: "WRONGCODE1" }],
@@ -199,6 +204,16 @@ const rules = (
       `${e}/categories/${randomUUID()}/players`,
       { add: [], remove: [] },
     ],
+    "post /tournaments/:id/categories/order": [
+      "owner",
+      e + "/categories/order",
+      { order: [randomUUID()] },
+    ],
+    "post /tournaments/:id/entries/:entryId/role": [
+      "owner",
+      `${e}/entries/${entry}/role`,
+      { role: "Batter" },
+    ],
     "delete /tournaments/:id/categories/:categoryId": [
       "owner",
       `${e}/categories/${randomUUID()}`,
@@ -208,6 +223,11 @@ const rules = (
       "owner",
       `${e}/entries/${entry}/players`,
       { players: ["Changed", "Names"] },
+    ],
+    "post /tournaments/:id/entries/:entryId/leaders": [
+      "owner",
+      `${e}/entries/${entry}/leaders`,
+      { captain: null, viceCaptain: null, keeper: null },
     ],
     "post /tournaments/:id/fixtures": [
       "owner",
@@ -290,7 +310,9 @@ const rules = (
       "/applications",
       { note: "Local community league organizer" },
     ],
+    "get /health": ["open", "/health"],
     "get /admin": ["admin", "/admin"],
+    "post /admin/emails/:id": ["admin", "/admin/emails/" + randomUUID()],
     "post /admin/applications/:id": [
       "admin",
       "/admin/applications/" + randomUUID(),

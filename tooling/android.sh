@@ -1,7 +1,13 @@
 #!/usr/bin/env bash
 # Checks the Android app: types, its Android bundle, and every screen in a
 # phone-sized browser against a fresh test database. Not a test on a phone.
+# Runs every journey file, or only the named ones: pnpm android scoring auction
 set -euo pipefail
+for arg in "$@"; do
+  shift
+  [[ -f tests/android/$arg.spec.ts ]] && arg="/$arg.spec.ts"
+  set -- "$@" "$arg"
+done
 cd apps/android
 export EXPO_NO_TELEMETRY=1
 [[ -d node_modules ]] || pnpm install --frozen-lockfile

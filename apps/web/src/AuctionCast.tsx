@@ -32,7 +32,15 @@ function art(category = "") {
   if (/keep/i.test(category)) return keeper;
   return /bowl|spin|seam/i.test(category) ? bowler : batter;
 }
-function Portrait({ player }: { player?: LotPlayer }) {
+function Portrait({
+  player,
+  set,
+  role,
+}: {
+  player?: LotPlayer;
+  set: string;
+  role: string;
+}) {
   const [bad, fail] = useState("");
   const photo = player?.photoUrl;
   // Keep the illustration until a failed portrait can load.
@@ -50,13 +58,18 @@ function Portrait({ player }: { player?: LotPlayer }) {
       {photo && bad !== photo ? (
         <img key={photo} alt="" src={photo} onError={() => fail(photo)} />
       ) : (
-        <img className="castArt" src={art(player?.category)} alt="" />
+        <img
+          className="castArt"
+          src={art(player?.playingRole ?? player?.category)}
+          alt=""
+        />
       )}
       <div className="castCaption">
-        <span>{player?.category ?? "Player auction"}</span>
+        <span>{set}</span>
         <h2 data-long={(player?.name.length ?? 0) > 22}>
           {player?.name ?? "Up next"}
         </h2>
+        {role && <small>{role}</small>}
       </div>
     </div>
   );
@@ -68,16 +81,18 @@ export function Stage({
   room: Room;
   stale?: boolean;
 }) {
+  const now = stage(room, stale);
   const { team, player, state, price, key, eyebrow, leader, sub, next, note } =
-    stage(room, stale);
+    now;
   return (
     <section
       className="lotSpot"
       data-state={state}
+      data-old={stale || undefined}
       aria-live="polite"
       aria-atomic="true"
     >
-      <Portrait player={player} />
+      <Portrait player={player} set={now.set} role={now.role} />
       <div className="lotQuote">
         <div className="castEyebrow">{eyebrow}</div>
         <div className="castLeader" data-long={(team?.name.length ?? 0) > 22}>
@@ -269,10 +284,12 @@ export function Projector({
   room,
   locked,
   connection,
+  confirmed,
 }: {
   room: Room;
   locked: boolean;
   connection: string;
+  confirmed?: number;
 }) {
   const [full, set] = useState(!!document.fullscreenElement),
     [error, fail] = useState(false);
@@ -327,6 +344,19 @@ export function Projector({
           )}
         </nav>
       </header>
+      {/* The signal above says it to screen readers. A finished auction stays
+          true without a connection. */}
+      {locked && !room.finished && (
+        <p className="castLost" aria-hidden>
+          <strong>Connection lost. This may be out of date.</strong>
+          {!!confirmed && (
+            <span>
+              Last confirmed at {new Date(confirmed).toLocaleTimeString()}.
+              Trying again.
+            </span>
+          )}
+        </p>
+      )}
       {room.finished ? (
         <Recap room={room} />
       ) : (

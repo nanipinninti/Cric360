@@ -640,4 +640,36 @@ BEGIN
     INSERT INTO schema_migrations(version) VALUES (15);
   END IF;
 END $$;
+
+-- Captain, vice-captain and wicketkeeper of a team: an entry's ID after an
+-- auction, or a name from the team's own list.
+ALTER TABLE tournament_entries ADD COLUMN IF NOT EXISTS leaders jsonb NOT NULL DEFAULT '{}'
+  CONSTRAINT entries_leaders CHECK (jsonb_typeof(leaders)='object' AND (kind='team' OR leaders='{}'));
+INSERT INTO schema_migrations(version) VALUES (16) ON CONFLICT DO NOTHING;
+
+-- The organizer names the match whose winner is the champion.
+ALTER TABLE tournament_fixtures ADD COLUMN IF NOT EXISTS final boolean NOT NULL DEFAULT false
+  CONSTRAINT fixtures_final CHECK (knockout OR NOT final);
+CREATE UNIQUE INDEX IF NOT EXISTS tournament_final ON tournament_fixtures(event_id) WHERE final;
+INSERT INTO schema_migrations(version) VALUES (17) ON CONFLICT DO NOTHING;
+
+-- How someone plays is separate from the set they are auctioned in. Sets have an
+-- order, and a running auction keeps its own in one list: [{"name","base"}].
+-- Empty means nobody arranged them, as in every auction before this.
+ALTER TABLE tournament_entries ADD COLUMN IF NOT EXISTS playing_role text
+  CONSTRAINT entries_playing_role CHECK (playing_role IS NULL OR (kind='player'
+    AND playing_role IN ('Batter','Bowler','All-rounder','Wicketkeeper-batter')));
+COMMIT;
+
+-- One table at a time. Whoever reads a room holds its auction and then waits for
+-- the entries, so locking both here would stop a deploy during an auction.
+BEGIN;
+SELECT pg_advisory_xact_lock(360001);
+ALTER TABLE tournament_categories ADD COLUMN IF NOT EXISTS position integer;
+COMMIT;
+BEGIN;
+SELECT pg_advisory_xact_lock(360001);
+ALTER TABLE auctions ADD COLUMN IF NOT EXISTS sets jsonb NOT NULL DEFAULT '[]'
+  CONSTRAINT auctions_sets CHECK (jsonb_typeof(sets)='array');
+INSERT INTO schema_migrations(version) VALUES (18) ON CONFLICT DO NOTHING;
 COMMIT;

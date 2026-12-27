@@ -17,18 +17,22 @@ import Svg, {
 import { useAccount } from "../../src/account";
 import { image } from "../../src/api";
 import { Access } from "../../src/auction/Access";
-import { Bidding } from "../../src/auction/Bidding";
+import { Bidding, SetTable } from "../../src/auction/Bidding";
 import { Act, Crest } from "../../src/auction/parts";
-import { useRoom, type Desk } from "../../src/auction/room";
-import { Invitation, Reset, Setup } from "../../src/auction/Setup";
+import { useRoom, useRun, type Desk } from "../../src/auction/room";
+import { Checklist, Invitation, Reset, Setup } from "../../src/auction/Setup";
 import { Squads } from "../../src/auction/Squads";
 import { ArrowLeft, Monitor, Trophy } from "../../src/icons";
 import {
+  canReset,
+  currentSet,
   display,
   number,
+  ownerLine,
   ownerStatus,
   pts,
   roleName,
+  setText,
   slug,
   stage,
   teamFor,
@@ -120,11 +124,11 @@ function Venue({ id }: { id: string }) {
                 width: 8,
                 height: 8,
                 borderRadius: 4,
-                backgroundColor: remote.stale ? colors.danger : colors.accent,
+                backgroundColor: desk.fresh ? colors.accent : colors.danger,
               }}
             />
             <Txt kind="caption" tone="dim">
-              {remote.stale ? "Reconnecting" : "Connected"}
+              {desk.fresh ? "Connected" : "Reconnecting"}
             </Txt>
           </View>
         )}
@@ -176,7 +180,7 @@ function Venue({ id }: { id: string }) {
         {(room) => {
           const props = { room, locked, pending, send };
           return room.settings ? (
-            <Floor {...props} refresh={desk.refresh} />
+            <Floor {...props} fresh={desk.fresh} refresh={desk.refresh} />
           ) : room.manager ? (
             <Setup {...props} />
           ) : (
@@ -191,7 +195,11 @@ function Venue({ id }: { id: string }) {
   );
 }
 
-function Floor({ refresh, ...desk }: Desk & { refresh: () => Promise<void> }) {
+function Floor({
+  fresh,
+  refresh,
+  ...desk
+}: Desk & { fresh: boolean; refresh: () => Promise<void> }) {
   const { room, locked, pending } = desk;
   const { colors } = useTheme();
   const { session } = useAccount();
@@ -199,13 +207,17 @@ function Floor({ refresh, ...desk }: Desk & { refresh: () => Promise<void> }) {
   const { conductor, manager, finished } = room;
   const owner = teamFor(room, room.ownerTeamId);
   const status = ownerStatus(room);
+  const sets = useRun(room, fresh);
+  const active = conductor && !finished && currentSet(room, sets.run);
   const ledger = <Ledger key="ledger" room={room} />;
   const tools = (
     <Fragment key="tools">
       {!finished && (manager || (!conductor && !owner)) && <Access {...desk} />}
       {manager && (
         <>
-          <Squads {...desk} />
+          {/* The saved copy lacks the roles, so it cannot tell what is missing. */}
+          {canReset(room) && !!room.access && <Checklist room={room} />}
+          <Squads {...desk} refresh={refresh} />
           <Reset room={room} locked={locked} refresh={refresh} />
         </>
       )}
@@ -228,7 +240,7 @@ function Floor({ refresh, ...desk }: Desk & { refresh: () => Promise<void> }) {
           tone="accent"
           style={{ textTransform: "uppercase", letterSpacing: 0.95 }}
         >
-          {lot > 0 && `Lot ${lot} · `}
+          {lot > 0 && !room.finished && `Lot ${lot} · `}
           {roleName(room, session?.user?.admin)}
         </Txt>
         {status && (
@@ -253,15 +265,38 @@ function Floor({ refresh, ...desk }: Desk & { refresh: () => Promise<void> }) {
           }}
         >
           <Crest room={room} id={owner.id} />
-          <Txt kind="card" style={{ flex: 1 }}>
-            {owner.name}
-          </Txt>
+          <View style={{ flex: 1 }}>
+            <Txt kind="card">{owner.name}</Txt>
+            <Txt kind="caption" tone="dim">
+              {ownerLine(room, owner)}
+            </Txt>
+          </View>
           <View style={{ alignItems: "flex-end" }}>
             <Txt kind="caption" tone="dim">
               Available
             </Txt>
             <Txt kind="card">{pts(owner.remaining)}</Txt>
           </View>
+        </View>
+      )}
+      {active && (
+        <View
+          accessible
+          style={{
+            flexDirection: "row",
+            flexWrap: "wrap",
+            alignItems: "baseline",
+            columnGap: 12,
+            marginBottom: 10,
+          }}
+        >
+          {/* Blank until the phone knows what was chosen. */}
+          <Txt kind="card" numberOfLines={1}>
+            {sets.ready ? active.name : " "}
+          </Txt>
+          <Txt kind="helper" tone="dim">
+            {sets.ready ? setText(active) : " "}
+          </Txt>
         </View>
       )}
       {finished ? (
@@ -274,7 +309,8 @@ function Floor({ refresh, ...desk }: Desk & { refresh: () => Promise<void> }) {
           brief={!!owner && !conductor}
         />
       )}
-      <Bidding {...desk} />
+      <Bidding {...desk} sets={sets} />
+      {active && <SetTable room={room} sets={sets} />}
       {/* Keys keep what is open when a claimed role changes the order. */}
       {conductor || owner ? [ledger, tools] : [tools, ledger]}
     </>
@@ -307,6 +343,14 @@ function Lot({
   const [box, measure] = useState({ width: 0, height: 0 });
   const [bad, fail] = useState<string>();
   const now = stage(room, stale);
+  // A price that may be old must not pass for the current one. A short gap is
+  // normal, so it waits a moment.
+  const [old, fade] = useState(false);
+  useEffect(() => {
+    if (!stale) return fade(false);
+    const timer = setTimeout(() => fade(true), 700);
+    return () => clearTimeout(timer);
+  }, [stale]);
   const { player, team, state, price } = now;
   const sold = state === "sold" || state === "retained";
   const c = sold
@@ -335,6 +379,7 @@ function Lot({
             }),
         ...(state === "unsold" && { accent: dark ? "#ffab96" : "#ae3b2b" }),
       };
+  if (old && state !== "waiting") c.accent = c.dim;
   const { colors } = useTheme();
   // Before the first measurement, about as wide as the page.
   const screen = useWindowDimensions().width;
@@ -357,7 +402,10 @@ function Lot({
       accessibilityLiveRegion="polite"
       accessibilityLabel={[
         now.eyebrow,
-        player && player.name + ", " + player.category,
+        // Not repeated aloud with every bid.
+        player &&
+          player.name + ", " + (state === "bid" ? player.category : now.set),
+        now.role,
         price != null && price + " points",
         now.leader,
         now.sub + " " + now.next,
@@ -391,12 +439,19 @@ function Lot({
         <Rect width={split} height={height} fill={`url(#${id}p)`} />
       </Svg>
       <Picture
-        source={own ? { uri } : drawing(player?.category)}
+        source={
+          own ? { uri } : drawing(player?.playingRole ?? player?.category)
+        }
 
         contentFit={own ? "cover" : "contain"}
         contentPosition={own ? { left: "50%", top: "28%" } : "bottom"}
         onError={() => uri && fail(uri)}
-        style={{ position: "absolute", width: split, height }}
+        style={{
+          position: "absolute",
+          width: split,
+          height,
+          opacity: old && state !== "waiting" ? 0.35 : 1,
+        }}
       />
       <View style={{ width: "45%", justifyContent: "flex-end" }}>
         <Svg
@@ -423,7 +478,7 @@ function Lot({
             color="#a1ecff"
             style={{ textTransform: "uppercase" }}
           >
-            {player?.category ?? "Player auction"}
+            {now.set}
           </Txt>
           <Txt
             weight="bold"
@@ -433,6 +488,11 @@ function Lot({
           >
             {player?.name ?? "Up next"}
           </Txt>
+          {!!now.role && (
+            <Txt weight="strong" size={12.5} color="#dcecff">
+              {now.role}
+            </Txt>
+          )}
         </View>
       </View>
       {/* The slanted edge belongs to this side, over the picture. */}

@@ -128,4 +128,23 @@ Balls scored without a connection are saved on the phone first and sent in order
 - Google verifier simulation covers application behavior only. Verify a live Google login separately with authorized credentials.
 - To update client types, edit packages/contracts/generate.mjs and run `pnpm contracts`. See [API notes](packages/contracts/http.md).
 
+### Checks on GitHub
+
+Every pull request, and every merge to main, runs `.github/workflows/checks.yml` on GitHub's computers. It uses no secrets.
+
+| Job | What it checks |
+| --- | --- |
+| static | Types, generated contracts, the production build and known security problems in the website's packages |
+| server | `pnpm test` on PostgreSQL 16 and 17, with Redis. No test may be skipped |
+| browser | Every website journey, in four parts |
+| android | Types, both app bundles and every app journey, in two parts |
+| all-checks | Passes only when every job above passed |
+
+- Nothing is retried. A journey that fails now and then shows as a failure. Its pictures and trace are under Artifacts on the run's page for five days. Open a trace with `pnpm exec playwright show-trace <file>`.
+- A new journey file must be added to a part in `checks.yml`. The static job fails until it is.
+- "The package registry did not answer" means the lookup failed, not that a package is unsafe. Run the job again.
+- `nightly.yml` runs the same checks every night and lists known problems in the app's packages for information.
+
+Part of the journeys run with `pnpm browser home rules` or `pnpm android scoring`. `CRIC_DB_VERSION=17` chooses another PostgreSQL and needs its own `COMPOSE_PROJECT_NAME` and `CRIC_DB_PORT`, because one version cannot open the data of another.
+
 The test scripts create unique databases, then discard only those databases. Never point down.sql at retained data. The baseline SQL migration is repeatable. Add new versioned migrations for later schema changes.

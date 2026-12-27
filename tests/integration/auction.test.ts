@@ -1043,13 +1043,15 @@ test("a match keeps its players, links and followers right through edits and del
   ).toEqual([false, true]);
 
   // A role without verified organizer status runs no auctioned tournament.
-  await pool.query("UPDATE users SET organizer=false WHERE id=$1", [
-    manager.id,
-  ]);
-  await manager.post(url, { stage: "Mine" }).expect(403);
-  await manager.post(url + "/overs", { overs: 3 }).expect(403);
-  await manager.del(url, { changes: 1 }).expect(403);
-  await pool.query("UPDATE users SET organizer=true WHERE id=$1", [manager.id]);
+  // Not the shared account: other files create tournaments with it meanwhile.
+  const helper = await actor();
+  await pool.query(
+    "INSERT INTO roles(user_id,event_id,role) SELECT $1,event_id,'organizer' FROM tournament_fixtures WHERE quick_id=$2",
+    [helper.id, url.split("/").pop()],
+  );
+  await helper.post(url, { stage: "Mine" }).expect(403);
+  await helper.post(url + "/overs", { overs: 3 }).expect(403);
+  await helper.del(url, { changes: 1 }).expect(403);
 
   // Deleting names the score that was seen.
   const del = (who: Actor, path: string, data: object) => who.del(path, data);
@@ -1119,8 +1121,8 @@ test("everyone sees who plays for which team, before and after the auction", asy
     [],
   );
   expect(after.players).toEqual([
-    { id: P, name: "P", photoUrl: null, teamId: null },
-    { id: Q, name: "Q", photoUrl: null, teamId: X },
+    { id: P, name: "P", photoUrl: null, teamId: null, price: null },
+    { id: Q, name: "Q", photoUrl: null, teamId: X, price: null },
   ]);
 });
 
@@ -1939,4 +1941,88 @@ test("a guest rename racing lineup confirmation requires review and cannot rewri
     .expect(200);
   expect(card.body.setup.teams[0].players).toEqual(["Q", "Updated player"]);
   expect((await manager.read(event)).fixtures).toHaveLength(1);
+});
+
+test("an invitation or a claimed code during a lot does not refuse the next bid", async () => {
+  const { manager, x, y, X, Y, open, run, read, bid } = await fixture();
+  const admin = await actor("admin"),
+    fresh = await actor();
+  const version = await open();
+  const grant = async (teamId: string) =>
+    (await read(manager)).access.find((g) => g.teamId === teamId)?.id ?? null;
+  const replace = (teamId: string, seen: string | null) => ({
+    action: "invite",
+    teamId,
+    seen,
+    // Bids go on while this is open, so the version is no longer the newest.
+    expectedVersion: version,
+  });
+  const before = await grant(Y);
+  expect(before).toBeTruthy();
+  await run(x, bid(version, X, 45)).expect(200);
+  const { body } = await run(manager, replace(Y, before)).expect(200);
+  // Two organizers replace the same assignment: only the first one wins.
+  await run(admin, replace(Y, before)).expect(409);
+  const invited = await grant(Y);
+  expect(invited).not.toBe(before);
+  await run(fresh, { action: "claim", code: body.code }).expect(200);
+  // A claimed code is another assignment, so nobody is displaced unseen.
+  await run(admin, replace(Y, invited)).expect(409);
+  await run(y, bid(version + 1, Y, 50)).expect(403);
+  await run(fresh, bid(version + 1, Y, 50)).expect(200);
+  expect((await read()).live).toMatchObject({ amount: 50, teamId: Y });
+  expect((await read()).access).toEqual([]);
+});
+
+test("an older app, which only knows the version, still displaces nobody unseen", async () => {
+  const { manager, X, open, run, read } = await fixture();
+  const version = async () => (await read(manager)).version;
+  const invite = (expectedVersion: number, more = {}) => ({
+    action: "invite",
+    teamId: X,
+    expectedVersion,
+    ...more,
+  });
+  const claim = async (code: string) => {
+    const owner = await actor();
+    await run(owner, { action: "claim", code }).expect(200);
+    return owner;
+  };
+  await open();
+  const next = await run(manager, invite(await version())).expect(200);
+  // During a lot a claim leaves the version alone, so that bids go on.
+  const seen = await version();
+  const owner = await claim(next.body.code);
+  expect(await version()).toBe(seen);
+  expect((await run(manager, invite(seen)).expect(409)).body.error).toContain(
+    "Access may have changed",
+  );
+  expect((await read(owner)).ownerTeamId).toBe(X);
+  // It reads the room again, and then the same action works.
+  expect(await version()).toBe(seen + 1);
+  await run(manager, invite(seen)).expect(409);
+  await run(manager, invite(seen + 1)).expect(200);
+  expect((await read(owner)).ownerTeamId).toBeNull();
+  // Two of its own changes in a row need no second look.
+  await run(manager, invite(await version())).expect(200);
+  // A newer app replaced it meanwhile.
+  const before = await version();
+  const grant = (await read(manager)).access.find((g) => g.teamId === X)!;
+  await run(manager, invite(before, { seen: grant.id })).expect(200);
+  await run(await actor("admin"), invite(before)).expect(409);
+  // Without a player on the stage a claim counts as a change like any other.
+  const calm = await fixture();
+  await calm.run(calm.manager, calm.setup).expect(200);
+  const now = async () => (await calm.read(calm.manager)).version;
+  const early = await calm
+    .run(calm.manager, { ...invite(await now()), teamId: calm.X })
+    .expect(200);
+  const waiting = await now();
+  await calm
+    .run(await actor(), { action: "claim", code: early.body.code })
+    .expect(200);
+  expect(await now()).toBe(waiting + 1);
+  await calm
+    .run(calm.manager, { ...invite(waiting), teamId: calm.X })
+    .expect(409);
 });

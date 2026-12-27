@@ -21,7 +21,7 @@ export function Insights({
   children: ReactNode;
 }) {
   const [view, show] = useState<"card" | "analysis">("card");
-  const any = score.balls.length > 0;
+  const any = score.last >= 0;
   return (
     <>
       <MatchAwardCard match={match} score={score} live={live} />

@@ -9,19 +9,15 @@ import * as SplashScreen from "expo-splash-screen";
 import { NavigationBar } from "expo-navigation-bar";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
+import { Broken, guarded } from "../src/Crash";
 import { restore, useAccountUpdates } from "../src/account";
 import { ThemeProvider, useTheme } from "../src/theme";
-import { Button, Empty, Screen } from "../src/ui";
 
-// One page that fails never closes the whole app.
+// For a failure outside the pages, which each have their own.
 export function ErrorBoundary({ retry }: { retry: () => Promise<void> }) {
   return (
     <ThemeProvider>
-      <Screen>
-        <Empty title="This page could not be shown.">
-          <Button onPress={() => void retry()}>Try again</Button>
-        </Empty>
-      </Screen>
+      <Broken again={() => void retry()} />
     </ThemeProvider>
   );
 }
@@ -57,6 +53,7 @@ function Pages() {
       <StatusBar style={dark ? "light" : "dark"} />
       <NavigationBar style={dark ? "light" : "dark"} />
       <Stack
+        screenLayout={guarded}
         screenOptions={{
           headerShown: false,
           contentStyle: { backgroundColor: colors.page },

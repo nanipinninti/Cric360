@@ -29,6 +29,9 @@ import {
 } from "lucide-react";
 import {
   decidedFinal,
+  finalBlock,
+  finalLabel,
+  stageOf,
   description,
   formats,
   labels,
@@ -891,6 +894,7 @@ function Schedule({ t, csrf, refresh }: DeskProps) {
     startsAt: string;
     stage: string;
     knockout: boolean;
+    final: boolean;
     overs: number;
     lineups: Lineups;
     reviewedNames: Lineups;
@@ -944,6 +948,7 @@ function Schedule({ t, csrf, refresh }: DeskProps) {
             warn(
               t.format !== "knockout" &&
                 !data.has("knockout") &&
+                !data.has("final") &&
                 overs > 0 &&
                 overs !== t.overs,
             );
@@ -969,6 +974,7 @@ function Schedule({ t, csrf, refresh }: DeskProps) {
               stage: value(data, "stage"),
               startsAt: date.toISOString(),
               knockout: t.format === "knockout" || data.has("knockout"),
+              final: data.has("final"),
               overs: Number(value(data, "overs")),
             };
             if (t.auction) {
@@ -1062,6 +1068,12 @@ function Schedule({ t, csrf, refresh }: DeskProps) {
               }
             />
           </Field>
+          {!finalBlock(t) && (
+            <label className="toggle">
+              <input name="final" type="checkbox" />
+              {finalLabel}
+            </label>
+          )}
           {flexible && (
             <label className="toggle">
               <input name="knockout" type="checkbox" />
@@ -1178,7 +1190,8 @@ function Competition(props: DeskProps) {
           {t.fixtures.map((f) => (
             <article key={f.quickId} className="cup-fixture">
               <small>
-                {f.stage} · {f.overs !== t.overs && <b>{length(f.overs)} · </b>}
+                {stageOf(f)} ·{" "}
+                {f.overs !== t.overs && <b>{length(f.overs)} · </b>}
                 <time dateTime={f.startsAt}>
                   {new Date(f.startsAt).toLocaleString(undefined, {
                     dateStyle: "medium",
@@ -1263,6 +1276,11 @@ function Competition(props: DeskProps) {
             />
           )}
         </section>
+      </div>
+      <div className="cup-column cup-squads">
+        <TeamSheets {...props} />
+      </div>
+      <div className="cup-column">
         {t.format !== "knockout" && (
           <section>
             <h2>Standings</h2>
@@ -1272,15 +1290,25 @@ function Competition(props: DeskProps) {
               </p>
             ) : (
               <>
-                {stages.map((stage) => (
-                  <div key={stage} className="cup-stage">
-                    <h3>{stage}</h3>
-                    <DataTable
-                      caption={stage + " standings"}
-                      columns={["Team", "P", "W", "L", "T", "NRR", "Pts"]}
-                      rows={t.standings
-                        .filter((s) => s.stage === stage)
-                        .map((s) => [
+                {stages.map((stage) => {
+                  const rows = t.standings.filter((s) => s.stage === stage);
+                  const off = rows.some((s) => s.noResult);
+                  return (
+                    <div key={stage} className="cup-stage">
+                      <h3>{stage}</h3>
+                      <DataTable
+                        caption={stage + " standings"}
+                        columns={[
+                          "Team",
+                          "P",
+                          "W",
+                          "L",
+                          "T",
+                          ...(off ? ["NR"] : []),
+                          "NRR",
+                          "Pts",
+                        ]}
+                        rows={rows.map((s) => [
                           <span className="cup-side-name">
                             {mark(s.teamId)}
                             {names.get(s.teamId)}
@@ -1289,33 +1317,34 @@ function Competition(props: DeskProps) {
                           s.won,
                           s.lost,
                           s.tied,
+                          ...(off ? [s.noResult] : []),
                           s.nrr === null ? "—" : s.nrr.toFixed(3),
                           <strong>{s.points}</strong>,
                         ])}
-                    />
-                    <ShareButton
-                      about={stage + " standings"}
-                      card={() => standingsCard(t, stage)}
-                    />
-                  </div>
-                ))}
+                      />
+                      <ShareButton
+                        about={stage + " standings"}
+                        card={() => standingsCard(t, stage)}
+                      />
+                    </div>
+                  );
+                })}
                 <details className="cup-fold">
                   <summary>
                     How standings work
                     <ChevronDown size={16} />
                   </summary>
                   <p>
-                    Win 2 points, tie 1, loss 0. Equal points are sorted by net
-                    run rate, then wins. Knockout fixtures do not award points.
+                    Win 2 points, tie or no result 1, loss 0. A match without a
+                    result does not change the net run rate. Equal points are
+                    sorted by net run rate, then wins. Knockout matches and the
+                    final do not award points.
                   </p>
                 </details>
               </>
             )}
           </section>
         )}
-      </div>
-      <div className="cup-column">
-        <TeamSheets {...props} />
       </div>
     </div>
   );
@@ -1388,6 +1417,17 @@ function EventView(props: DeskProps) {
               <Action to={"auction/" + t.id}>
                 {t.auction ? "Auction room" : "Set up auction"}
               </Action>
+            )}
+            {t.teams.length > 0 && (
+              <Button
+                onClick={() => {
+                  const teams = document.getElementById("teams");
+                  teams?.scrollIntoView();
+                  teams?.focus({ preventScroll: true });
+                }}
+              >
+                Teams and players
+              </Button>
             )}
             <FollowButton kind="event" id={t.id} name={t.name} />
             {t.mine

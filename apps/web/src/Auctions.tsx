@@ -116,7 +116,8 @@ function Venue({
     writing = useRef(false),
     mounted = useRef(false),
     missed = useRef(false),
-    checked = useRef(0);
+    checked = useRef(0),
+    confirmed = useRef(0);
   const refresh = useCallback(async () => {
     if (!mounted.current || !navigator.onLine) return;
     if (reading.current) {
@@ -143,7 +144,7 @@ function Venue({
       set((prev) =>
         prev && JSON.stringify(prev) === JSON.stringify(data) ? prev : data,
       );
-      checked.current = Date.now();
+      checked.current = confirmed.current = Date.now();
       mark(true);
       fail("");
     } catch (e) {
@@ -186,12 +187,16 @@ function Venue({
     check();
     // A change is heard at once. Asking continues slowly in case one is lost,
     // and quickly while the connection for live changes is down.
-    const link = watchRoom(id, () => {
-      // Our own action reads the room when it ends. News that arrives during
-      // that read asks for one more.
-      if (writing.current) missed.current = true;
-      else void refresh();
-    });
+    const link = watchRoom(
+      id,
+      () => {
+        // Our own action reads the room when it ends. News that arrives during
+        // that read asks for one more.
+        if (writing.current) missed.current = true;
+        else void refresh();
+      },
+      resume,
+    );
     const timer = setInterval(() => {
       // A slow answer is not hurried by asking again.
       if (reading.current) return;
@@ -275,7 +280,7 @@ function Venue({
   if (projector && room.settings)
     return (
       <div className="auc-venue">
-        <AuctionRoom {...props} />
+        <AuctionRoom {...props} confirmed={confirmed.current} />
       </div>
     );
   return (
@@ -364,7 +369,11 @@ function Venue({
                   )}
                 {room.manager && (
                   <>
-                    <AuctionRoster {...props} csrf={session.csrf} />
+                    <AuctionRoster
+                      {...props}
+                      csrf={session.csrf}
+                      refresh={() => void refresh()}
+                    />
                     <ResetAuction
                       room={room}
                       locked={locked}

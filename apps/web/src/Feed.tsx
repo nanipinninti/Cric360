@@ -120,7 +120,16 @@ const names: Record<Tab, string> = {
   upcoming: "Upcoming",
   recent: "Results",
 };
-export function MatchBoard({ feed, failed }: { feed: Feed; failed: boolean }) {
+export function MatchBoard({
+  feed,
+  failed,
+  titled = true,
+}: {
+  feed: Feed;
+  failed: boolean;
+  // Not below a page heading that says the same.
+  titled?: boolean;
+}) {
   const [picked, pick] = useState<Tab>();
   const { user } = useEngage();
   const tabs = (Object.keys(names) as Tab[]).filter(
@@ -132,7 +141,7 @@ export function MatchBoard({ feed, failed }: { feed: Feed; failed: boolean }) {
   return (
     <section className="en-board">
       <div>
-        <h2>Matches</h2>
+        {titled && <h2>Matches</h2>}
         <div
           className="chips"
           role="group"

@@ -2,25 +2,29 @@ import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import type { RequestHandler, Router } from 'express'
 import { z } from 'zod'
-import { score, type Setup, type Team } from '../../../packages/contracts/src/quick.ts'
+import { readScore, score, type Setup, type Team } from '../../../packages/contracts/src/quick.ts'
 import {
   formats,
   summarize,
   type Acquisition,
   type Entry,
   type Game,
+  type Leaders,
   type Lineups,
   type Person,
   type Summary,
   type Tournament,
   plainName,
 } from '../../../packages/contracts/src/tournament.ts'
-import { entriesReviewed, entryReceived, fixtureMoved, fixtureRemoved, fixtureScheduled, playerAdded, tournamentRemoved } from './notify.js'
+import { entriesReviewed, entryReceived, fixtureMoved, fixtureRemoved, fixtureScheduled, matchMoved, playerAdded, tournamentRemoved } from './notify.js'
 import { logoUrl } from './logos.js'
 import type { Handler, PrivateHandler, audit, check } from './app.js'
-import { auctionRunning, playerPhoto } from './auctionState.js'
-import { deletion, removeMatch, unchanged } from './quick.js'
-import { removeAuction } from './auctions.js'
+import { auctionRunning, categoriesOf, playerPhoto } from './auctionState.js'
+import { changed } from './changed.js'
+import { freshness, unmoved, type Placed } from './fresh.js'
+import { isOpen, openSet, playingRoles } from '../../../packages/contracts/src/sets.ts'
+import { deletion, removeMatch, tossText, unchanged, versus } from './quick.js'
+import { nameOf, removeAuction } from './auctions.js'
 
 type Context = Parameters<Handler>[0]
 type User = Parameters<PrivateHandler>[0]['user']
@@ -60,6 +64,7 @@ const submission = z.strictObject({
   // An organizer picks someone's public profile. Its own name is used.
   person: uuid.optional(),
 })
+const renaming = z.strictObject({ name: label(50), seen: z.string().max(200).optional() })
 const side = z.array(uuid).min(2).max(15)
 const names = z.array(z.string().min(1).max(50)).min(2).max(15)
 const fixture = z.strictObject({
@@ -73,11 +78,15 @@ const fixture = z.strictObject({
     .pipe(z.date()),
   stage: label(50),
   knockout: z.boolean(),
+  // Its winner is the champion. A final is always a knockout match.
+  final: z.boolean().optional(),
   // Leave this out to use the tournament's own number.
   overs: length.optional(),
 })
-// Only what changes is sent, so two organizers do not undo each other.
-const edit = fixture.partial()
+// Only what changes is sent, so two organizers do not undo each other. `seen`
+// is what the sender had on the screen, to notice a change they do not know.
+const match = fixture.omit({ reviewedNames: true, lineups: true }).extend({ lineups: fixture.shape.lineups.nullable() })
+const edit = fixture.partial().extend({ seen: match.partial().optional() })
 const summary = `
   SELECT t.event_id AS id,e.name,t.format,t.overs,t.open,${logoUrl('t.event_id')} AS "logoUrl",
     EXISTS(SELECT 1 FROM auctions a WHERE a.event_id=t.event_id) AS auction,
@@ -104,9 +113,24 @@ async function canCreate({ db, user }: Context) {
   )
 }
 
+// Who can lead a team: the players it signed, or else the names on its list.
+const squadKeys = (signed: { id: string; teamId: string | null }[], team: { id: string; players: string[] }) => {
+  const ids = signed.filter((p) => p.teamId === team.id).map((p) => p.id)
+  return new Set(ids.length ? ids : team.players)
+}
+const present = (l: Partial<Leaders>, squad: Set<string>): Leaders => {
+  const kept = (key?: string | null) => (key && squad.has(key) ? key : null)
+  return {
+    captain: kept(l.captain),
+    viceCaptain: kept(l.viceCaptain),
+    keeper: kept(l.keeper),
+  }
+}
+
 export function registerTournaments(api: Router, services: Services) {
   const { route, auth, audit } = services
   const check: Services['check'] = services.check
+  const fresh = freshness(check)
   const root = '/tournaments'
   const path = root + '/:id'
 
@@ -189,12 +213,27 @@ export function registerTournaments(api: Router, services: Services) {
       )
     return sides
   }
-  const suits = (format: string, knockout: boolean) =>
+  // Any format can end with a final.
+  const suits = (format: string, knockout: boolean, final: boolean) =>
     check(
-      ['groups', 'custom'].includes(format) || knockout === (format === 'knockout'),
+      final || ['groups', 'custom'].includes(format) || knockout === (format === 'knockout'),
       400,
       'Choose a stage that matches the tournament format.',
     )
+  async function onlyFinal(db: Context['db'], event: string, except?: string) {
+    const other = (
+      await db.query<{ setup: Setup }>(
+        `SELECT m.setup FROM tournament_fixtures f JOIN quick_matches m ON m.id=f.quick_id
+         WHERE f.event_id=$1 AND f.final AND f.quick_id IS DISTINCT FROM $2`,
+        [event, except ?? null],
+      )
+    ).rows[0]
+    check(
+      !other,
+      409,
+      `${other?.setup.teams.map((t) => t.name).join(' v ')} is marked as the final. Take the mark away there first.`,
+    )
+  }
   async function free(db: Context['db'], event: string, at: Date, home: string, away: string, except?: string) {
     const busy = await db.query(
       `SELECT 1 FROM tournament_fixtures WHERE event_id=$1 AND starts_at=$2
@@ -305,7 +344,8 @@ export function registerTournaments(api: Router, services: Services) {
       const entries = event.manager
         ? (
             await db.query<Entry>(
-              `SELECT e.id,e.kind,COALESCE(g.name,e.name) AS name,e.email,e.players,e.status,e.guest_id AS "guestId",e.category_id AS "categoryId",${playerPhoto}
+              `SELECT e.id,e.kind,COALESCE(g.name,e.name) AS name,e.email,e.players,e.status,e.guest_id AS "guestId",e.category_id AS "categoryId",
+         e.playing_role AS "playingRole",${playerPhoto}
        FROM tournament_entries e LEFT JOIN guests g ON g.id=e.guest_id AND g.event_id=e.event_id
        WHERE e.event_id=$1 ORDER BY e.status,3,e.id`,
               [id],
@@ -317,12 +357,7 @@ export function registerTournaments(api: Router, services: Services) {
         (!!user?.admin ||
           !!(await db.query('SELECT 1 FROM tournaments WHERE event_id=$1 AND creator_id=$2', [id, user?.id])).rowCount)
       const categories = event.manager
-        ? (
-            await db.query<Tournament['categories'][number]>(
-              'SELECT id,name FROM tournament_categories WHERE event_id=$1 ORDER BY lower(name)',
-              [id],
-            )
-          ).rows
+        ? (await categoriesOf(db, id)).map(({ id, name }) => ({ id, name }))
         : []
       const mine = user
         ? (
@@ -337,23 +372,26 @@ export function registerTournaments(api: Router, services: Services) {
       const teams = (
         await db.query<Tournament['teams'][number]>(
           `SELECT id,name,${logoUrl('event_id', 'tournament_entries.id')} AS "logoUrl",
-         CASE WHEN $2 THEN '[]'::jsonb ELSE to_jsonb(players) END AS players
+         CASE WHEN $2 THEN '[]'::jsonb ELSE to_jsonb(players) END AS players,leaders
        FROM tournament_entries WHERE event_id=$1 AND kind='team' AND status='approved' ORDER BY name,id`,
           [id, event.auction],
         )
       ).rows
       const players = (
         await db.query<Tournament['players'][number]>(
-          `SELECT e.id,g.name,${playerPhoto},s.team_id AS "teamId"
+          `SELECT e.id,g.name,${playerPhoto},s.team_id AS "teamId",
+         CASE WHEN s.amount>0 THEN s.amount END AS price
        FROM tournament_entries e JOIN guests g ON g.id=e.guest_id AND g.event_id=e.event_id
        LEFT JOIN auction_sales s ON s.event_id=e.event_id AND s.player_id=e.id
        WHERE e.event_id=$1 AND e.kind='player' AND e.status='approved' ORDER BY g.name,g.id`,
           [id],
         )
       ).rows
+      // Whoever left the team since then no longer leads it.
+      for (const team of teams) team.leaders = present(team.leaders, squadKeys(players, team))
       const games = (
         await db.query<Game>(
-          `SELECT f.quick_id AS "quickId",f.home,f.away,f.starts_at AS "startsAt",f.stage,f.knockout,CASE WHEN $2 THEN f.lineups END AS lineups,m.setup,
+          `SELECT f.quick_id AS "quickId",f.home,f.away,f.starts_at AS "startsAt",f.stage,f.knockout,f.final,CASE WHEN $2 THEN f.lineups END AS lineups,m.setup,
          COALESCE((SELECT jsonb_agg(jsonb_build_object(
           'id',c.change_id,'index',c.ball_index,'ball',c.ball) ORDER BY c.revision)
           FROM quick_changes c WHERE c.match_id=m.id),'[]') AS changes
@@ -389,7 +427,7 @@ export function registerTournaments(api: Router, services: Services) {
       const { name = old, format = event.format, overs = event.overs } = input
       if (name === old && format === event.format && overs === event.overs) return { id: event.id }
       if (format !== event.format && !['groups', 'custom'].includes(format)) {
-        const wrong = await db.query('SELECT 1 FROM tournament_fixtures WHERE event_id=$1 AND knockout<>$2 LIMIT 1', [
+        const wrong = await db.query('SELECT 1 FROM tournament_fixtures WHERE event_id=$1 AND NOT final AND knockout<>$2 LIMIT 1', [
           event.id,
           format === 'knockout',
         ])
@@ -403,7 +441,9 @@ export function registerTournaments(api: Router, services: Services) {
       }
       await db.query('UPDATE events SET name=$1 WHERE id=$2', [name, event.id])
       await db.query('UPDATE tournaments SET format=$1,overs=$2 WHERE event_id=$3', [format, overs, event.id])
-      await audit(db, user, 'Tournament edited', event.id, input)
+      await audit(db, user, 'Tournament edited', event.id, {
+        ...changed({ name: old, format: event.format, overs: event.overs }, { name, format, overs }),
+      })
       if (name !== old) ctx.announce(event.id)
       return { id: event.id }
     }),
@@ -597,7 +637,11 @@ export function registerTournaments(api: Router, services: Services) {
         id,
         event.id,
       ])
-      await audit(db, user, 'Tournament entry ' + status, id, { eventId: event.id })
+      await audit(db, user, 'Tournament entry ' + status, id, {
+        eventId: event.id,
+        about: entry.name,
+        ...changed({ status: 'pending' }, { status }),
+      })
       await entriesReviewed(db, event.id)
       return { id }
     }),
@@ -725,15 +769,18 @@ export function registerTournaments(api: Router, services: Services) {
       const { db, req, user } = ctx
       const event = await lock(ctx, true)
       const id = uuid.parse(req.params.entryId)
-      const { name } = z.strictObject({ name: label(50) }).parse(req.body)
+      const { name, seen } = renaming.parse(req.body)
       await settled(db, event.id)
       const entry = (
         await db.query(
-          "SELECT kind,guest_id FROM tournament_entries WHERE id=$1 AND event_id=$2 AND status<>'rejected' FOR UPDATE",
+          `SELECT COALESCE(g.name,e.name) AS name,e.kind,e.guest_id FROM tournament_entries e
+           LEFT JOIN guests g ON g.id=e.guest_id AND g.event_id=e.event_id
+           WHERE e.id=$1 AND e.event_id=$2 AND e.status<>'rejected' FOR UPDATE OF e`,
           [id, event.id],
         )
       ).rows[0]
       check(entry, 404, 'Entry not found')
+      fresh(seen, entry.name, name, `The name is now ${entry.name}.`)
       if (entry.kind === 'team') {
         const taken = await db.query(
           `SELECT 1 FROM tournament_entries WHERE event_id=$1 AND kind='team' AND status='approved'
@@ -744,25 +791,61 @@ export function registerTournaments(api: Router, services: Services) {
       }
       await db.query('UPDATE tournament_entries SET name=$1 WHERE id=$2', [name, id])
       if (entry.guest_id) await db.query('UPDATE guests SET name=$1 WHERE id=$2 AND event_id=$3', [name, entry.guest_id, event.id])
-      await audit(db, user, 'Tournament entry renamed', id, { eventId: event.id })
+      await audit(db, user, 'Tournament entry renamed', id, {
+        eventId: event.id,
+        ...changed({ name: entry.name }, { name }),
+      })
+      return { id }
+    }),
+  )
+
+  // How a player plays, for the auction stage. Allowed at any time, because it
+  // changes no name, set or price.
+  api.post(
+    path + '/entries/:entryId/role',
+    auth(async (ctx) => {
+      const { db, req, user } = ctx
+      const event = await lock(ctx, true)
+      const id = uuid.parse(req.params.entryId)
+      const known = z.enum(playingRoles).nullable()
+      const { role, seen } = z.strictObject({ role: known, seen: known.optional() }).parse(req.body)
+      const entry = (
+        await db.query<{ role: (typeof playingRoles)[number] | null }>(
+          `SELECT playing_role AS role FROM tournament_entries
+           WHERE id=$1 AND event_id=$2 AND kind='player' AND status<>'rejected' FOR UPDATE`,
+          [id, event.id],
+        )
+      ).rows[0]
+      check(entry, 404, 'Entry not found')
+      fresh(seen, entry.role, role, `The playing role is now ${entry.role ?? 'not set'}.`)
+      await db.query('UPDATE tournament_entries SET playing_role=$1 WHERE id=$2', [role, id])
+      ctx.announce(event.id)
+      await audit(db, user, 'Playing role changed', id, {
+        eventId: event.id,
+        about: await nameOf(db, event.id, id),
+        ...changed({ playingRole: entry.role }, { playingRole: role }),
+      })
       return { id }
     }),
   )
 
   const category = path + '/categories/:categoryId'
-  // The auction keeps the names it was set up with, so a later change here
-  // would only look like it worked.
+  // The auction keeps its own sets, so a later change here would only look like
+  // it worked.
   async function sorting(ctx: Context) {
     const event = await lock(ctx, true)
     const auction = await ctx.db.query('SELECT 1 FROM auctions WHERE event_id=$1', [event.id])
-    check(!auction.rowCount, 409, 'The auction is already set up, so its categories are fixed.')
+    check(!auction.rowCount, 409, 'The auction is already set up. Change its sets in the auction room.')
     return event
   }
   async function chosen(ctx: Context, event: string) {
     const id = uuid.parse(ctx.req.params.categoryId)
-    const found = await ctx.db.query('SELECT 1 FROM tournament_categories WHERE id=$1 AND event_id=$2', [id, event])
-    check(found.rowCount, 404, 'Category not found')
-    return id
+    const found = await ctx.db.query<{ name: string }>(
+      'SELECT name FROM tournament_categories WHERE id=$1 AND event_id=$2',
+      [id, event],
+    )
+    check(found.rowCount, 404, 'Set not found')
+    return { id, name: found.rows[0].name }
   }
   api.post(
     path + '/categories',
@@ -778,17 +861,20 @@ export function registerTournaments(api: Router, services: Services) {
         )
       ).rows[0]
       if (same) return same
+      check(!isOpen(name), 409, `${openSet} is the list of players without a set. Choose another name.`)
       const { count } = (
         await db.query('SELECT count(*)::int AS count FROM tournament_categories WHERE event_id=$1', [event.id])
       ).rows[0]
-      check(count < 30, 409, 'A tournament can have 30 categories.')
+      check(count < 30, 409, 'A tournament can have 30 sets.')
       const { id } = (
         await db.query<{ id: string }>(
-          'INSERT INTO tournament_categories(event_id,name) VALUES($1,$2) RETURNING id',
+          // Last, once somebody has put the sets in order.
+          `INSERT INTO tournament_categories(event_id,name,position)
+           SELECT $1,$2,max(position)+1 FROM tournament_categories WHERE event_id=$1 RETURNING id`,
           [event.id, name],
         )
       ).rows[0]
-      await audit(db, user, 'Player category added', id, { eventId: event.id })
+      await audit(db, user, 'Player category added', id, { eventId: event.id, about: name })
       return { id }
     }),
   )
@@ -796,16 +882,43 @@ export function registerTournaments(api: Router, services: Services) {
     category + '/name',
     auth(async (ctx) => {
       const event = await sorting(ctx)
-      const { name } = z.strictObject({ name: label(50) }).parse(ctx.req.body)
-      const id = await chosen(ctx, event.id)
+      const { name, seen } = renaming.parse(ctx.req.body)
+      const { id, name: old } = await chosen(ctx, event.id)
+      fresh(seen, old, name, `The name is now ${old}.`)
+      check(old === name || !isOpen(name), 409, `${openSet} is the list of players without a set. Choose another name.`)
       const taken = await ctx.db.query(
         'SELECT 1 FROM tournament_categories WHERE event_id=$1 AND lower(name)=lower($2) AND id<>$3',
         [event.id, name, id],
       )
-      check(!taken.rowCount, 409, 'A category with this name already exists.')
+      check(!taken.rowCount, 409, 'A set with this name already exists.')
       await ctx.db.query('UPDATE tournament_categories SET name=$1 WHERE id=$2', [name, id])
-      await audit(ctx.db, ctx.user, 'Player category renamed', id, { eventId: event.id })
+      await audit(ctx.db, ctx.user, 'Player category renamed', id, {
+        eventId: event.id,
+        ...changed({ name: old }, { name }),
+      })
       return { id }
+    }),
+  )
+  api.post(
+    path + '/categories/order',
+    auth(async (ctx) => {
+      const { db, req, user } = ctx
+      const event = await sorting(ctx)
+      const ids = z.array(uuid).max(100)
+      const { order, seen } = z.strictObject({ order: ids.min(1), seen: ids.optional() }).parse(req.body)
+      const saved = await categoriesOf(db, event.id)
+      const now = saved.map((c) => c.id)
+      fresh(seen, now, order, `The order is now ${saved.map((c) => c.name).join(', ')}.`)
+      // A screen that is out of date neither loses nor invents a set.
+      const next = [...new Set([...order.filter((id) => now.includes(id)), ...now])]
+      await db.query(
+        `UPDATE tournament_categories c SET position=o.place
+         FROM unnest($2::uuid[]) WITH ORDINALITY o(id,place) WHERE c.id=o.id AND c.event_id=$1`,
+        [event.id, next],
+      )
+      const names = (order: string[]) => order.map((id) => saved.find((c) => c.id === id)!.name)
+      await audit(db, user, 'Player categories ordered', event.id, changed({ order: names(now) }, { order: names(next) }))
+      return { id: event.id }
     }),
   )
   // Only the changes are sent, so a list that was out of date undoes nothing.
@@ -816,9 +929,33 @@ export function registerTournaments(api: Router, services: Services) {
       const { db, user } = ctx
       const event = await sorting(ctx)
       const some = z.array(uuid).max(400)
-      const { add, remove } = z.strictObject({ add: some, remove: some }).parse(ctx.req.body)
-      const id = await chosen(ctx, event.id)
+      // `seen` is the category each added player had on the screen.
+      const { add, remove, seen } = z
+        .strictObject({ add: some, remove: some, seen: z.record(uuid, uuid.nullable()).optional() })
+        .parse(ctx.req.body)
+      const { id, name } = await chosen(ctx, event.id)
       const wanted = [...new Set(add)]
+      const members = async () =>
+        (
+          await db.query<{ name: string }>(
+            `SELECT COALESCE(g.name,e.name) AS name FROM tournament_entries e
+             LEFT JOIN guests g ON g.id=e.guest_id AND g.event_id=e.event_id WHERE e.category_id=$1 ORDER BY 1`,
+            [id],
+          )
+        ).rows.map((p) => p.name)
+      const before = await members()
+      if (seen) {
+        const now = (
+          await db.query<Placed>(
+            `SELECT e.id,COALESCE(g.name,e.name) AS name,e.category_id AS now,k.name AS set
+             FROM tournament_entries e LEFT JOIN guests g ON g.id=e.guest_id AND g.event_id=e.event_id
+             LEFT JOIN tournament_categories k ON k.id=e.category_id WHERE e.id=ANY($1::uuid[]) AND e.event_id=$2
+             ORDER BY 2,e.id`,
+            [wanted, event.id],
+          )
+        ).rows
+        unmoved(check, seen, now, id)
+      }
       await db.query('UPDATE tournament_entries SET category_id=NULL WHERE category_id=$1 AND id=ANY($2::uuid[])', [
         id,
         remove,
@@ -829,7 +966,11 @@ export function registerTournaments(api: Router, services: Services) {
         [id, wanted, event.id],
       )
       check(saved.rowCount === wanted.length, 409, 'A player is no longer in this tournament. Check the list and save again.')
-      await audit(db, user, 'Player category filled', id, { eventId: event.id })
+      await audit(db, user, 'Player category filled', id, {
+        eventId: event.id,
+        about: name,
+        ...changed({ players: before }, { players: await members() }),
+      })
       return { id }
     }),
   )
@@ -839,8 +980,10 @@ export function registerTournaments(api: Router, services: Services) {
     auth(async (ctx) => {
       const event = await sorting(ctx)
       const id = uuid.parse(ctx.req.params.categoryId)
-      const gone = await ctx.db.query('DELETE FROM tournament_categories WHERE id=$1 AND event_id=$2', [id, event.id])
-      if (gone.rowCount) await audit(ctx.db, ctx.user, 'Player category deleted', id, { eventId: event.id })
+      const gone = (
+        await ctx.db.query('DELETE FROM tournament_categories WHERE id=$1 AND event_id=$2 RETURNING name', [id, event.id])
+      ).rows[0]
+      if (gone) await audit(ctx.db, ctx.user, 'Player category deleted', id, { eventId: event.id, about: gone.name })
       return { id }
     }),
   )
@@ -852,14 +995,103 @@ export function registerTournaments(api: Router, services: Services) {
       const { db, req, user } = ctx
       const event = await lock(ctx, true)
       const id = uuid.parse(req.params.entryId)
-      const { players } = z.strictObject({ players: roster }).parse(req.body)
+      const { players, seen } = z
+        .strictObject({ players: roster, seen: z.array(z.string()).max(15).optional() })
+        .parse(req.body)
       await settled(db, event.id)
-      const saved = await db.query(
-        `UPDATE tournament_entries SET players=$1 WHERE id=$2 AND event_id=$3 AND kind='team' AND status<>'rejected'`,
-        [JSON.stringify(players), id, event.id],
+      const old = (
+        await db.query<{ name: string; players: string[]; leaders: Partial<Leaders> }>(
+          `SELECT name,players,leaders FROM tournament_entries
+         WHERE id=$1 AND event_id=$2 AND kind='team' AND status<>'rejected' FOR UPDATE`,
+          [id, event.id],
+        )
+      ).rows[0]
+      check(old, 404, 'Team not found')
+      fresh(seen, old.players, players, `The list is now ${old.players.join(', ') || 'empty'}.`)
+      // One corrected name is the same person, who stays captain.
+      const gone = old.players.filter((name) => !players.includes(name))
+      const added = players.filter((name) => !old.players.includes(name))
+      const renamed = gone.length === 1 && added.length === 1 && players.length === old.players.length
+      const leaders = Object.fromEntries(
+        Object.entries(old.leaders).map(([role, key]) => [role, renamed && key === gone[0] ? added[0] : key]),
       )
-      check(saved.rowCount, 404, 'Team not found')
-      await audit(db, user, 'Team players changed', id, { eventId: event.id })
+      await db.query('UPDATE tournament_entries SET players=$1,leaders=$2 WHERE id=$3', [
+        JSON.stringify(players),
+        JSON.stringify(leaders),
+        id,
+      ])
+      await audit(db, user, 'Team players changed', id, {
+        eventId: event.id,
+        about: old.name,
+        ...changed({ players: old.players }, { players }),
+      })
+      return { id }
+    }),
+  )
+
+  // Allowed during an auction too: a retained captain is already in the team.
+  api.post(
+    path + '/entries/:entryId/leaders',
+    auth(async (ctx) => {
+      const { db, req, user } = ctx
+      const event = await lock(ctx, true)
+      const id = uuid.parse(req.params.entryId)
+      const key = label(50).nullable()
+      const all = z.strictObject({ captain: key, viceCaptain: key, keeper: key })
+      const { seen, ...leaders } = all.extend({ seen: all.optional() }).parse(req.body)
+      const team = (
+        await db.query<{
+          id: string
+          name: string
+          players: string[]
+          leaders: Partial<Leaders>
+        }>(
+          `SELECT id,name,players,leaders FROM tournament_entries
+         WHERE id=$1 AND event_id=$2 AND kind='team' AND status='approved' FOR UPDATE`,
+          [id, event.id],
+        )
+      ).rows[0]
+      check(team, 404, 'Team not found')
+      const signed = (
+        await db.query<{ id: string; teamId: string; name: string }>(
+          `SELECT s.player_id AS id,s.team_id AS "teamId",g.name FROM auction_sales s
+           JOIN tournament_entries e ON e.id=s.player_id JOIN guests g ON g.id=e.guest_id AND g.event_id=e.event_id
+           WHERE s.event_id=$1 AND s.team_id=$2`,
+          [event.id, id],
+        )
+      ).rows
+      if ((await db.query('SELECT 1 FROM auctions WHERE event_id=$1', [event.id])).rowCount) team.players = []
+      const squad = squadKeys(signed, team)
+      check(
+        Object.values(leaders).every((p) => p === null || squad.has(p)),
+        409,
+        'This player is not in the team any more. Close this and try again.',
+      )
+      check(
+        !leaders.captain || leaders.captain !== leaders.viceCaptain,
+        400,
+        'The captain and the vice-captain must be different players.',
+      )
+      const now = present(team.leaders, squad)
+      const known = (key: string | null) => signed.find((p) => p.id === key)?.name ?? key
+      const called = (key: string | null) => known(key) ?? 'nobody'
+      const named = (l: Leaders) => ({
+        captain: known(l.captain),
+        viceCaptain: known(l.viceCaptain),
+        keeper: known(l.keeper),
+      })
+      fresh(
+        seen,
+        now,
+        leaders,
+        `Now captain is ${called(now.captain)}, vice-captain is ${called(now.viceCaptain)} and wicketkeeper is ${called(now.keeper)}.`,
+      )
+      await db.query('UPDATE tournament_entries SET leaders=$1 WHERE id=$2', [JSON.stringify(leaders), id])
+      await audit(db, user, 'Team captain changed', id, {
+        eventId: event.id,
+        about: team.name,
+        ...changed(named(now), named(leaders)),
+      })
       return { id }
     }),
   )
@@ -873,11 +1105,12 @@ export function registerTournaments(api: Router, services: Services) {
       const auction = (await db.query('SELECT finished FROM auctions WHERE event_id=$1', [event.id])).rows[0]
       if (auction) check(await canCreate(ctx))
       const sent = fixture.parse(req.body)
-      const input = { ...sent, overs: sent.overs ?? (event.overs as number) }
+      const final = !!sent.final
+      const input = { ...sent, final, knockout: final || sent.knockout, overs: sent.overs ?? (event.overs as number) }
       const { home, away, stage, knockout, startsAt } = input
       const previous = (
         await db.query(
-          `SELECT quick_id AS id,home,away,starts_at AS "startsAt",stage,knockout,lineups,m.setup
+          `SELECT quick_id AS id,home,away,starts_at AS "startsAt",stage,knockout,final,lineups,m.setup
        FROM tournament_fixtures f JOIN quick_matches m ON m.id=f.quick_id
        WHERE f.event_id=$1 AND f.request_key=$2`,
           [event.id, key],
@@ -894,7 +1127,8 @@ export function registerTournaments(api: Router, services: Services) {
         return { id }
       }
       check(home !== away, 400, 'Choose two different teams.')
-      suits(event.format, knockout)
+      suits(event.format, knockout, final)
+      if (final) await onlyFinal(db, event.id)
       await free(db, event.id, startsAt, home, away)
       const { lineups } = input
       const setup: Setup = {
@@ -915,8 +1149,8 @@ export function registerTournaments(api: Router, services: Services) {
         )
       ).rows[0]
       await db.query(
-        'INSERT INTO tournament_fixtures(quick_id,event_id,request_key,home,away,starts_at,stage,knockout,lineups) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)',
-        [id, event.id, key, home, away, startsAt, stage, knockout, lineups ?? null],
+        'INSERT INTO tournament_fixtures(quick_id,event_id,request_key,home,away,starts_at,stage,knockout,lineups,final) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
+        [id, event.id, key, home, away, startsAt, stage, knockout, lineups ?? null, final],
       )
       if (lineups) await linkPlayers(db, event.id, id, lineups)
       await audit(db, user, 'Tournament fixture scheduled', id, { eventId: event.id })
@@ -947,7 +1181,11 @@ export function registerTournaments(api: Router, services: Services) {
       const started = await db.query('SELECT 1 FROM quick_changes WHERE match_id=$1 LIMIT 1', [id])
       check(!started.rowCount, 409, 'This match has started, so its overs cannot change.')
       await db.query('UPDATE quick_matches SET setup=$1 WHERE id=$2', [{ ...match.setup, overs }, id])
-      await audit(db, user, `Match overs changed from ${match.setup.overs} to ${overs}`, id, { eventId: event.id })
+      await audit(db, user, 'Match overs changed', id, {
+        eventId: event.id,
+        about: versus(match.setup),
+        ...changed({ overs: match.setup.overs }, { overs }),
+      })
       return { id }
     }),
   )
@@ -962,23 +1200,30 @@ export function registerTournaments(api: Router, services: Services) {
     if ((await db.query('SELECT 1 FROM auctions WHERE event_id=$1', [event.id])).rowCount) check(await canCreate(ctx))
     // Scoring takes this same lock, so a first ball cannot slip in between.
     const match = (
-      await db.query<Planned & { setup: Setup; startsAt: Date; stage: string; knockout: boolean }>(
-        `SELECT m.setup,f.home,f.away,f.lineups,f.starts_at AS "startsAt",f.stage,f.knockout
+      await db.query<Planned & { setup: Setup; startsAt: Date; stage: string; knockout: boolean; final: boolean }>(
+        `SELECT m.setup,f.home,f.away,f.lineups,f.starts_at AS "startsAt",f.stage,f.knockout,f.final
        FROM quick_matches m JOIN tournament_fixtures f ON f.quick_id=m.id
        WHERE m.id=$1 AND f.event_id=$2 FOR UPDATE OF m`,
         [id, event.id],
       )
     ).rows[0]
     check(match, 404, 'Match not found')
-    const { lineups, reviewedNames } = input
+    const { lineups, reviewedNames, seen } = input
+    if (seen) await noticed(ctx, event.id, match, input, seen)
     const {
       home = match.home,
       away = match.away,
       startsAt = match.startsAt,
       stage = match.stage,
-      knockout = match.knockout,
       overs = match.setup.overs,
     } = input
+    // Without the mark, a match counts again in a format of standings only.
+    const plain = ['groups', 'custom'].includes(event.format) ? match.knockout : event.format === 'knockout'
+    const started = !!(await db.query('SELECT 1 FROM quick_changes WHERE match_id=$1 LIMIT 1', [id])).rowCount
+    // A final that has begun stays a knockout match, whatever the format.
+    const unmarked = input.final === false && match.final
+    const knockout = input.final || (input.knockout ?? (unmarked && !started ? plain : match.knockout))
+    const final = knockout && (input.final ?? match.final)
     const teams = home !== match.home || away !== match.away
     // A repeat after a lost reply changes nothing, also once scoring has begun.
     const players = lineups
@@ -986,31 +1231,37 @@ export function registerTournaments(api: Router, services: Services) {
         !isDeepStrictEqual(lineups, match.lineups) ||
         !isDeepStrictEqual([reviewedNames?.home, reviewedNames?.away], match.setup.teams.map((t) => t.players))
       : teams || relist
-    const changed = {
+    const moved = {
       ...(teams && { teams }),
       ...(players && { lineups: true }),
       ...(knockout !== match.knockout && { knockout }),
+      ...(final !== match.final && { final }),
       ...(overs !== match.setup.overs && { overs }),
       ...(stage !== match.stage && { stage }),
       ...(startsAt.getTime() !== match.startsAt.getTime() && { startsAt }),
     }
-    if (!Object.keys(changed).length) return { id }
+    if (!Object.keys(moved).length) return { id }
     const fixed = teams
       ? 'teams'
       : players
         ? 'lineups'
-        : 'knockout' in changed
+        : 'knockout' in moved
           ? 'knockout setting'
-          : 'overs' in changed
+          : 'overs' in moved
             ? 'overs'
             : ''
-    const started = !!(await db.query('SELECT 1 FROM quick_changes WHERE match_id=$1 LIMIT 1', [id])).rowCount
+    check(
+      !(started && final && 'knockout' in moved),
+      409,
+      'This match has started and counts for the standings, so it cannot become the final.',
+    )
     check(!fixed || !started, 409, `This match has started, so its ${fixed} cannot change.`)
     check(home !== away, 400, 'Choose two different teams.')
-    if ('knockout' in changed) suits(event.format, knockout)
-    if (teams || 'startsAt' in changed) await free(db, event.id, startsAt, home, away, id)
+    if ('knockout' in moved || ('final' in moved && !(unmarked && started))) suits(event.format, knockout, final)
+    if (final && 'final' in moved) await onlyFinal(db, event.id, id)
+    if (teams || 'startsAt' in moved) await free(db, event.id, startsAt, home, away, id)
     const setup: Setup = { ...match.setup, overs }
-    if ('knockout' in changed) setup.superOver = knockout
+    if ('knockout' in moved) setup.superOver = knockout
     if (players) {
       const now = await squads(db, event.id, { home, away, lineups, reviewedNames })
       // Without a change of teams, their names stay as they were scheduled.
@@ -1023,26 +1274,86 @@ export function registerTournaments(api: Router, services: Services) {
     }
     // Sides are positions, so another pairing needs its own toss.
     if (teams) delete setup.toss
+    // A match that rain stopped before it began is played after all.
+    if (teams || (!started && 'startsAt' in moved)) delete setup.noResult
     if (fixed) playable(setup)
     // Nobody has to come at another time for a match that has begun.
-    const tell = !started && (teams || 'startsAt' in changed)
+    const tell = !started && (teams || 'startsAt' in moved)
     const names = (m: Setup) => m.teams.map((t) => t.name)
+    // Followers no longer read that it ended.
+    if (match.setup.noResult !== undefined && setup.noResult === undefined)
+      await matchMoved(db, user.id, id, names(match.setup), readScore(match.setup, []), readScore(setup, []))
     const news = randomUUID()
     // Whoever follows only a team that is taken out hears about it as well.
     if (tell) await fixtureMoved(db, user.id, id, news, names(match.setup), names(setup), event.id)
     await db.query('UPDATE quick_matches SET setup=$1 WHERE id=$2', [setup, id])
     await db.query(
-      'UPDATE tournament_fixtures SET home=$1,away=$2,starts_at=$3,stage=$4,knockout=$5,lineups=$6 WHERE quick_id=$7',
-      [home, away, startsAt, stage, knockout, players ? (lineups ?? null) : match.lineups, id],
+      'UPDATE tournament_fixtures SET home=$1,away=$2,starts_at=$3,stage=$4,knockout=$5,lineups=$6,final=$8 WHERE quick_id=$7',
+      [home, away, startsAt, stage, knockout, players ? (lineups ?? null) : match.lineups, id, final],
     )
     if (players) await relink(db, event.id, id, match, { home, away, lineups: lineups ?? null, setup })
     if (tell) await fixtureMoved(db, user.id, id, news, names(match.setup), names(setup), event.id)
     await audit(db, user, fixed === 'lineups' ? 'Match lineups changed' : 'Match edited', id, {
       eventId: event.id,
-      ...changed,
+      about: versus(match.setup),
+      ...changed(facts(match.setup, match), facts(setup, { startsAt, stage, knockout, final })),
     })
     return { id }
   }
+  const facts = (setup: Setup, times: { startsAt: Date; stage: string; knockout: boolean; final: boolean }) => ({
+    teams: versus(setup),
+    startsAt: times.startsAt,
+    stage: times.stage,
+    knockout: times.knockout,
+    final: times.final,
+    overs: setup.overs,
+    toss: tossText(setup),
+    noResult: setup.noResult ?? null,
+    firstLineup: setup.teams[0].players,
+    secondLineup: setup.teams[1].players,
+  })
+  // Which of the details being sent somebody else changed meanwhile.
+  async function noticed(
+    { db }: Context,
+    event: string,
+    match: Planned & { startsAt: Date; stage: string; knockout: boolean; final: boolean },
+    input: z.infer<typeof edit>,
+    seen: NonNullable<z.infer<typeof edit>['seen']>,
+  ) {
+    const { home, away, startsAt, stage, knockout, final, lineups } = match
+    const now = { home, away, startsAt, stage, knockout, final, lineups, overs: match.setup.overs }
+    const moved = (Object.keys(now) as (keyof typeof now)[]).filter(
+      (key) =>
+        input[key] !== undefined &&
+        seen[key] !== undefined &&
+        !isDeepStrictEqual(seen[key], now[key]) &&
+        !isDeepStrictEqual(input[key], now[key]),
+    )
+    if (!moved.length) return
+    const names = (
+      await db.query<{ id: string; name: string }>('SELECT id,name FROM tournament_entries WHERE event_id=$1', [event])
+    ).rows
+    const name = (id: string) => names.find((e) => e.id === id)?.name ?? 'another team'
+    const said: Record<keyof typeof now, string> = {
+      home: `The first team is now ${name(home)}.`,
+      away: `The second team is now ${name(away)}.`,
+      // The reader's own clock is on the page behind this form.
+      startsAt: 'It has a new start time.',
+      stage: `The stage is now ${stage}.`,
+      knockout: knockout ? 'It is now a knockout match.' : 'It is no longer a knockout match.',
+      final: final ? 'It is now marked as the final.' : 'It is no longer marked as the final.',
+      overs: `It now has ${now.overs} overs.`,
+      lineups: `The lineups are now ${match.setup.teams.map((t) => t.name + ': ' + t.players.join(', ')).join('; ')}.`,
+    }
+    check(
+      false,
+      409,
+      `Another organizer changed this match while it was open. ${moved.map((key) => said[key]).join(' ')} Replace it with yours, or close this to keep it.`,
+      // Only what the text names, so the sender hears about the rest as well.
+      Object.fromEntries(moved.map((key) => [key, now[key]])),
+    )
+  }
+
   type Planned = { home: string; away: string; lineups: Lineups | null; setup: Setup }
   // An account stays with its player, wherever that player now stands.
   async function relink(db: Context['db'], event: string, id: string, before: Planned, after: Planned) {
@@ -1095,7 +1406,7 @@ export function registerTournaments(api: Router, services: Services) {
   // An empty request takes over the current team lists.
   api.post(
     one + '/lineups',
-    auth(async (ctx) => change(ctx, edit.pick({ lineups: true, reviewedNames: true }).parse(ctx.req.body), true)),
+    auth(async (ctx) => change(ctx, edit.pick({ lineups: true, reviewedNames: true, seen: true }).parse(ctx.req.body), true)),
   )
   api.delete(
     one,

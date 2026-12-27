@@ -2,13 +2,16 @@ import { useRef, useState } from "react";
 import { View } from "react-native";
 import { send as post } from "../account";
 import { ApiError } from "../api";
+import { AuctionSets } from "../Categories";
 import { Field } from "../forms";
 import { go } from "../go";
 import {
+  auctionSets,
   placeable,
   placement,
   placementText,
   pts,
+  setNames,
   teamFor,
   type Assignment,
 } from "../shared";
@@ -20,7 +23,10 @@ import type { Desk } from "./room";
 
 // For the organizer, while the auction runs. After it, everything about squads
 // is on the players and teams page.
-export function Squads(props: Desk) {
+export function Squads({
+  refresh,
+  ...props
+}: Desk & { refresh: () => Promise<void> }) {
   return (
     <Section title="Players and squads">
       {props.room.finished ? (
@@ -30,6 +36,9 @@ export function Squads(props: Desk) {
         />
       ) : (
         <>
+          <Fold label="Auction sets" head={<Txt kind="card">Auction sets</Txt>}>
+            <AuctionSets desk={auctionSets(props.room)} refresh={refresh} />
+          </Fold>
           <AddPlayers {...props} />
           <Assign {...props} />
         </>
@@ -92,7 +101,6 @@ function AddPlayers({ room, locked, send }: Desk) {
     }
   }
   const { waiting } = room;
-  const categories = [...new Set(room.players.map((p) => p.category))].sort();
   const title =
     "Add players" + (waiting.length ? ` · ${waiting.length} waiting` : "");
   return (
@@ -112,11 +120,11 @@ function AddPlayers({ room, locked, send }: Desk) {
         }}
       />
       <Select
-        label="Category"
-        empty="Saved category, or Open"
+        label="Auction set"
+        empty="Saved set, or Open"
         options={[
-          { value: "", label: "Saved category, or Open" },
-          ...categories.map((c) => ({ value: c, label: c })),
+          { value: "", label: "Saved set, or Open" },
+          ...setNames(room).map((c) => ({ value: c, label: c })),
         ]}
         value={category}
         change={choose}

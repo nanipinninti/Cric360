@@ -14,6 +14,17 @@ export async function signIn(page: Page, role: string) {
 }
 export const skipToss = (page: Page) =>
   page.getByRole("button", { name: /^Skip toss/ }).click();
+// A page and a test that both ask before there is a cookie get different ones, and
+// the later answer makes the other useless. So a page that just opened goes first.
+// After signing out a page does not ask by itself, so this does not wait for long.
+export async function csrfFor(page: Page): Promise<string> {
+  const known = async () =>
+    (await page.context().cookies()).some((c) => c.name === "cric_csrf");
+  if (page.url() !== "about:blank")
+    for (let i = 0; i < 30 && !(await known()); i++)
+      await page.waitForTimeout(100);
+  return (await (await page.request.get("/v1/session")).json()).csrf;
+}
 // Set up long matches through the API. The tests below act through the page.
 export async function send(
   page: Page,
@@ -21,7 +32,7 @@ export async function send(
   data: object,
   method: "post" | "put" = "post",
 ) {
-  const { csrf } = await (await page.request.get("/v1/session")).json();
+  const csrf = await csrfFor(page);
   const response = await page.request[method]("/v1" + path, {
     headers: { "X-CSRF-Token": csrf, "Idempotency-Key": randomUUID() },
     data,

@@ -174,3 +174,20 @@
 | CRIC-84 | CTO-01 • Clear pages for wrong addresses and private profiles | Pull request, founder review pending |
 | CRIC-85 | CTO-01 • The scorer chooses openers and incoming batters | Pull request, founder review pending |
 | CRIC-86 | SCORING-cd279f04-8930-4284-9869-fb20d36b52fa, AUCTION-57c6c49d-11aa-495c-b6b5-e0c760b5be47, RELEASE-3a0d9c95-8589-48b2-8601-5e6276387961 • Independent read-only assessment for the next phase | Done, plan needs founder approval |
+| CRIC-87 | CTO-01 • Squads, prices and captains on the tournament page | Pull request, founder review pending |
+| CRIC-90 | CTO-01 • Run-outs with completed runs, either batter and crossing | Complete, pull request awaits founder |
+| CRIC-90 | QA-46b01cac-a88b-4423-bb62-db9714ce9484 • Independent review of run-outs | Complete, two defects fixed, two small points accepted |
+| CRIC-91 | CTO-01 • Edits, invitations and follows that no longer overwrite each other | Complete, pull request awaits founder |
+| CRIC-91 | QA-c0a7bf8b-e319-402a-b38a-5bb4dbd1d0cb • Independent review of simultaneous edits | Complete, defects fixed, two small points noted |
+| CRIC-89 | CTO-75f11fae-8005-4a5c-b3cc-5d29a3173567 • Automatic checks for every pull request | Complete, pull request awaits founder |
+| CRIC-88 | CTO-6272882d-f422-4c2b-b2e6-691ef69629fa • Ordered sets of players for the auction | Complete, pull request awaits founder |
+| CRIC-92 | CTO-01 • Wrong bowler, mistaken delivery and abandoned match | Complete, pull request awaits founder |
+| CRIC-92 | QA-5d0b7a62-31fc-4e0b-9c55-8f2a6e1d47c3 • Independent review of score corrections | Complete, nine defects fixed |
+| CRIC-93 | CTO-01 • The organizer marks the final | Complete, pull request awaits founder |
+| CRIC-97 | CTO-01 • Named pages, whole words in large text and small wording fixes | Complete, pull request awaits founder |
+| CRIC-94 | CTO-2c8e51d7-9a4f-4b63-8d10-6e7f03b5a9c4 and CTO-01 • Error pages, health address, stuck emails and old and new values in the activity log | Complete, pull request awaits founder |
+| CRIC-95 | CTO-d8c8d65b-731c-4961-959b-267977c5b06e and CTO-01 • Auction sets in order with their own price, playing roles and a checklist | Complete, pull request awaits founder |
+| CRIC-96 | CTO-01 • An old price is unmistakable, and owners see their limit. Set summary and break screens | First part complete, pull request awaits founder. Second part awaits a choice between two pictures |
+| CRIC-99 | QA-60c844f9-7cba-4c2f-a505-af8a44e6565b (review) and CTO-01 (fixes) • Five faults found by an independent review | Complete, pull request awaits founder |
+| CRIC-98 | QA-159d1d83-5942-4656-b2e1-19b8ae5f4cf2 • A whole event played through the server and checked by a second scorer | Complete, pull request awaits founder |
+| CRIC-100 | CTO-01 • The app notices a silent server as fast as the website | Complete, pull request awaits founder |

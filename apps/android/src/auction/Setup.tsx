@@ -6,6 +6,8 @@ import { Toggle } from "../forms";
 import { go } from "../go";
 import {
   canReset,
+  checklist,
+  checkText,
   modes,
   pts,
   setupProblem,
@@ -174,10 +176,10 @@ export function Setup({ room, locked, pending, send }: Desk) {
         {room.players.length > 0 && (
           <View style={{ marginTop: 20 }}>
             <Txt kind="card" accessibilityRole="header">
-              Player categories
+              Auction sets
             </Txt>
             <LinkRow
-              title="Manage categories"
+              title="Manage sets"
               onPress={() => go("people/" + room.id + "?tab=categories")}
             />
           </View>
@@ -195,10 +197,13 @@ export function Setup({ room, locked, pending, send }: Desk) {
         ))}
         <View style={{ gap: 14, marginTop: 18 }}>
           {ready ? (
-            <Txt kind="note" tone="dim">
-              Creating the auction locks the rules. You can still add players
-              later in the auction room.
-            </Txt>
+            <>
+              {checklist(room).length > 0 && <Checklist room={room} />}
+              <Txt kind="note" tone="dim">
+                Creating the auction locks the rules. You can still add players
+                and change sets later in the auction room.
+              </Txt>
+            </>
           ) : (
             <>
               <Notice>
@@ -224,7 +229,7 @@ export function Setup({ room, locked, pending, send }: Desk) {
                 base: Number(base),
                 retention,
                 bands: numbers,
-                // The server copies the categories saved in the tournament.
+                // The server copies the sets saved in the tournament.
                 categories: [],
               });
             }}
@@ -234,6 +239,26 @@ export function Setup({ room, locked, pending, send }: Desk) {
         </View>
       </Section>
     </>
+  );
+}
+
+// For the organizer, until the first player is presented.
+export function Checklist({ room }: { room: Room }) {
+  const notes = checklist(room);
+  return (
+    <Section title="Before the auction starts">
+      {notes.map((note) => (
+        <View key={note} accessible style={{ flexDirection: "row", gap: 8 }}>
+          <Txt aria-hidden importantForAccessibility="no">
+            •
+          </Txt>
+          <Txt style={{ flex: 1, marginBottom: 6 }}>{note}</Txt>
+        </View>
+      ))}
+      <Txt kind="note" tone="dim">
+        {checkText(notes)}
+      </Txt>
+    </Section>
   );
 }
 
@@ -281,7 +306,7 @@ export function Reset({
         >
           <Txt kind="note" tone="dim">
             You choose purses, prices and teams again. The tournament keeps its
-            teams and players.
+            teams, players and the sets it had before the setup.
           </Txt>
           <Txt kind="note" tone="dim">
             Invitations and roles in the room end

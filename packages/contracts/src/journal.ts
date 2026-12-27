@@ -2,6 +2,7 @@ import {
   battingFirst,
   lineupsOf,
   readScore,
+  entered,
   samePlaces,
   score,
   type Ball,
@@ -14,8 +15,14 @@ import {
 export type Journal = { match: Match; ack: number; seen: number };
 export const waiting = (j?: Journal) =>
   j ? j.match.changes.length - j.ack : 0;
+// The match arrived, but this version cannot work out its score.
+export class UnreadableMatch extends Error {}
 export function checkMatch(m: Match) {
-  readScore(m.setup, m.changes);
+  try {
+    readScore(m.setup, m.changes);
+  } catch (e) {
+    throw new UnreadableMatch((e as Error).message);
+  }
   return m;
 }
 // Something saved that cannot be trusted is never used for scoring.
@@ -102,6 +109,15 @@ export function nextStep(
         " Choose Use server score, then record these deliveries again.",
     };
   const change = local.match.changes[n];
+  if (
+    remote.setup.noResult !== undefined &&
+    change.index >= entered(remote.setup, remote.changes).length
+  )
+    return {
+      do: "block",
+      ack: n,
+      why: "The organizer ended this match without a result. Your deliveries stay on this device and are sent when the match resumes.",
+    };
   // An older offline scorer could queue a now-invalid winner. Validate each
   // prefix before sending, even if a later edit repairs the draft.
   try {

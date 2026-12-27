@@ -5,11 +5,14 @@ import type {
 } from "../../../packages/contracts/src/auction";
 import { pts, teamFor } from "../../../packages/contracts/src/auctionDisplay";
 import {
+  canReset,
   placeable,
   placement,
   placementText,
   type Assignment,
 } from "../../../packages/contracts/src/auctionDesk";
+import { auctionSets, setNames } from "../../../packages/contracts/src/sets";
+import { AuctionSets, Checklist } from "./AuctionSets";
 import { api } from "./model";
 import { ignoreRepeatTap } from "./repeatTap";
 import { message } from "./submit";
@@ -19,6 +22,7 @@ type Props = {
   room: Room;
   locked: boolean;
   csrf: string;
+  refresh: () => void;
   send: (cmd: AuctionCommand) => Promise<boolean>;
 };
 
@@ -27,6 +31,7 @@ type Props = {
 export function AuctionRoster(props: Props) {
   return (
     <div className="auc-access">
+      {canReset(props.room) && <Checklist room={props.room} />}
       <h2>Players and squads</h2>
       {props.room.finished ? (
         <Action to={"people/" + props.room.id + "/teams"}>
@@ -34,6 +39,14 @@ export function AuctionRoster(props: Props) {
         </Action>
       ) : (
         <>
+          <details>
+            <summary>Auction sets</summary>
+            <AuctionSets
+              desk={auctionSets(props.room)}
+              csrf={props.csrf}
+              refresh={props.refresh}
+            />
+          </details>
           <AddPlayers {...props} />
           <Assign {...props} />
         </>
@@ -91,7 +104,6 @@ function AddPlayers({ room, locked, csrf, send }: Props) {
       wait(false);
     }
   }
-  const categories = [...new Set(room.players.map((p) => p.category))].sort();
   return (
     <details>
       <summary>
@@ -118,10 +130,10 @@ function AddPlayers({ room, locked, csrf, send }: Props) {
             }}
           />
         </Field>
-        <Field label="Category">
+        <Field label="Auction set">
           <select value={category} onChange={(e) => choose(e.target.value)}>
-            <option value="">Saved category, or Open</option>
-            {categories.map((c) => (
+            <option value="">Saved set, or Open</option>
+            {setNames(room).map((c) => (
               <option key={c}>{c}</option>
             ))}
           </select>

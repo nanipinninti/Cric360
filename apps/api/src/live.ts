@@ -7,6 +7,7 @@ import { WebSocketServer, type WebSocket } from 'ws'
 // data. Each browser then reads the room through the normal request, which
 // checks what that person may see, so a socket never has to.
 export type Bus = {
+  kind: 'redis' | 'local'
   publish: (room: string) => Promise<unknown>
   // Resolves once changes are being heard. The result stops listening. Lost is
   // called if they can no longer be heard, and the room must subscribe again.
@@ -19,6 +20,7 @@ export type Bus = {
 export function memoryBus(): Bus {
   const rooms = new Map<string, Set<() => void>>()
   return {
+    kind: 'local',
     publish: async (room) => rooms.get(room)?.forEach((hear) => hear()),
     subscribe: async (room, hear) => {
       const listeners = rooms.get(room) ?? new Set()
@@ -33,7 +35,7 @@ export function memoryBus(): Bus {
   }
 }
 
-function within<T>(work: Promise<T>, ms = 3000): Promise<T> {
+export function within<T>(work: Promise<T>, ms = 3000): Promise<T> {
   let timer: NodeJS.Timeout
   return Promise.race([
     work,
@@ -83,6 +85,7 @@ export function redisBus(url: string): Bus {
   const sender = link(),
     listener = link()
   return {
+    kind: 'redis',
     publish: (room) => {
       const send = () => sender.use((client) => client.publish(channel(room), '1'))
       // A server that was paused may still hold a connection that has died.

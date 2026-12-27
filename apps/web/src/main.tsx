@@ -1,6 +1,8 @@
 import { Tournaments } from "./Tournaments";
 import { currentRoute, followLink, goTo, memberRoute } from "./routes";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Crash, Drawn, page } from "./Crash";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { Navigation, Preferences } from "./Shell";
 import { Action, Loading, Notice, Title } from "./ui";
@@ -29,13 +31,15 @@ import "./site.css";
 import "./home.css";
 import "./nav.css";
 import "./popups.css";
+import "./largeText.css";
 import { Footer } from "./identity";
 import { usePageMotion } from "./motion";
+import { usePageTitle } from "./pageTitle";
 import { Skeleton } from "./ui";
 import { startPace } from "./pace";
 import { stopAsking, useGoogleAnswer, useGooglePrompt } from "./google";
-const Showroom = lazy(() => import("./Showroom"));
-const Auctions = lazy(() => import("./Auctions"));
+const Showroom = page(() => import("./Showroom"));
+const Auctions = page(() => import("./Auctions"));
 function App() {
   const [route, navigate] = useState(currentRoute);
   const [session, setSession] = useState<Session>();
@@ -121,12 +125,15 @@ function App() {
       }
       index = next;
       bypass.current = false;
-      leave(null);
-      navigate(currentRoute());
-      notify("");
-      fail("");
       window.scrollTo(0, 0);
       main.current?.focus({ preventScroll: true });
+      // At once, so the page never lags behind its address.
+      flushSync(() => {
+        leave(null);
+        navigate(currentRoute());
+        notify("");
+        fail("");
+      });
     }
     function invalidate() {
       leave(null);
@@ -315,6 +322,7 @@ function App() {
     session && !user && browsing && !offline && session.googleClientId,
   );
   usePageMotion(route);
+  usePageTitle(route);
   if (
     route === "showroom" &&
     session?.demo &&
@@ -554,7 +562,9 @@ function App() {
             }}
             key={user?.id || "anonymous"}
           >
-            {content()}
+            <Crash route={route}>
+              <Drawn draw={content} />
+            </Crash>
           </fieldset>
         </main>
         {auctionRoute?.[1] !== "projector" && <Footer signedIn={!!user} />}
@@ -563,4 +573,8 @@ function App() {
   );
 }
 startPace();
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+  <Crash>
+    <App />
+  </Crash>,
+);

@@ -87,7 +87,22 @@
   padding-bottom: 16px;
 }
 .auc-access form {
+  /* Holds the text only screen readers get, which is as wide as its parent. */
+  position: relative;
   max-width: 420px;
+}
+.auc-check ul {
+  margin: 8px 0;
+  padding-left: 20px;
+}
+.auc-check li {
+  overflow-wrap: anywhere;
+}
+.auc-access .auc-check {
+  margin-block: 20px;
+}
+.auc-access details .people-list {
+  margin-bottom: 0;
 }
 .auc-row img {
   width: 40px;
@@ -241,6 +256,8 @@ main:has(.auc-page) {
   }
   .auc-page:has(.lotDesk) .auc-event h1 {
     font: var(--type-card);
+    /* A long word still fits beside the connection state in larger text. */
+    font-size: min(1rem, 5.2vw);
   }
   .auc-page:has(.lotDesk) .kicker {
     font-size: 0.69rem;

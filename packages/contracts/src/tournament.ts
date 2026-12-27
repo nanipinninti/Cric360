@@ -34,7 +34,9 @@ export type Entry = {
   players: string[];
   status: "pending" | "approved" | "rejected";
   guestId: string | null;
+  // The auction set, and how the player plays. Two separate things.
   categoryId: string | null;
+  playingRole?: string | null;
   // The photo spectators see.
   photoUrl: string | null;
 };
@@ -54,6 +56,8 @@ export type Fixture = {
   startsAt: string;
   stage: string;
   knockout: boolean;
+  // Its winner is the champion. A page saved on a phone earlier has none.
+  final?: boolean;
   overs: number;
   // For organizers, after an auction. Entry IDs in batting order.
   lineups: Lineups | null;
@@ -72,6 +76,8 @@ export type Standing = {
   won: number;
   lost: number;
   tied: number;
+  // Abandoned matches. One point for each side.
+  noResult: number;
   points: number;
   nrr: number | null;
 };
@@ -81,6 +87,67 @@ export type Acquisition = {
   name: string;
   retained: boolean;
 };
+// A player of the team: the entry's ID after an auction, or else the name.
+export type Leaders = {
+  captain: string | null;
+  viceCaptain: string | null;
+  keeper: string | null;
+};
+export const leaderNames: { [role in keyof Leaders]: string } = {
+  captain: "Captain",
+  viceCaptain: "Vice-captain",
+  keeper: "Wicketkeeper",
+};
+// The squad of one team as everybody sees it, its leaders first.
+export type SquadPlayer = {
+  key: string;
+  // An individual entry, which has a photo and can be renamed.
+  id: string | null;
+  name: string;
+  photoUrl: string | null;
+  price: number | null;
+  roles: string[];
+};
+// A page saved on a phone before teams had leaders has none.
+const nobody: Leaders = { captain: null, viceCaptain: null, keeper: null };
+export const leadersOf = (team: { leaders?: Leaders }): Leaders =>
+  team.leaders ?? nobody;
+export function squadList(
+  t: Pick<Tournament, "players">,
+  team: Tournament["teams"][number],
+): SquadPlayer[] {
+  const leaders = leadersOf(team);
+  const signed = t.players.filter((p) => p.teamId === team.id);
+  const keys = Object.keys(leaderNames) as (keyof Leaders)[];
+  const list = (
+    signed.length
+      ? signed.map((p) => ({ ...p, key: p.id as string, id: p.id as string }))
+      : team.players.map((name) => ({
+          key: name,
+          id: null,
+          name,
+          photoUrl: null,
+          price: null,
+        }))
+  ).map((p) => ({
+    key: p.key,
+    id: p.id,
+    name: p.name,
+    photoUrl: p.photoUrl,
+    price: p.price ?? null,
+    roles: keys
+      .filter((role) => leaders[role] === p.key)
+      .map((role) => leaderNames[role]),
+  }));
+  const rank = (p: SquadPlayer) => {
+    const first = keys.findIndex((role) => leaders[role] === p.key);
+    return first < 0 ? keys.length : first;
+  };
+  return list
+    .map((p, i) => ({ p, i }))
+    .sort((a, b) => rank(a.p) - rank(b.p) || a.i - b.i)
+    .map(({ p }) => p);
+}
 export type Lineups = { home: string[]; away: string[] };
 export type Tournament = Summary & {
   // The creator, while still an organizer, or an administrator.
@@ -102,6 +169,7 @@ export type Tournament = Summary & {
     name: string;
     logoUrl: string | null;
     players: string[];
+    leaders: Leaders;
   }[];
   // `teamId` is the team that signed the player in the auction.
   players: {
@@ -109,6 +177,8 @@ export type Tournament = Summary & {
     name: string;
     photoUrl: string | null;
     teamId: string | null;
+    // What the team paid. Null when it signed the player without points.
+    price: number | null;
   }[];
   fixtures: Fixture[];
   standings: Standing[];
@@ -157,6 +227,7 @@ export function summarize(games: Game[]): {
           won: 0,
           lost: 0,
           tied: 0,
+          noResult: 0,
           points: 0,
           nrr: null,
         },
@@ -170,13 +241,20 @@ export function summarize(games: Game[]): {
     return totals;
   }
   const fixtures = games.map(({ setup, changes, ...fixture }) => {
-    const { result, innings } = readScore(setup, changes);
+    const { result, innings, abandoned } = readScore(setup, changes);
     if (!fixture.knockout) {
       const teams = [fixture.home, fixture.away];
       const deciding = innings.slice(-2);
       teams.forEach((id, side) => {
         const t = get(fixture.stage, id);
         if (!result) return;
+        // It has no part in the net run rate.
+        if (abandoned) {
+          t.row.played++;
+          t.row.noResult++;
+          t.row.points++;
+          return;
+        }
         // The toss decides who batted first, not the order in the fixture.
         const own = innings.slice(0, 2).find((i) => i.side === side)!,
           opponent = innings.slice(0, 2).find((i) => i.side !== side)!;
@@ -199,7 +277,7 @@ export function summarize(games: Game[]): {
     }
     const [first, second] = innings.slice(-2);
     const winner =
-      result && first.runs !== second.runs
+      result && !abandoned && first.runs !== second.runs
         ? (first.runs > second.runs ? first : second).side
         : null;
     return {
@@ -251,11 +329,53 @@ export const length = (overs: number) =>
 export const description = (t: Summary) =>
   labels[t.format] + " · " + length(t.overs) + " per side";
 
-// Only one decided match named Final makes a champion. A points table does
-// not, because the organizer may still plan a knockout stage.
+export const finalOf = (t: Pick<Tournament, "fixtures">) =>
+  t.fixtures.find((f) => f.final);
+export const finalLabel = "This is the final · its winner is the champion";
+// Why this match cannot be marked as the final.
+export function finalBlock(t: Tournament, f?: Fixture) {
+  const other = finalOf(t);
+  if (other && other.quickId !== f?.quickId) {
+    const name = (id: string) => t.teams.find((x) => x.id === id)?.name ?? "?";
+    return `${name(other.home)} v ${name(other.away)} is marked as the final.`;
+  }
+  return f?.started && !f.knockout
+    ? "This match has started and counts for the standings, so it cannot become the final."
+    : "";
+}
+export const stageOf = (f: Fixture) =>
+  f.stage + (f.final && !/final/i.test(f.stage) ? " · Final" : "");
+// The match the organizer marked as the final makes the champion. Without a
+// mark, only one decided match named Final does. A points table does not,
+// because the organizer may still plan a knockout stage.
 export function decidedFinal(t: Pick<Tournament, "fixtures">) {
+  const marked = finalOf(t);
+  if (marked) return marked.winner ? marked : undefined;
   const finals = t.fixtures.filter(
     (f) => f.knockout && /^(the |grand )?finals?$/i.test(f.stage.trim()),
   );
   return finals.length === 1 && finals[0].winner ? finals[0] : undefined;
 }
+
+// What a form showed when it opened, sent along so that the server notices a
+// change made by somebody else meanwhile.
+// After a refusal, the saved values the sender was told about count as seen.
+// Whatever else the form shows still has to match.
+const parts = (v: unknown): v is object =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+export const nowSeen = (seen: unknown, told: unknown) =>
+  parts(seen) && parts(told) ? { ...seen, ...told } : told;
+export const matchSeen = (f: Fixture) => ({
+  home: f.home,
+  away: f.away,
+  startsAt: f.startsAt,
+  stage: f.stage,
+  knockout: f.knockout,
+  final: !!f.final,
+  overs: f.overs,
+  lineups: f.lineups ?? null,
+});
+export const placesOf = (
+  ids: string[],
+  places: Record<string, string | null | undefined>,
+) => Object.fromEntries(ids.map((id) => [id, places[id] ?? null]));

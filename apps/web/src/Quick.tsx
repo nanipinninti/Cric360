@@ -4,9 +4,11 @@ import {
   ArrowLeft,
   ChevronDown,
   Check,
+  CloudRain,
   CloudOff,
   Link2,
   KeyRound,
+  Play,
   RefreshCw,
   Trash2,
   UserRoundCheck,
@@ -17,6 +19,7 @@ import {
   type Match,
   type Setup,
 } from "../../../packages/contracts/src/quick";
+import { heldBack, inShort } from "../../../packages/contracts/src/scorecard";
 import { api, type Session } from "./model";
 import {
   Actions,
@@ -34,17 +37,14 @@ import { ShareButton } from "./Share";
 import { resultCard } from "../../../packages/contracts/src/picture";
 import { winningSide } from "../../../packages/contracts/src/stats";
 import { forgetMatch, useQuickSync } from "./quickSync";
-import { DeleteMatch } from "./MatchEdit";
+import { DeleteMatch, EndMatch } from "./MatchEdit";
+import { useSubmit } from "./submit";
 import "./quickPage.css";
 
 function message(err: unknown) {
   return err instanceof TypeError
     ? "Connection interrupted. Check your connection and retry."
     : (err as Error).message;
-}
-function total(match: Match) {
-  const s = readScore(match.setup, match.changes);
-  return s.result || s.innings.map((i) => i.runs + "/" + i.wickets).join(" · ");
 }
 export function QuickSetup({ session }: { session: Session }) {
   const [busy, setBusy] = useState(false);
@@ -113,7 +113,7 @@ export function QuickSetup({ session }: { session: Session }) {
             <LinkRow
               key={m.id}
               title={m.setup.teams.map((t) => t.name).join(" v ")}
-              detail={total(m)}
+              detail={inShort(m)}
               to={"quick/" + m.id}
             />
           ))}
@@ -264,6 +264,7 @@ export function QuickMatch({
   const [dialog, open] = useState(""),
     [copy, copied] = useState(false);
   const [pressed, press] = useState(false);
+  const resume = useSubmit(session?.csrf ?? "");
   const link = location.origin + "/card/" + id;
   const [players, setPlayers] = useMatchPlayers(
     id,
@@ -375,6 +376,39 @@ export function QuickMatch({
                 Link players
               </button>
             )}
+          {!card &&
+            !offline &&
+            // Also with deliveries waiting here, which need it to be sent.
+            (conflict ? conflict.setup.noResult !== undefined : !pending) &&
+            session?.user &&
+            (match.owner || session.user.admin) &&
+            (conflict || computed.abandoned ? (
+              <button
+                type="button"
+                disabled={resume.busy}
+                onClick={() =>
+                  void resume.submit(
+                    "/quick/" + id + "/no-result",
+                    {
+                      changes: (conflict ?? match).changes.length,
+                      reason: null,
+                    },
+                    retry,
+                    retry,
+                  )
+                }
+              >
+                <Play size={16} />
+                Resume match
+              </button>
+            ) : (
+              !computed.result && (
+                <button type="button" onClick={() => open("end")}>
+                  <CloudRain size={16} />
+                  End without a result
+                </button>
+              )
+            ))}
           {/* A tournament match is deleted on its tournament page. */}
           {!card &&
             !offline &&
@@ -408,6 +442,7 @@ export function QuickMatch({
       <span role="status" className="sr">
         {copy && "Link copied"}
       </span>
+      {resume.error && <Notice tone="error">{resume.error}</Notice>}
       {!conflict && computed.adjusted !== undefined && (
         <Notice>
           Delivery {computed.adjusted + 1} ended the match on a penalty.
@@ -458,15 +493,11 @@ export function QuickMatch({
       {conflict && (
         <div className="quickConflict">
           <b>
-            Server · {total(conflict)} &nbsp; Your draft · {total(match)}
+            Server · {inShort(conflict)} &nbsp; Your draft · {inShort(match)}
           </b>
           <ol>
             {match.changes.slice(journal.ack).map((c) => (
-              <li key={c.id}>
-                Delivery {c.index + 1} · {c.ball.runs} runs{" "}
-                {c.ball.extra !== "none" && c.ball.extra}{" "}
-                {c.ball.wicket !== "none" && c.ball.wicket}
-              </li>
+              <li key={c.id}>{heldBack(match, c)}</li>
             ))}
           </ol>
           <Actions>
@@ -496,7 +527,7 @@ export function QuickMatch({
             <>
               <MatchAwardCard
                 match={match}
-                finished={!!computed.result}
+                finished={!!computed.result && !computed.abandoned}
                 csrf={session?.csrf ?? ""}
               />
               {computed.result && (
@@ -519,6 +550,20 @@ export function QuickMatch({
           update={setPlayers}
           csrf={session.csrf}
           close={() => open("")}
+        />
+      )}
+      {dialog === "end" && session && (
+        <EndMatch
+          id={id}
+          teams={match.setup.teams.map((t) => t.name).join(" v ")}
+          changes={match.changes.length}
+          csrf={session.csrf}
+          refresh={retry}
+          close={() => open("")}
+          done={() => {
+            open("");
+            retry();
+          }}
         />
       )}
       {dialog === "delete" && session && (

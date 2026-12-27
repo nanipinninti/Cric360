@@ -199,7 +199,7 @@ test("an organizer goes from a new tournament to a scheduled match", async ({
   await press(page, "Save name");
   await expect(open(page, "button", "Rename Solo Star")).toBeVisible();
   await good(page, "players");
-  await open(page, "tab", "Categories · 0").click();
+  await open(page, "tab", "Sets · 0").click();
   await press(page, "Add Batter");
   await expect(text(page, "Batter is added.")).toBeVisible();
   await press(page, "Choose players for Batter");
@@ -282,6 +282,24 @@ test("an organizer goes from a new tournament to a scheduled match", async ({
   await good(page, "edit-match");
   await press(page, "Save match");
   await expect(text(page, /^Final · /)).toBeVisible();
+  // The mark counts, whatever the stage is called.
+  await press(page, "Edit match, Gulls v Terns");
+  await field(page, "Stage").fill("Cup night");
+  // The form for another match has its own Knockout switch.
+  const knockouts = page
+    .getByRole("switch", { name: /^Knockout/ })
+    .and(page.locator(":not([inert] *)"));
+  const before = await knockouts.count();
+  await open(page, "switch", /^This is the final/).click();
+  await expect(knockouts).toHaveCount(before - 1);
+  await good(page, "edit-final");
+  await press(page, "Save match");
+  await expect(text(page, /^Cup night · Final · /)).toBeVisible();
+  expect((await read(page, "/tournaments/" + id)).fixtures[0].final).toBe(true);
+  await press(page, "Edit match, Gulls v Terns");
+  await field(page, "Stage").fill("Final");
+  await press(page, "Save match");
+  await expect(text(page, /^Final · /)).toBeVisible();
   ({ fixtures } = await read(page, "/tournaments/" + id));
   expect(fixtures[0]).toMatchObject({ stage: "Final", knockout: true });
 
@@ -317,6 +335,51 @@ test("an organizer goes from a new tournament to a scheduled match", async ({
   await expect(page).toHaveURL("/tournaments");
   expect((await page.request.get("/v1/tournaments/" + id)).status()).toBe(404);
   expect(failures).toEqual([]);
+  await page.close();
+});
+
+test("a team gets a captain, a vice-captain and a wicketkeeper", async ({
+  browser,
+  baseURL,
+}) => {
+  const page = await person(browser, baseURL, "other");
+  const { id, ids } = await cup(page, "Captain Cup " + tag(), [
+    "Kites",
+    "Larks",
+  ]);
+  await page.goto("/tournaments/" + id);
+  await press(page, "Teams and players");
+  await expect(open(page, "button", /^Kites, 4 players/)).toBeInViewport();
+  await press(page, "Set captain of Kites");
+  const choice = (label: string, name: string) =>
+    page
+      .getByRole("radiogroup", { name: label, exact: true })
+      .getByRole("radio", { name, exact: true });
+  await choice("Captain", "Cole Kites").click();
+  await expect(choice("Vice-captain", "Cole Kites")).toHaveCount(0);
+  await choice("Vice-captain", "Ari Kites").click();
+  await choice("Wicketkeeper", "Cole Kites").click();
+  await accessible(page);
+  await shot(page, "captain-form");
+  await press(page, "Save");
+  await expect(text(page, "Captain · Wicketkeeper")).toBeVisible();
+  await expect(text(page, "Vice-captain")).toBeVisible();
+  await expect(open(page, "button", "Change captain of Kites")).toBeVisible();
+  const team = (await read(page, "/tournaments/" + id)).teams.find(
+    (t: { id: string }) => t.id === ids.Kites,
+  );
+  expect(team.leaders).toEqual({
+    captain: "Cole Kites",
+    viceCaptain: "Ari Kites",
+    keeper: "Cole Kites",
+  });
+  await shot(page, "captain");
+  // Everybody sees it. Only an organizer changes it.
+  const visitor = await person(browser, baseURL, "player");
+  await visitor.goto("/tournaments/" + id);
+  await expect(text(visitor, "Captain · Wicketkeeper")).toBeVisible();
+  await expect(open(visitor, "button", /captain of/)).toHaveCount(0);
+  await visitor.close();
   await page.close();
 });
 
@@ -387,6 +450,24 @@ test("a request is approved in the app, and two organizers change the same thing
     stage: "Semi",
     overs: 7,
   });
+  // Now the same detail. The second one sees it and decides.
+  for (const p of [o, kiran]) {
+    await p.goto("/tournaments/" + id);
+    await press(p, edit);
+  }
+  await field(o, "Stage").fill("Final");
+  await field(kiran, "Stage").fill("Decider");
+  await press(o, "Save match");
+  await expect(open(o, "button", edit)).toBeVisible();
+  await press(kiran, "Save match");
+  await expect(text(kiran, /The stage is now Final\./)).toBeVisible();
+  await good(kiran, "conflict");
+  const stage = async () =>
+    (await read(o, "/tournaments/" + id)).fixtures[0].stage;
+  expect(await stage()).toBe("Final");
+  await press(kiran, "Replace with mine");
+  await expect(open(kiran, "button", edit)).toBeVisible();
+  expect(await stage()).toBe("Decider");
 
   // Both decide about one entry. The second one hears what happened.
   const guest = await browser.newPage({ baseURL });
@@ -522,7 +603,7 @@ test("deleting a match with a score asks again when the score has grown", async 
   await expect(open(page, "button", "Score match")).toBeVisible();
   await expect(open(page, "button", /^Change lineups/)).toHaveCount(0);
   await press(page, "Edit match, Elks v Bears");
-  await expect(text(page, /only its time and stage can change/)).toBeVisible();
+  await expect(text(page, /so its teams and overs stay/)).toBeVisible();
   await expect(field(page, "Overs per side")).toHaveCount(0);
   await press(page, "Cancel");
   await press(page, "Delete match, Elks v Bears");

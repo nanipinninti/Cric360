@@ -1,7 +1,11 @@
 // Wording and grouping of a scorecard, the same on the website and in the app.
 import {
+  dismissed,
+  readScore,
   trace,
   type Ball,
+  type Change,
+  type Innings,
   type Match,
   type Score,
   type Setup,
@@ -55,6 +59,11 @@ export const short = {
 // What to call one or two batters who come in.
 export const arrivals = (count: number) =>
   count === 2 ? ["On strike", "Other batter"] : ["New batter"];
+// Who faces the next ball, once a wicket or the end of an over is counted.
+export const onStrike = (i: Pick<Innings, "striker">, batters: string[]) =>
+  i.striker < 0
+    ? "The new batter is on strike next."
+    : batters[i.striker] + " is on strike next.";
 export const legal = (ball: Ball) =>
   ball.extra !== "noBall" && ball.extra !== "wide";
 export const total = (b: Ball, s: Setup) =>
@@ -87,7 +96,10 @@ export const describe = (
       (!effective && b.kind === "overthrow" ? 4 : 0) +
       (b.kind !== "overthrow" && total(b, setup) === 1 ? " run" : " runs"),
     b.wicket !== "none" && wickets[b.wicket],
+    b.out && "Non-striker out",
+    b.crossed && "Batters crossed",
     b.shot && shotNames[b.shot],
+    b.whole && "Over bowled by " + (fielders?.[b.bowler] ?? "someone else"),
     b.fielder !== undefined && fielders?.[b.fielder],
     batters &&
       b.batters &&
@@ -110,6 +122,7 @@ export function inningsDetail(
   for (let n = inn.start; n < end; n++) {
     const b = score.balls[n],
       over = Math.floor(counted / 6);
+    if (b.removed) continue;
     const group = (groups[over] ??= { indexes: [], runs: 0, bowler: b.bowler });
     group.indexes.push(n);
     group.runs += total(b, setup);
@@ -119,7 +132,7 @@ export function inningsDetail(
   const fallen = new Map<number, Ball>();
   for (const f of trace(setup, changes).facings)
     if (f.innings === idx && f.ball.wicket !== "none")
-      fallen.set(f.striker, f.ball);
+      fallen.set(dismissed(f), f.ball);
   const dismissal = (slot: number, wicket: Ball["wicket"]) => {
     const b = fallen.get(slot);
     const by =
@@ -150,6 +163,17 @@ function innings(setup: Setup, score: Score) {
     length: tieBreak ? 1 : setup.overs,
   };
 }
+// One line for a list. A match from a newer version does not hide the others.
+export function inShort({ setup, changes }: Pick<Match, "setup" | "changes">) {
+  try {
+    const s = readScore(setup, changes);
+    return (
+      s.result || s.innings.map((i) => i.runs + "/" + i.wickets).join(" · ")
+    );
+  } catch (e) {
+    return (e as Error).message;
+  }
+}
 // The line above the score.
 export function boardKicker(setup: Setup, score: Score) {
   const { current, tieBreak, chasing, length } = innings(setup, score);
@@ -165,7 +189,9 @@ export function boardKicker(setup: Setup, score: Score) {
         ? "2nd"
         : "1st"
       : score.result
-        ? "Final"
+        ? score.abandoned
+          ? "Abandoned"
+          : "Final"
         : chasing
           ? "Second innings"
           : "First innings";
@@ -196,5 +222,23 @@ export function boardText(setup: Setup, score: Score, waiting: boolean) {
           " · " +
           left +
           (left === 1 ? " ball left" : " balls left"))
+  );
+}
+
+// A change that is still on this device, as the scorer made it.
+export function heldBack({ setup, changes }: Match, { index, ball }: Change) {
+  const { innings } = readScore(setup, changes);
+  const side = innings.filter((i) => i.start <= index).at(-1)?.side ?? 0;
+  return (
+    `Delivery ${index + 1} · ` +
+    (ball.removed
+      ? "Removed"
+      : describe(
+          ball,
+          setup,
+          false,
+          setup.teams[1 - side].players,
+          setup.teams[side].players,
+        ))
   );
 }

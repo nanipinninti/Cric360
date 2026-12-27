@@ -1,11 +1,14 @@
 import {
+  highestBid,
   isValidBid,
   type AuctionCommand,
   type Band,
+  type LotPlayer,
   type Mode,
   type Room,
 } from "./auction.ts";
 import { display, pts, teamFor, type Franchise } from "./auctionDisplay.ts";
+import { openingPrice, setNames } from "./sets.ts";
 
 // What owners, the auctioneer and the organizer may do and are told, on the
 // website and in the app. The server checks everything again.
@@ -55,7 +58,9 @@ export const roleName = (room: Room, admin = false) =>
       ? "Team owner"
       : room.manager
         ? "Organizer"
-        : "Watch only";
+        : room.finished
+          ? "Auction ended"
+          : "Watch only";
 export function ownerStatus(room: Room) {
   const { live } = room;
   const owner = teamFor(room, room.ownerTeamId);
@@ -65,18 +70,161 @@ export function ownerStatus(room: Room) {
   if (room.settings!.mode === "physical") return "Floor bidding";
   return owner.remaining < live.next ? "Purse too low" : "Ready";
 }
-
-// Players who can be presented, and the one offered first.
-export function nextUp(room: Room, category: string, selection: string) {
-  const pool = room.players.filter(
-    (p) => p.status === "available" || p.status === "unsold",
+// Beside the purse: the squad so far, and how far the owner can go for this
+// player. No limit is said for a squad, because an auction has none.
+export function ownerLine(room: Room, owner: Franchise) {
+  const { live, settings, players, finished } = room;
+  const squad = players.filter((p) => p.teamId === owner.id).length;
+  const most =
+    live && !finished && settings!.mode !== "physical"
+      ? live.teamId === owner.id
+        ? null
+        : highestBid(settings!, live.next, owner.remaining)
+      : null;
+  return (
+    squad +
+    (squad === 1 ? " player" : " players") +
+    (most === null ? "" : " · You can bid up to " + pts(most))
   );
-  const eligible = pool.filter((p) => !category || category === p.category);
-  const pick =
-    eligible.find((p) => p.id === selection) ??
-    eligible.find((p) => p.status === "available") ??
-    eligible[0];
-  return { pool, eligible, pick };
+}
+
+// A set is a group of players that is auctioned together.
+const count = (name: string, players: LotPlayer[]) => {
+  const of = (status: LotPlayer["status"]) =>
+    players.filter((p) => p.status === status).length;
+  return {
+    name,
+    waiting: of("available"),
+    sold: of("sold"),
+    unsold: of("unsold"),
+    retained: of("retained"),
+  };
+};
+export type SetCount = ReturnType<typeof count>;
+export const setCounts = (room: Room) =>
+  setNames(room).map((name) =>
+    count(
+      name,
+      room.players.filter((p) => p.category === name),
+    ),
+  );
+export const setText = (c: SetCount) =>
+  `${c.waiting} waiting · ${c.sold} sold · ${c.unsold} unsold` +
+  (c.retained ? ` · ${c.retained} retained` : "");
+
+// What the auctioneer works through. An empty name means all sets.
+// "again" is the version at which the re-auction of unsold players was started,
+// or 0. "version" tells this auction from one before its setup was reset.
+export type Run = { set: string; again: number; version: number };
+export const firstRun: Run = { set: "", again: 0, version: 0 };
+export const runKey = (id: string) => "auction-set:" + id;
+
+// Versions continue after a reset, and a reset is possible only before the
+// first player. So a choice belongs to this auction if nothing happened between
+// it and the first player, or if it was made later.
+function holds(room: Room, run: Run) {
+  const lots = room.history.filter((h) => h.action === "present");
+  const first = lots.length ? lots[lots.length - 1].version : room.version + 1;
+  return run.version >= first - 1;
+}
+// Without a chosen set, the organizer's order of the sets counts.
+function inSet(room: Room, set: string) {
+  if (set) return room.players.filter((p) => p.category === set);
+  const place = new Map(setNames(room).map((name, i) => [name, i]));
+  return [...room.players].sort(
+    (a, b) => place.get(a.category)! - place.get(b.category)!,
+  );
+}
+// Unsold players who were not offered in this re-auction yet. Someone who goes
+// unsold again waits for the next one, so nobody comes round in a circle.
+const round = (room: Room, run: Run) =>
+  inSet(room, run.set).filter(
+    (p) =>
+      p.status === "unsold" &&
+      !room.history.some(
+        (h) =>
+          h.action === "unsold" && h.playerId === p.id && h.version > run.again,
+      ),
+  );
+// The choice after news from the room, or the same object without a change.
+export function followRun(room: Room, run: Run): Run {
+  if (!run.set && !run.again) return run;
+  // Its last player can move away, and another one can come.
+  if (run.set && !setNames(room).includes(run.set)) return firstRun;
+  // The last one was offered. Only the auctioneer starts another re-auction.
+  const over = !!run.again && !round(room, run).length;
+  if (over && !run.set) return firstRun;
+  return over || !holds(room, run)
+    ? { ...run, again: over ? 0 : run.again, version: room.version }
+    : run;
+}
+// What this device remembered, if it is still about this auction.
+export function recallRun(room: Room, saved: string | null): Run {
+  try {
+    const { set, again, version } = JSON.parse(saved ?? "") as Run;
+    const run = { set, again, version };
+    if (
+      typeof set === "string" &&
+      Number.isSafeInteger(again) &&
+      Number.isSafeInteger(version) &&
+      holds(room, run)
+    )
+      return followRun(room, run);
+  } catch {
+    // Unreadable means nothing was chosen.
+  }
+  return firstRun;
+}
+
+// Players who can be presented, and the one offered first. Unsold players stay
+// out until the auctioneer starts a re-auction.
+export function nextUp(room: Room, run: Run, selection: string) {
+  const members = inSet(room, run.set);
+  const fresh = members.filter((p) => p.status === "available");
+  const unsold = members.filter((p) => p.status === "unsold");
+  const again = !!run.again && round(room, run).length > 0;
+  const eligible = again ? round(room, run) : fresh;
+  const pick = eligible.find((p) => p.id === selection) ?? eligible[0];
+  const sets = setCounts(room);
+  const at = sets.findIndex((s) => s.name === run.set);
+  // The following set with new players. After the last one, an earlier one.
+  const following =
+    run.set && !pick
+      ? [...sets.slice(at + 1), ...sets.slice(0, at)].find((s) => s.waiting)
+          ?.name
+      : undefined;
+  const people = (n: number) => n + (n === 1 ? " player" : " players");
+  return {
+    // Whether anybody is left to present at all.
+    left: room.players.some(
+      (p) => p.status === "available" || p.status === "unsold",
+    ),
+    unsold: unsold.length,
+    again,
+    eligible,
+    pick,
+    following,
+    text: pick
+      ? pick.name + " · " + pick.category + (again ? " · Unsold" : "")
+      : `${run.set || "All sets"} finished. ` +
+        (unsold.length ? people(unsold.length) + " unsold." : "Nobody unsold."),
+    note: again
+      ? "Only unsold players are offered now." +
+        (fresh.length
+          ? ` ${people(fresh.length)} not presented yet. Stop the re-auction to present them.`
+          : "")
+      : "",
+  };
+}
+export const draw = (players: LotPlayer[]) =>
+  players[Math.floor(Math.random() * players.length)].id;
+
+// The set on the auctioneer's desk. During a lot it is the player's own, which
+// is what everyone else sees too.
+export function currentSet(room: Room, run: Run) {
+  const live = room.players.find((p) => p.id === room.live?.playerId);
+  const set = live?.category ?? run.set;
+  return { set, ...count(set || "All sets", inSet(room, set)) };
 }
 
 const higher = (room: Room) =>
@@ -94,7 +242,10 @@ export const ownerError = (room: Room, owner: Franchise, amount: number) =>
       (amount > owner.remaining ? "Bid exceeds the remaining purse." : "");
 // A correction may go down, but never below the opening price.
 export function correctionError(room: Room, team: Franchise, amount: number) {
-  const { base } = room.settings!;
+  const base = openingPrice(
+    room,
+    room.players.find((p) => p.id === room.live?.playerId),
+  );
   return !Number.isSafeInteger(amount) || amount < base
     ? "Use " + pts(base) + " or more."
     : amount > team.remaining

@@ -16,8 +16,11 @@ import { Field, Toggle } from "./forms";
 import { go } from "./go";
 import { Lineup } from "./Lineup";
 import {
+  finalBlock,
+  finalLabel,
   keptLineup,
   lineupNames,
+  matchSeen,
   playable,
   sides,
   squadOf,
@@ -77,7 +80,8 @@ export function MatchTools({ gone, ...props }: Props & { gone: () => void }) {
 }
 
 function MatchEdit({ t, f, refresh, close }: Props & { close: () => void }) {
-  const { submit, busy, error, fail } = useSave();
+  const { submit, busy, error, fail, clash } = useSave();
+  const [seen] = useState(() => matchSeen(f));
   // Only what differs from the match as it was opened is sent, so a change
   // someone else made to another detail stays.
   const [opened] = useState(() => ({
@@ -86,13 +90,20 @@ function MatchEdit({ t, f, refresh, close }: Props & { close: () => void }) {
     ...momentOf(f.startsAt),
     stage: f.stage,
     knockout: f.knockout,
+    final: !!f.final,
     overs: String(f.overs),
   }));
   const [typed, type] = useState(opened);
   const [checked, check] = useState(false);
   // The first ball can fall while this is open. Only these can change then.
   const form = f.started
-    ? { ...opened, date: typed.date, time: typed.time, stage: typed.stage }
+    ? {
+        ...opened,
+        date: typed.date,
+        time: typed.time,
+        stage: typed.stage,
+        final: typed.final,
+      }
     : typed;
   const set = (next: Partial<typeof form>) => {
     fail("");
@@ -136,6 +147,7 @@ function MatchEdit({ t, f, refresh, close }: Props & { close: () => void }) {
       ...(moved && { startsAt: at!.toISOString() }),
       ...(form.stage !== opened.stage && { stage: form.stage.trim() }),
       ...(form.knockout !== opened.knockout && { knockout: form.knockout }),
+      ...(form.final !== opened.final && { final: form.final }),
       ...(form.overs !== opened.overs && { overs }),
       ...(teams && {
         home: form.home,
@@ -149,7 +161,7 @@ function MatchEdit({ t, f, refresh, close }: Props & { close: () => void }) {
     if (!Object.keys(changes).length) return close();
     void submit(
       "/tournaments/" + t.id + "/fixtures/" + f.quickId,
-      changes,
+      { ...changes, seen },
       () => {
         close();
         void refresh();
@@ -162,15 +174,15 @@ function MatchEdit({ t, f, refresh, close }: Props & { close: () => void }) {
       title="Edit match"
       about={f.stage}
       error={problem || error}
-      yes="Save match"
+      yes={clash ? "Replace with mine" : "Save match"}
       busy={busy}
       onYes={save}
       close={close}
     >
       {f.started ? (
         <Txt kind="note" tone="dim">
-          This match has started, so only its time and stage can change. To fix
-          the score, use {f.result ? "Correct score" : "Score match"}.
+          This match has started, so its teams and overs stay. To fix the score,
+          use {f.result ? "Correct score" : "Score match"}.
         </Txt>
       ) : (
         waiting && (
@@ -186,6 +198,11 @@ function MatchEdit({ t, f, refresh, close }: Props & { close: () => void }) {
           wrong={checked && moved && !at}
           change={({ date, time }) => set({ date, time })}
         />
+        {!f.started && !!f.result && moved && (
+          <Notice>
+            This match ended without a result. A new time opens it again.
+          </Notice>
+        )}
         <Field
           label="Stage"
           maxLength={50}
@@ -194,6 +211,16 @@ function MatchEdit({ t, f, refresh, close }: Props & { close: () => void }) {
           error={checked && !form.stage.trim() ? "Enter a stage." : undefined}
           onChangeText={(stage) => set({ stage })}
         />
+        {!finalBlock(t, f) && (
+          <View style={{ marginBottom: 14 }}>
+            <Toggle
+              label={finalLabel}
+              value={form.final}
+              disabled={busy}
+              change={(final) => set({ final })}
+            />
+          </View>
+        )}
         {!f.started && (
           <>
             {!waiting &&
@@ -234,7 +261,7 @@ function MatchEdit({ t, f, refresh, close }: Props & { close: () => void }) {
                   }}
                 />
               ))}
-            {flexible && (
+            {flexible && !form.final && (
               <Toggle
                 label="Knockout · exclude from standings"
                 value={form.knockout}
@@ -250,7 +277,7 @@ function MatchEdit({ t, f, refresh, close }: Props & { close: () => void }) {
                 change={(next) => set({ overs: next })}
               />
             </View>
-            {!form.knockout && !!overs && overs !== t.overs && (
+            {!form.knockout && !form.final && !!overs && overs !== t.overs && (
               <Notice>{unevenNote(t.overs)}</Notice>
             )}
           </>
@@ -267,7 +294,8 @@ function MatchLineups({
   refresh,
   close,
 }: Props & { names: string; close: () => void }) {
-  const { submit, busy, error, fail } = useSave();
+  const { submit, busy, error, fail, clash } = useSave();
+  const [seen] = useState(() => matchSeen(f));
   // Whoever left a team is dropped, everyone else keeps the place.
   const [chosen, order] = useState<Lineups>(() => ({
     home: f.lineups?.home ?? [],
@@ -278,15 +306,19 @@ function MatchLineups({
     away: stillIn(t, f.away, chosen.away),
   };
   const names = (side: keyof Lineups) => lineupNames(t, f[side], orders[side]);
-  const newest = JSON.stringify(f.lineups);
-  const [opened] = useState(newest);
   return (
     <Task
       title="Change lineups"
       about={about}
       error={error}
       yes={
-        f.started ? undefined : t.auction ? "Save lineups" : "Use these lists"
+        f.started
+          ? undefined
+          : clash
+            ? "Replace with mine"
+            : t.auction
+              ? "Save lineups"
+              : "Use these lists"
       }
       busy={busy}
       close={close}
@@ -299,6 +331,7 @@ function MatchLineups({
             ? {
                 lineups: orders,
                 reviewedNames: { home: names("home"), away: names("away") },
+                seen,
               }
             : {},
           () => {
@@ -313,12 +346,6 @@ function MatchLineups({
         Only this match changes. Lineups are fixed once the first ball is
         recorded.
       </Txt>
-      {opened !== newest && !busy && (
-        <Notice>
-          These lineups changed while they were open. Saving replaces them with
-          yours. Close this to see the newest.
-        </Notice>
-      )}
       {sides.map((side) =>
         t.auction ? (
           <Lineup

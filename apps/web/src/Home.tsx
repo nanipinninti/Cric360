@@ -567,7 +567,7 @@ export function Home({ session, me, route = "home" }: Props) {
     );
   // Real matches always replace the demo ones. Never show both together.
   const board = hasMatches(feed) ? (
-    <MatchBoard feed={feed!} failed={failed} />
+    <MatchBoard feed={feed!} failed={failed} titled={route === "home"} />
   ) : !feed ? (
     failed ? (
       <MatchesFailed retry={refresh} />

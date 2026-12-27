@@ -150,7 +150,9 @@ export function MatchAwardCard({
   score: Score;
   live?: boolean;
 }) {
-  return score.result ? <MatchBest match={match} live={live} /> : null;
+  return score.result && !score.abandoned ? (
+    <MatchBest match={match} live={live} />
+  ) : null;
 }
 const placeKey = (p?: { side: number; slot: number } | null) =>
   p ? p.side + ":" + p.slot : "";

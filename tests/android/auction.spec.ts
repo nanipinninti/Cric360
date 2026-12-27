@@ -364,6 +364,10 @@ test("a whole auction in the app, from setup to finish", async ({
 
   // Asha gets no bid, is offered again, and is placed by the organizer.
   const present = async (who: string, again = false) => {
+    if (again) {
+      await desk.waitForTimeout(600);
+      await press(desk, /^Re-auction unsold/);
+    }
     await choose(desk, "Player", new RegExp("^" + who));
     await press(desk, again ? "Re-auction player" : "Present player");
     await expect(
@@ -588,6 +592,68 @@ test("a lost connection during a lot locks bidding until the room is known again
   ]);
 });
 
+test("a server that falls silent is noticed within seconds", async ({
+  browser,
+  baseURL,
+}) => {
+  const { id, ids, sky, act } = await room(browser, baseURL);
+  await act({ action: "present", playerId: ids.Ravi });
+  let silent = false;
+  await sky.routeWebSocket(/\/live$/, (socket) => {
+    const server = socket.connectToServer();
+    server.onMessage((text) => {
+      if (!silent) socket.send(text);
+    });
+  });
+  await sky.route("**/v1/auctions/*", async (route) => {
+    while (silent) await new Promise((done) => setTimeout(done, 100));
+    await route.continue().catch(() => {});
+  });
+  await sky.goto("/auction/" + id);
+  await expect(button(sky, "Bid 500 pts")).toBeEnabled();
+  await expect(
+    sky.getByText(/^0 players · You can bid up to [\d,]+ pts$/),
+  ).toBeVisible();
+  await noOverflow(sky);
+  await shot(sky, "owner-line");
+  // The first beat of the live line has been heard.
+  await sky.waitForTimeout(6000);
+  silent = true;
+  await expect(sky.getByText("Reconnecting", { exact: true })).toBeVisible({
+    timeout: 10_000,
+  });
+  await expect(button(sky, "Bid 500 pts")).toBeDisabled();
+  await sky.waitForTimeout(800);
+  await shot(sky, "silent");
+  await accessible(sky);
+  silent = false;
+  await expect(button(sky, "Bid 500 pts")).toBeEnabled({ timeout: 10_000 });
+});
+
+test("silence is noticed as fast where live lines are blocked", async ({
+  browser,
+  baseURL,
+}) => {
+  const { id, ids, sky, act } = await room(browser, baseURL);
+  await act({ action: "present", playerId: ids.Ravi });
+  let silent = false;
+  await sky.routeWebSocket(/\/live$/, (socket) => socket.close({ code: 1013 }));
+  await sky.route("**/v1/auctions/*", async (route) => {
+    while (silent) await new Promise((done) => setTimeout(done, 100));
+    await route.continue().catch(() => {});
+  });
+  await sky.goto("/auction/" + id);
+  await expect(button(sky, "Bid 500 pts")).toBeEnabled();
+  silent = true;
+  // At most 2.5 seconds to the next question, and 5 for its answer.
+  await expect(sky.getByText("Reconnecting", { exact: true })).toBeVisible({
+    timeout: 9000,
+  });
+  await expect(button(sky, "Bid 500 pts")).toBeDisabled();
+  silent = false;
+  await expect(button(sky, "Bid 500 pts")).toBeEnabled({ timeout: 10_000 });
+});
+
 test("news keeps coming often after the live line is lost for good", async ({
   browser,
   baseURL,
@@ -730,4 +796,284 @@ test("a floor-only room, and starting the setup again", async ({
   await expect(button(desk, "Close lot")).toBeVisible();
   await accessible(desk);
   await shot(desk, "floor-dark");
+});
+
+test("the chosen set stays through lots and restarts, and unsold players wait for a re-auction", async ({
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(150_000);
+  const desk = await person(browser, baseURL, "admin");
+  const guest = await person(browser, baseURL);
+  const long = "Set 10 Emerging wicketkeepers and all-rounders U19";
+  const groups = {
+    "Set 1": ["Asha", "Bala", "Chan"],
+    "Set 2": ["Dev", "Eli"],
+    [long]: ["Fay"],
+  };
+  const { id, ids } = await cup(
+    desk,
+    ["Sky", "Hill"],
+    Object.values(groups).flat(),
+  );
+  const setup = {
+    ...rules,
+    mode: "physical",
+    categories: Object.entries(groups).flatMap(([category, names]) =>
+      names.map((n) => ({ playerId: ids[n], category })),
+    ),
+  };
+  await send(desk, "/auctions/" + id, setup);
+  await desk.goto("/auction/" + id);
+  await guest.goto("/auction/" + id);
+  const both = async (name: string) => {
+    if (!process.env.SHOTS) return;
+    for (const colorScheme of ["light", "dark"] as const) {
+      await desk.emulateMedia({ colorScheme });
+      for (const [width, height] of [
+        [360, 1500],
+        [768, 1300],
+        [1366, 1300],
+      ]) {
+        await desk.setViewportSize({ width, height });
+        await desk.waitForTimeout(300);
+        await shot(desk, `app-${name}-${width}-${colorScheme}`);
+      }
+    }
+    await desk.emulateMedia({ colorScheme: "light" });
+    await desk.setViewportSize(phone.viewport);
+  };
+  const chosen = (set: string) =>
+    expect(button(desk, "Set, " + set)).toBeEnabled();
+  const up = (who: string) =>
+    expect(button(desk, "Player, " + who)).toBeVisible();
+  const counts = (text: string) =>
+    expect(desk.getByLabel(text, { exact: true })).toBeVisible();
+  const lot = async (sold: boolean, action = "Present player") => {
+    await desk.waitForTimeout(600);
+    await press(desk, action);
+    if (sold) await press(desk, /^Hill, (?!\d+ in)/);
+    if (sold)
+      await expect(desk.getByLabel(/^Leading bid.* Hill/)).toBeVisible();
+    await desk.waitForTimeout(600);
+    await press(desk, "Close lot");
+    await confirm(desk, sold ? "Confirm sale" : "Mark unsold");
+    await expect(button(desk, /^Set, /)).toBeVisible();
+  };
+  await chosen("All sets");
+  await choose(desk, "Set", /^Set 1$/);
+  await lot(true);
+  await chosen("Set 1");
+  await up("Bala");
+  await desk.waitForTimeout(600);
+  await press(desk, "Present player");
+  await expect(button(desk, "Close lot")).toBeVisible();
+  await desk.reload();
+  await counts("Set 1, 1 waiting · 1 sold · 0 unsold, current");
+  // A visitor sees the same number.
+  await expect(guest.getByLabel(/Bala, Set 1 · 1 waiting/)).toBeVisible();
+  await both("live");
+  await press(desk, "Close lot");
+  await confirm(desk, "Mark unsold");
+  await chosen("Set 1");
+  await desk.reload();
+  await chosen("Set 1");
+  await up("Chan");
+  await expect(button(desk, "Draw random")).toBeDisabled();
+  await both("first-pass");
+  await lot(false);
+  await chosen("Set 1");
+  await expect(
+    desk.getByText("Set 1 finished. 2 players unsold."),
+  ).toBeVisible();
+  await expect(button(desk, "Present player")).toBeDisabled();
+  await noOverflow(desk);
+  await accessible(desk);
+  await both("finished-set");
+  await desk.waitForTimeout(600);
+  await press(desk, "Re-auction unsold (2)");
+  await expect(desk.getByText("Re-auction", { exact: true })).toBeVisible();
+  await up("Bala · Unsold");
+  await both("re-auction");
+  await accessible(desk);
+  await lot(false, "Re-auction player");
+  await desk.reload();
+  await up("Chan · Unsold");
+  await desk.waitForTimeout(600);
+  await press(desk, "Stop re-auction");
+  await up("No players left");
+  await desk.waitForTimeout(600);
+  await press(desk, "Go to Set 2");
+  await chosen("Set 2");
+  await up("Dev");
+  await lot(true);
+  await lot(true);
+  await desk.waitForTimeout(600);
+  await press(desk, "Go to " + long);
+  await chosen(long);
+  await noOverflow(desk);
+  await both("long-name");
+
+  // Another auction does not inherit it, and neither does a new setup.
+  const second = await cup(desk, ["Sky", "Hill"], ["Asha", "Dev"]);
+  const again = {
+    ...rules,
+    categories: [
+      { playerId: second.ids.Asha, category: "Set 1" },
+      { playerId: second.ids.Dev, category: "Set 2" },
+    ],
+  };
+  await send(desk, "/auctions/" + second.id, again);
+  await desk.goto("/auction/" + second.id);
+  await chosen("All sets");
+  await choose(desk, "Set", /^Set 2$/);
+  await desk.reload();
+  await chosen("Set 2");
+  await desk.goto("/auctions");
+  const { csrf } = await (await desk.request.get("/v1/session")).json();
+  const reset = await desk.request.delete("/v1/auctions/" + second.id, {
+    headers: { "X-CSRF-Token": csrf, "Idempotency-Key": randomUUID() },
+    data: { version: (await state(desk, second.id)).version },
+  });
+  expect(reset.ok()).toBeTruthy();
+  await send(desk, "/auctions/" + second.id, again);
+  await desk.goto("/auction/" + second.id);
+  await chosen("All sets");
+});
+
+test("sets are arranged on a phone, before and during the auction, and two organizers do not undo each other", async ({
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(120_000);
+  const page = await person(browser, baseURL, "admin");
+  const guests = Array.from({ length: 8 }, (_, i) => "Guest " + (i + 1));
+  const { id, ids } = await cup(page, ["Sky", "Hill"], guests);
+  const text = (words: string | RegExp) =>
+    page.getByText(words, { exact: true }).and(page.locator(":visible"));
+  const good = async (name: string) => {
+    await page.setViewportSize({ width: 320, height: 780 });
+    await noOverflow(page);
+    await page.setViewportSize(phone.viewport);
+    await accessible(page);
+    if (!process.env.SHOTS) return;
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      for (const [width, height] of [
+        [360, 1500],
+        [1366, 1300],
+      ]) {
+        await page.setViewportSize({ width, height });
+        await page.waitForTimeout(300);
+        await shot(page, `app-${name}-${width}-${colorScheme}`);
+      }
+    }
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.setViewportSize(phone.viewport);
+  };
+  await page.goto("/people/" + id);
+  await press(page, "Playing role of Guest 1");
+  await choose(page, "How this player plays", "Wicketkeeper-batter");
+  await press(page, "Save role");
+  await expect(text("Player · Wicketkeeper-batter")).toBeVisible();
+  await page.getByRole("tab", { name: "Sets · 0" }).click();
+  for (const name of ["Set 1", "Set 2", "Marquee"]) {
+    await page.getByLabel("New set", { exact: true }).fill(name);
+    await press(page, "Add set");
+    await expect(text(name + " is added.")).toBeVisible();
+  }
+  await press(page, "Change order");
+  await press(page, "Move Marquee down");
+  await expect(text("Marquee is now 2 of 3.")).toBeVisible();
+  await press(page, "Move Marquee down");
+  await expect(text("Marquee is now 3 of 3.")).toBeVisible();
+  await good("order");
+  await press(page, "Save order");
+  await expect(text("The new order is saved.")).toBeVisible();
+  await press(page, "Choose players for Marquee");
+  await page.getByRole("checkbox", { name: /^Guest 1,/ }).click();
+  await page.getByRole("checkbox", { name: "Guest 2", exact: true }).click();
+  await good("choose");
+  await press(page, "Save players");
+  await press(page, "Add all 6 players without a set to Set 1");
+  await expect(text("6 players are now in Set 1.")).toBeVisible();
+  await good("sets");
+
+  await page.goto("/auction/" + id);
+  await expect(text("Sets without players: Set 2.")).toBeVisible();
+  await good("setup");
+  await press(page, "Create auction");
+  await expect(text("Teams without an owner: Hill, Sky.")).toBeVisible();
+  expect((await state(page, id)).sets?.map((s) => s.name)).toEqual([
+    "Set 1",
+    "Set 2",
+    "Marquee",
+  ]);
+  await press(page, "Auction sets");
+  await press(page, "Name and price · Marquee");
+  await page.getByLabel("Name", { exact: true }).fill("Stars");
+  await page.getByLabel("Opening price · pts", { exact: true }).fill("300");
+  await good("price");
+  await press(page, "Save set");
+  await expect(text("Opens at 300 pts")).toBeVisible();
+  await press(page, "Change order");
+  await press(page, "Move Stars up");
+  await send(page, "/auctions/" + id, {
+    action: "order_sets",
+    order: ["Set 2", "Set 1", "Stars"],
+  });
+  await press(page, "Save order");
+  await expect(
+    page.getByText(/The order is now Set 2, Set 1, Stars\./),
+  ).toBeVisible();
+  await good("conflict");
+  await press(page, "Replace with mine");
+  await expect(text("The new order is saved.")).toBeVisible();
+  expect((await state(page, id)).sets?.map((s) => s.name)).toEqual([
+    "Set 1",
+    "Stars",
+    "Set 2",
+  ]);
+
+  await choose(page, "Set", /^Stars$/);
+  await press(page, "Present player");
+  await expect(
+    page.getByLabel(/Guest 1, Stars\. Wicketkeeper-batter\. 300 points/),
+  ).toBeVisible();
+  if (process.env.SHOTS) {
+    await page.evaluate(() => scrollTo(0, 0));
+    await page
+      .getByLabel(/Guest 1, Stars/)
+      .evaluate((e) => e.scrollIntoView({ block: "center" }));
+    await shot(page, "app-lot-360-light");
+  }
+  const { version } = await state(page, id);
+  // Its fold stayed open. Guest 1 is on the stage and cannot move any more.
+  await expect(
+    text("Its players are coming up, so its name and price stay."),
+  ).toBeVisible();
+  await press(page, "Choose players for Set 2");
+  await expect(
+    page.getByRole("checkbox", { name: /^Guest 1, .*Already presented$/ }),
+  ).toBeDisabled();
+  await page.getByRole("checkbox", { name: /^Guest 2,/ }).click();
+  await good("stage");
+  await press(page, "Save players");
+  await expect
+    .poll(async () =>
+      (await state(page, id)).players
+        .filter((p) => p.category === "Set 2")
+        .map((p) => p.name),
+    )
+    .toEqual(["Guest 2"]);
+  // The next bid knows the version from before the change.
+  await send(page, "/auctions/" + id, {
+    action: "bid",
+    playerId: ids["Guest 1"],
+    teamId: ids.Sky,
+    amount: 300,
+    floor: true,
+    version,
+  });
+  await expect(page.getByLabel(/^Leading bid.* Sky/)).toBeVisible();
 });

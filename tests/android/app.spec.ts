@@ -58,6 +58,13 @@ const open = (
     .getByRole(role, { name, exact: true })
     .and(p.locator(":not([inert] *)"))
     .last();
+// Until these have arrived a tap on Follow only loads them again.
+const accountLoaded = (p: Page) =>
+  Promise.all(
+    ["/me", "/me/follows", "/me/notifications"].map(async (path) =>
+      (await p.waitForResponse("**/v1" + path)).finished(),
+    ),
+  );
 const link = (p: Page, name: RegExp) => open(p, "link", name);
 const tab = (p: Page, name: string) => open(p, "tab", name);
 // Pictures for the reviewer, only when asked for.
@@ -176,12 +183,13 @@ test("tabs, search, appearance and pages that do not exist", async ({
   await expect(page.getByText(/^Home side win by 7 wickets/)).toBeVisible();
   await page.getByRole("button", { name: "Play again" }).click();
   await tab(page, "Matches").click();
-  // Home has the same filters. Wait until its page is switched off.
+  await expect(page).toHaveURL(/\/matches$/);
+  // Home has the same heading and filters. Wait until its page is switched off.
   await expect(
     page
       .getByRole("heading", { name: "Matches" })
       .and(page.locator(":not([inert] *)")),
-  ).toHaveCount(2);
+  ).toHaveCount(1);
   await tab(page, "Results").click();
   await expect(tab(page, "Results")).toHaveAttribute("aria-selected", "true");
   await noOverflow(page);
@@ -324,8 +332,10 @@ test("sign in, profile, privacy, following and updates", async ({
   await expect(page).toHaveURL("/signin");
   await accessible(page);
   await shot(page, "signin");
+  const account = accountLoaded(page);
   await press("Player");
   await expect(page).toHaveURL("/tournaments/" + id);
+  await account;
   await press("Follow " + name);
   await expect(open(page, "button", "Following " + name)).toBeVisible();
   await noOverflow(page);
@@ -475,7 +485,10 @@ test("a session that ended signs out, and a new account starts empty", async ({
     await expect(open(page, "button", /^Open account for/)).toBeVisible();
   };
   await enter("Player");
-  await page.goto("/tournaments/" + id);
+  // The page being left may still be asking. That answer never arrives.
+  await page.goto("/tournaments/" + id, { waitUntil: "commit" });
+  const account = accountLoaded(page);
+  await account;
   await open(page, "button", "Follow " + name).click();
   await expect(open(page, "button", "Following " + name)).toBeVisible();
   // The server no longer knows this session.
@@ -485,6 +498,33 @@ test("a session that ended signs out, and a new account starts empty", async ({
   await enter("Organizer");
   await page.goto("/tournaments/" + id);
   await expect(open(page, "button", "Follow " + name)).toBeVisible();
+});
+
+test("following before the list has loaded does not lose the updates", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const o = await organizer(browser, baseURL);
+  const name = "Early Cup " + randomUUID().slice(0, 4);
+  const { id } = await cup(o, name, [], []);
+  await o.close();
+  await send(page, "/auth/demo", { identity: "player" });
+  let ready = () => {};
+  const list = new Promise<void>((done) => (ready = done));
+  await page.route("**/v1/me/notifications", (route) =>
+    route.fulfill({ json: { unread: 1, items: [] } }),
+  );
+  await page.route("**/v1/me/follows", async (route) => {
+    if (route.request().method() === "GET") await list;
+    await route.continue().catch(() => {});
+  });
+  await page.goto("/tournaments/" + id);
+  await open(page, "button", "Follow " + name).click();
+  await expect(open(page, "button", "Following " + name)).toBeVisible();
+  ready();
+  await expect(page.getByLabel(/1 unread/).first()).toBeVisible();
+  await expect(open(page, "button", "Following " + name)).toBeVisible();
 });
 
 test("register a player and a team, once each, with and without an account", async ({

@@ -56,6 +56,12 @@
   margin-top: 27px;
 }
 .qc-format summary,
+.qc-fields {
+  display: contents;
+}
+.qc-fields[hidden] {
+  display: none;
+}
 .qc-history h3 {
   display: flex;
   gap: 8px;

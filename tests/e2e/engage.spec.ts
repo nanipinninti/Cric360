@@ -144,10 +144,25 @@ test("follow buttons survive slow answers and explain a failed load", async ({
     page.getByRole("button", { name: "Follow " + t.name }),
   );
   await a.click();
-  await expect(page.getByText(/could not load. Trying again/)).toBeVisible();
+  await expect(page.getByText("Unavailable")).toBeVisible();
   await page.unroute("**/v1/me/follows");
+  // Pressed while the list is still on its way: the press counts.
+  let ready = () => {};
+  const list = new Promise<void>((done) => (ready = done));
+  await page.route("**/v1/me/follows", async (route) => {
+    if (route.request().method() === "GET") await list;
+    await route.continue().catch(() => {});
+  });
+  await page.reload();
   await a.click();
-  await expect(page.getByText(/could not load. Trying again/)).toHaveCount(0);
+  await expect(a).toHaveAttribute("aria-pressed", "true");
+  await expect(b).toHaveAttribute("aria-pressed", "false");
+  ready();
+  await page.unroute("**/v1/me/follows");
+  await page.reload();
+  await expect(a).toHaveAttribute("aria-pressed", "true");
+  await a.click();
+  await expect(a).toHaveAttribute("aria-pressed", "false");
   // The first answer arrives last and must not undo the second follow.
   await page.route("**/v1/me/follows", async (route) => {
     const mine = route.request().postDataJSON()?.id === event.teams[0].id;
@@ -160,6 +175,80 @@ test("follow buttons survive slow answers and explain a failed load", async ({
   await expect(b).toHaveAttribute("aria-pressed", "true");
   await expect(a).toHaveAttribute("aria-pressed", "true");
   await expect(b).toHaveAttribute("aria-pressed", "true");
+  await owner.context().close();
+});
+
+test("a late follow answer keeps the updates and never reaches another account", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const owner = await organizer(browser, baseURL);
+  const event = await cup(owner);
+  const [a, b] = event.teams.map((t) =>
+    page.getByRole("button", { name: "Follow " + t.name }),
+  );
+  // The organizer follows the second team and has unread updates.
+  await signIn(page, "Player");
+  let answer = () => {};
+  const late = new Promise<void>((done) => (answer = done));
+  const list = [
+    { kind: "team", id: event.teams[1].id, name: event.teams[1].name },
+  ];
+  await page.route("**/v1/me/notifications", (route) =>
+    route.fulfill({ json: { unread: 1, items: [] } }),
+  );
+  await page.route("**/v1/me/follows", async (route) => {
+    if (route.request().method() === "GET")
+      return route.fulfill({ json: list });
+    await late;
+    list.push({ ...list[0], id: event.teams[0].id, name: event.teams[0].name });
+    await route.fulfill({ json: list });
+  });
+  let hold = true,
+    ready = () => {};
+  const inbox = new Promise<void>((done) => (ready = done));
+  await page.goto("/tournaments/" + event.id);
+  const bell = page.getByRole("button", { name: /1 unread/ }).first();
+  await expect(bell).toBeVisible();
+  // While the next read is on its way, the answer to a press overtakes it.
+  await page.route("**/v1/me/notifications", async (route) => {
+    if (hold) await inbox;
+    await route.fulfill({ json: { unread: 1, items: [] } }).catch(() => {});
+  });
+  await page.reload();
+  await a.click();
+  hold = false;
+  answer();
+  await expect(a).toHaveAttribute("aria-pressed", "true");
+  await expect(bell).toBeVisible();
+  ready();
+  // Another tab signs in as somebody else before the next answer arrives.
+  const again = new Promise<void>((done) => (answer = done));
+  await page.route("**/v1/me/follows", async (route) => {
+    if (route.request().method() === "GET")
+      return route.fulfill({ json: list });
+    await again;
+    await route.fulfill({ json: [] });
+  });
+  await page.reload();
+  await expect(b).toHaveAttribute("aria-pressed", "true");
+  const who = page.getByRole("button", { name: /Open account for/ });
+  const before = await who.getAttribute("aria-label");
+  await b.click();
+  await send(page, "/auth/demo", { identity: "other" });
+  await page.evaluate(() =>
+    dispatchEvent(new StorageEvent("storage", { key: "cric-account" })),
+  );
+  await expect(who).not.toHaveAttribute("aria-label", before!);
+  await expect(b).toHaveAttribute("aria-pressed", "true");
+  const answered = page.waitForResponse(
+    (r) => r.url().endsWith("/me/follows") && r.request().method() === "PUT",
+  );
+  answer();
+  await answered;
+  await page.waitForTimeout(300);
+  await expect(b).toHaveAttribute("aria-pressed", "true", { timeout: 1 });
   await owner.context().close();
 });
 
@@ -297,6 +386,30 @@ test("share images download as readable squares for a final and its champion", a
   await expect(page.locator(".en-champion")).toContainText(event.teams[0].name);
   await themes(page, () => accessible(page));
   await save(/champions$/, "champion", /Champions: Comets/);
+  // The organizer marks the final, whatever the stage is called.
+  const renamed = await cup(owner);
+  const night = await renamed.fixture("Cup night");
+  await owner.goto("/tournaments/" + renamed.id);
+  await button(owner, "Edit match").click();
+  await owner.getByRole("checkbox", { name: /^This is the final/ }).check();
+  await accessible(owner);
+  if (process.env.SHOTS)
+    await owner.screenshot({ path: process.env.SHOTS + "/web-final.png" });
+  await button(owner, "Save match").click();
+  await expect(owner.locator(".cup-fixture")).toContainText(
+    "Cup night · Final",
+  );
+  await record(owner, night, whole);
+  await owner.reload();
+  await expect(owner.locator(".en-champion")).toContainText(
+    renamed.teams[0].name,
+  );
+  // Another match cannot be marked as well.
+  await owner.getByText("Schedule fixture").click();
+  await expect(owner.getByLabel("Start time")).toBeVisible();
+  await expect(
+    owner.getByRole("checkbox", { name: /^This is the final/ }),
+  ).toHaveCount(0);
   // A league table names no champion.
   const league = await cup(owner);
   await record(owner, await league.fixture(), whole);

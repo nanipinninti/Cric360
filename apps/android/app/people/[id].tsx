@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { View } from "react-native";
 import { send, useAccount } from "../../src/account";
 import { ApiError } from "../../src/api";
-import { Categories } from "../../src/Categories";
+import { AuctionSets } from "../../src/Categories";
 import { useDesk, useSave, type DeskProps } from "../../src/deskParts";
 import { EntryRow, Finder } from "../../src/Entries";
 import { Field, Mine } from "../../src/forms";
@@ -14,6 +14,7 @@ import {
   pts,
   seats,
   teamFor,
+  tournamentSets,
   type Entry,
   type Person,
   type Room,
@@ -175,8 +176,8 @@ function People({ squads, ...props }: DeskProps & { squads?: Remote<Room> }) {
           <>
             <Notice>
               The auction is running, so players and teams are locked here. Add
-              or correct players in the auction room. Editing opens here when
-              the auction has ended.
+              or correct players in the auction room. Only playing roles can
+              change here until the auction has ended.
             </Notice>
             {toRoom}
           </>
@@ -213,7 +214,7 @@ function People({ squads, ...props }: DeskProps & { squads?: Remote<Room> }) {
           options={[
             ["players", "Players · " + listed("player")],
             ["teams", "Teams · " + listed("team")],
-            ["categories", "Categories · " + t.categories.length],
+            ["categories", "Sets · " + t.categories.length],
           ]}
           value={tab}
           change={(next) => {
@@ -223,7 +224,15 @@ function People({ squads, ...props }: DeskProps & { squads?: Remote<Room> }) {
           }}
         />
         {tab === "categories" ? (
-          <Categories {...props} />
+          !t.auction ? (
+            <AuctionSets desk={tournamentSets(t)} refresh={refresh} />
+          ) : t.auctionFinished ? (
+            <Txt>The auction has ended, so its sets stay as they are.</Txt>
+          ) : (
+            <Button onPress={() => router.push(`/auction/${t.id}`)}>
+              Change the sets in the auction room
+            </Button>
+          )
         ) : t.auctionRuns || (team && t.auction) ? null : team ? (
           <View>
             <Field

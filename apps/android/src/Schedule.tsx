@@ -20,6 +20,8 @@ import { CalendarDays } from "./icons";
 import { Lineup } from "./Lineup";
 import { Names } from "./MatchTools";
 import {
+  finalBlock,
+  finalLabel,
   firstLineup,
   labels,
   length,
@@ -40,6 +42,7 @@ const none = {
   lineups: { home: [], away: [] } as Lineups,
   start: { date: "", time: "" } as Moment,
   knockout: false,
+  final: false,
 };
 type Fixture = {
   home: string;
@@ -47,6 +50,7 @@ type Fixture = {
   stage: string;
   startsAt: string;
   knockout: boolean;
+  final: boolean;
   overs: number;
   lineups?: Lineups;
   reviewedNames?: Lineups;
@@ -80,7 +84,10 @@ export function Schedule({ t, refresh }: DeskProps) {
   const names = (side: keyof Lineups) =>
     lineupNames(t, form[side], lineups[side]);
   const flexible = t.format === "groups" || t.format === "custom";
-  const knockout = t.format === "knockout" || (flexible && form.knockout);
+  // Another match may have been marked meanwhile.
+  const final = form.final && !finalBlock(t);
+  const knockout =
+    t.format === "knockout" || final || (flexible && form.knockout);
   const save = (fixture: Fixture) =>
     void submit(
       "/tournaments/" + t.id + "/fixtures",
@@ -111,6 +118,7 @@ export function Schedule({ t, refresh }: DeskProps) {
       stage: stage.trim(),
       startsAt: at.toISOString(),
       knockout,
+      final,
       overs: oversOf(overs)!,
     };
     if (!t.auction) return save(fixture);
@@ -237,7 +245,15 @@ export function Schedule({ t, refresh }: DeskProps) {
               type({ ...typed, stage: text });
             }}
           />
-          {flexible && (
+          {!finalBlock(t) && (
+            <Toggle
+              label={finalLabel}
+              value={form.final}
+              disabled={busy}
+              change={(on) => set({ final: on })}
+            />
+          )}
+          {flexible && !form.final && (
             <Toggle
               label="Knockout · exclude from standings"
               value={form.knockout}
@@ -245,7 +261,7 @@ export function Schedule({ t, refresh }: DeskProps) {
               change={(on) => set({ knockout: on })}
             />
           )}
-          <View style={{ marginTop: flexible ? 14 : 0 }}>
+          <View style={{ marginTop: 14 }}>
             <Overs
               value={overs}
               busy={busy}

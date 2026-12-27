@@ -152,7 +152,7 @@ test("an older offline winning extra can be reviewed and re-entered without send
     if (req.url().endsWith("/changes")) posts.push(req.method());
   });
   await page.reload();
-  await expect(page.locator(".quickConflict")).toContainText("3 runs wide");
+  await expect(page.locator(".quickConflict")).toContainText("Wide · 4 runs");
   await button(page, "Use server score").click();
   await page.keyboard.press("Escape");
   await expect(page.locator(".quickConflict")).toBeVisible();

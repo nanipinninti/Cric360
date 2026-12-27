@@ -47,3 +47,5 @@ export { default as UserRound } from "lucide-react-native/icons/user-round";
 export { default as UserRoundCheck } from "lucide-react-native/icons/user-round-check";
 export { default as Users } from "lucide-react-native/icons/users";
 export { default as X } from "lucide-react-native/icons/x";
+export { default as CloudRain } from "lucide-react-native/icons/cloud-rain";
+export { default as Play } from "lucide-react-native/icons/play";

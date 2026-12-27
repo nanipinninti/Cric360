@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { router } from "expo-router";
 import { Pressable, View } from "react-native";
-import { Pencil } from "./icons";
+import { Pencil, Undo2 } from "./icons";
 import {
   batted,
+  boundary,
   describe,
   inningsDetail,
   overs,
@@ -17,7 +18,7 @@ import {
 } from "./shared";
 import { useRemote } from "./remote";
 import { useTheme } from "./theme";
-import { Card, Notice, Table, Txt } from "./ui";
+import { Card, Notice, Table, TextLink, Txt } from "./ui";
 import { plural } from "./words";
 
 type Props = { match: Match; score: Score };
@@ -308,7 +309,7 @@ export function Innings({
                       ? [colors.danger + "1a", colors.danger]
                       : b.extra !== "none"
                         ? [colors.good + "1a", colors.good]
-                        : !b.kind && (b.runs === 4 || b.runs === 6)
+                        : boundary(b)
                           ? [colors.accent, colors.onAccent]
                           : [colors.soft, colors.ink];
                   return (
@@ -351,7 +352,7 @@ export function Innings({
         <View style={{ marginTop: 22, gap: 10 }}>
           <Txt kind="card">Correction history</Txt>
           {corrected.map(([i, list]) => (
-            <View key={i} accessible>
+            <View key={i}>
               <Txt kind="helper" weight="strong">
                 Delivery {i + 1}
               </Txt>
@@ -363,17 +364,26 @@ export function Innings({
                       ? "Corrected"
                       : "Edit " + j}{" "}
                   ·{" "}
-                  {describe(
-                    b,
-                    setup,
-                    false,
-                    field.players,
-                    list.some((o) => o.batters?.join() !== b.batters?.join())
-                      ? team.players
-                      : undefined,
-                  )}
+                  {b.removed
+                    ? "Removed"
+                    : describe(
+                        b,
+                        setup,
+                        false,
+                        field.players,
+                        list.some(
+                          (o) => o.batters?.join() !== b.batters?.join(),
+                        )
+                          ? team.players
+                          : undefined,
+                      )}
                 </Txt>
               ))}
+              {edit && score.balls[i].removed && (
+                <TextLink icon={Undo2} onPress={() => edit(i)}>
+                  {"Put back delivery " + (i + 1)}
+                </TextLink>
+              )}
             </View>
           ))}
         </View>
