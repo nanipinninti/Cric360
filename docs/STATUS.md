@@ -1,3 +1,13 @@
+# The app notices silence as fast as the website
+
+CRIC-100 • Candidate 2e533be on CRIC-98. Where a network blocks live connections, the app took up to 15 seconds to see that the server is silent. Now it takes about 8, like the website. Found while trying app 0.6.0 on a virtual phone.
+
+Checks • On a virtual phone, version 0.6.0 updated 0.5.0, removed a delivery and put it back, ended a match without a result and added an auction set. When the server fell silent, the price turned grey and every bid button was locked, and both came back alone. The new test fails with the old waiting time.
+
+Gaps • Not tried on a real phone or with a real Google account.
+
+Next • The founder merges the pull requests in order, updates the server, then installs app 0.6.0.
+
 # A whole event, checked by a second scorer
 
 CRIC-98 • Candidate 62e17ea on CRIC-99. A test plays a complete event through the real server: 100 players in five sets, 8 owners, an auction with a re-auction, 15 matches with corrections, rain and a Super Over, a marked final and the awards. A separately written ledger and scorer checks every purse, ball, table and award. App version is now 0.6.0.
