@@ -49,6 +49,8 @@ export function useRemote<T>(
   // Milliseconds between reads, or a function that decides after each one.
   every: number | (() => number),
   watch?: (changed: () => Promise<void>) => () => void,
+  // How long to wait for one answer before what is shown counts as old.
+  patience = 12_000,
 ): Remote<T> {
   // One account never sees what was saved for another.
   const { owner, session } = useAccount();
@@ -85,7 +87,7 @@ export function useRemote<T>(
     const done = new Promise<void>((resolve) => (end = resolve));
     const mine = { stop: () => controller.abort(), again: false, done };
     reading.current = mine;
-    const timer = setTimeout(mine.stop, 12_000);
+    const timer = setTimeout(mine.stop, patience);
     try {
       const ask = () => request<T>(path, { signal: controller.signal });
       const mayAsk = personal(path) && !!now().owner;
@@ -140,7 +142,7 @@ export function useRemote<T>(
       }
       end();
     }
-  }, [path, key]);
+  }, [path, key, patience]);
 
   useFocusEffect(
     useCallback(() => {

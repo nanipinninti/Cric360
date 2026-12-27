@@ -630,6 +630,30 @@ test("a server that falls silent is noticed within seconds", async ({
   await expect(button(sky, "Bid 500 pts")).toBeEnabled({ timeout: 10_000 });
 });
 
+test("silence is noticed as fast where live lines are blocked", async ({
+  browser,
+  baseURL,
+}) => {
+  const { id, ids, sky, act } = await room(browser, baseURL);
+  await act({ action: "present", playerId: ids.Ravi });
+  let silent = false;
+  await sky.routeWebSocket(/\/live$/, (socket) => socket.close({ code: 1013 }));
+  await sky.route("**/v1/auctions/*", async (route) => {
+    while (silent) await new Promise((done) => setTimeout(done, 100));
+    await route.continue().catch(() => {});
+  });
+  await sky.goto("/auction/" + id);
+  await expect(button(sky, "Bid 500 pts")).toBeEnabled();
+  silent = true;
+  // At most 2.5 seconds to the next question, and 5 for its answer.
+  await expect(sky.getByText("Reconnecting", { exact: true })).toBeVisible({
+    timeout: 9000,
+  });
+  await expect(button(sky, "Bid 500 pts")).toBeDisabled();
+  silent = false;
+  await expect(button(sky, "Bid 500 pts")).toBeEnabled({ timeout: 10_000 });
+});
+
 test("news keeps coming often after the live line is lost for good", async ({
   browser,
   baseURL,

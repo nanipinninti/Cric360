@@ -349,3 +349,4 @@ Every automated case, by area. Server cases run with `pnpm test`. Browser cases 
 - Server: A match from before the bowling rules can end without a result
 - Server: Followers no longer read that a match ended once it has a new time
 - Server: A whole event with 100 players and 15 matches, from the auction to the champion, agrees with a second scorer and shows spectators nothing private
+- Android app in a browser: Silence is noticed as fast where live lines are blocked

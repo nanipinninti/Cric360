@@ -96,6 +96,8 @@ export function useRoom(id: string) {
     // The live line brings the news. Without it, ask often.
     () => (socket.current?.live() ? 30_000 : 2500),
     watch,
+    // A price must not look current for long. The website waits as long.
+    5000,
   );
   // A renewed session can have another role here.
   useEffect(() => void ask.current?.(), [session?.csrf]);
