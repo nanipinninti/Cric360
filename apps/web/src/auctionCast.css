@@ -1,5 +1,6 @@
 .lotVenue,
 .lotSpot,
+.castSet,
 .castRecap {
   --night: #081730;
   --sky: #71d7ff;
@@ -12,7 +13,7 @@
   font-variant-numeric: tabular-nums;
   color: var(--cast-ink);
 }
-[data-theme="dark"] :is(.lotVenue, .lotSpot, .castRecap) {
+[data-theme="dark"] :is(.lotVenue, .lotSpot, .castSet, .castRecap) {
   --cast-ink: #f6fbff;
   --cast-dim: #bdcfe9;
   --cast-accent: var(--sky);
@@ -643,7 +644,7 @@
   }
 }
 /* The font shorthand resets numeric variants, so set them after it. */
-:is(.lotVenue, .lotSpot, .castRecap)
+:is(.lotVenue, .lotSpot, .castSet, .castRecap)
   :is(b, strong, .lotValue, .castTotal, .castSize, .castRank > span) {
   font-variant-numeric: tabular-nums;
 }
@@ -706,11 +707,12 @@
   }
 }
 .lotSpot[data-old]:not([data-state="waiting"]) :is(.castPortrait, .lotQuote),
+.castSet[data-old] > *,
 .castLost ~ .castRail {
   animation: castOld 0.2s 0.7s both;
 }
 .lotVenue > .castLost,
-.castLost + .lotSpot {
+.castLost + :is(.lotSpot, .castSet) {
   grid-area: 2/1;
 }
 .castLost ~ .castRail {
@@ -735,4 +737,130 @@
 .castLost strong {
   font: 700 max(20px, 2.8cqw)/1.2 var(--sans);
   letter-spacing: -0.02em;
+}
+/* Between two sets: what the last one brought, then what comes next. */
+.castSet {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: 45fr 55fr;
+  align-items: center;
+  background: radial-gradient(
+    ellipse at 95% 45%,
+    var(--cast-end),
+    var(--cast-base) 70%
+  );
+}
+.castSet > * {
+  min-width: 0;
+  padding: 1cqw 3.2cqw;
+}
+.castSet :is(h2, h3) {
+  margin: 0;
+  font: 700 2.4cqw/1.15 var(--sans);
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.castSet p {
+  margin: 0;
+  font: 500 1.75cqw/1.4 var(--sans);
+  color: var(--cast-dim);
+}
+.castSet .castTotal {
+  font-size: 12.5cqw;
+  color: var(--cast-accent);
+}
+.castSet .castTotal[data-long="true"] {
+  font-size: 8cqw;
+}
+.castSet .castStats {
+  border: 0;
+  margin: 0.8cqw 0 0;
+  padding: 0;
+  gap: 3.2cqw;
+}
+.castSet .castStats span {
+  color: var(--cast-dim);
+}
+.castSetSales {
+  padding-left: 1cqw;
+}
+.castSet .castRank {
+  border-top: 0;
+  border-bottom: 1px solid var(--cast-line);
+  padding: 1cqw 0;
+}
+.castSet .castRank > span:first-child {
+  font-size: 2cqw;
+  color: var(--cast-accent);
+}
+.castSet .castRank b {
+  color: var(--cast-ink);
+}
+.castSet .castPause h2 {
+  font-size: 6.6cqw;
+  line-height: 1;
+  margin-bottom: 1.2cqw;
+}
+.castUpNext {
+  border-left: 0.24cqw solid var(--cast-accent);
+  padding-left: 5cqw;
+}
+.castSet .castUpNext h3 {
+  font-size: 4.8cqw;
+  color: var(--cast-accent);
+  margin: 0.4cqw 0 0.8cqw;
+}
+.castSet .castUpNext h3[data-long="true"] {
+  font-size: 3.2cqw;
+}
+.castUpNext h3 + p {
+  color: var(--cast-ink);
+}
+.lotVenue:has([data-density="dense"]) .castSet .castRank {
+  padding: 0.7cqw 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .castSet {
+    animation: castPrice 0.42s cubic-bezier(0.22, 0.85, 0.2, 1);
+  }
+}
+@media (max-width: 760px) {
+  .lotVenue .castSet {
+    grid-template-columns: 1fr;
+  }
+  .lotVenue .castSet > * {
+    padding: 5cqw;
+  }
+  .lotVenue .castSet .castUpNext {
+    border-left: 0;
+    border-top: 2px solid var(--cast-accent);
+  }
+  .lotVenue .castSet h2,
+  .lotVenue .castSet .castUpNext h3 {
+    font-size: 26px;
+  }
+  .lotVenue .castSet .castPause h2 {
+    font-size: 34px;
+  }
+  .lotVenue .castSet p,
+  .lotVenue .castSet .castRank > span:first-child {
+    font-size: 16px;
+  }
+  .lotVenue .castSet .castTotal {
+    font-size: 17cqw;
+  }
+}
+/* Without motion there are no animations at all, also not the two above that
+   only wait. The warning still has to come. */
+@media (prefers-reduced-motion: reduce) {
+  .castLost {
+    visibility: visible;
+  }
+  .lotSpot[data-old]:not([data-state="waiting"]) :is(.castPortrait, .lotQuote),
+  .castSet[data-old] > *,
+  .castLost ~ .castRail {
+    filter: grayscale(1);
+    opacity: var(--old, 0.8);
+  }
 }

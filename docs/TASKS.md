@@ -191,3 +191,4 @@
 | CRIC-99 | QA-60c844f9-7cba-4c2f-a505-af8a44e6565b (review) and CTO-01 (fixes) • Five faults found by an independent review | Complete, pull request awaits founder |
 | CRIC-98 | QA-159d1d83-5942-4656-b2e1-19b8ae5f4cf2 • A whole event played through the server and checked by a second scorer | Complete, pull request awaits founder |
 | CRIC-100 | CTO-01 • The app notices a silent server as fast as the website | Complete, pull request awaits founder |
+| CRIC-101 | CTO-01 • Projector screens for a finished set and a break, and a lost connection without animations | Complete, pull request awaits founder |

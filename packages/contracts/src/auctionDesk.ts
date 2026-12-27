@@ -176,6 +176,49 @@ export function recallRun(room: Room, saved: string | null): Run {
   return firstRun;
 }
 
+// The following set with new players. After the last one, an earlier one.
+function setAfter(sets: SetCount[], name: string) {
+  const at = sets.findIndex((s) => s.name === name);
+  return [...sets.slice(at + 1), ...sets.slice(0, Math.max(at, 0))].find(
+    (s) => s.waiting,
+  );
+}
+// The set whose last new player was just closed, for the projector. It ends
+// with the next lot. A re-auction of unsold players does not end a set again.
+export function closedSet(room: Room) {
+  if (room.live || room.finished) return null;
+  const last = room.history.find((h) =>
+    ["present", "sold", "unsold"].includes(h.action),
+  );
+  const lots = room.history.filter(
+    (h) => h.action === "present" && h.playerId === last?.playerId,
+  );
+  const name = room.players.find((p) => p.id === last?.playerId)?.category;
+  if (!last || last.action === "present" || lots.length !== 1 || !name)
+    return null;
+  const sets = setCounts(room);
+  const set = sets.find((s) => s.name === name)!;
+  if (set.waiting) return null;
+  const sales = room.players
+    .filter((p) => p.category === name && p.status === "sold" && p.teamId)
+    .sort((a, b) => b.price! - a.price!);
+  const spend = sales.reduce((sum, p) => sum + p.price!, 0);
+  const next = setAfter(sets, name);
+  return {
+    version: last.version,
+    name,
+    sales,
+    spend,
+    average: sales.length ? Math.round(spend / sales.length) : 0,
+    unsold: set.unsold,
+    next: next && {
+      name: next.name,
+      text: `${next.waiting} ${next.waiting === 1 ? "player" : "players"}, opening at ${pts(openingPrice(room, { category: next.name }))}`,
+    },
+  };
+}
+export type ClosedSet = NonNullable<ReturnType<typeof closedSet>>;
+
 // Players who can be presented, and the one offered first. Unsold players stay
 // out until the auctioneer starts a re-auction.
 export function nextUp(room: Room, run: Run, selection: string) {
@@ -185,14 +228,8 @@ export function nextUp(room: Room, run: Run, selection: string) {
   const again = !!run.again && round(room, run).length > 0;
   const eligible = again ? round(room, run) : fresh;
   const pick = eligible.find((p) => p.id === selection) ?? eligible[0];
-  const sets = setCounts(room);
-  const at = sets.findIndex((s) => s.name === run.set);
-  // The following set with new players. After the last one, an earlier one.
   const following =
-    run.set && !pick
-      ? [...sets.slice(at + 1), ...sets.slice(0, at)].find((s) => s.waiting)
-          ?.name
-      : undefined;
+    run.set && !pick ? setAfter(setCounts(room), run.set)?.name : undefined;
   const people = (n: number) => n + (n === 1 ? " player" : " players");
   return {
     // Whether anybody is left to present at all.

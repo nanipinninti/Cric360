@@ -6,6 +6,7 @@ import {
   type Room,
 } from "../../packages/contracts/src/auction.js";
 import {
+  closedSet,
   correctionError,
   currentSet,
   draw,
@@ -356,4 +357,64 @@ test("an owner is told the last bid the purse allows, which the increments can s
   expect(ownerLine(room, sky)).toBe("1 player");
   room.live = { playerId: "Ari", amount: 900, teamId: "hill", next: 1200 };
   expect(ownerLine(room, sky)).toBe("1 player");
+});
+
+test("a set is finished with its last new player, until the next lot", () => {
+  const h = hall({ Batters: ["Asha", "Bela"], Bowlers: ["Chitra", "Devi"] });
+  expect(closedSet(h.room)).toBeNull();
+  h.lot("Asha", true);
+  expect(closedSet(h.room)).toBeNull();
+  h.present("Bela");
+  expect(closedSet(h.room)).toBeNull();
+  h.close("Bela", false);
+  expect(closedSet(h.room)).toMatchObject({
+    name: "Batters",
+    spend: 100,
+    average: 100,
+    unsold: 1,
+    next: { name: "Bowlers", text: "2 players, opening at 100 pts" },
+  });
+  // The organizer puts someone into a team during the break.
+  const { version } = closedSet(h.room)!;
+  h.room.history.unshift({
+    version: ++h.room.version,
+    action: "assign",
+    playerId: "Chitra",
+    teamId: "sky",
+    amount: 0,
+  });
+  expect(closedSet(h.room)!.version).toBe(version);
+  // A late player opens the set again.
+  h.add("Esha", "Batters");
+  expect(closedSet(h.room)).toBeNull();
+  h.lot("Esha");
+  expect(closedSet(h.room)!.unsold).toBe(2);
+  h.present("Devi");
+  expect(closedSet(h.room)).toBeNull();
+});
+
+test("a re-auction does not finish a set again, and the last set has no next one", () => {
+  const h = hall({ Batters: ["Asha"], Bowlers: ["Chitra"] });
+  h.room.sets = [
+    { name: "Bowlers", base: 300 },
+    { name: "Batters", base: null },
+  ];
+  h.lot("Asha");
+  // After the last set, an earlier one with new players and its own price.
+  expect(closedSet(h.room)!.next).toEqual({
+    name: "Bowlers",
+    text: "1 player, opening at 300 pts",
+  });
+  h.lot("Asha", true);
+  expect(closedSet(h.room)).toBeNull();
+  h.lot("Chitra");
+  expect(closedSet(h.room)).toMatchObject({
+    name: "Bowlers",
+    sales: [],
+    spend: 0,
+    average: 0,
+    next: undefined,
+  });
+  h.room.finished = true;
+  expect(closedSet(h.room)).toBeNull();
 });

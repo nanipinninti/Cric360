@@ -589,6 +589,183 @@ test("twelve-team recap with several purchases stays above the purses", async ({
   }
 });
 
+// The last lot of a set is open. close() sells it, and Bowlers come next.
+function lastOfSet(count: number) {
+  const room = broadcast(count, 1900);
+  const [last, , unsold] = room.players;
+  last.category = unsold.category = "Wicketkeepers and batters";
+  const add = (name: string, over: Partial<Room["players"][number]>) =>
+    room.players.push({ ...unsold, id: randomUUID(), name, ...over });
+  [2150, 1450, 900, 800].forEach((price, i) =>
+    add("Venkataraghavan Subramaniam " + i, {
+      status: "sold",
+      teamId: room.teams[i % count].id,
+      price,
+    }),
+  );
+  for (const n of [1, 2, 3])
+    add("Bowler " + n, { category: "Bowlers", status: "available" });
+  return {
+    room,
+    close() {
+      const { teamId, amount } = room.live!;
+      Object.assign(last, { status: "sold", teamId, price: amount });
+      room.live = null;
+      room.history.unshift({
+        action: "sold",
+        version: ++room.version,
+        playerId: last.id,
+        teamId,
+        amount,
+      });
+    },
+  };
+}
+
+test("projector shows the last sale, the finished set, a break and the next lot", async ({
+  page,
+}) => {
+  test.setTimeout(75000);
+  const { room, close } = lastOfSet(4);
+  await page.route("**/v1/auctions/*", (route) =>
+    route.fulfill({ json: room }),
+  );
+  await page.routeWebSocket(/\/live$/, (socket) => socket.close());
+  await page.goto("/projector/" + room.id);
+  const set = page.locator(".castSet"),
+    lot = page.locator(".lotSpot");
+  await expect(lot).toContainText("1,900");
+  close();
+  await expect(lot).toHaveAttribute("data-state", "sold");
+  await page.waitForTimeout(4000);
+  await expect(set).toHaveCount(0);
+  await expect(set).toHaveAttribute("data-screen", "set", { timeout: 9000 });
+  await expect(lot).toHaveCount(0);
+  // The last buyer is no longer marked among the purses.
+  await expect(page.locator(".castFlag")).toHaveCount(0);
+  await expect(set).toContainText("Wicketkeepers and batters complete");
+  await expect(set.locator(".castTotal")).toHaveText("7,200");
+  await expect(set.locator(".castStats strong")).toHaveText([
+    "5",
+    "1",
+    "1,440",
+  ]);
+  await expect(set.locator(".castRank b")).toHaveText([
+    "2,150",
+    "1,900",
+    "1,450",
+    "900",
+  ]);
+  await accessible(page);
+  // An invitation changes the room, and must not start the screens again.
+  room.version++;
+  await expect(set).toHaveAttribute("data-screen", "break", {
+    timeout: 24000,
+  });
+  await expect(set).toContainText("Short break");
+  await expect(set).toContainText("3 players, opening at 500 pts");
+  await accessible(page);
+  const next = room.players.at(-1)!;
+  next.status = "live";
+  room.live = { playerId: next.id, amount: 0, teamId: null, next: 500 };
+  room.history.unshift({
+    action: "present",
+    version: ++room.version,
+    playerId: next.id,
+    teamId: null,
+    amount: null,
+  });
+  await expect(lot).toContainText(next.name, { timeout: 9000 });
+  await expect(set).toHaveCount(0);
+});
+
+for (const count of [2, 8, 12]) {
+  test(`finished set and break fit ${count} franchises, and say when the connection is lost`, async ({
+    page,
+  }) => {
+    test.setTimeout(75000);
+    const { room, close } = lastOfSet(count);
+    close();
+    await page.route("**/v1/auctions/*", (route) =>
+      route.fulfill({ json: room }),
+    );
+    await page.routeWebSocket(/\/live$/, (socket) => socket.close());
+    await page.goto("/projector/" + room.id);
+    const set = page.locator(".castSet");
+    for (const screen of ["set", "break"]) {
+      await expect(set).toHaveAttribute("data-screen", screen, {
+        timeout: 24000,
+      });
+      for (const colorScheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+        for (const width of [1280, 1920]) {
+          await page.setViewportSize({ width, height: (width * 9) / 16 });
+          await page.evaluate(() => document.fonts.ready);
+          expect(
+            await set.evaluate((el) => {
+              const stage = el.getBoundingClientRect();
+              const root = document.documentElement;
+              return {
+                outside: [
+                  ...el.querySelectorAll(
+                    "h2,h3,p,b,.castTotal,.castRank,.castStats",
+                  ),
+                ]
+                  .filter((part) => {
+                    const box = part.getBoundingClientRect();
+                    return (
+                      box.top < stage.top - 1 ||
+                      box.bottom > stage.bottom + 1 ||
+                      box.right > stage.right + 1 ||
+                      (part.scrollWidth > part.clientWidth + 1 &&
+                        getComputedStyle(part).display !== "inline")
+                    );
+                  })
+                  .map((part) => part.className || part.textContent),
+                x: Math.max(0, root.scrollWidth - innerWidth),
+                y: Math.max(0, root.scrollHeight - innerHeight),
+              };
+            }),
+            `${screen} ${width}px ${colorScheme}`,
+          ).toEqual({ outside: [], x: 0, y: 0 });
+          if (process.env.SHOTS && width === 1280)
+            await page.screenshot({
+              path: `${process.env.SHOTS}/${screen}-${count}-${colorScheme}.png`,
+            });
+        }
+      }
+      await page.setViewportSize({ width: 360, height: 780 });
+      await noOverflow(page);
+      if (process.env.SHOTS)
+        await page.screenshot({
+          path: `${process.env.SHOTS}/${screen}-${count}-phone.png`,
+        });
+    }
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.context().setOffline(true);
+    await expect(page.locator(".castLost")).toBeVisible({ timeout: 12000 });
+    await expect(set.locator("> *").first()).toHaveCSS("opacity", "0.4");
+    if (process.env.SHOTS)
+      await page.screenshot({ path: `${process.env.SHOTS}/lost-${count}.png` });
+  });
+}
+
+test("a lost connection is also shown where animations are off", async ({
+  page,
+}) => {
+  const room = broadcast(4, 600);
+  await page.route("**/v1/auctions/*", (route) =>
+    route.fulfill({ json: room }),
+  );
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/projector/" + room.id);
+  await expect(page.locator(".lotValue")).toContainText("600");
+  await page.context().setOffline(true);
+  await expect(page.locator(".castLost")).toBeVisible({ timeout: 12000 });
+  for (const part of [".lotQuote", ".castRail"])
+    await expect(page.locator(part)).toHaveCSS("opacity", "0.4");
+});
+
 test("no-sale recap reports retention spend without inventing a top purchase", async ({
   page,
 }) => {
