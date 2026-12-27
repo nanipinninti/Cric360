@@ -15,6 +15,10 @@ import {
   totals,
   teamFor,
 } from "../../../packages/contracts/src/auctionDisplay";
+import {
+  closedSet,
+  type ClosedSet,
+} from "../../../packages/contracts/src/auctionDesk";
 import { Brand, Dialog } from "./ui";
 import { Mark } from "./identity";
 import batter from "./batter.svg";
@@ -205,7 +209,103 @@ export function Recap({ room }: { room: Room }) {
     </div>
   );
 }
-function Balances({ room }: { room: Room }) {
+// How long the room sees the last sale, and then the finished set.
+const showSale = 8000,
+  showSet = 20000;
+function useSetScreen(set: ClosedSet | null) {
+  const version = set?.version ?? 0;
+  // A projector opened in between starts with the finished set.
+  const [shown, show] = useState({ version, step: 1 });
+  const step = shown.version === version ? shown.step : 0;
+  const more = !!set?.next;
+  useEffect(() => {
+    if (!version || step === 2 || (step === 1 && !more)) return;
+    const timer = setTimeout(
+      () => show({ version, step: step + 1 }),
+      step ? showSet : showSale,
+    );
+    return () => clearTimeout(timer);
+  }, [version, step, more]);
+  return !set || !step ? null : step === 2 && more ? "break" : "set";
+}
+function SetScreen({
+  room,
+  set,
+  screen,
+  stale,
+}: {
+  room: Room;
+  set: ClosedSet;
+  screen: "set" | "break";
+  stale: boolean;
+}) {
+  const { name, sales, spend, average, unsold, next } = set;
+  const stats = [
+    [sales.length, "Sold"],
+    [unsold, "Unsold"],
+    ...(sales.length ? [[average, "Average price"] as const] : []),
+  ] as const;
+  return (
+    <section
+      key={screen}
+      className="castSet"
+      data-screen={screen}
+      data-old={stale || undefined}
+      aria-live="polite"
+      aria-atomic="true"
+    >
+      {screen === "break" && next ? (
+        <>
+          <div className="castPause">
+            <h2>Short break</h2>
+            <p>The auction continues with the auctioneer.</p>
+          </div>
+          <div className="castUpNext">
+            <p>Next set</p>
+            <h3 data-long={next.name.length > 18}>{next.name}</h3>
+            <p>{next.text}</p>
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="castSetSum">
+            <h2>{name} complete</h2>
+            <div className="castTotal" data-long={spend >= 1000000}>
+              {number.format(spend)}
+            </div>
+            <p>points spent in this set</p>
+            <div className="castStats">
+              {stats.map(([value, label]) => (
+                <div key={label}>
+                  <strong>{number.format(value)}</strong>
+                  <span>{label}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="castSetSales">
+            {sales.slice(0, 4).map((p, i) => {
+              const team = teamFor(room, p.teamId)!;
+              return (
+                <div key={p.id} className="castRank">
+                  <span>{i + 1}</span>
+                  <Crest room={room} team={team} />
+                  <div>
+                    <strong title={p.name}>{p.name}</strong>
+                    <small title={team.name}>{team.name}</small>
+                  </div>
+                  <b>{number.format(p.price!)}</b>
+                </div>
+              );
+            })}
+            {!sales.length && <p>Nobody was sold in this set.</p>}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+function Balances({ room, between }: { room: Room; between: boolean }) {
   const { counts, team, state } = display(room);
   const [open, choose] = useState<string>();
   const selected = counts.find((c) => c.team.id === open);
@@ -223,7 +323,7 @@ function Balances({ room }: { room: Room }) {
         style={{ "--cols": Math.min(counts.length, 4) } as React.CSSProperties}
       >
         {counts.map((c) => {
-          const leads = !room.finished && c.team.id === team?.id;
+          const leads = !room.finished && !between && c.team.id === team?.id;
           return (
             <button
               key={c.team.id}
@@ -299,6 +399,8 @@ export function Projector({
     return () => document.removeEventListener("fullscreenchange", update);
   }, []);
   const { lot, assigned, state } = display(room);
+  const closed = closedSet(room);
+  const screen = useSetScreen(closed);
   const label = full ? "Exit full screen" : "Full screen";
   return (
     <div className="lotVenue" data-stale={locked} data-state={state}>
@@ -359,10 +461,12 @@ export function Projector({
       )}
       {room.finished ? (
         <Recap room={room} />
+      ) : closed && screen ? (
+        <SetScreen room={room} set={closed} screen={screen} stale={locked} />
       ) : (
         <Stage room={room} stale={locked} />
       )}
-      <Balances room={room} />
+      <Balances room={room} between={!!screen} />
     </div>
   );
 }
