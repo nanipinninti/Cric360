@@ -90,3 +90,7 @@
 - CRIC-88 • The founder approved that unsold players stay out until the auctioneer starts "Re-auction unsold". The sets are the categories of the auction, in the order of their names, so "Set 2" comes before "Set 10". The choice of a set belongs to the auctioneer's device. Bids, prices and purses are not affected by it.
 - CRIC-92 • A removed delivery stays in the history, counts for nothing and can be put back. A removal that would pull a later delivery into another over or innings is refused, because the scorer must decide what really happened. A match without a result gives each side one point and stays out of the net run rate, as planned with the founder. Deliveries scored offline wait on the device until such a match resumes. A new time for a match that never began opens it again.
 - CRIC-93 • The champion comes from the match that the organizer marked as the final, not from the name of its stage. The final is always a knockout match and gives no points, also in a league. A started match that counts for the standings cannot become the final, because its points would disappear. Tournaments without a mark keep the champion they had.
+
+## The projector between two sets
+
+The founder chose the light design. The projector finds a finished set in the sales themselves, so the auctioneer gets no extra button and the server does not change. A re-auction of unsold players does not finish a set again.

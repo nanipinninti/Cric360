@@ -1,3 +1,13 @@
+# The projector between two sets
+
+CRIC-101 • Candidate 79ade08 on main. This is the second part of CRIC-96, in the light design the founder chose. When the last new player of a set is closed, the projector keeps the sale for 8 seconds, shows the finished set for 20 seconds and then a break with the next set, until the next player is presented. Nobody has to press anything. Also fixed: with animations switched off on the computer, the red message for a lost connection and the grey price never appeared.
+
+Checks • Unit tests for when a set is finished, and all website auction journeys. The screens were measured with 2, 8 and 12 teams, long names, both themes and two sizes. The complete runs are on the pull request.
+
+Gaps • Not tried on a real projector. The next set follows the organizer's order, so the auctioneer can still choose another one.
+
+Next • The founder reviews the pull request. Open places for owners wait for a squad size.
+
 # The app notices silence as fast as the website
 
 CRIC-100 • Candidate 2e533be on CRIC-98. Where a network blocks live connections, the app took up to 15 seconds to see that the server is silent. Now it takes about 8, like the website. Found while trying app 0.6.0 on a virtual phone.
